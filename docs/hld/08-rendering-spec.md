@@ -307,6 +307,40 @@ available line, without adding static paint. A repeated section or table heading
 a table repeats in two columns on the same page. Split fragments of one
 body occurrence stay together for fillable-export refusal. The ordinary PDF writer is unchanged.
 
+Opt-in AcroForm rendering converts each complete placed occurrence to a page
+widget. Split occurrences refuse with their one-based physical page numbers.
+Widget endpoints must be finite. The derived appearance width and height
+must be finite and positive in the writer's coordinate representation.
+The widget appearance owns the value. The writer filters only the final paint
+leaves named by the placement, retaining group geometry and unrelated paint.
+The field uses a separate complete static TrueType face with editable or
+installable embedding permission. Its Unicode cmap, CID-to-glyph map and
+widths describe the encoded character coverage. Text field values and choice
+strings retain their Unicode PDF text representation independently of the
+appearance font codes. The initial appearance uses the layout engine’s
+multilingual shaping and visual line order with the selected field face. The
+field value retains logical character order. Date formats remain passive catalog XMP data keyed by
+the corresponding PDF field name. Archival output declares the extension
+schema and emits explicit widget appearances. Tagged output associates each
+widget with its own Form element and its annotation parent-tree key. Static
+paint before and after a suppressed value keeps separate marked-content
+references under the same logical owner when the Form falls between them.
+An empty widget's explicit reading-order anchor identifies a boundary before
+or after an original page paint leaf. The writer resolves the boundary and
+its marked owner before filtering so a removed leaf does not shift the Form
+past retained paint. Positions tied at one boundary keep field order.
+An anchor cannot accompany value leaves or point outside the original page.
+A tagged page with marked paint requires an anchor for a widget with no value
+paint. When the page emits no marked content, unanchored widgets follow page
+order in the structure tree. Each list item containing a Form in its
+structure subtree publishes its direct marks and semantic children in its
+list body. Direct stream tags and page parent-tree entries identify that same
+body. On tagged widget pages, nested layout mark boundaries split into
+sibling marked-content runs under their nearest semantic owner. An empty
+nested mark still separates the surrounding runs when its Form occupies
+the boundary. Transform and opacity groups remain intact. A blank or absent tooltip omits
+the field tooltip key and uses the stable field name as the Form description.
+
 Each owned font ID identifies exact source bytes, a selected collection face,
 variation coordinates and synthesis policy. Matching static style faces take
 priority. Variable bold selects weight700 within the declared limits. Regular

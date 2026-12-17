@@ -11,6 +11,74 @@ use crate::structure::valid_structure;
 pub(crate) const SRGB2014: &[u8] = include_bytes!("../assets/sRGB2014.icc");
 pub(crate) const FILE_IDENTIFIER: &[u8; 16] = b"rdocx-pdfa-00001";
 
+pub(crate) fn passive_xmp() -> Vec<u8> {
+    br#"<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+</rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>"#.to_vec()
+}
+
+pub(crate) fn form_date_xmp(xmp: Vec<u8>, dates: &[(&str, &str)], archival: bool) -> Vec<u8> {
+    if dates.is_empty() {
+        return xmp;
+    }
+    const URI: &str = "https://tensorbee.github.io/rdocx/ns/pdf-form/1.0/";
+    const BAG_END: &str = "</rdf:Bag></pdfaExtension:schemas>";
+    let mut xmp = String::from_utf8(xmp).expect("XMP writers generate UTF-8");
+    let mut pairs = Vec::with_capacity(dates.len());
+    for (field, format) in dates {
+        pairs.push(format!(
+            "{}={}",
+            encode_form_metadata(field),
+            encode_form_metadata(format)
+        ));
+    }
+    let values = format!(
+        "<rdf:Description rdf:about=\"\" xmlns:rdocxForm=\"{URI}\"><rdocxForm:dateFormats>{}</rdocxForm:dateFormats></rdf:Description>\n",
+        pairs.join(";")
+    );
+    let end = xmp.find("</rdf:RDF>").expect("XMP writer closes RDF");
+    xmp.insert_str(end, &values);
+    if archival {
+        let schema = format!(
+            r#"<rdf:li rdf:parseType="Resource">
+<pdfaSchema:schema>rdocx PDF form metadata</pdfaSchema:schema>
+<pdfaSchema:namespaceURI>{URI}</pdfaSchema:namespaceURI>
+<pdfaSchema:prefix>rdocxForm</pdfaSchema:prefix>
+<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType="Resource">
+<pdfaProperty:name>dateFormats</pdfaProperty:name>
+<pdfaProperty:valueType>Text</pdfaProperty:valueType>
+<pdfaProperty:category>internal</pdfaProperty:category>
+<pdfaProperty:description>Percent-encoded PDF field names and Word date formats</pdfaProperty:description>
+</rdf:li></rdf:Seq></pdfaSchema:property></rdf:li>"#
+        );
+        if let Some(end) = xmp.find(BAG_END) {
+            xmp.insert_str(end, &schema);
+        } else {
+            let declaration = format!(
+                r#"<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+<pdfaExtension:schemas><rdf:Bag>{schema}{BAG_END}</rdf:Description>"#
+            );
+            let end = xmp.find("</rdf:RDF>").expect("XMP writer closes RDF");
+            xmp.insert_str(end, &declaration);
+        }
+    }
+    xmp.into_bytes()
+}
+
+fn encode_form_metadata(value: &str) -> String {
+    use std::fmt::Write;
+    let mut result = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            result.push(char::from(byte));
+        } else {
+            write!(result, "%{byte:02X}").expect("string writes are infallible");
+        }
+    }
+    result
+}
+
 /// An archival conformance level supported by the PDF backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PdfConformance {
@@ -57,6 +125,8 @@ pub enum PdfError {
     UnsupportedColor,
     /// A paint kind has no archival PDF representation.
     UnsupportedPaint { paint: &'static str },
+    /// An editable field could not be represented in the supplied layout.
+    InvalidFormField { field: String, reason: String },
 }
 
 impl fmt::Display for PdfError {
@@ -70,6 +140,9 @@ impl fmt::Display for PdfError {
                 write!(formatter, "action is forbidden in PDF/A output: {action}")
             }
             Self::UnsupportedColor => formatter.write_str("unsupported PDF/A color state"),
+            Self::InvalidFormField { field, reason } => {
+                write!(formatter, "fillable PDF field {field:?}: {reason}")
+            }
             Self::UnsupportedPaint { paint } => {
                 write!(formatter, "unsupported PDF/A paint: {paint}")
             }

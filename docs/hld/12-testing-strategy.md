@@ -4221,6 +4221,27 @@ required, and no binary fixture enters the repository.
   each `TH` to its paragraph child, checks parent-tree ownership on every page,
   and requires one MCR for every emitted semantic MCID. Source-compatibility
   tests construct the unchanged image and group variants directly.
+- AcroForm local tests follow fields, page widget references and their back
+  references. They check physical rectangles, flags, split refusal, separate
+  checkbox appearances, absent and empty choice values, and filtered page
+  paint next to an editable field. The embedded font bytes, CID map and
+  Unicode mapping establish coverage for a glyph absent from the rendered page.
+  Tagged form controls check the annotation parent-tree keys and alternative
+  names for absent and blank tooltips. A grouped and ungrouped marked
+  paragraph proves the Form lies between its retained leading and trailing
+  marked-content references without splitting the graphics group. An empty
+  inline widget resolves its explicit before or after anchor within the same
+  paragraph before the paint traversal changes. List controls check ordered
+  list-body marks for a direct Form and for a Form under a paragraph child,
+  with matching stream tags and parent-tree references. A sibling list item
+  without a Form retains its direct marks. The enclosing list mark case
+  also checks that a nested paragraph separates the outer paint into
+  sibling MCIDs, including when the widget owns the paragraph's entire
+  paint. A separate artifact retains its BMC marker. The finite
+  endpoint controls prove that an overflowing appearance width or height
+  refuses before output. The integrated
+  gate adds pypdf inspection, veraPDF 1.30.2 PDF/A-2b, PDF/A-3b and PDF/UA-1
+  validation, and Acrobat Reader and Preview editing, saving and reopening.
 - The external accessibility oracle is veraPDF 1.30.2 with profile `ua1`. Its
   source installer and signature are pinned outside the repository. The
   ignored differential test requires that exact version and a conforming

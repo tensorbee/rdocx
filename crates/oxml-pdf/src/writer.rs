@@ -8,16 +8,18 @@ use oxml_layout::{
     PathCommand, PathElement, PositionedElement, Stroke, Transform, walk,
 };
 use pdf_writer::types::{
-    ActionType, AnnotationFlags, AnnotationType, CidFontType, ColorSpaceOperand, FontFlags,
-    FunctionShadingType, LineCapStyle, LineJoinStyle, OutputIntentSubtype, Predictor, SystemInfo,
-    TextRenderingMode,
+    ActionType, AnnotationFlags, AnnotationType, CheckBoxState, CidFontType, ColorSpaceOperand,
+    FieldFlags, FieldType, FontFlags, FunctionShadingType, LineCapStyle, LineJoinStyle,
+    OutputIntentSubtype, Predictor, SystemInfo, TabOrder, TextRenderingMode,
 };
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 
 use crate::font::{self, PreparedFont};
 use crate::image;
-use crate::structure::{PreparedStructure, has_content_stream_output};
-use crate::{PdfConformance, conformance};
+use crate::structure::{
+    FormTag, PreparedStructure, has_content_stream_output, has_marked_content, valid_structure,
+};
+use crate::{PdfConformance, PdfError, PdfFormField, PdfFormValue, conformance};
 
 struct AlphaEntry {
     key: u32,
@@ -462,18 +464,954 @@ fn accessibility_xmp(title: &str) -> Vec<u8> {
     .into_bytes()
 }
 
+struct PreparedField<'a> {
+    source: &'a PdfFormField,
+    name: String,
+    tooltip: Option<&'a str>,
+    appearance_text: &'a str,
+    font: Option<usize>,
+    reference: Option<Ref>,
+    widgets: Vec<PreparedWidget>,
+}
+
+impl PreparedField<'_> {
+    fn reference(&self) -> Ref {
+        self.reference.expect("form object IDs allocated")
+    }
+}
+
+struct PreparedWidget {
+    page: usize,
+    rect: Rect,
+    owner: Option<oxml_layout::StructureId>,
+    leaf_order: usize,
+    appearance: FieldAppearance,
+    references: Option<(Ref, Ref, Option<Ref>)>,
+    struct_parent: Option<i32>,
+}
+
+impl PreparedWidget {
+    fn reference(&self) -> Ref {
+        self.references.expect("form widget IDs allocated").0
+    }
+}
+
+struct PreparedFieldFont {
+    font: font::FieldFont,
+    shaper: Option<(oxml_layout::FontManager, FontId)>,
+    references: Option<[Ref; 6]>,
+}
+
+impl PreparedFieldFont {
+    fn references(&self) -> [Ref; 6] {
+        self.references.expect("field font IDs allocated")
+    }
+}
+
+#[derive(Default)]
+struct FieldAppearance {
+    size: f32,
+    glyphs: Vec<FieldGlyph>,
+}
+
+struct FieldGlyph {
+    cid: u16,
+    x: f32,
+    y: f32,
+    scale: f32,
+}
+
+impl PreparedFieldFont {
+    fn shape(&mut self, text: &str, rect: Rect, multiline: bool) -> Option<FieldAppearance> {
+        use oxml_layout::{
+            FontManager, InlineItem, LineBreakParams, LineItem, TextDirection, TextSegment,
+            break_multilingual_into_lines,
+        };
+
+        let width = f64::from((rect.x2 - rect.x1 - 2.0).max(0.0));
+        let height = f64::from(rect.y2 - rect.y1);
+        let size = (height * 0.75).min(12.0);
+        let mut appearance = FieldAppearance {
+            size: size as f32,
+            glyphs: Vec::new(),
+        };
+        if text.is_empty() {
+            return Some(appearance);
+        }
+        if self.shaper.is_none() {
+            let font = &self.font.data;
+            let mut manager =
+                FontManager::new_with_fonts(vec![(font.family.clone(), font.data.to_vec())]);
+            let id = manager
+                .resolve_font(Some(&font.family), font.bold, font.italic)
+                .ok()?;
+            if manager.font_data(id).ok()?.data != font.data {
+                return None;
+            }
+            self.shaper = Some((manager, id));
+        }
+        let (manager, font_id) = self.shaper.as_mut()?;
+        let metrics = manager.metrics(*font_id, size).ok()?;
+        let text = text
+            .replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .replace('\t', " ");
+        let text = if multiline {
+            text
+        } else {
+            text.replace('\n', " ")
+        };
+        let params = LineBreakParams {
+            available_width: width,
+            wrap: multiline,
+            ..Default::default()
+        };
+        let mut top = height;
+        for paragraph in text.split('\n') {
+            if paragraph.is_empty() {
+                top -= metrics.ascent + metrics.descent + metrics.line_gap;
+                continue;
+            }
+            let segment = TextSegment {
+                text: paragraph.to_owned(),
+                direction: TextDirection::Auto,
+                source: None,
+                font_id: *font_id,
+                font_size: size,
+                glyph_ids: Vec::new(),
+                advances: Vec::new(),
+                width: 0.0,
+                ascent: metrics.ascent,
+                descent: metrics.descent,
+                line_gap: metrics.line_gap,
+                color: Color::BLACK,
+                bold: self.font.data.bold,
+                italic: self.font.data.italic,
+                underline: None,
+                strike: false,
+                dstrike: false,
+                highlight: None,
+                baseline_offset: 0.0,
+                hyperlink_url: None,
+                field_kind: None,
+                field_source: None,
+                note: None,
+                note_reference_source: None,
+            };
+            let items: Vec<_> = manager
+                .shape_multilingual_text(segment, None, TextDirection::Auto, !multiline)
+                .ok()?
+                .into_iter()
+                .map(InlineItem::MultilingualText)
+                .collect();
+            let lines =
+                break_multilingual_into_lines(&items, &params, manager, TextDirection::Auto)
+                    .ok()?;
+            for line in lines {
+                let baseline = top - line.baseline_offset();
+                let scale = if !multiline && line.width > width {
+                    width / line.width
+                } else {
+                    1.0
+                };
+                let mut run_x = 0.0;
+                for item in line.items {
+                    let LineItem::MultilingualText(run) = item else {
+                        return None;
+                    };
+                    if run.base().font_id != *font_id {
+                        return None;
+                    }
+                    let chars: Vec<_> = run.text().chars().collect();
+                    let mut advance_x = 0.0;
+                    let mut advance_y = 0.0;
+                    for (index, &glyph) in run.base().glyph_ids.iter().enumerate() {
+                        let cluster =
+                            run.clusters()
+                                .get(run.clusters().partition_point(|cluster| {
+                                    cluster.glyph_end as usize <= index
+                                }))?;
+                        let logical: String = chars
+                            [cluster.char_start as usize..cluster.char_end as usize]
+                            .iter()
+                            .collect();
+                        let cid = self.font.appearance_code(glyph, &logical)?;
+                        appearance.glyphs.push(FieldGlyph {
+                            cid,
+                            x: (1.0 + (run_x + advance_x + run.x_offsets()[index]) * scale) as f32,
+                            y: (baseline + advance_y + run.y_offsets()[index]) as f32,
+                            scale: scale as f32,
+                        });
+                        advance_x += run.x_advances()[index];
+                        advance_y += run.y_advances()[index];
+                    }
+                    run_x += run.width();
+                }
+                top -= line.height;
+            }
+        }
+        Some(appearance)
+    }
+}
+
+#[derive(Clone, Default)]
+struct FormPageLeaves {
+    values: BTreeMap<usize, (usize, usize)>,
+    anchors: BTreeMap<usize, Vec<(usize, usize, bool)>>,
+    unanchored_fields: Vec<usize>,
+}
+
+pub(crate) struct PreparedForm<'a> {
+    fields: Vec<PreparedField<'a>>,
+    fonts: Vec<PreparedFieldFont>,
+}
+
+impl<'a> PreparedForm<'a> {
+    pub(crate) fn new(
+        layout: &LayoutResult,
+        fields: &'a [PdfFormField],
+    ) -> Result<(LayoutResult, Self), PdfError> {
+        let mut form = Self {
+            fields: Vec::new(),
+            fonts: Vec::new(),
+        };
+        let mut source_fonts = BTreeMap::new();
+        let mut names = BTreeSet::new();
+        let mut page_leaves = vec![FormPageLeaves::default(); layout.pages.len()];
+        let mut fallback_font = None;
+        for field in fields {
+            let error = |reason: &str| invalid_field(field, reason);
+            let name = field.name.replace('%', "%25").replace('.', "%2E");
+            if name.trim().is_empty() || !names.insert(name.clone()) {
+                return Err(error("field name must be nonblank and unique"));
+            }
+            if field.occurrences.is_empty() {
+                return Err(error("no placed occurrence"));
+            }
+            let mut widgets = Vec::new();
+            for (index, occurrence) in field.occurrences.iter().enumerate() {
+                let [widget] = occurrence.as_slice() else {
+                    let pages: Vec<_> = occurrence
+                        .iter()
+                        .map(|widget| widget.page_index.saturating_add(1))
+                        .collect();
+                    return Err(error(&format!(
+                        "a complete occurrence must occupy one page, found {pages:?}"
+                    )));
+                };
+                let Some(page) = layout.pages.get(widget.page_index) else {
+                    return Err(error("widget is outside the layout page range"));
+                };
+                let r = widget.rect;
+                let [left, bottom, right, top] = [
+                    r.x as f32,
+                    (page.height - r.y - r.height) as f32,
+                    (r.x + r.width) as f32,
+                    (page.height - r.y) as f32,
+                ];
+                let width = right - left;
+                let height = top - bottom;
+                if ![left, bottom, right, top, width, height]
+                    .into_iter()
+                    .all(f32::is_finite)
+                    || width <= 0.0
+                    || height <= 0.0
+                {
+                    return Err(error("widget rectangle must be finite with positive area"));
+                }
+                let leaves = &mut page_leaves[widget.page_index];
+                let field_index = form.fields.len();
+                if let Some((leaf, after)) = widget.reading_order_anchor {
+                    if !widget.value_leaf_indices.is_empty() {
+                        return Err(error(
+                            "reading-order anchor is incompatible with value paint",
+                        ));
+                    }
+                    leaves
+                        .anchors
+                        .entry(leaf)
+                        .or_default()
+                        .push((field_index, index, after));
+                } else if widget.value_leaf_indices.is_empty() {
+                    leaves.unanchored_fields.push(field_index);
+                }
+                for leaf in &widget.value_leaf_indices {
+                    if leaves.values.insert(*leaf, (field_index, index)).is_some() {
+                        return Err(error("a value paint leaf has multiple owners"));
+                    }
+                }
+                widgets.push(PreparedWidget {
+                    page: widget.page_index,
+                    rect: Rect::new(left, bottom, right, top),
+                    owner: None,
+                    leaf_order: if widget.value_leaf_indices.is_empty() {
+                        0
+                    } else {
+                        usize::MAX
+                    },
+                    appearance: FieldAppearance::default(),
+                    references: None,
+                    struct_parent: None,
+                });
+            }
+            let (appearance_text, font) = match &field.value {
+                PdfFormValue::CheckBox { .. } => ("", None),
+                value => {
+                    let source = field.occurrences[0][0].font_id;
+                    let prepared = *source_fonts.entry(source).or_insert_with(|| {
+                        let source = layout
+                            .fonts
+                            .iter()
+                            .rev()
+                            .find(|font| Some(font.id) == source)?;
+                        let font = font::FieldFont::new(source)?;
+                        let index = form.fonts.len();
+                        form.fonts.push(PreparedFieldFont {
+                            font,
+                            shaper: None,
+                            references: None,
+                        });
+                        Some(index)
+                    });
+                    let index = match prepared.or(fallback_font) {
+                        Some(index) => index,
+                        None => {
+                            let mut manager = oxml_layout::font::FontManager::new_deterministic()
+                                .map_err(|_| {
+                                error("bundled editable field font unavailable")
+                            })?;
+                            let id = manager
+                                .resolve_font(Some("Liberation Sans"), false, false)
+                                .map_err(|_| error("bundled editable field font unavailable"))?;
+                            let data = manager
+                                .font_data(id)
+                                .map_err(|_| error("bundled editable field font unavailable"))?;
+                            let font = font::FieldFont::new(&data)
+                                .ok_or_else(|| error("bundled editable field font unavailable"))?;
+                            let index = form.fonts.len();
+                            form.fonts.push(PreparedFieldFont {
+                                font,
+                                shaper: None,
+                                references: None,
+                            });
+                            fallback_font = Some(index);
+                            index
+                        }
+                    };
+                    let verify = |value: &str| {
+                        if let Some(ch) = appearance_chars(value)
+                            .find(|ch| !form.fonts[index].font.codes.contains_key(ch))
+                        {
+                            return Err(error(&format!(
+                                "editable font cannot represent U+{:04X}",
+                                ch as u32
+                            )));
+                        }
+                        Ok(())
+                    };
+                    let text = match value {
+                        PdfFormValue::Text { value, .. } => value.as_str(),
+                        PdfFormValue::Choice {
+                            editable,
+                            options,
+                            selected,
+                        } => {
+                            for (_, label) in options {
+                                verify(label)?;
+                            }
+                            match selected {
+                                Some(value) => {
+                                    match options.iter().find(|(export, _)| export == value) {
+                                        Some((_, label)) => label,
+                                        None if *editable => value,
+                                        None => {
+                                            return Err(error(
+                                                "selected value is absent from the choice options",
+                                            ));
+                                        }
+                                    }
+                                }
+                                None => "",
+                            }
+                        }
+                        PdfFormValue::CheckBox { .. } => {
+                            unreachable!("checkbox uses a vector appearance")
+                        }
+                    };
+                    verify(text)?;
+                    (text, Some(index))
+                }
+            };
+            if let Some(index) = font {
+                let multiline = matches!(
+                    field.value,
+                    PdfFormValue::Text {
+                        multiline: true,
+                        ..
+                    }
+                );
+                for widget in &mut widgets {
+                    widget.appearance = form.fonts[index]
+                        .shape(appearance_text, widget.rect, multiline)
+                        .ok_or_else(|| {
+                            error("current value could not be shaped with its editable font")
+                        })?;
+                }
+            }
+            form.fields.push(PreparedField {
+                source: field,
+                name,
+                tooltip: field
+                    .tooltip
+                    .as_deref()
+                    .filter(|tip| !tip.trim().is_empty()),
+                appearance_text,
+                font,
+                reference: None,
+                widgets,
+            });
+        }
+        let mut filtered = layout.clone();
+        let tagged = layout
+            .structure
+            .as_ref()
+            .is_some_and(|structure| valid_structure(structure, &layout.pages));
+        for (page_index, (page, leaves)) in filtered.pages.iter_mut().zip(page_leaves).enumerate() {
+            if tagged
+                && let Some(&field) = leaves.unanchored_fields.first()
+                && has_marked_content(&page.elements)
+            {
+                return Err(invalid_field(
+                    form.fields[field].source,
+                    "widget without value paint requires a reading-order anchor on this tagged page",
+                ));
+            }
+            if leaves.values.is_empty() && leaves.anchors.is_empty() {
+                continue;
+            }
+            let page = Arc::make_mut(page);
+            let mut original = 0;
+            let mut kept = 0;
+            filter_value_leaves(
+                &mut page.elements,
+                None,
+                &leaves,
+                &mut form.fields,
+                &mut original,
+                &mut kept,
+            )?;
+            if let Some((_, &(field, _))) = leaves.values.range(original..).next() {
+                return Err(invalid_field(
+                    form.fields[field].source,
+                    "value paint leaf is outside its page",
+                ));
+            }
+            if let Some((_, anchors)) = leaves.anchors.range(original..).next() {
+                return Err(invalid_field(
+                    form.fields[anchors[0].0].source,
+                    "reading-order anchor is outside its page",
+                ));
+            }
+            if tagged {
+                let mut cuts = BTreeMap::<_, BTreeSet<_>>::new();
+                for widget in form.widgets_on_page(page_index) {
+                    if let Some(owner) = widget.owner {
+                        cuts.entry(owner).or_default().insert(widget.leaf_order);
+                    }
+                }
+                let mut splitter = FormMarkSplitter {
+                    cuts: &cuts,
+                    cursor: 0,
+                };
+                page.elements = splitter.elements(std::mem::take(&mut page.elements));
+            }
+        }
+        for font in &mut form.fonts {
+            font.shaper = None;
+        }
+        Ok((filtered, form))
+    }
+
+    fn allocate(&mut self, alloc: &mut impl FnMut() -> Ref) {
+        for font in &mut self.fonts {
+            font.references = Some(std::array::from_fn(|_| alloc()));
+        }
+        for field in &mut self.fields {
+            field.reference = Some(alloc());
+            for widget in &mut field.widgets {
+                let off =
+                    matches!(field.source.value, PdfFormValue::CheckBox { .. }).then(&mut *alloc);
+                widget.references = Some((alloc(), alloc(), off));
+            }
+        }
+    }
+
+    fn widgets_on_page(&self, page: usize) -> impl Iterator<Item = &PreparedWidget> {
+        self.fields
+            .iter()
+            .flat_map(|field| &field.widgets)
+            .filter(move |widget| widget.page == page)
+    }
+
+    fn date_formats(&self) -> Vec<(&str, &str)> {
+        self.fields
+            .iter()
+            .filter_map(|field| {
+                if let PdfFormValue::Text {
+                    date_format: Some(format),
+                    ..
+                } = &field.source.value
+                {
+                    Some((field.name.as_str(), format.as_str()))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    fn add_tags(&mut self, structure: &mut PreparedStructure<'_>, alloc: &mut impl FnMut() -> Ref) {
+        for field in &mut self.fields {
+            for widget in &mut field.widgets {
+                let alt = field.tooltip.is_none().then(|| field.name.clone());
+                widget.struct_parent = Some(structure.add_form(FormTag {
+                    reference: alloc(),
+                    annotation: widget.reference(),
+                    page: widget.page,
+                    leaf_order: widget.leaf_order,
+                    owner: widget.owner,
+                    alt,
+                }));
+            }
+        }
+    }
+
+    fn write(&self, pdf: &mut Pdf, pages: &[Ref]) {
+        for font in &self.fonts {
+            write_field_font(pdf, font);
+        }
+        for field in &self.fields {
+            let mut dictionary = pdf.form_field(field.reference());
+            dictionary.partial_name(TextStr(&field.name));
+            dictionary.children(field.widgets.iter().map(PreparedWidget::reference));
+            if let Some(tooltip) = field.tooltip {
+                dictionary.alternate_name(TextStr(tooltip));
+            }
+            if let Some(index) = field.font {
+                let appearance = format!("/{} 0 Tf 0 g", field_font_name(index));
+                dictionary.vartext_default_appearance(Str(appearance.as_bytes()));
+            }
+            let state = match &field.source.value {
+                PdfFormValue::Text {
+                    value, multiline, ..
+                } => {
+                    dictionary
+                        .field_type(FieldType::Text)
+                        .text_value(TextStr(value));
+                    if *multiline {
+                        dictionary.field_flags(FieldFlags::MULTILINE);
+                    }
+                    None
+                }
+                PdfFormValue::CheckBox { checked } => {
+                    let state = if *checked {
+                        CheckBoxState::Yes
+                    } else {
+                        CheckBoxState::Off
+                    };
+                    dictionary
+                        .field_type(FieldType::Button)
+                        .checkbox_value(state);
+                    Some(if *checked { Name(b"Yes") } else { Name(b"Off") })
+                }
+                PdfFormValue::Choice {
+                    editable,
+                    options,
+                    selected,
+                } => {
+                    let flags = FieldFlags::COMBO
+                        | if *editable {
+                            FieldFlags::EDIT
+                        } else {
+                            FieldFlags::empty()
+                        };
+                    dictionary.field_type(FieldType::Choice).field_flags(flags);
+                    dictionary.choice_options().exports(
+                        options
+                            .iter()
+                            .map(|(export, label)| (TextStr(label), TextStr(export))),
+                    );
+                    if let Some(value) = selected {
+                        dictionary.choice_value(Some(TextStr(value)));
+                    }
+                    None
+                }
+            };
+            dictionary.finish();
+            for widget in &field.widgets {
+                let (reference, normal, off) =
+                    widget.references.expect("form widget IDs allocated");
+                let mut annotation = pdf.annotation(reference);
+                annotation
+                    .subtype(AnnotationType::Widget)
+                    .parent(field.reference())
+                    .page(pages[widget.page])
+                    .rect(widget.rect)
+                    .flags(AnnotationFlags::PRINT);
+                if let Some(parent) = widget.struct_parent {
+                    annotation.struct_parent(parent);
+                }
+                if let (Some(state), Some(off)) = (state, off) {
+                    annotation.appearance_state(state);
+                    annotation
+                        .appearance()
+                        .normal()
+                        .streams()
+                        .pair(Name(b"Off"), off)
+                        .pair(Name(b"Yes"), normal);
+                } else {
+                    annotation.appearance().normal().stream(normal);
+                }
+                annotation.finish();
+                if let Some(off) = off {
+                    write_widget_appearance(pdf, off, widget.rect, None, false);
+                }
+                let text = field.font.map(|index| {
+                    (
+                        index,
+                        &self.fonts[index],
+                        field.appearance_text,
+                        &widget.appearance,
+                    )
+                });
+                write_widget_appearance(pdf, normal, widget.rect, text, state.is_some());
+            }
+        }
+    }
+}
+
+fn invalid_field(field: &PdfFormField, reason: &str) -> PdfError {
+    PdfError::InvalidFormField {
+        field: field.name.clone(),
+        reason: reason.to_owned(),
+    }
+}
+
+fn appearance_chars(text: &str) -> impl Iterator<Item = char> {
+    text.chars()
+        .filter(|ch| *ch != '\r' && *ch != '\n')
+        .map(|ch| if ch == '\t' { ' ' } else { ch })
+}
+
+fn filter_value_leaves(
+    elements: &mut Vec<PositionedElement>,
+    owner: Option<oxml_layout::StructureId>,
+    leaves: &FormPageLeaves,
+    fields: &mut [PreparedField<'_>],
+    original: &mut usize,
+    kept: &mut usize,
+) -> Result<(), PdfError> {
+    let mut output = Vec::with_capacity(elements.len());
+    for mut element in std::mem::take(elements) {
+        match &mut element {
+            PositionedElement::Group(group) => {
+                filter_value_leaves(&mut group.children, owner, leaves, fields, original, kept)?;
+            }
+            PositionedElement::MarkedContent {
+                structure,
+                children,
+            } => {
+                filter_value_leaves(
+                    children,
+                    structure.or(owner),
+                    leaves,
+                    fields,
+                    original,
+                    kept,
+                )?;
+            }
+            leaf => {
+                let index = *original;
+                *original += 1;
+                let value_widget = leaves.values.get(&index);
+                if let Some(anchors) = leaves.anchors.get(&index) {
+                    for &(field, widget, after) in anchors {
+                        let widget = &mut fields[field].widgets[widget];
+                        widget.owner = owner;
+                        widget.leaf_order = *kept + usize::from(after && value_widget.is_none());
+                    }
+                }
+                if let Some(&(field, widget)) = value_widget {
+                    if !matches!(
+                        leaf,
+                        PositionedElement::Text(_)
+                            | PositionedElement::MultilingualText(_)
+                            | PositionedElement::Line { .. }
+                            | PositionedElement::FilledRect { .. }
+                    ) {
+                        return Err(invalid_field(
+                            fields[field].source,
+                            "value paint index is not text or a text decoration",
+                        ));
+                    }
+                    let widget = &mut fields[field].widgets[widget];
+                    if widget.leaf_order == usize::MAX {
+                        widget.owner = owner;
+                        widget.leaf_order = *kept;
+                    }
+                    continue;
+                }
+                *kept += 1;
+            }
+        }
+        output.push(element);
+    }
+    *elements = output;
+    Ok(())
+}
+
+// Turn nested layout marks into sibling MCID runs under the nearest owner.
+// Groups keep their graphics state intact. A group needing an internal split
+// carries its inherited mark into its children.
+struct FormMarkSplitter<'a> {
+    cuts: &'a BTreeMap<oxml_layout::StructureId, BTreeSet<usize>>,
+    cursor: usize,
+}
+
+impl FormMarkSplitter<'_> {
+    fn elements(&mut self, input: Vec<PositionedElement>) -> Vec<PositionedElement> {
+        let mut output = Vec::with_capacity(input.len());
+        for element in input {
+            self.element(element, &mut output);
+        }
+        output
+    }
+
+    fn element(&mut self, mut element: PositionedElement, output: &mut Vec<PositionedElement>) {
+        match &mut element {
+            PositionedElement::Group(group) => {
+                group.children = self.elements(std::mem::take(&mut group.children));
+            }
+            PositionedElement::MarkedContent {
+                structure: Some(owner),
+                children,
+            } => {
+                output.extend(self.marked(*owner, std::mem::take(children)));
+                return;
+            }
+            _ => self.cursor += count_paint_leaves(std::slice::from_ref(&element)),
+        }
+        output.push(element);
+    }
+
+    fn marked(
+        &mut self,
+        owner: oxml_layout::StructureId,
+        children: Vec<PositionedElement>,
+    ) -> Vec<PositionedElement> {
+        let cuts = self.cuts.get(&owner);
+        let mut output = Vec::new();
+        let mut pending = Vec::new();
+        let flush = |output: &mut Vec<_>, pending: &mut Vec<_>| {
+            if !pending.is_empty() {
+                output.push(PositionedElement::MarkedContent {
+                    structure: Some(owner),
+                    children: std::mem::take(pending),
+                });
+            }
+        };
+        for mut child in children {
+            if cuts.is_some_and(|cuts| cuts.contains(&self.cursor)) {
+                flush(&mut output, &mut pending);
+            }
+            match &mut child {
+                PositionedElement::MarkedContent { .. } => {
+                    // An emptied semantic child can still own a Form at this boundary.
+                    flush(&mut output, &mut pending);
+                    self.element(child, &mut output);
+                }
+                PositionedElement::Group(group) => {
+                    let end = self.cursor + count_paint_leaves(&group.children);
+                    let internal_cut = end > self.cursor
+                        && cuts.is_some_and(|cuts| {
+                            use std::ops::Bound::Excluded;
+                            cuts.range((Excluded(self.cursor), Excluded(end)))
+                                .next()
+                                .is_some()
+                        });
+                    if internal_cut || contains_mark_wrapper(&group.children) {
+                        flush(&mut output, &mut pending);
+                        group.children = self.marked(owner, std::mem::take(&mut group.children));
+                        output.push(child);
+                    } else {
+                        self.cursor = end;
+                        pending.push(child);
+                    }
+                }
+                _ => {
+                    self.cursor += 1;
+                    pending.push(child);
+                }
+            }
+        }
+        flush(&mut output, &mut pending);
+        output
+    }
+}
+
+fn contains_mark_wrapper(elements: &[PositionedElement]) -> bool {
+    elements.iter().any(|element| match element {
+        PositionedElement::MarkedContent { .. } => true,
+        PositionedElement::Group(group) => contains_mark_wrapper(&group.children),
+        _ => false,
+    })
+}
+
+fn count_paint_leaves(elements: &[PositionedElement]) -> usize {
+    let mut count = 0;
+    walk(elements, &mut |_, _| count += 1);
+    count
+}
+
+fn field_font_name(index: usize) -> String {
+    format!("FF{index}")
+}
+
+fn write_field_font(pdf: &mut Pdf, prepared: &PreparedFieldFont) {
+    let [type0, cid, descriptor, bytes, unicode, mapping] = prepared.references();
+    let font = &prepared.font;
+    let base = Name(font.postscript_name.as_bytes());
+    pdf.type0_font(type0)
+        .base_font(base)
+        .encoding_predefined(Name(b"Identity-H"))
+        .descendant_font(cid)
+        .to_unicode(unicode);
+    let mut child = pdf.cid_font(cid);
+    child
+        .subtype(CidFontType::Type2)
+        .base_font(base)
+        .system_info(SystemInfo {
+            registry: Str(b"Adobe"),
+            ordering: Str(b"Identity"),
+            supplement: 0,
+        })
+        .font_descriptor(descriptor)
+        .cid_to_gid_map_stream(mapping);
+    child.widths().consecutive(1, font.widths.iter().copied());
+    child.finish();
+    let metrics = font::get_font_metrics(&font.data).expect("checked static field font");
+    let mut description = pdf.font_descriptor(descriptor);
+    description
+        .name(base)
+        .flags(
+            FontFlags::NON_SYMBOLIC
+                | if font.data.italic {
+                    FontFlags::ITALIC
+                } else {
+                    FontFlags::empty()
+                },
+        )
+        .bbox(Rect::new(
+            metrics.bbox[0] as f32,
+            metrics.bbox[1] as f32,
+            metrics.bbox[2] as f32,
+            metrics.bbox[3] as f32,
+        ))
+        .italic_angle(metrics.italic_angle as f32)
+        .ascent(metrics.ascent as f32)
+        .descent(metrics.descent as f32)
+        .cap_height(metrics.cap_height as f32)
+        .stem_v(metrics.stem_v as f32)
+        .font_file2(bytes);
+    description.finish();
+    let compressed = deflate_job(&font.data.data, 0);
+    let mut stream = pdf.stream(bytes, &compressed);
+    stream.filter(Filter::FlateDecode);
+    stream.pair(Name(b"Length1"), font.data.data.len() as i32);
+    stream.finish();
+    let cmap = font.unicode_cmap();
+    for (reference, content) in [(unicode, &cmap), (mapping, &font.cid_to_gid)] {
+        let compressed = deflate_job(content, 0);
+        pdf.stream(reference, &compressed)
+            .filter(Filter::FlateDecode);
+    }
+}
+
+fn write_widget_appearance(
+    pdf: &mut Pdf,
+    reference: Ref,
+    rect: Rect,
+    text: Option<(usize, &PreparedFieldFont, &str, &FieldAppearance)>,
+    checked: bool,
+) {
+    let width = rect.x2 - rect.x1;
+    let height = rect.y2 - rect.y1;
+    let mut content = Content::new();
+    if let Some((index, _, value, text)) = text {
+        let name = field_font_name(index);
+        content
+            .save_state()
+            .rect(0.0, 0.0, width, height)
+            .clip_nonzero()
+            .end_path()
+            .begin_marked_content(Name(b"Tx"));
+        if !text.glyphs.is_empty() {
+            content
+                .begin_marked_content_with_properties(Name(b"Span"))
+                .properties()
+                .actual_text(TextStr(value));
+            content
+                .begin_text()
+                .set_font(Name(name.as_bytes()), text.size)
+                .set_fill_gray(0.0);
+            for glyph in &text.glyphs {
+                content
+                    .set_text_matrix([glyph.scale, 0.0, 0.0, 1.0, glyph.x, glyph.y])
+                    .show(Str(&glyph.cid.to_be_bytes()));
+            }
+            content.end_text().end_marked_content();
+        }
+        content.end_marked_content().restore_state();
+    } else {
+        let stroke = width.min(height) * 0.06;
+        content
+            .set_stroke_gray(0.0)
+            .set_line_width(stroke)
+            .rect(stroke, stroke, width - 2.0 * stroke, height - 2.0 * stroke)
+            .stroke();
+        if checked {
+            content
+                .move_to(width * 0.2, height * 0.52)
+                .line_to(width * 0.43, height * 0.2)
+                .line_to(width * 0.8, height * 0.8)
+                .stroke();
+        }
+    }
+    let contents = content.finish();
+    let mut appearance = pdf.form_xobject(reference, &contents);
+    appearance.bbox(Rect::new(0.0, 0.0, width, height));
+    let mut resources = appearance.resources();
+    if let Some((index, font, _, _)) = text {
+        resources.fonts().pair(
+            Name(field_font_name(index).as_bytes()),
+            font.references()[0],
+        );
+    }
+}
+
 /// Write a complete PDF document from layout results.
 pub(crate) fn write_pdf(layout: &LayoutResult) -> Vec<u8> {
     let Ok(prepared_fonts) = font::prepare_fonts(layout) else {
         return Vec::new();
     };
-    write_pdf_impl(layout, None, prepared_fonts)
+    write_pdf_impl(layout, None, prepared_fonts, None)
 }
 
 pub(crate) fn write_pdf_impl(
     layout: &LayoutResult,
     profile: Option<PdfConformance>,
     prepared_fonts: BTreeMap<FontId, PreparedFont>,
+    mut form: Option<PreparedForm<'_>>,
 ) -> Vec<u8> {
     let mut pdf = Pdf::new();
     if profile.is_some() {
@@ -675,12 +1613,21 @@ pub(crate) fn write_pdf_impl(
 
     // ── Outline item refs ────────────────────────────────────────────
     let outline_item_ids: Vec<Ref> = layout.outlines.iter().map(|_| alloc()).collect();
-    let tagged = layout
+    if let Some(form) = form.as_mut() {
+        form.allocate(&mut alloc);
+    }
+    let mut tagged = layout
         .structure
         .as_ref()
         .and_then(|structure| PreparedStructure::new(structure, &layout.pages, &mut alloc));
+    if let (Some(form), Some(tagged)) = (form.as_mut(), tagged.as_mut()) {
+        form.add_tags(tagged, &mut alloc);
+    }
     let declares_pdfua = tagged.is_some() && !layout_uses_notdef(layout);
-    let metadata_id = (declares_pdfua || profile.is_some()).then(&mut alloc);
+    let dates = form
+        .as_ref()
+        .map_or_else(Vec::new, PreparedForm::date_formats);
+    let metadata_id = (declares_pdfua || profile.is_some() || !dates.is_empty()).then(&mut alloc);
     let icc_profile_id = profile.map(|_| alloc());
 
     // ── Write catalog ────────────────────────────────────────────────
@@ -700,6 +1647,21 @@ pub(crate) fn write_pdf_impl(
             }
         } else if let Some(metadata_id) = metadata_id {
             cat.metadata(metadata_id);
+        }
+        if let Some(form) = form.as_ref() {
+            let mut acro = cat.form();
+            acro.fields(form.fields.iter().map(|field| field.reference()));
+            if !form.fonts.is_empty() {
+                acro.default_appearance(Str(b"/FF0 0 Tf 0 g"));
+                let mut resources = acro.default_resources();
+                let mut fonts = resources.fonts();
+                for (index, font) in form.fonts.iter().enumerate() {
+                    fonts.pair(
+                        Name(field_font_name(index).as_bytes()),
+                        font.references()[0],
+                    );
+                }
+            }
         }
         if let Some(icc_profile_id) = icc_profile_id {
             let mut intents = cat.output_intents();
@@ -761,8 +1723,13 @@ pub(crate) fn write_pdf_impl(
                 .as_ref()
                 .and_then(|meta| meta.title.as_deref())
                 .unwrap_or("Untitled document");
-            accessibility_xmp(title)
+            if declares_pdfua {
+                accessibility_xmp(title)
+            } else {
+                conformance::passive_xmp()
+            }
         };
+        let xmp = conformance::form_date_xmp(xmp, &dates, profile.is_some());
         pdf.metadata(metadata_id, &xmp).finish();
     }
 
@@ -1095,6 +2062,15 @@ pub(crate) fn write_pdf_impl(
                 }
             });
 
+            if let Some(form) = form.as_ref() {
+                page_annotations.extend(
+                    form.widgets_on_page(page_idx)
+                        .map(PreparedWidget::reference),
+                );
+                if tagged.is_some() && !page_annotations.is_empty() {
+                    page_dict.tab_order(TabOrder::StructureOrder);
+                }
+            }
             if !page_annotations.is_empty() {
                 page_dict.annotations(page_annotations.iter().copied());
             }
@@ -1172,6 +2148,10 @@ pub(crate) fn write_pdf_impl(
                 annot.finish();
             }
         });
+    }
+
+    if let Some(form) = form.as_ref() {
+        form.write(&mut pdf, &page_ids);
     }
 
     // ── Write outlines/bookmarks ─────────────────────────────────────
@@ -2560,6 +3540,1002 @@ fn sanitize_font_name(family: &str, bold: bool, italic: bool) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    fn fx243_widget(page_index: usize) -> crate::PdfFormWidget {
+        crate::PdfFormWidget {
+            page_index,
+            rect: Rect {
+                x: 72.0,
+                y: 100.0,
+                width: 80.0,
+                height: 20.0,
+            },
+            font_id: None,
+            value_leaf_indices: Vec::new(),
+            reading_order_anchor: None,
+        }
+    }
+
+    fn fx243_text(name: &str, widget: crate::PdfFormWidget) -> PdfFormField {
+        PdfFormField {
+            name: name.to_owned(),
+            tooltip: None,
+            value: PdfFormValue::Text {
+                value: String::new(),
+                multiline: false,
+                date_format: None,
+            },
+            occurrences: vec![vec![widget]],
+        }
+    }
+
+    fn fx243_object(pdf: &[u8], reference: usize) -> &[u8] {
+        let start = format!("\n{reference} 0 obj\n");
+        let offset = pdf
+            .windows(start.len())
+            .position(|window| window == start.as_bytes())
+            .unwrap();
+        let object = &pdf[offset + start.len()..];
+        let end = object
+            .windows(7)
+            .position(|window| window == b"\nendobj")
+            .unwrap();
+        &object[..end]
+    }
+
+    fn fx243_dictionary(pdf: &[u8], reference: usize) -> &str {
+        let object = fx243_object(pdf, reference);
+        let end = object
+            .windows(8)
+            .position(|window| window == b"\nstream\n")
+            .unwrap_or(object.len());
+        std::str::from_utf8(&object[..end]).unwrap()
+    }
+
+    fn fx243_reference(dictionary: &str, name: &str) -> usize {
+        let mut entries = dictionary.split_whitespace();
+        while let Some(entry) = entries.next() {
+            if entry == name {
+                let id = entries.next().unwrap().parse().unwrap();
+                assert_eq!(entries.next(), Some("0"));
+                assert_eq!(entries.next(), Some("R"));
+                return id;
+            }
+        }
+        panic!("missing {name} in {dictionary}");
+    }
+
+    fn fx243_array_refs(dictionary: &str, name: &str) -> Vec<usize> {
+        let (_, array) = dictionary.split_once(name).unwrap();
+        let array = array
+            .trim_start()
+            .strip_prefix('[')
+            .unwrap()
+            .split(']')
+            .next()
+            .unwrap();
+        let values: Vec<_> = array.split_whitespace().collect();
+        assert_eq!(values.len() % 3, 0);
+        values
+            .chunks_exact(3)
+            .map(|item| {
+                assert_eq!(&item[1..], &["0", "R"]);
+                item[0].parse().unwrap()
+            })
+            .collect()
+    }
+
+    fn fx243_stream(pdf: &[u8], reference: usize) -> Vec<u8> {
+        let object = fx243_object(pdf, reference);
+        let header = fx243_dictionary(pdf, reference);
+        let length: usize = header
+            .split_once("/Length ")
+            .unwrap()
+            .1
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let bytes = &object[header.len() + 8..][..length];
+        if header.contains("/FlateDecode") {
+            miniz_oxide::inflate::decompress_to_vec_zlib(bytes).unwrap()
+        } else {
+            bytes.to_vec()
+        }
+    }
+
+    #[test]
+    fn fx243_form_widgets_bind_fields_and_pages() {
+        let layout = LayoutResult::new(
+            vec![
+                Arc::new(page_with(vec![PositionedElement::LinkAnnotation {
+                    rect: fx243_widget(0).rect,
+                    url: "https://example.test/".to_owned(),
+                }])),
+                Arc::new(PageFrame::new(2, 700.0, 900.0, vec![])),
+            ],
+            vec![],
+            None,
+            vec![],
+        );
+        let mut text = fx243_text("date.with%characters", fx243_widget(0));
+        text.value = PdfFormValue::Text {
+            value: "ABC".into(),
+            multiline: true,
+            date_format: None,
+        };
+        text.occurrences.push(vec![fx243_widget(1)]);
+        let mut button = fx243_text("enabled", fx243_widget(0));
+        button.value = PdfFormValue::CheckBox { checked: true };
+        let mut choice = fx243_text("country", fx243_widget(1));
+        choice.value = PdfFormValue::Choice {
+            editable: true,
+            options: vec![("export-A".into(), "Label A".into())],
+            selected: Some("export-A".into()),
+        };
+        let fields = [text, button, choice];
+        let pdf = crate::render_to_pdf_with_form_fields(&layout, &fields, None).unwrap();
+        let catalog = fx243_dictionary(&pdf, 1);
+        let root = fx243_reference(catalog, "/Pages");
+        let pages = fx243_array_refs(fx243_dictionary(&pdf, root), "/Kids");
+        let form_fields = fx243_array_refs(catalog, "/Fields");
+        let anns0 = fx243_array_refs(fx243_dictionary(&pdf, pages[0]), "/Annots");
+        let anns1 = fx243_array_refs(fx243_dictionary(&pdf, pages[1]), "/Annots");
+        assert_eq!(
+            (pages.len(), form_fields.len(), anns0.len(), anns1.len()),
+            (2, 3, 3, 2)
+        );
+        assert!(fx243_dictionary(&pdf, anns0[0]).contains("/Subtype /Link"));
+        let expected = [
+            (
+                "/FT /Tx",
+                "/Ff 4096",
+                vec![
+                    (anns0[1], 0, "[72 672 152 692]"),
+                    (anns1[0], 1, "[72 780 152 800]"),
+                ],
+            ),
+            (
+                "/FT /Btn",
+                "/V /Yes",
+                vec![(anns0[2], 0, "[72 672 152 692]")],
+            ),
+            (
+                "/FT /Ch",
+                "/Ff 393216",
+                vec![(anns1[1], 1, "[72 780 152 800]")],
+            ),
+        ];
+        for (reference, (kind, marker, expected_widgets)) in form_fields.into_iter().zip(expected) {
+            let field = fx243_dictionary(&pdf, reference);
+            assert!(field.contains(kind) && field.contains(marker), "{field}");
+            let widgets = fx243_array_refs(field, "/Kids");
+            assert_eq!(widgets.len(), expected_widgets.len());
+            for (id, (expected_id, page, rect)) in widgets.into_iter().zip(expected_widgets) {
+                assert_eq!(id, expected_id);
+                let widget = fx243_dictionary(&pdf, id);
+                assert_eq!(fx243_reference(widget, "/Parent"), reference);
+                assert_eq!(fx243_reference(widget, "/P"), pages[page]);
+                assert!(
+                    widget.contains("/Subtype /Widget") && widget.contains(rect),
+                    "{widget}"
+                );
+            }
+        }
+        let mut split = fields.clone();
+        split[0].occurrences = vec![vec![fx243_widget(0), fx243_widget(1)]];
+        let error = crate::render_to_pdf_with_form_fields(&layout, &split, None).unwrap_err();
+        assert!(error.to_string().contains("date.with%characters"));
+        assert!(error.to_string().contains("[1, 2]"));
+        let mut bad_geometry = fields.clone();
+        bad_geometry[0].occurrences[0][0].rect.width = f64::NAN;
+        assert!(crate::render_to_pdf_with_form_fields(&layout, &bad_geometry, None).is_err());
+        let mut overflow = fields.clone();
+        overflow[1].occurrences[0][0].rect.x = -3e38;
+        overflow[1].occurrences[0][0].rect.width = 6e38;
+        let Err(error) = crate::render_to_pdf_with_form_fields(&layout, &overflow, None) else {
+            panic!("overflow must refuse before output");
+        };
+        assert!(error.to_string().contains("enabled") && error.to_string().contains("rectangle"));
+        overflow[1].occurrences[0][0].rect = fx243_widget(0).rect;
+        overflow[1].occurrences[0][0].rect.y = -3e38;
+        overflow[1].occurrences[0][0].rect.height = 6e38;
+        let Err(error) = crate::render_to_pdf_with_form_fields(&layout, &overflow, None) else {
+            panic!("overflow must refuse before output");
+        };
+        assert!(error.to_string().contains("enabled") && error.to_string().contains("rectangle"));
+        let mut bad_index = fields;
+        bad_index[0].occurrences[0][0].value_leaf_indices = vec![0];
+        assert!(crate::render_to_pdf_with_form_fields(&layout, &bad_index, None).is_err());
+    }
+
+    #[test]
+    fn fx243_form_appearances_match_values() {
+        let mut manager = oxml_layout::font::FontManager::new_deterministic().unwrap();
+        let id = manager
+            .resolve_font(Some("Liberation Sans"), false, false)
+            .unwrap();
+        let font = manager.font_data(id).unwrap();
+        let face = ttf_parser::Face::parse(&font.data, 0).unwrap();
+        let text_run = |ch, x| {
+            PositionedElement::Text(GlyphRun {
+                origin: Point { x, y: 110.0 },
+                font_id: id,
+                font_size: 12.0,
+                glyph_ids: vec![face.glyph_index(ch).unwrap().0],
+                advances: vec![8.0],
+                text: ch.to_string(),
+                source: None,
+                color: Color::BLACK,
+                bold: false,
+                italic: false,
+                field_kind: None,
+                field_source: None,
+                note: None,
+                note_reference_source: None,
+                tab_aligned: None,
+            })
+        };
+        let layout = LayoutResult::new(
+            vec![Arc::new(page_with(vec![
+                text_run('A', 72.0),
+                text_run('B', 300.0),
+            ]))],
+            vec![font.clone()],
+            None,
+            vec![],
+        );
+        let mut widget = fx243_widget(0);
+        widget.font_id = Some(id);
+        widget.value_leaf_indices = vec![0];
+        let mut date = fx243_text("date", widget);
+        date.value = PdfFormValue::Text {
+            value: "2026-12-16".into(),
+            multiline: false,
+            date_format: Some("yyyy/MM/dd".into()),
+        };
+        let mut plain = fx243_text("plain", fx243_widget(0));
+        plain.occurrences[0][0].font_id = Some(id);
+        let mut checked = fx243_text("checked", fx243_widget(0));
+        checked.value = PdfFormValue::CheckBox { checked: true };
+        let mut unchecked = checked.clone();
+        unchecked.name = "unchecked".into();
+        unchecked.value = PdfFormValue::CheckBox { checked: false };
+        let mut choice = fx243_text("choice", fx243_widget(0));
+        choice.value = PdfFormValue::Choice {
+            editable: true,
+            options: vec![("".into(), "Empty".into())],
+            selected: None,
+        };
+        choice.occurrences[0][0].font_id = Some(id);
+        let mut selected = choice.clone();
+        selected.name = "selected".into();
+        let PdfFormValue::Choice {
+            selected: value, ..
+        } = &mut selected.value
+        else {
+            unreachable!()
+        };
+        *value = Some(String::new());
+        let mut rtl = fx243_text("rtl", fx243_widget(0));
+        rtl.occurrences[0][0].font_id = Some(id);
+        rtl.value = PdfFormValue::Text {
+            value: "אב".into(),
+            multiline: false,
+            date_format: None,
+        };
+        let mut fields = [date, plain, checked, unchecked, choice, selected, rtl];
+        let pdf =
+            crate::render_to_pdf_with_form_fields(&layout, &fields, Some(PdfConformance::PdfA2b))
+                .unwrap();
+        let catalog = fx243_dictionary(&pdf, 1);
+        assert!(!catalog.contains("/NeedAppearances"));
+        let refs = fx243_array_refs(catalog, "/Fields");
+        let date_field = fx243_dictionary(&pdf, refs[0]);
+        assert!(date_field.contains("/V (2026-12-16)"));
+        let normal = |field| {
+            let widget = fx243_array_refs(fx243_dictionary(&pdf, field), "/Kids")[0];
+            fx243_reference(fx243_dictionary(&pdf, widget), "/N")
+        };
+        let date_appearance = normal(refs[0]);
+        let ap_font = fx243_reference(fx243_dictionary(&pdf, date_appearance), "/FF0");
+        assert_eq!(fx243_reference(catalog, "/FF0"), ap_font);
+        let font_dict = fx243_dictionary(&pdf, ap_font);
+        let cid = fx243_array_refs(font_dict, "/DescendantFonts")[0];
+        let cid_dict = fx243_dictionary(&pdf, cid);
+        let descriptor = fx243_reference(cid_dict, "/FontDescriptor");
+        let full_font = fx243_reference(fx243_dictionary(&pdf, descriptor), "/FontFile2");
+        assert_eq!(fx243_stream(&pdf, full_font), *font.data);
+        let cmap = fx243_stream(&pdf, fx243_reference(font_dict, "/ToUnicode"));
+        let cmap = std::str::from_utf8(&cmap).unwrap();
+        let entry = cmap
+            .lines()
+            .find(|line| line.ends_with("<00E9>") || line.ends_with("<00e9>"))
+            .unwrap();
+        let cid_hex = entry
+            .split_ascii_whitespace()
+            .next()
+            .unwrap()
+            .trim_matches(['<', '>']);
+        let index = usize::from_str_radix(cid_hex, 16).unwrap();
+        let mapped = fx243_stream(&pdf, fx243_reference(cid_dict, "/CIDToGIDMap"));
+        let glyph = u16::from_be_bytes(mapped[2 * index..2 * index + 2].try_into().unwrap());
+        assert_eq!(face.glyph_index('é').unwrap().0, glyph);
+        let widths = cid_dict
+            .split_once("/W [1 [")
+            .unwrap()
+            .1
+            .split(']')
+            .next()
+            .unwrap();
+        let width = widths
+            .split_whitespace()
+            .nth(index - 1)
+            .unwrap()
+            .parse::<f32>()
+            .unwrap();
+        let expected_width = f32::from(face.glyph_hor_advance(ttf_parser::GlyphId(glyph)).unwrap())
+            * (1000.0 / f32::from(face.units_per_em()));
+        assert!((width - expected_width).abs() < 0.001);
+        let date_paint = fx243_stream(&pdf, date_appearance);
+        assert!(date_paint.windows(7).any(|s| s == b"/Tx BMC"));
+        let pages = fx243_array_refs(
+            fx243_dictionary(&pdf, fx243_reference(catalog, "/Pages")),
+            "/Kids",
+        );
+        let page = fx243_dictionary(&pdf, pages[0]);
+        let main = fx243_stream(&pdf, fx243_reference(page, "/Contents"));
+        let main = String::from_utf8_lossy(&main);
+        assert!(main.contains("300 110 Tm"));
+        assert!(!main.contains("72 110 Tm"));
+        let meta = fx243_stream(&pdf, fx243_reference(catalog, "/Metadata"));
+        let meta = String::from_utf8_lossy(&meta);
+        assert!(meta.contains(">date=yyyy%2FMM%2Fdd<") && !meta.contains("plain="));
+        assert!(meta.contains("<pdfaProperty:name>dateFormats</pdfaProperty:name>"));
+        for (index, state) in [(2, "/Yes"), (3, "/Off")] {
+            let field = fx243_dictionary(&pdf, refs[index]);
+            let widget = fx243_dictionary(&pdf, fx243_array_refs(field, "/Kids")[0]);
+            assert!(field.contains(&format!("/V {state}")));
+            assert!(widget.contains(&format!("/AS {state}")));
+            let (_, appearances) = widget.split_once("/AP").unwrap();
+            let on = fx243_stream(&pdf, fx243_reference(appearances, "/Yes"));
+            let off = fx243_stream(&pdf, fx243_reference(appearances, "/Off"));
+            assert!(on.windows(2).any(|s| s == b" l") && !off.windows(2).any(|s| s == b" l"));
+        }
+        assert!(!fx243_dictionary(&pdf, refs[4]).contains("/V "));
+        assert!(fx243_dictionary(&pdf, refs[5]).contains("/V ()"));
+        assert!(fx243_dictionary(&pdf, normal(refs[1])).contains("/Subtype /Form"));
+        let rtl_field = fx243_dictionary(&pdf, refs[6]);
+        assert!(
+            rtl_field.to_ascii_uppercase().contains("/V <FEFF05D005D1>"),
+            "{rtl_field}"
+        );
+        let rtl_appearance = fx243_stream(&pdf, normal(refs[6]));
+        let expected_text = |ch| {
+            let cid = cmap
+                .lines()
+                .find(|line| {
+                    line.to_ascii_uppercase()
+                        .ends_with(&format!("<{:04X}>", ch as u32))
+                })
+                .unwrap()
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .trim_matches(['<', '>']);
+            let value = u16::from_str_radix(cid, 16).unwrap();
+            let mut operation = Content::new();
+            operation.show(Str(&value.to_be_bytes()));
+            operation.finish()
+        };
+        let bet = expected_text('ב');
+        let alef = expected_text('א');
+        let bet = rtl_appearance
+            .windows(bet.len())
+            .position(|window| window == &*bet);
+        let alef = rtl_appearance
+            .windows(alef.len())
+            .position(|window| window == &*alef);
+        assert!(
+            matches!((bet, alef), (Some(left), Some(right)) if left < right),
+            "Hebrew Bet must paint left of Alef in the initial appearance"
+        );
+        let glyph_x = |offset| {
+            let preceding = std::str::from_utf8(&rtl_appearance[..offset]).unwrap();
+            let matrix = preceding
+                .lines()
+                .rev()
+                .find(|line| line.ends_with(" Tm"))
+                .unwrap();
+            matrix
+                .split_whitespace()
+                .nth(4)
+                .unwrap()
+                .parse::<f32>()
+                .unwrap()
+        };
+        assert!(glyph_x(bet.unwrap()) < glyph_x(alef.unwrap()));
+        let PdfFormValue::Text { value, .. } = &mut fields[0].value else {
+            unreachable!()
+        };
+        *value = String::from("\u{10FFFF}");
+        assert!(
+            crate::render_to_pdf_with_form_fields(&layout, &fields, None)
+                .unwrap_err()
+                .to_string()
+                .contains("U+10FFFF")
+        );
+    }
+
+    #[test]
+    fn fx243_form_interleaves_between_static_runs_in_one_tag() {
+        let root = StructureId::new(1).unwrap();
+        let para = StructureId::new(2).unwrap();
+        let mut manager = oxml_layout::FontManager::new_deterministic().unwrap();
+        let id = manager
+            .resolve_font(Some("Liberation Sans"), false, false)
+            .unwrap();
+        let font = manager.font_data(id).unwrap();
+        let face = ttf_parser::Face::parse(&font.data, 0).unwrap();
+        let text = |text: &str, x| {
+            PositionedElement::Text(GlyphRun {
+                origin: Point { x, y: 110.0 },
+                font_id: id,
+                font_size: 12.0,
+                glyph_ids: text
+                    .chars()
+                    .map(|ch| face.glyph_index(ch).unwrap().0)
+                    .collect(),
+                advances: vec![8.0; text.len()],
+                text: text.to_owned(),
+                source: None,
+                color: Color::BLACK,
+                bold: false,
+                italic: false,
+                field_kind: None,
+                field_source: None,
+                note: None,
+                note_reference_source: None,
+                tab_aligned: None,
+            })
+        };
+        for (grouped, empty) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut children = vec![text("BEFORE", 10.0)];
+            if !empty {
+                children.push(text("FIELD", 72.0));
+            }
+            children.push(text("AFTER", 300.0));
+            let children = if grouped {
+                vec![PositionedElement::Group(GroupElement {
+                    transform: Transform {
+                        e: 3.0,
+                        f: 7.0,
+                        ..Transform::IDENTITY
+                    },
+                    clip: None,
+                    opacity: 0.7,
+                    effects: Vec::new(),
+                    children,
+                })]
+            } else {
+                children
+            };
+            let mut layout = LayoutResult::new(
+                vec![Arc::new(page_with(vec![
+                    PositionedElement::MarkedContent {
+                        structure: Some(para),
+                        children,
+                    },
+                ]))],
+                vec![font.clone()],
+                None,
+                vec![],
+            );
+            layout.structure = Some(DocumentStructure {
+                root,
+                nodes: vec![
+                    StructureNode {
+                        id: root,
+                        role: StructureRole::Document,
+                        children: vec![para],
+                        alternate_text: None,
+                    },
+                    StructureNode {
+                        id: para,
+                        role: StructureRole::Paragraph,
+                        children: vec![],
+                        alternate_text: None,
+                    },
+                ],
+            });
+            let mut field = fx243_text("middle", fx243_widget(0));
+            if empty {
+                field.occurrences[0][0].reading_order_anchor =
+                    Some(if grouped { (0, true) } else { (1, false) });
+            } else {
+                field.occurrences[0][0].value_leaf_indices = vec![1];
+                field.value = PdfFormValue::Text {
+                    value: "FIELD".into(),
+                    multiline: false,
+                    date_format: None,
+                };
+            }
+            let pdf = crate::render_to_pdf_with_form_fields(&layout, &[field], None).unwrap();
+            let catalog = fx243_dictionary(&pdf, 1);
+            let tree = fx243_dictionary(&pdf, fx243_reference(catalog, "/StructTreeRoot"));
+            let refs: Vec<_> = tree
+                .split_once("/Nums [")
+                .unwrap()
+                .1
+                .split(']')
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .collect();
+            let mcids_ref: usize = refs[1].parse().unwrap();
+            let form_ref: usize = refs[5].parse().unwrap();
+            let form = fx243_dictionary(&pdf, form_ref);
+            let para = fx243_reference(form, "/P");
+            let paragraph = fx243_dictionary(&pdf, para);
+            let kids = paragraph
+                .split_once("/K [")
+                .unwrap()
+                .1
+                .split(']')
+                .next()
+                .unwrap();
+            let before = kids.find("/MCID 0").unwrap();
+            let form_position = kids.find(&format!("{form_ref} 0 R")).unwrap();
+            let after = kids.find("/MCID 1").expect("separate after MCR");
+            assert!(before < form_position && form_position < after, "{kids}");
+            let page_array = fx243_dictionary(&pdf, mcids_ref)
+                .split_whitespace()
+                .collect::<Vec<_>>();
+            assert_eq!(page_array.join(" "), format!("[{para} 0 R {para} 0 R]"));
+            let page = fx243_reference(form, "/Pg");
+            let page_dict = fx243_dictionary(&pdf, page);
+            let content = fx243_stream(&pdf, fx243_reference(page_dict, "/Contents"));
+            let content = String::from_utf8_lossy(&content);
+            let start = content.find("/MCID 0").unwrap();
+            let end = content.find("/MCID 1").unwrap();
+            assert!(content[start..end].contains("10 110 Tm"));
+            assert!(content[end..].contains("300 110 Tm"));
+            assert!(!content.contains("72 110 Tm"));
+            if grouped {
+                assert_eq!(content.matches("1 0 0 1 3 7 cm").count(), 1, "{content}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx243_list_body_orders_direct_marks_and_forms() {
+        let root = StructureId::new(1).unwrap();
+        let list = StructureId::new(2).unwrap();
+        let item = StructureId::new(3).unwrap();
+        let para = StructureId::new(4).unwrap();
+
+        for (descendant_form, nested, remove_value, grouped) in [
+            (false, false, false, false),
+            (true, false, false, false),
+            (true, true, false, false),
+            (true, true, true, true),
+        ] {
+            let paint = |x| PositionedElement::FilledRect {
+                rect: Rect {
+                    x,
+                    y: 100.0,
+                    width: 5.0,
+                    height: 10.0,
+                },
+                color: Color::BLACK,
+            };
+            let mark = |owner, children| PositionedElement::MarkedContent {
+                structure: Some(owner),
+                children,
+            };
+            let sibling = StructureId::new(if descendant_form { 5 } else { 4 }).unwrap();
+            let mut elements = if nested {
+                let children = vec![paint(17.0), mark(para, vec![paint(37.0)]), paint(57.0)];
+                let children = if grouped {
+                    vec![PositionedElement::Group(GroupElement {
+                        transform: Transform {
+                            e: 3.0,
+                            f: 7.0,
+                            ..Transform::IDENTITY
+                        },
+                        clip: None,
+                        opacity: 0.7,
+                        effects: Vec::new(),
+                        children,
+                    })]
+                } else {
+                    children
+                };
+                vec![mark(item, children)]
+            } else if descendant_form {
+                vec![
+                    mark(item, vec![paint(17.0)]),
+                    mark(para, vec![paint(37.0)]),
+                    mark(item, vec![paint(57.0)]),
+                ]
+            } else {
+                vec![mark(item, vec![paint(17.0), paint(57.0)])]
+            };
+            elements.push(mark(sibling, vec![paint(77.0)]));
+            elements.push(PositionedElement::Group(GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity: 1.0,
+                effects: Vec::new(),
+                children: vec![PositionedElement::MarkedContent {
+                    structure: None,
+                    children: vec![paint(97.0)],
+                }],
+            }));
+            let mut layout =
+                LayoutResult::new(vec![Arc::new(page_with(elements))], vec![], None, vec![]);
+            let mut nodes = vec![
+                structure_node(1, StructureRole::Document, vec![list]),
+                structure_node(2, StructureRole::List, vec![item, sibling]),
+                structure_node(
+                    3,
+                    StructureRole::ListItem,
+                    if descendant_form { vec![para] } else { vec![] },
+                ),
+            ];
+            if descendant_form {
+                nodes.push(structure_node(4, StructureRole::Paragraph, vec![]));
+            }
+            nodes.push(structure_node(
+                sibling.get(),
+                StructureRole::ListItem,
+                vec![],
+            ));
+            layout.structure = Some(DocumentStructure { root, nodes });
+
+            let mut field = fx243_text("inside-list", fx243_widget(0));
+            let widget = &mut field.occurrences[0][0];
+            if remove_value {
+                widget.value_leaf_indices = vec![1];
+            } else {
+                widget.reading_order_anchor = Some((1, false));
+            }
+            let pdf = crate::render_to_pdf_with_form_fields(&layout, &[field], None).unwrap();
+            let catalog = fx243_dictionary(&pdf, 1);
+            let tree = fx243_dictionary(&pdf, fx243_reference(catalog, "/StructTreeRoot"));
+            let doc_ref = fx243_reference(tree, "/K");
+            let doc = fx243_dictionary(&pdf, doc_ref);
+            let list_ref = fx243_array_refs(doc, "/K")[0];
+            let list_items = fx243_array_refs(fx243_dictionary(&pdf, list_ref), "/K");
+            let [item_ref, sibling_ref] = list_items[..] else {
+                panic!("expected the form-bearing list item and its unaffected sibling");
+            };
+            let list_item = fx243_dictionary(&pdf, item_ref);
+            let body_ref = list_item
+                .split_once("/K [")
+                .unwrap()
+                .1
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .parse()
+                .unwrap();
+            let body = fx243_dictionary(&pdf, body_ref);
+            assert!(body.contains("/S /LBody"));
+            assert_eq!(fx243_reference(body, "/P"), item_ref);
+
+            let entries: Vec<_> = tree
+                .split_once("/Nums [")
+                .unwrap()
+                .1
+                .split(']')
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .collect();
+            let page_parents: usize = entries[1].parse().unwrap();
+            assert_eq!(entries[4], "1");
+            let form_ref: usize = entries[5].parse().unwrap();
+            let form = fx243_dictionary(&pdf, form_ref);
+            assert!(form.contains("/S /Form") && form.contains("/Type /OBJR"));
+            let page_ref = fx243_reference(form, "/Pg");
+            let page = fx243_dictionary(&pdf, page_ref);
+            let widget_ref = fx243_reference(form, "/Obj");
+            assert_eq!(fx243_array_refs(page, "/Annots"), [widget_ref]);
+            let widget = fx243_dictionary(&pdf, widget_ref);
+            assert!(widget.contains("/StructParent 1"));
+            assert_eq!(fx243_reference(widget, "/P"), page_ref);
+
+            let form_parent = fx243_reference(form, "/P");
+            let middle_ref = if descendant_form {
+                form_parent
+            } else {
+                form_ref
+            };
+            let body_kids = body
+                .split_once("/K [")
+                .unwrap()
+                .1
+                .split(']')
+                .next()
+                .unwrap();
+            let before = body_kids.find("/MCID 0").expect("leading list-body MCR");
+            let middle = body_kids.find(&format!("{middle_ref} 0 R")).unwrap();
+            let painted_para = descendant_form && !remove_value;
+            let trailing_mcid = if painted_para { 2 } else { 1 };
+            let after = body_kids
+                .find(&format!("/MCID {trailing_mcid}"))
+                .unwrap_or_else(|| panic!("missing trailing list-body MCR for nested={nested}, removed={remove_value}: {body_kids}"));
+            assert!(before < middle && middle < after, "{body_kids}");
+            assert_eq!(fx243_array_refs(list_item, "/K"), [body_ref]);
+            let sibling_mcid = trailing_mcid + 1;
+            let sibling_item = fx243_dictionary(&pdf, sibling_ref);
+            assert!(sibling_item.contains(&format!("/MCID {sibling_mcid}")));
+
+            let page_parents = fx243_dictionary(&pdf, page_parents)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if descendant_form {
+                let paragraph = fx243_dictionary(&pdf, form_parent);
+                assert!(paragraph.contains("/S /P"));
+                assert!(paragraph.contains(&format!("/P {body_ref} 0 R")));
+                let kids = paragraph.split_once("/K [").unwrap().1;
+                if painted_para {
+                    assert!(
+                        kids.find(&format!("{form_ref} 0 R")).unwrap()
+                            < kids.find("/MCID 1").unwrap()
+                    );
+                    assert_eq!(
+                        page_parents,
+                        format!(
+                            "[{body_ref} 0 R {form_parent} 0 R {body_ref} 0 R {sibling_ref} 0 R]"
+                        )
+                    );
+                } else {
+                    assert_eq!(fx243_array_refs(paragraph, "/K"), [form_ref]);
+                    assert_eq!(
+                        page_parents,
+                        format!("[{body_ref} 0 R {body_ref} 0 R {sibling_ref} 0 R]")
+                    );
+                }
+            } else {
+                assert_eq!(form_parent, body_ref);
+                assert_eq!(
+                    page_parents,
+                    format!("[{body_ref} 0 R {body_ref} 0 R {sibling_ref} 0 R]")
+                );
+            }
+
+            let stream = fx243_stream(&pdf, fx243_reference(page, "/Contents"));
+            let stream = String::from_utf8_lossy(&stream);
+            let stream = stream.split_whitespace().collect::<Vec<_>>().join(" ");
+            let mut marked_content = Vec::new();
+            let mut has_mcid = false;
+            for token in stream.split_whitespace() {
+                match token {
+                    "/MCID" => has_mcid = true,
+                    "BDC" => {
+                        if has_mcid {
+                            assert!(!marked_content.contains(&true), "nested MCIDs: {stream}");
+                        }
+                        marked_content.push(std::mem::take(&mut has_mcid));
+                    }
+                    "BMC" => marked_content.push(false),
+                    "EMC" => assert!(marked_content.pop().is_some()),
+                    _ => {}
+                }
+            }
+            assert!(marked_content.is_empty());
+            assert!(stream.contains("/Artifact BMC"));
+            assert!(stream.contains("97 100 5 10 re"));
+            if grouped {
+                assert_eq!(stream.matches("1 0 0 1 3 7 cm").count(), 1);
+            }
+            let find_mark = |tag, mcid| {
+                stream
+                    .find(&format!("/{tag} << /MCID {mcid} >> BDC"))
+                    .unwrap_or_else(|| panic!("missing {tag} MCID {mcid} in {stream}"))
+            };
+            let leading = find_mark("LBody", 0);
+            let trailing = find_mark("LBody", trailing_mcid);
+            let sibling_mark = find_mark("LI", sibling_mcid);
+            assert!(trailing < sibling_mark);
+            assert!(
+                stream[sibling_mark..].contains("77 100 5 10 re"),
+                "{stream}"
+            );
+            assert!(
+                stream[leading..trailing].contains("17 100 5 10 re"),
+                "{stream}"
+            );
+            assert!(stream[trailing..].contains("57 100 5 10 re"), "{stream}");
+            if painted_para {
+                let paragraph = find_mark("P", 1);
+                assert!(leading < paragraph && paragraph < trailing);
+                assert!(
+                    stream[paragraph..trailing].contains("37 100 5 10 re"),
+                    "{stream}"
+                );
+            }
+            if remove_value {
+                assert!(!stream.contains("37 100 5 10 re"));
+            }
+            assert_eq!(
+                crate::render_to_pdf_with_form_fields(&layout, &[], None).unwrap(),
+                crate::render_to_pdf_checked(&layout).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn fx243_form_structure_owns_widget_references() {
+        let root = StructureId::new(1).unwrap();
+        let para = StructureId::new(2).unwrap();
+        let mut layout = LayoutResult::new(
+            vec![
+                Arc::new(page_with(vec![PositionedElement::MarkedContent {
+                    structure: Some(para),
+                    children: vec![PositionedElement::FilledRect {
+                        rect: fx243_widget(0).rect,
+                        color: Color::BLACK,
+                    }],
+                }])),
+                Arc::new(PageFrame::new(2, 612.0, 792.0, vec![])),
+            ],
+            vec![],
+            None,
+            vec![],
+        );
+        layout.structure = Some(DocumentStructure {
+            root,
+            nodes: vec![
+                StructureNode {
+                    id: root,
+                    role: StructureRole::Document,
+                    children: vec![para],
+                    alternate_text: None,
+                },
+                StructureNode {
+                    id: para,
+                    role: StructureRole::Paragraph,
+                    children: vec![],
+                    alternate_text: None,
+                },
+            ],
+        });
+        let mut first = fx243_text("first", fx243_widget(0));
+        first.tooltip = Some("First label".into());
+        first.occurrences[0][0].reading_order_anchor = Some((0, false));
+        let mut second = fx243_text("second", fx243_widget(0));
+        second.occurrences[0][0].reading_order_anchor = Some((0, false));
+        second.occurrences.push(vec![fx243_widget(1)]);
+        let mut blank = fx243_text("blank", fx243_widget(1));
+        blank.tooltip = Some(" \t\n ".into());
+        let fields = [first, second, blank];
+        let tagged_page = &fields[..1];
+        for (anchor, leaves, expected) in [
+            (None, vec![], "requires a reading-order anchor"),
+            (Some((1, false)), vec![], "anchor is outside its page"),
+            (Some((0, false)), vec![0], "incompatible with value paint"),
+        ] {
+            let mut invalid = tagged_page.to_vec();
+            let widget = &mut invalid[0].occurrences[0][0];
+            widget.reading_order_anchor = anchor;
+            widget.value_leaf_indices = leaves;
+            assert!(matches!(
+                crate::render_to_pdf_with_form_fields(&layout, &invalid, None),
+                Err(PdfError::InvalidFormField { field, reason })
+                    if field == "first" && reason.contains(expected)
+            ));
+        }
+
+        let mut untagged = layout.clone();
+        untagged.structure = None;
+        let mut unanchored = tagged_page.to_vec();
+        unanchored[0].occurrences[0][0].reading_order_anchor = None;
+        assert!(crate::render_to_pdf_with_form_fields(&untagged, &unanchored, None).is_ok());
+
+        let pdf = crate::render_to_pdf_with_form_fields(&layout, &fields, None).unwrap();
+        let catalog = fx243_dictionary(&pdf, 1);
+        let root = fx243_dictionary(&pdf, fx243_reference(catalog, "/StructTreeRoot"));
+        assert!(root.contains("/ParentTreeNextKey 6"));
+        let array = root
+            .split_once("/Nums [")
+            .unwrap()
+            .1
+            .split(']')
+            .next()
+            .unwrap();
+        let values = array.split_whitespace().collect::<Vec<_>>();
+        let parents: BTreeMap<usize, usize> = values
+            .chunks_exact(4)
+            .map(|items| {
+                assert_eq!(&items[2..], &["0", "R"]);
+                (items[0].parse().unwrap(), items[1].parse().unwrap())
+            })
+            .collect();
+        assert_eq!(parents.len(), 6);
+        let first_form = fx243_dictionary(&pdf, parents[&2]);
+        let paragraph = fx243_dictionary(&pdf, fx243_reference(first_form, "/P"));
+        let first = paragraph.find(&format!("{} 0 R", parents[&2])).unwrap();
+        let second = paragraph.find(&format!("{} 0 R", parents[&3])).unwrap();
+        assert!(first < second && second < paragraph.find("/MCID 0").unwrap());
+
+        let document = fx243_dictionary(&pdf, fx243_reference(root, "/K"));
+        let children = fx243_array_refs(document, "/K");
+        assert_eq!(
+            children,
+            vec![fx243_reference(first_form, "/P"), parents[&4], parents[&5]]
+        );
+        let pages = fx243_array_refs(
+            fx243_dictionary(&pdf, fx243_reference(catalog, "/Pages")),
+            "/Kids",
+        );
+        let refs = fx243_array_refs(catalog, "/Fields");
+        assert!(fx243_dictionary(&pdf, refs[0]).contains("/TU (First label)"));
+        assert!(!fx243_dictionary(&pdf, refs[1]).contains("/TU"));
+        assert!(!fx243_dictionary(&pdf, refs[2]).contains("/TU"));
+        let mut expected_parent = 2;
+        for (page_index, page) in pages.into_iter().enumerate() {
+            let page_dict = fx243_dictionary(&pdf, page);
+            assert!(page_dict.contains("/Tabs /S"));
+            for widget in fx243_array_refs(page_dict, "/Annots") {
+                let widget_dict = fx243_dictionary(&pdf, widget);
+                let parent: usize = widget_dict
+                    .split_once("/StructParent ")
+                    .unwrap()
+                    .1
+                    .split_whitespace()
+                    .next()
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                assert_eq!(parent, expected_parent);
+                let form = fx243_dictionary(&pdf, parents[&parent]);
+                let storage_parent = fx243_reference(form, "/P");
+                let storage = fx243_dictionary(&pdf, storage_parent);
+                assert!(storage.contains(&format!("{} 0 R", parents[&parent])));
+                assert!(form.contains("/S /Form") && form.contains("/Type /OBJR"));
+                assert_eq!(fx243_reference(form, "/Obj"), widget);
+                assert_eq!(fx243_reference(form, "/Pg"), page);
+                let field = match expected_parent {
+                    2 => {
+                        assert!(!form.contains("/Alt"));
+                        0
+                    }
+                    3 | 4 => {
+                        assert!(form.contains("/Alt (second)"));
+                        1
+                    }
+                    5 => {
+                        assert!(form.contains("/Alt (blank)"));
+                        2
+                    }
+                    _ => panic!("unexpected widget structure key"),
+                };
+                assert_eq!(fx243_reference(widget_dict, "/Parent"), refs[field]);
+                assert_eq!(page_index, usize::from(expected_parent >= 4));
+                expected_parent += 1;
+            }
+        }
+        let plain = crate::render_to_pdf_checked(&layout).unwrap();
+        assert_eq!(
+            crate::render_to_pdf_with_form_fields(&layout, &[], None).unwrap(),
+            plain
+        );
+        for profile in [PdfConformance::PdfA2b, PdfConformance::PdfA3b] {
+            let ordinary =
+                crate::render_to_pdf_with_options(&layout, crate::PdfOptions::new(profile))
+                    .unwrap();
+            assert_eq!(
+                crate::render_to_pdf_with_form_fields(&layout, &[], Some(profile)).unwrap(),
+                ordinary
+            );
+        }
+    }
+
     use super::*;
     use oxml_layout::{
         Color, DocumentStructure, Effect, FillRule, FontData, GlyphCluster, GlyphRun, GradientStop,

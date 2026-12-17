@@ -90,7 +90,7 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 
 ## Implementation checklist
 
-- [ ] Close repertoire, dates and split policy. Verify actual font embedding license and representation. Close A243-1 through A243-5 discriminator contracts, and approve an actual LOCAL provider gate if F-X244 will start before final differential acceptance.
+- [x] Close repertoire, dates and split policy. Verify actual font embedding license and representation. Close A243-1 through A243-5 discriminator contracts, and approve an actual LOCAL provider gate if F-X244 will start before final differential acceptance.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

@@ -10,7 +10,51 @@ pub mod raster;
 mod structure;
 mod writer;
 
-use oxml_layout::LayoutResult;
+use oxml_layout::{FontId, LayoutResult, Rect};
+
+/// One field's logical value and authoring options.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PdfFormValue {
+    /// A variable text field. A date format is passive metadata.
+    Text {
+        value: String,
+        multiline: bool,
+        date_format: Option<String>,
+    },
+    /// A two-state button.
+    CheckBox { checked: bool },
+    /// A drop-down field with pairs of export values and visible labels.
+    Choice {
+        editable: bool,
+        options: Vec<(String, String)>,
+        selected: Option<String>,
+    },
+}
+
+/// The part of one widget occurrence placed on one page.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfFormWidget {
+    /// Zero-based physical page index.
+    pub page_index: usize,
+    /// Rectangle in top-left page points.
+    pub rect: Rect,
+    /// Preferred layout font for editable text.
+    pub font_id: Option<FontId>,
+    /// Zero-based final paint leaf indices owned by this value or placeholder.
+    pub value_leaf_indices: Vec<usize>,
+    /// Original page paint leaf index and whether the caret follows that leaf.
+    pub reading_order_anchor: Option<(usize, bool)>,
+}
+
+/// One logical AcroForm field and its physical occurrences.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfFormField {
+    pub name: String,
+    pub tooltip: Option<String>,
+    pub value: PdfFormValue,
+    /// Each complete occurrence contains its page fragments.
+    pub occurrences: Vec<Vec<PdfFormWidget>>,
+}
 
 pub use image::{ImageDrawClass, classify_image_draw};
 
@@ -33,7 +77,7 @@ pub fn render_to_pdf(layout: &LayoutResult) -> Vec<u8> {
 /// This normal PDF operation does not impose archival action or paint rules.
 pub fn render_to_pdf_checked(layout: &LayoutResult) -> Result<Vec<u8>, PdfError> {
     let prepared_fonts = font::prepare_fonts(layout)?;
-    Ok(writer::write_pdf_impl(layout, None, prepared_fonts))
+    Ok(writer::write_pdf_impl(layout, None, prepared_fonts, None))
 }
 
 /// Render a laid-out document to one explicitly selected archival PDF profile.
@@ -48,6 +92,34 @@ pub fn render_to_pdf_with_options(
         layout,
         Some(options.profile),
         prepared_fonts,
+        None,
+    ))
+}
+
+/// Render editable widgets over their layout rectangles. An empty field slice
+/// produces the ordinary output for the selected profile.
+pub fn render_to_pdf_with_form_fields(
+    layout: &LayoutResult,
+    fields: &[PdfFormField],
+    profile: Option<PdfConformance>,
+) -> Result<Vec<u8>, PdfError> {
+    if fields.is_empty() {
+        return match profile {
+            Some(profile) => render_to_pdf_with_options(layout, PdfOptions::new(profile)),
+            None => render_to_pdf_checked(layout),
+        };
+    }
+    let (filtered, form) = writer::PreparedForm::new(layout, fields)?;
+    let prepared = if profile.is_some() {
+        conformance::preflight(&filtered)?
+    } else {
+        font::prepare_fonts(&filtered)?
+    };
+    Ok(writer::write_pdf_impl(
+        &filtered,
+        profile,
+        prepared,
+        Some(form),
     ))
 }
 
