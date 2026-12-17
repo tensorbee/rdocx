@@ -5270,6 +5270,37 @@ moved nested-thread and imported representative bytes, including actual
 Word-saved packages. Their execution and custody stay explicit in delivery
 records, with no inferred native result from a self round-trip.
 
+F-X425 qualifies three cases from Issue 446. The reporter's two-comment case
+moves the root and reply to `bearing positions` and removes the old paragraph.
+The other cases contain a nested grandchild with siblings and an imported
+full-range reply. In the rdocx-emitted documents, verify comment IDs, parent
+edges, metadata, anchors and physical range/reference markers against the
+expected result before sending the packages to Word.
+
+Open, save and reopen each moved document and a separate untouched control in
+the same Word build. Match the uniquely identified fixture comments by author
+and complete comment text. Record numeric ID changes separately and verify
+that every physical range start, range end and reference still resolves to the
+matched comment at its expected endpoint. Compare each copy to its own
+pre-save anchors and compare exact parent-edge and marker changes between the
+moved and untouched copies. The reporter's root and reply must retain both
+anchors and their parent edge. Record lexical metadata changes, including
+absent versus explicitly empty initials. Preserve the inputs and actual
+outputs by SHA-256 with the Word build and full Open XML SDK 3.0.1 Office 2019
+and Office 2021 validation receipts.
+
+The retained S96.2 Word 16.115.3 build 26112915 observations recorded the
+grandchild's parent change from A to R and the imported reply's change from Ada
+to no parent in both moved and untouched saves. Each copy retained its own
+anchors. Word wrote empty initials where the reporter and nested inputs had
+omitted them. In the imported case Word swapped numeric comment IDs in the
+untouched save while leaving the moved IDs as they were. The historical
+reporter packet includes the moved and saved result. The separate untouched
+reporter check is still due. Final acceptance requires applicable S97 evidence
+and an explicit disposition for the two exact parent-edge changes. A
+move-specific loss of anchors, graph edges or endpoint mappings fails the
+gate.
+
 
 ### Ordinary Word literal work
 
