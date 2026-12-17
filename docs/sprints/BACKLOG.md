@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 456 | 442 | 2 | 8 |
-| **Total** | 787 | 724 | 2 | 57 |
+| X, Cross-cutting | 456 | 443 | 1 | 8 |
+| **Total** | 787 | 725 | 1 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -811,7 +811,7 @@ HLD14 contract before adopting contributor changes.
 | F-X240 | Python and CLI signing and signature verification | S94 | M | done |
 | F-X241 | Python and CLI form reading and filling | S94 | M | done |
 | F-X242 | Form control geometry and AcroForm field model | S97 | L | done |
-| F-X243 | Field appearance streams, full-font resources and conformance | S97 | L | in-progress |
+| F-X243 | Field appearance streams, full-font resources and conformance | S97 | L | done |
 | F-X244 | Signature field, bindings and CLI option | S97 | M | pending |
 | F-X245 | Preserve chart data changes in Word comparison | S93 | L | done |
 | F-X246 | Honor chart legend position and overlay during rendering | S93 | L | done |

@@ -42,7 +42,7 @@ When the option is on, the widget appearance owns the interactive value. Suppres
 
 ## Dependency readiness
 
-F-X242 pending. Require its approved contract, passed local regression gate, clean microscope and integrated ancestor before claiming F-X243. Under Q-S97-06, the passed integrated local provider gate and clean microscope unblock F-X244. F-X243's qpdf, veraPDF and viewer evidence remains due at the final integrated gate.
+F-X242 completed its local provider checkpoint at `94769f601` before F-X243 claimed `027453971`. Under Q-S97-06, independent microscope pass 5 and the five passing provider cases on integrated source `2f1322a5b` supply the local dependency gate for F-X244. Final pypdf, veraPDF and viewer evidence remains due.
 
 ## Acceptance criteria
 
@@ -91,6 +91,9 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 ## Implementation checklist
 
 - [x] Close repertoire, dates and split policy. Verify actual font embedding license and representation. Close A243-1 through A243-5 discriminator contracts, and approve an actual LOCAL provider gate if F-X244 will start before final differential acceptance.
+
+- [x] Integrate the approved local provider checkpoint at `2f1322a5b`. The five writer cases passed, including the three cases named in Q-S97-06.
+- [ ] Pass final pypdf and veraPDF inspection, Reader and Preview editing and reopen, deterministic hash and pixel checks, WASM, workspace Clippy and packaging.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 
