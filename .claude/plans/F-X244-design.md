@@ -35,7 +35,7 @@ Carry `FormWidget::reading_order_anchor: Option<(usize, bool)>` from the existin
 
 ## Dependency readiness
 
-F-X243 pending. Before claiming F-X244, require the three approved writer cases to pass, a clean independent microscope, integration, and provider source ancestry. External form, conformance and viewer gates remain final.
+F-X243 completed the Q-S97-06 local dependency checkpoint at `6ae5e216c`. Its integrated source `2f1322a5b` is an ancestor of the F-X244 claim. The approved provider cases passed on the integrated source, and independent microscope pass 5 cleared the worker diff. External form, conformance and viewer gates remain final.
 
 ## Acceptance criteria
 
