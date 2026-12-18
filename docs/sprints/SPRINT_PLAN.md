@@ -3940,7 +3940,7 @@ Use the available Word build on the implementing machine and record its version.
 
 | Issue | Evidence required before closure | Owner |
 |---|---|---|
-| [#424](https://github.com/tensorbee/rdocx/issues/424) | Compare all seven retained F-X288 cases against Microsoft Word. Six frame edges must meet the 0.5 pt bound. Verify page containment and following text flow for the explicit-text footer. | F-X423 |
+| [#424](https://github.com/tensorbee/rdocx/issues/424) | Compare all seven retained F-X288 cases against Microsoft Word. Six frame edges must meet the 0.5 pt bound. Verify page containment and following text flow for the explicit-text footer. | F-X430, carried to S113 |
 | [#430](https://github.com/tensorbee/rdocx/issues/430) | Find a Word-admitted fixture with two physical references to one normal footnote. Verify its graph after Word saves it, then qualify pending and resolved comparison outputs under Q-A430-28. | F-X424 |
 | [#453](https://github.com/tensorbee/rdocx/issues/453) | Obtain the original pair, a sanitized equivalent with the same trigger, or an equivalent reporter run. Verify compare opens in Word and accept and reject recover the edited and original stories. | F-X426 |
 

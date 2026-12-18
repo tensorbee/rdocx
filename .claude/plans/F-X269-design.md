@@ -67,9 +67,9 @@ F-X267 is done in BACKLOG. Its plain-paint and hold/remove controls provide the 
 
 | ID | Input | Expected evidence | Consumers | Local / final evidence |
 |---|---|---|---|---|
-| A269-1 | Original native static shadow and authenticated transformed and overlapping controls | Independent foreground bounds, shadow extent and falloff fit the retained case limits | Layout and static raster/SVG render | Scope the regression after the authority is recovered. Compare with lossless native static output in the final gate |
-| A269-2 | Same shadowed source in the retained directional wipe samples plus plain paint | Correct expanded mask domain and preserved plain behavior at exact existing sample times, with 1 pt and 0.99 limits retained | Timeline, lowering, raster/SVG | Use existing wipe direction/public clip and soft-mask lowering tests as controls. Compare original samples in the final gate |
-| A269-3 | Matched held/remove entrance sources followed by opacity and exit | Match independently observed visibility and paint across the three stages, preserving clocks and source order | Timeline state and raster/SVG | Establish a discriminating scoped regression from the paired native captures. Recheck exact native samples in the final gate |
+| A269-1 | Regenerated plain, transformed, overlapping and 0/6/12 pt controls | Independent foreground bounds, shadow extent and falloff fit the retained case limits | Layout and static raster/SVG render | Compare with lossless regenerated native static output. F-X429 retains the original native sources and outputs |
+| A269-2 | Same shadowed source in the retained directional wipe samples plus plain paint | Correct expanded mask domain and preserved plain behavior at exact existing sample times, with 1 pt and 0.99 limits retained | Timeline, lowering, raster/SVG | Use existing wipe direction/public clip and soft-mask lowering tests as controls. Compare regenerated exact-time samples. F-X429 retains the original source comparisons |
+| A269-3 | Matched held/remove entrance sources followed by opacity and exit | Match independently observed visibility and paint across the three stages, preserving clocks and source order | Timeline state and raster/SVG | Establish a discriminating scoped regression from the paired native captures. Recheck exact native samples with regenerated paired inputs. F-X429 retains original-file proof |
 
 ## Test matrix
 
@@ -113,7 +113,7 @@ No harness change is assumed at design intake. Identify affected ordinary and an
 
 ## Implementation checklist
 
-- [ ] Authenticate the original source and native static, wipe and held/remove evidence.
+- Original source and native static, wipe and held/remove authentication carries to F-X429 in S113.
 - [x] Establish the exact paint and timing contract and scope and size the implementation.
 - [x] Approve the revised plan and run scoped RED/GREEN and independent microscope against the implementation.
 - [ ] Run the final integrated deterministic, native and publication verification gates.

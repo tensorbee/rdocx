@@ -61,8 +61,8 @@ F-X288 done in BACKLOG. Exact retained native inputs and metric joins remain pen
 
 | ID | Input | Expected | Consumers | Local evidence | Final evidence |
 |---|---|---|---|---|---|
-| A423-1 | `273-{header,footer}-frame-axis-{margin,omitted,page}`, six retained sources | Each expected native edge within 0.5 pt, fonts authenticated | Word, CLI PDF, native and Python layout | Existing selected-frame engine tests | Fresh same-source Word exports and geometry report |
-| A423-2 | Retained `frame-axis-text` footer | On-page frame and correct following text flow within 0.5 pt | Word, CLI PDF and layout | `engine::tests::issue424_footer_wrapping_prepares_actual_bottom_anchored_flow` | Word/PDF text and bbox identity |
+| A423-1 | Six rebuilt margin, omitted and page anchor controls | Confirm the frame remains visible and record its text boxes using the same input in Word and the deterministic CLI | Word, CLI PDF and native layout | Existing selected-frame engine tests | F-X430 retains the original six sources, authenticated fonts and native frame edges within 0.5 pt |
+| A423-2 | Rebuilt explicit-text footer and the settings-only mode pair | Keep frame text on the page once and match Word following-text x at 72 pt in legacy mode and 216 pt in mode 15. Preserve the body obstacle and frame placement | Word, CLI PDF and layout | `engine::tests::issue424_footer_wrapping_prepares_actual_bottom_anchored_flow` | F-X430 retains the original explicit-text footer, full following text flow within 0.5 pt and exact-font cross-consumer checks |
 | A423-3 | Issue #424 original tall header | Body begins below all five lines, no collision | Python layout, engine, CLI | `engine::tests::issue424_the_first_body_fragment_starts_below_a_header_taller_than_the_top_margin` and `issue424_cli_layout_and_pdf_clear_five_spaced_normal_paragraphs_and_logo_table` | Word renderer control |
 | A423-4 | Rebuilt footer in absent, 14 and 15 modes | Only qualified own-story flow changes by its actual frame width. Frame and body placement remain stable | Native, CLI and Python | Position, mode-only cache and package RED/GREEN controls | Same-source Word and product output |
 
@@ -105,7 +105,7 @@ Only qualified legacy explicit-text footer flow should change. Identify any affe
 
 - [x] Reproduce the legacy position difference at Base, fix the one prepared reservation policy and pass the compatibility, modern and lifecycle controls.
 - [x] Apply the two HLD sections and obtain scoped verification and independent microscope.
-- [ ] Authenticate applicability of the original seven source and frame-edge measurements. Qualify final same-input Word, deterministic CLI, Python and Rust outputs, including the open 0.787291 pt right-word-box residual, and run integrated deterministic and full sprint checks. Preserve remaining A423-1/A423-2 evidence debt.
+- [ ] Verify the bounded footer-flow repair on the rebuilt inputs, compatibility pair and existing installed-binding and Rust controls. Run the integrated deterministic and full sprint checks. F-X430 retains original source and physical font authentication, the 0.5 pt frame-edge and following-flow measurements, and the 0.787291 pt text-box diagnostic.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 
