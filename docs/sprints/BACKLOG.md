@@ -837,7 +837,7 @@ HLD14 contract before adopting contributor changes.
 | F-X266 | Bound Word body reads and structural edit cost | S95.4 | L | done |
 | F-X267 | Bound PowerPoint mutation cost across public publishers | S95.4 | L | done |
 | F-X268 | Bound Word owner inventory and unchanged package staging | S95.4 | L | done |
-| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | S98 | M | pending |
+| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | S98 | L | pending |
 | F-X270 | Prepare Word 0.16.4 and PowerPoint 0.14.4 patch releases | S95.4 | L | done |
 | F-X271 | Restore pinned viewer downloads and planning policy | S96 | M | done |
 | F-X272 | Preserve existing revisions during document comparison | S96 | L | done |

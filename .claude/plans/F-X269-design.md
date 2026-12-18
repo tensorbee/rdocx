@@ -1,8 +1,8 @@
 # F-X269, Qualify PowerPoint shadow falloff and wipe paint domains
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S98
-**Size**: M
+**Size**: L
 **Depends on**: F-X267
 
 ## Problem
@@ -20,7 +20,21 @@ F-X267 qualified a soft wipe on plain paint. The historical shadowed source expo
 
 Recover the original shadowed source, the original native static PDF and exact animation frames with their manifests. The cited supplemental and wipe-factor directories are absent at their historical locations. The held source hash `53d7fdc382b3bd0650a7279626800b1d8f64205083c7772dfd1d4befffabca9c` and remove source hash `35bbcdb88f1d469fd0f5d7dc4e3df793316487928e78c4892ac8c7dea9a362e5` are retained in F-X267. Authenticate both inputs and record the PowerPoint build on recapture. Local PowerPoint reports 16.115.3 build 26112915. Historical comparisons used 16.114.1.
 
-Isolate static source, foreground and shadow first using a plain control and transformed and overlapping shadowed shapes. Measure static alpha falloff independently of foreground edges before attributing an animation mismatch to the wipe domain. Then compare the same paint through the existing native time and directional controls. Finally test the held entrance against the one-literal remove control with unchanged subsequent opacity and exit. Keep original source/output identities and existing thresholds. The static falloff criterion and precise expanded mask boundary need authenticated native observations before implementation can be designed.
+The S98 observations below establish separate static, active-wipe and held-entrance behavior from matched fresh native inputs. Keep the original source/output identities as historical records and the existing thresholds in the final gate.
+
+### Approved S98 bounded implementation
+
+**Static rectangle shadow.** PowerPoint's embedded mask gives exact radius padding and a Gaussian edge response with sigma equal to one third of authored blur radius at 6 and 12 pt. The zero-radius control is crisp. The 20-degree `rotWithShape` pair moves the shadow by (-2.88, +1.92) pt when the authored 10 pt offset rotates from 45 to 65 degrees. The corresponding unrounded displacement is (-2.845, +1.992) pt. At 300 PPI the rotated Gaussian rectangle predicts the sampled native alpha within one count. For a qualified direct opaque rectangle, convert distance and radius from EMU by 12,700 and direction from 60,000ths degree. Preserve the rectangle and shadow alpha. Use the DrawingML default true for omitted `rotWithShape`, and keep a false offset in slide axes. [DrawingML outer-shadow schema](https://schemas.liquid-technologies.com/OfficeOpenXML/2006/outershdw.html)
+
+Proposed additive variant on existing non-exhaustive `oxml_layout::Effect`: `GaussianRectShadow { bounds: Rect, dx: f64, dy: f64, blur: f64, color: Color, rotate_with_shape: bool }`. Here `bounds` is a child-local opaque rectangle, `dx/dy` are authored distances in points, and `blur` is the supported radius in points. Existing `OuterShadow` remains the representation for Word, existing callers, nonrectangular, stroked, image and text-bearing objects and other unsupported source modes. The PowerPoint resolver opts in only for finite direct single rectangles with solid opaque paint, no other visible silhouette or shadow scale/skew and an orthonormal or uniform placement. The renderer uses the actual post-timeline rectangle and compensates fixed slide-axis offsets against its qualifying rotation. No new `ResolvedShape` or `GroupElement` fields.
+
+Calculate the Gaussian rectangle in raster by integrating the Gaussian over the two source intervals at each pixel centre. Crop the shadow to the physical transformed silhouette's axis-aligned bounds expanded by the physical radius. Inverse-map each destination coordinate for the separable CDF evaluation. Use checked page-clipped integer bounds and finite arithmetic, with no radius-sized per-pixel convolution or image-wide addition to the existing scratch. Preserve crisp zero-radius rectangle coverage with the resolved offset. In SVG, use the same sigma and vector with a shadow-only support clip equivalent to the physical bounds before merging foreground. Verify rotated SVG support by rendering the emitted SVG with the existing interpreter. Apply color/alpha once and retain caller clipping. Extend effect color conformance and keep the existing unsupported PDF group-effect diagnostic. The old neutral raster and SVG effect retain their algorithm and output.
+
+**Active wipe.** At the same encoded time, the native half-alpha crossing is x531 without shadow, x553 with positive x shadow, x524 with negative x shadow and x508 with the beyond-blur negative offset. The beyond-blur case distinguishes the bounding union from using the shadow box alone. The opposite reveal starts at the other union edge and crosses x340 against a prediction of x339.17. Draw the existing linear ramp over the bounding union of the foreground rectangle and the translated rectangle inflated by the authored radius. Keep the existing progress curve and stops. The direct-leaf rendering path projects evaluator mask points and its bounds into this child-local paint domain. Apply the mask after composing shadow and foreground. Preserve custom/public clips, disabled masks, transformed cases outside the scope and the existing group/PDF fallback. A terminal fully revealed entrance that still carries its own matching authored full clip must preserve the qualifying shadow, while a caller clip continues to clip.
+
+**Held entrance.** A terminal `fill=hold` entrance wipe retains precedence over the same target's later sequential style.opacity animation and outgoing fade inside the same active root. It does not gate motion, scale, rotation or explicit visibility sets. The single-factor native hide case makes the held rectangle disappear after the authored hide, then both variants resume appearance after the root boundary. Represent this as target-local evaluator ownership established by the completed entrance, with root scope and existing explicit visibility precedence. Preserve remove, freeze, active wipes, earlier authored opacity, other targets, public overrides and unsupported concurrent/replacement cases. No clock shifts, node-ID tests or blanket lock in the renderer.
+
+The fresh native captures and measurements are in `.claude/scratch/S98-later-native-controls.zip`, F-X269. The opposite-reveal receipt and encoded frames are retained separately in `.claude/scratch/S98-F-X269-right-wipe.zip`. The current product's 12.96 pt and 0.98537 wipe comparison, and held opacity/exit failures, are the existing diagnostic REDs. The final exact-time independent comparisons retain the original 1 pt and 0.99 limits.
 
 ## Consumer map
 
@@ -32,7 +46,7 @@ Isolate static source, foreground and shadow first using a plain control and tra
 
 ## Behavior contracts and evidence
 
-The plain-paint entrance uses `clamp(8*p - 7*u, 0, 1)` and exit uses its complement. F-X267 records the source and actual native observations for this finite family. The animation geometry and SSIM limits are 1 pt and 0.99. Retain the source-specific cutoff 240 and sensitivity control 250 and their original applicability. Preserve source timing and public clip authority. Exact shadow bounds, falloff, mask-domain policy and held effect composition are pending, as is whether any backend exceeds the present scope. The existing PDF group-effect limitation remains in scope as a refusal/control. No new public signature is proposed.
+The plain-paint entrance uses `clamp(8*p - 7*u, 0, 1)` and exit uses its complement. F-X267 records the source and native observations for this finite family. The animation geometry and SSIM limits are 1 pt and 0.99. Retain source-specific cutoff 240 and sensitivity control 250 and their original applicability. Preserve source timing, public clip authority and PDF's existing unsupported effect handling. The approved bound is the direct opaque rectangle and the scoped timing transitions above. The new effect enum variant is additive and uses existing public entry points.
 
 ## Dependency readiness
 
@@ -53,6 +67,9 @@ F-X267 is done in BACKLOG. Its plain-paint and hold/remove controls provide the 
 | C269-1 | Plain vs shadowed static, transformed and overlapping | Fitted geometry offset or per-shape clipping masquerading as falloff parity |
 | C269-2 | Plain vs expanded paint with opposite directions and explicit clipping | A mask bounded to foreground alone or a dropped caller clip |
 | C269-3 | Active, held and removed entrance with later opacity and exit | Always discarded hold or unconditional reuse of the entrance mask |
+| C269-4 | Beyond-blur offset, plain and reversed offset at the same time | Shadow-only extent, fitted clock or unchanged foreground-domain ramp |
+| C269-5 | Zero/6/12 pt static blur and paired 20-degree rotate flag | Linear box-blur step, doubled radius, incorrect fixed-axis offset or changed foreground |
+| C269-6 | Same-target explicit hide, root boundary and unrelated target | Global held visibility lock or precedence leaking beyond the effect owner |
 
 ## Rejected alternatives
 
@@ -63,7 +80,7 @@ F-X267 is done in BACKLOG. Its plain-paint and hold/remove controls provide the 
 
 **Test gate**: regression.
 
-Retain `native_wipe_mask_projects_all_directions_and_respects_public_clip` and `native_soft_wipe_lowers_one_mask_without_losing_caller_clip_authority` as local controls. Before approval, identify the decisive local RED cases tied to the recovered static and held/remove observations. The final integrated gate must execute the deterministic render checks and the three native comparisons in the acceptance table, retaining input hashes, exact sample identities and actual measured outcomes.
+Retain `native_wipe_mask_projects_all_directions_and_respects_public_clip` and `native_soft_wipe_lowers_one_mask_without_losing_caller_clip_authority` as local controls. Add an exact shadow support and alpha-profile test in the existing raster test carrier and a raster/SVG same-scene mask-order and clip discriminator in the existing SVG carrier. Extend the timing test carrier with matched held/remove and explicit hide and unrelated target controls. Scope changes to the existing resolver, timeline, render lowering, neutral effect, raster, SVG and PDF color check. The final integrated gate must execute the deterministic render checks and the three native comparisons in the acceptance table, retaining input hashes, exact sample identities and measured outcomes.
 
 ## HLD impact
 
@@ -75,7 +92,8 @@ Retain `native_wipe_mask_projects_all_directions_and_respects_public_clip` and `
 
 - Layout/effect composition and numeric boundaries. Verify actual extents, retained fixed thresholds, caller clips, deterministic font mode and unchanged plain-paint controls.
 - Independent native comparison. Pin PowerPoint, source, PDF/movie, exact time samples and measurement tools. Review applicability of any different native build before adopting its results.
-- Parser or public API changes require revision if evidence earns them. The draft proposes neither.
+- Public effect extension in an existing non-exhaustive enum. No source break or new dependency is proposed. Verify existing match sites, shared Word effects and PDF conformance. Run the actual affected publication and WASM riders in the final union.
+- Resource behavior. In the analytical rectangle path the pixel work is bounded by the page-clipped destination, independently of blur radius. Verify large-radius and non-finite refusal and retained foreground coverage.
 
 ## Hash harness
 
@@ -89,6 +107,6 @@ No harness change is assumed at design intake. Identify affected ordinary and an
 
 ## Open questions
 
-Q-S98-03, A269-1 through A269-3. Recover the original packets or establish documented source identity for a fresh capture, then determine the exact three native behaviors. This is an evidence blocker. The M estimate remains provisional pending those results.
+Q-S98-03, A269-1 through A269-3. New independently captured static radius and rotation controls, opposing and beyond-blur wipe controls and a held explicit-hide discriminator establish the bounded design. The user directed fresh evidence generation where originals are unavailable. The missing original source bytes remain historical custody debt. Use the fresh matched controls for scoped design and comparison, and retain the original metrics and final provenance check. The work is re-estimated at L because it needs independent raster, SVG and evaluator changes rather than a threshold adjustment.
 
-S98 generated a static plain/shadow/rotation/overlap deck and a schema-qualified timing pair differing only in the entrance node's hold/remove literal. PowerPoint 16.115.3 build 26112915 exported the static deck and both 1080p movies. At 150 DPI the four foreground bounds match the deterministic product exactly. The plain shadow case differs by 4.32 pt at the retained grayscale cutoff. Ten exact-time deterministic/native comparisons show 12.96 pt and 0.98537 SSIM at the shadowed wipe midpoint. At opacity and exit midpoints the product lightens both variants. PowerPoint retains the darker foreground in the held variant. This establishes three observed mismatches on fresh inputs. The product comparison binds the retained S97 artifact, and the original capture and direction/extent applicability still require review. Use the F-X269 section of `.claude/scratch/S98-generated-native-evidence.zip` to draft the remedy by effect and identify affected consumers before approving or re-estimating the design.
+S98 generated a static plain/shadow/rotation/overlap deck and a schema-qualified timing pair differing only in the entrance node's hold/remove literal. PowerPoint 16.115.3 build 26112915 exported the static deck and both 1080p movies. At 150 DPI the four foreground bounds match the deterministic product exactly. The plain shadow case differs by 4.32 pt at the retained grayscale cutoff. Ten exact-time deterministic/native comparisons show 12.96 pt and 0.98537 SSIM at the shadowed wipe midpoint. At opacity and exit midpoints the product lightens both variants. PowerPoint retains the darker foreground in the held variant. The product diagnostic binds the retained S97 artifact. Source-bound tests must reproduce the failures on the claimed Base before changing product behavior.

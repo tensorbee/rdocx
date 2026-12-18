@@ -18,7 +18,7 @@
 |------|-------|------|--------|-------|
 | F-X219 | Qualify full-range text watermark interoperability | M | pending | - |
 | F-X192 | Complete the remaining Word bibliography catalogue | L | pending | - |
-| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | M | pending | - |
+| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L | pending | - |
 | F-X423 | Qualify seven header and footer frame cases in Word | M | in-progress | codex |
 | F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
 | F-X426 | Verify comparison on the original reported document pair | S | pending | - |
@@ -27,7 +27,7 @@
 
 ## Sequencing note
 
-The stories have no in-sprint implementation dependencies. Reset F-X219 and F-X192 designs and establish the evidence-supported F-X269 design before implementation. Reassess their estimates once the native evidence is available. Input intake and generated diagnostic evidence for F-X423, F-X424 and F-X426 can proceed independently. Preserve historical worker state and failed evidence. The user added PRs #460 and #461 at intake as distinct stories. Eight pending stories exceed the normal sprint count, so reassess capacity and stage changes to the shared layout and hash-harness files in separate waves before launch.
+The stories have no in-sprint implementation dependencies. The user approved starting independent approved designs while unrelated native evidence remains open. F-X219 and F-X192 remain in design recovery. F-X269 and F-X423 have approved bounded designs from new native controls. Preserve historical worker state and failed evidence. The user added PRs #460 and #461 as distinct stories. Stage affected layout test binaries and the shared hash harness in separate waves where their changes overlap.
 
 ## Definition of done for this sprint
 

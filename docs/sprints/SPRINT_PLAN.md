@@ -3933,7 +3933,7 @@ On 2026-12-18 the user chose to carry F-X423, F-X424 and F-X426 to S98 so S97 ca
 |------|-------|------|
 | F-X219 | Qualify full-range text watermark interoperability | M |
 | F-X192 | Complete the remaining Word bibliography catalogue | L |
-| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | M |
+| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L |
 | F-X423 | Qualify seven header and footer frame cases in Word | M |
 | F-X424 | Qualify shared footnote references across a Word save | M |
 | F-X426 | Verify comparison on the original reported document pair | S |
@@ -3962,6 +3962,8 @@ The original old-S96 five-story estimate 19 to 21 days excluded the later provis
 **Generated evidence.** The six original stories now have source and output receipts in `.claude/scratch/S98-generated-native-evidence.zip`, SHA-256 `d8a18ccf9ff198acf067cafa97eed6e3a2b018df67606bbb69c805d7f53173db`. Word and PowerPoint report 16.115.3 build 26112915. LibreOffice reports 26.2.5.2. F-X423 and F-X269 returned to draft with measurable footer flow and shadow/wipe failures. F-X192 has new Word bibliography observations, F-X219 reproduced the opacity failure, F-X424 retained two negative native admissions, and F-X426 qualified the extra synthetic Word round trip while the original trigger remains unverified. The original recovery obligations and exact remaining blockers are recorded in the feature plans. No implementation wave has started.
 
 **S98 sequencing decision.** On 2026-12-18 the user approved starting independently approved stories as they become ready while unrelated evidence and design blockers remain open. This applies to S98 and preserves all eight stories and their acceptance. Each start requires its own approved design, completed dependencies and exclusive writer. Full verification and final sprint review remain integrated. F-X427 is the first ready story. F-X428 uses the observed Word numbering results to finish its design.
+
+**2026-12-18 native follow-up.** F-X423 isolates legacy own-footer reservation through mode 14 versus 15 and retains the measured word-box residual. F-X269's 0/6/12 pt and rotation controls establish the bounded Gaussian effect. Its native opposed and beyond-blur offsets establish the wipe's full paint bounds, and an explicit hide distinguishes visibility writes from later opacity and fade. The S98 evidence archives remain in the feature plans. These two designs are approved against their bounded source and consumer contracts. Independent review and final native/product verification remain due.
 
 #### Sprint S99, Collaboration authoring
 
