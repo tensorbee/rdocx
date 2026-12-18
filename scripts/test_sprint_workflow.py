@@ -1172,9 +1172,16 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertNotEqual(lf,crlf);self.assertEqual(path.read_bytes(),b'a\r\nb\r\n')
     def test_release_semver_cli_valid_evidence_mode_refuses_without_authority(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            missing = Path(directory) / "untrusted-evidence"
+            root = Path(directory)
+            missing = root / "untrusted-evidence"
+            invoke_with_empty_scratch = (
+                "import sys; from pathlib import Path; "
+                "from scripts import sprint_workflow; "
+                "sprint_workflow.SCRATCH = Path(sys.argv.pop(1)); "
+                "raise SystemExit(sprint_workflow.main())"
+            )
             result = subprocess.run(
-                [sys.executable, str(workflow.REPO / "scripts/sprint_workflow.py"),
+                [sys.executable, "-c", invoke_with_empty_scratch, str(root / "scratch"),
                  "release-semver", "all", "--check-evidence", str(missing)],
                 cwd=workflow.REPO, capture_output=True, text=True,
             )
