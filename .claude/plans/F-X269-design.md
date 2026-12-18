@@ -38,6 +38,12 @@ The first rotated SVG comparison showed that the installed resvg switches its Ga
 
 A shape target ID can identify a group in the actual slide. Admit held precedence only when the deck layout supplies a known direct leaf. Group and unknown targets retain the existing fallback evaluator and flattened descendant-opacity behavior. The public standalone evaluator without a slide target classification retains its existing behavior and signature. A bounded evaluator regression compares the same timing structure for a direct leaf and a group, and checks a fresh unrelated sequence.
 
+**Simultaneous geometric animation.** At 1980 ms the plain PowerPoint control matches the product within 0.48 pt and 0.99978 SSIM. The preliminary shadow implementation passes the other eight exact-time samples and misses both simultaneous rotation, scale and motion samples. PowerPoint rotates and uniformly scales the combined paint about its original bounds center. The nine independent offset/time comparisons distinguish this center from the foreground center and the independently translated shadow center. At 1188/600, the beyond-blur control moves the foreground by (+12.75, +16.00) pt relative to plain paint. The paint-union prediction is (+12.50, +15.69) pt. A shadow-only center predicts (+15.97, +20.04) pt. The other two offset signs and two additional native sample times support the union prediction.
+
+For the admitted direct rectangle with an originally axis-aligned shape and a fixed-slide-axis shadow, apply a finite positive uniform animated scale and rotation to the composed paint when there is no active wipe. Let `A` be the animation's linear transform and `d` the original paint union center relative to the foreground center. Apply `(I - A)d` as an additional page translation and preserve the existing independent motion term and clocks. Apply `A` to the fixed physical shadow offset and multiply the radius by the uniform scale. Keep the resolved foreground size and angle from the existing geometry path. Keep static offset behavior, explicit clipping and the unsupported transformed active-wipe fallback. Retire a matching evaluator-owned full entrance clip even after the shape has rotated. Leave nonuniform animation, other placement types and public evaluator transforms in their existing paths.
+
+The preliminary exact-frame diagnostic using that calculation measures 0.48 pt and 0.999684 SSIM for hold, and 0.96 pt and 0.999735 for remove at cutoff 240. Cutoff 250 remains a sensitivity observation and measures 1.92 and 2.40 pt. Source and movie hashes, the 12 exact native decodes, the plain control and candidate diagnostic are in `.claude/scratch/S98-F-X269-animation-pivot.zip`, SHA-256 `7dee09a8078df4510e3f284c20b8b6c93333b89d1ada9d3bc430f4f69cd9942f`. The diagnostic modifies the preliminary rendered scene. The implemented route must produce the result from the unchanged packages.
+
 The fresh native captures and measurements are in `.claude/scratch/S98-later-native-controls.zip`, F-X269. The opposite-reveal receipt and encoded frames are retained separately in `.claude/scratch/S98-F-X269-right-wipe.zip`. The current product's 12.96 pt and 0.98537 wipe comparison, and held opacity/exit failures, are the existing diagnostic REDs. The final exact-time independent comparisons retain the original 1 pt and 0.99 limits.
 
 ## Consumer map
@@ -47,6 +53,7 @@ The fresh native captures and measurements are in `.claude/scratch/S98-later-nat
 | Static shadow | Deterministic slide render, layout shadow resolution, raster and SVG lowering | Neutral outer-shadow effect and paint bounds | Resolve geometry and alpha, render and compare native PDF |
 | Wipe paint domain | `evaluate_timeline`, `render_timeline_deterministic`, raster and SVG lowering | Timeline resolves state. Render derives the mask and composes it with clipping and paint | Resolve at exact native sample, lower, render and compare |
 | Held entrance lifetime | Same timeline evaluator and rendering routes | Effective state composes the entrance with later opacity and exit | Observe active/completed hold/remove states at retained times |
+| Uniform animated shadow paint | `apply_timeline_state`, deterministic timeline render and raster/SVG lowering | Paint-union center determines the extra translation. Animation transforms shadow offset and blur | Resolve original support, apply existing animation, compare held, remove and plain outputs |
 
 ## Behavior contracts and evidence
 
@@ -74,6 +81,7 @@ F-X267 is done in BACKLOG. Its plain-paint and hold/remove controls provide the 
 | C269-4 | Beyond-blur offset, plain and reversed offset at the same time | Shadow-only extent, fitted clock or unchanged foreground-domain ramp |
 | C269-5 | Zero/6/12 pt static blur and paired 20-degree rotate flag | Linear box-blur step, doubled radius, incorrect fixed-axis offset or changed foreground |
 | C269-6 | Same-target explicit hide, root boundary and unrelated target | Global held visibility lock or precedence leaking beyond the effect owner |
+| C269-7 | Positive, opposed and beyond-blur shadow offsets during uniform scale, motion and rotation, with plain and static controls | Rotation around the foreground or shadow center alone, or an animated shadow retaining its static offset and radius |
 
 ## Rejected alternatives
 

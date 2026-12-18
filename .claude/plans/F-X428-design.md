@@ -36,6 +36,8 @@ The follow-up captured ordinary positional digits at 9,999,999 and 10,000,000, a
 
 The common `format_number` function also supplies automatic footnote and endnote labels through `engine.rs`. Cross-swapped native probes confirmed both formats in both streams and for both the body calls and note-body labels. Counting 101 yields `一○一` and Thousand 10,001 yields `一万〇一`. Keep the existing note engine and its custom mark and restart rules. The follow-up source, PDF and glyph reports are archived in `.claude/scratch/S98-wave-native-controls.zip`.
 
+A deterministic CLI build containing the reviewed formatter matches 38 initial list markers, 11 boundary and literal-template markers and eight note call/body labels from the identical Word sources after the established ideograph normalization. The list comparison uses the explicitly supplied, hash-pinned Heiti collection. The CLI selects Heiti TC and the native list reference embeds STHeitiSC-Light. The default bundled tier cannot paint the full list repertoire. The report records both runs and the positioned association for the note labels in `.claude/scratch/S98-Word-PDF-controls.zip`. Exact-font and final integrated verification remain due.
+
 ## Dependency readiness
 
 F-247 is done. The independent Word captures supply the design boundary. The final integrated comparison remains pending.
