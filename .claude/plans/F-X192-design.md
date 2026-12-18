@@ -90,6 +90,8 @@ In four generated Harvard Anglia collision probes, Word output the same TA/TB bi
 
 The paired APA person/corporate probe rendered the same `Smith, A. B. (2020)` bibliography prefix for both contributors and different citation text. Its bibliography order reversed with physical source order while citation field order stayed fixed. The native saved bytes are in the F-X192 section of `.claude/scratch/S98-later-native-controls.zip`. This bounds the behavior of that finite APA tie and does not expose the runtime comparator input.
 
+Paired Harvard and APA mixed-script probes retained the same Chinese-before-Cyrillic bibliography sequence in Word after reversing the physical source order. Citation order stayed fixed, so the result alone cannot distinguish a style comparator from citation order. The native saved output and original inputs are in `.claude/scratch/S98-native-rotation-and-apa.zip`.
+
 ## Dependency readiness
 
 F-282 is done. Recovery of the pinned catalogue and actual Word comparator and APA person context are design blockers.
