@@ -99,9 +99,9 @@ Only qualified legacy explicit-text footer flow should change. Identify any affe
 
 ## Implementation checklist
 
-- [ ] Reproduce the legacy position difference at Base, fix the one prepared reservation policy and pass the compatibility, modern and lifecycle controls.
-- [ ] Apply the two HLD sections and obtain scoped verification and independent microscope.
-- [ ] Authenticate applicable inputs, font and measurements and run final integrated gates. Preserve any remaining A423-1/A423-2 evidence debt.
+- [x] Reproduce the legacy position difference at Base, fix the one prepared reservation policy and pass the compatibility, modern and lifecycle controls.
+- [x] Apply the two HLD sections and obtain scoped verification and independent microscope.
+- [ ] Authenticate applicability of the original seven source and frame-edge measurements. Qualify final same-input Word, deterministic CLI, Python and Rust outputs, including the open 0.787291 pt right-word-box residual, and run integrated deterministic and full sprint checks. Preserve remaining A423-1/A423-2 evidence debt.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

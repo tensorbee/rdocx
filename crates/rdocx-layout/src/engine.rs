@@ -19082,6 +19082,7 @@ fn layout_header_footer(
                 even_watermark,
             },
             HeaderFooterSemantics {
+                skip_exact_footer_own_wrap: input.legacy_table_positioning,
                 header_directions,
                 footer_directions,
                 first_header_directions,
@@ -41133,6 +41134,47 @@ mod tests {
             failures.is_empty(),
             "same visible geometry must reserve its real width: {failures:?}"
         );
+    }
+
+    #[test]
+    fn fx423_legacy_footer_compatibility_only_changes_own_story_flow() {
+        for (width, y) in [(2880, 2000), (4320, 0)] {
+            let mut input = issue288_exact_frame_input(true, width, 400, 240, y, "");
+            let mut engine = Engine::new_deterministic().unwrap();
+            let frame =
+                |output: &crate::WordLayoutResult| issue424_positioned_text(output, "FRAME_TARGET");
+            let body =
+                |output: &crate::WordLayoutResult| issue424_positioned_text(output, "BODY_MARK");
+
+            let modern = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+            let frame_at = frame(&modern);
+            assert_eq!(frame_at.len(), 1);
+            assert!((0.0..792.0).contains(&frame_at[0].1));
+            let body_at = body(&modern);
+            assert_eq!(body_at.len(), 1);
+            let footer_parts = input.footers.clone();
+            let mut flow_x = Vec::new();
+
+            for legacy in [true, false, true] {
+                input.legacy_table_positioning = legacy;
+                let held =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let cold = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_layout_results_equal(&held.layout, &cold.layout);
+                assert_eq!(frame(&held), frame_at);
+                assert_eq!(body(&held), body_at);
+                assert_eq!(input.footers, footer_parts);
+                let flow = issue424_positioned_text(&held, "FLOW_TARGET");
+                assert_eq!(flow.len(), 1);
+                flow_x.push(flow[0].0);
+            }
+            let modern_x = 72.0 + f64::from(width) / 20.0;
+            assert_eq!(
+                flow_x,
+                [72.0, modern_x, 72.0],
+                "footer width {width}, y {y}"
+            );
+        }
     }
 
     #[test]

@@ -359,7 +359,8 @@ pub struct LayoutInput {
     /// moves a tab stop past the right margin to the end of its line.
     pub clamp_tabs_past_margin: bool,
     /// Whether compatibility mode is absent or below 15, selecting legacy
-    /// positioning for eligible top-level tables.
+    /// positioning for eligible top-level tables and suppressing own-story
+    /// wrap around qualified footer frames with an explicit text anchor.
     pub legacy_table_positioning: bool,
     /// Modern continuous-section footnote flow selected by compatibility mode 15.
     pub modern_footnote_layout: bool,
