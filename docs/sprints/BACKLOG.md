@@ -1038,6 +1038,8 @@ HLD14 contract before adopting contributor changes.
 | F-X426 | Verify comparison on the original reported document pair | S113 | S | pending |
 | F-X427 | Correct Word document-grid character pitch units | S98 | S | in-progress |
 | F-X428 | Render Chinese counting numbering formats | S98 | M | in-progress |
+| F-X429 | Qualify the original PowerPoint shadow sources | S113 | S | pending |
+| F-X430 | Qualify the original Word furniture frame sources | S113 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

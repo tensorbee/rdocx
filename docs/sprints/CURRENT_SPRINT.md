@@ -35,8 +35,8 @@ The user carried F-X192, F-X219, F-X424 and F-X426 to S113. The four pending row
 
 ## Definition of done for this sprint
 
-- F-X269 separately qualifies native static shadow geometry and falloff, the wipe paint domain and held entrance-wipe composition using the retained controls and thresholds.
-- F-X423 uses the original seven frame inputs. The six frame-edge comparisons meet 0.5 pt, and the explicit-text footer fits its page with matching following text flow. Keep the tall-header control.
+- F-X269 verifies native static shadow geometry and falloff, the wipe paint domain and held entrance-wipe composition on the regenerated controls. F-X429 in S113 retains original-file qualification with the same thresholds.
+- F-X423 verifies legacy footer flow on the reconstructed cases and the mode-only Word controls. F-X430 in S113 retains the original seven inputs, 0.5 pt frame-edge and following-flow limits, and physical font verification. Keep the tall-header control.
 - F-X427 applies the signed 1/4096 pt character pitch delta to eligible character-grid runs. A synthetic negative-pitch source retains its text and horizontal flow after the fix. Run opt-out and direct paragraph controls distinguish their observed horizontal behavior.
 - F-X428 renders both Chinese counting markers through the existing numbering consumers and qualifies Word-specific value boundaries, legal numbering overrides, and heading/navigation agreement.
 - Use the Word build installed on the implementing machine and record its version and build with the exact test inputs. Finish the applicable scoped checks, deterministic hash verification and independent review.

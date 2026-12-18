@@ -19488,3 +19488,21 @@ Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29
 **Depends on**: F-247.
 
 **Test gate**: regression. Use exact glyph sequences and positioned markers, including nested/overridden levels, an unsupported-format control, and matching heading/navigation values. Run independent Word marker and boundary comparisons in the final qualification.
+
+### S113 original-file qualification carried from S98
+
+#### F-X429, Qualify the original PowerPoint shadow sources (S)
+
+Recover the original decks, static export and exact movie frames. Verify the existing 1 pt geometry and 0.99 SSIM limits and retain the cutoff 250 sensitivity record. Use the historical source identities and comparison protocols in the F-X269 design. Preserve the regenerated S98 evidence and complete the same-source native comparison before claiming original-file parity.
+
+**Depends on**: F-X269.
+
+**Test gate**: differential.
+
+#### F-X430, Qualify the original Word furniture frame sources (M)
+
+Recover the seven original inputs and physical fonts. Run the original 0.5 pt frame-edge and following-flow checks on the same inputs. Use the historical source identities and comparison protocols in the F-X423 design. Preserve the regenerated S98 evidence and complete the same-source native comparison before claiming original-file parity.
+
+**Depends on**: F-X423.
+
+**Test gate**: differential.
