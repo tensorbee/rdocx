@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 458 | 445 | 1 | 8 |
-| **Total** | 789 | 727 | 1 | 57 |
+| X, Cross-cutting | 458 | 445 | 2 | 7 |
+| **Total** | 789 | 727 | 2 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1037,7 +1037,7 @@ HLD14 contract before adopting contributor changes.
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
 | F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
 | F-X427 | Correct Word document-grid character pitch units | S98 | S | in-progress |
-| F-X428 | Render Chinese counting numbering formats | S98 | M | pending |
+| F-X428 | Render Chinese counting numbering formats | S98 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
