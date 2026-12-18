@@ -23916,7 +23916,7 @@ mod f266c_character_grid_and_vertical_text {
     /// and the six coefficients of the transform that maps the run into page
     /// space, which is what makes a lost or altered rotation fail here.
     const GRID_AND_VERTICAL_GEOMETRY_DIGEST: &str =
-        "78fd2eba71ed9977fab5eeb0c42fc97527238913025b3fe8be39170ce81925be";
+        "c7df3d5c45f89a4b4c86a1e218a899cbf07599b173bc6a10972e6d457efa4904";
 
     /// One coordinate, with the sign of zero normalised, as F-266a documents.
     fn number(value: f64) -> String {

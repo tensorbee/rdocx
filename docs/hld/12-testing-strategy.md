@@ -2848,8 +2848,8 @@ digest over origins alone would pass with every rotation removed. Recording the
 six transform coefficients is what makes this gate prove the subject it exists
 for.
 
-The recorded digest is
-`02995cf452d8add0ceb9c147d65773d55bc9f8b065b7a92b0e42073fdd770f7f`.
+The grid page digest after the signed character pitch correction is
+`c7df3d5c45f89a4b4c86a1e218a899cbf07599b173bc6a10972e6d457efa4904`. The gridded 11 pt Japanese glyphs advance 11 plus 120/4096 pt.
 
 The same test lays out both sibling pages again and asserts
 `76a56930a97629b22c773a4e373ac7b86a00561bf1d90a0ad64b4e1a1e0cea6f` and
@@ -2869,6 +2869,13 @@ Adjacent regressions prove that a `default` grid produces geometry identical to
 no grid at all, that adding a rotated neighbour does not move a horizontal
 cell, and that a rotated cell's text is still extracted, rendered to SVG and
 saved in logical order.
+
+The signed character pitch regression compares actual horizontal glyph origins
+and complete text at `-842`, zero and `4096`. The eligible origins differ
+from the zero case by the signed 1/4096 pt amount at each advance. Lines-only
+and missing character pitch stay neutral. A run opt-out removes the
+horizontal addition. A direct paragraph opt-out retains it, matching the
+measured Word control. The same source preserves its raw grid on reopen.
 
 ## The deck corpus
 

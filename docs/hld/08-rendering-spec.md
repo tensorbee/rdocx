@@ -988,16 +988,19 @@ projection is the remaining work on DOCX-032. `w:em`, `w:eastAsianLayout`,
 **The section character grid.** A `w:sectPr/w:docGrid` of type `lines`,
 `linesAndChars` or `snapToChars` puts line advance on `w:linePitch`, so a line
 takes the whole number of grid rows its natural height needs. The last two
-types also add `w:charSpace` to every advance of a run's own text, on the same
-step that applies the run's own `w:spacing`. A numbering marker, a `w:sym`
-glyph and a `w:noBreakHyphen` keep their own advance, exactly as they already
-do for `w:spacing`, and so does a `w:ruby` annotation line, which is measured
-against its own base rather than against the grid. The `default` type, and an
-absent grid, take the ungridded branch with no new arithmetic on it, which is
-what leaves every existing document's advance untouched. A paragraph that sets
-`w:snapToGrid w:val="0"` leaves the grid, and so does a run that sets it. The
-grid belongs to the section's body flow. Headers, footers and note text are
-page furniture laid out against their own measure and stay off it.
+types also add `w:charSpace` to every eligible advance of a run's own text, on
+the same step that applies the run's own `w:spacing`. The stored
+`w:charSpace` is a signed integer in 1/4096 point units. For example,
+`-842` subtracts 0.20556640625 pt per advance. `w:linePitch` stays in twips.
+A numbering marker, a `w:sym` glyph and a `w:noBreakHyphen` keep their own
+advances. Ruby base and annotation geometry is measured independently of
+the section character pitch. The `default` type and an absent grid use
+ungridded advances. A run that sets
+`w:snapToGrid w:val="0"` keeps its ungridded character advances. The direct
+paragraph setting represents inter-line snapping and retains the horizontal
+delta in the measured Word control. The unit correction preserves the existing
+effective paragraph and line-pitch behavior. The grid belongs to the
+section's body flow. Headers, footers and note text stay off the grid.
 
 **The East Asian paragraph toggles.** `w:kinsoku` and `w:wordWrap` are modeled
 and authored, and at their default on value the UAX#14 line breaker already

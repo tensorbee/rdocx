@@ -75,9 +75,10 @@ Measure during implementation. Any intentional geometry delta must be limited to
 
 ## Implementation checklist
 
-- [ ] Confirm F-266c, build a pinned source and demonstrate the actual Base difference.
-- [ ] Reconcile the donor conversion, documentation, scoped regressions and HLD.
-- [ ] Run independent microscope and final integrated Word and harness checks.
+- [x] Confirm F-266c, build a pinned source and demonstrate the actual Base difference.
+- [x] Reconcile the donor conversion, documentation, scoped regressions and HLD.
+- [x] Obtain the independent microscope, pass 1, with zero defects and zero smells.
+- [ ] Run final same-input deterministic CLI and Word PDF comparison, integrated deterministic harness and the full sprint verification union.
 
 ## Open questions
 
