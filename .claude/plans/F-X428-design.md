@@ -1,6 +1,6 @@
 # F-X428, Render Chinese counting numbering formats
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S98
 **Size**: M
 **Depends on**: F-247
@@ -32,11 +32,13 @@ Existing XML already models both formats. Current Word documentation describes C
 
 Word 16.115.3 build 26112915 printed all 38 witnesses from the two-format probe. The ordinary format uses `○` (U+25CB) for zero and positional digits above 99, including `一○○` and `一○○○○○○` at one million. The thousand format uses `〇` (U+3007) for zero and the sampled internal gaps. Observed values include `一百〇一`, `一千〇一`, `一万〇一`, `一万二千三百四十五` and `九十九万九千九百九十九`. The thousand marker is blank at one million. Both formats use `十` and `十一` at 10 and 11. The PDF embeds STHeitiSC-Light. Extracted Kangxi radical equivalents are normalized only for matching ideographs, while the distinct zeros remain exact. The source and raw PDF evidence is archived in `.claude/scratch/S98-native-follow-up.zip`.
 
-The common `format_number` function also supplies footnote and endnote labels through `engine.rs`. Qualify their actual Word behavior before sharing the new handling with automatic note labels. Keep the existing custom-note mark and restart behavior.
+The follow-up captured ordinary positional digits at 9,999,999 and 10,000,000, and `二一四七四八三六四七` at 2,147,483,647. Preserve positional formatting over the library's current unsigned counter range. The Thousand probes establish `一万〇一十` at 10,010, `一万〇一百〇一` at 10,101, `一万一千〇一` at 11,001, `一十万〇一千〇一` at 101,001, `一十一万〇一` at 110,001 and `一十二万` at 120,000. Elide the initial one on tens only for the complete number 10 to 19. Within a myriad group keep the explicit one, and emit a gap marker for skipped places when a subsequent nonzero digit occurs. Above 999,999 the Thousand numeral emits an empty string. Existing template expansion still emits literals, as the observed `L[]R` at 1,000,000 shows. A bare marker can be empty while its paragraph and counter remain in place.
+
+The common `format_number` function also supplies automatic footnote and endnote labels through `engine.rs`. Cross-swapped native probes confirmed both formats in both streams and for both the body calls and note-body labels. Counting 101 yields `一○一` and Thousand 10,001 yields `一万〇一`. Keep the existing note engine and its custom mark and restart rules. The follow-up source, PDF and glyph reports are archived in `.claude/scratch/S98-wave-native-controls.zip`.
 
 ## Dependency readiness
 
-F-247 is done. Native exact glyph results at the discriminating boundaries remain pending.
+F-247 is done. The independent Word captures supply the design boundary. The final integrated comparison remains pending.
 
 ## Acceptance criteria
 
@@ -45,6 +47,7 @@ F-247 is done. Native exact glyph results at the discriminating boundaries remai
 | A428-1 | Both numFmt tokens, markers and surrounding label literals | Exact styled text and one marker per paragraph | Formatter and positioned marker tests | Same-input Word PDF |
 | A428-2 | Zero, 9/10/11, 99/100/101, 999/1000/1001, 9999/10000/10001, 999999/1000000 | Exact per-format spelling, suppression, and fallback only where established | Table of pinned expected glyphs | Native Word range probes |
 | A428-3 | Nested levels, start/restart, legal decimal override, heading navigation and unaffected unknown format | Same resolved labels across the supported consumers and unaltered list-state semantics | Shared label and heading-navigation cases | Deterministic public render and reopen |
+| A428-4 | Automatic footnote and endnote settings for both formats, paired with a custom note mark | Both document and note-body labels use the same algorithm. A custom mark bypasses it | Existing note test carrier or an existing layout helper assertion, without changing the note engine | Cross-swapped Word fixtures and deterministic public render |
 
 ## Test matrix
 
@@ -56,7 +59,7 @@ F-247 is done. Native exact glyph results at the discriminating boundaries remai
 
 ## Rejected alternatives
 
-- adopting the contributed fallback as Word compatibility without boundary evidence.
+- Adopting the contributed fallback as Word compatibility without boundary evidence.
 - Implementing unrelated `numFmt` values as part of these two formats.
 
 ## Test plan
@@ -84,4 +87,4 @@ Measure existing numbered documents. Any change outside inputs selecting these t
 
 ## Open questions
 
-Q-S98-04 covers A428-1 through A428-3. Observed list behavior resolves the format split and thousand limit for the measured cases. Check the ordinary format's upper bound and applicable automatic note labels, and specify how a deliberately blank marker affects template literals and navigation. A narrower range requires an explicit acceptance decision.
+Q-S98-04 covers A428-1 through A428-4. Word 16.115.3 build 26112915 resolved the sampled format split, grouping, blank numeric marker with literals and both automatic note paths. The library retains its current counter type and no API or range policy decision remains. The observed values and existing state semantics are the approved implementation contract, with the integrated differential still due.

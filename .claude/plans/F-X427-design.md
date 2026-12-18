@@ -25,7 +25,7 @@ The generated A427-2 source revealed that the direct paragraph Boolean is parsed
 
 | Rule | Entry points and outputs | Shared policy | Stages |
 |---|---|---|---|
-| Horizontal pitch | Paragraph layout, positioned text and PDF | Converted grid delta enters `word_character_advance_pt` and existing text, hyperlink, ruby-base and segmented run paths | Parse, shape, wrap, paginate, render |
+| Horizontal pitch | Paragraph layout, positioned text and PDF | Converted grid delta enters `word_character_advance_pt` and the existing plain, hyperlink and segmented run paths. The dedicated ruby base and annotation renderer has no grid scalar | Parse, shape, wrap, paginate, render |
 | Eligibility | Section, paragraph and run grid configuration | Existing snap conditions and direct spacing govern each run | Import and reopen with same raw values |
 
 ## Behavior contracts and evidence
@@ -41,7 +41,7 @@ F-266c delivered the document-grid provider and is done in BACKLOG. The current 
 | ID | Input | Expected result | Local evidence | Final evidence |
 |---|---|---|---|---|
 | A427-1 | Reporter `-842` synthetic horizontal text and positive `4096` control | Exact signed delta on measured advances, complete visible text and expected horizontal flow | Focused positioned-text test in the existing engine suite | Same-input Word printing PDF and deterministic native renderer |
-| A427-2 | Absent/zero, lines-only, direct paragraph and run opt-outs and mixed text/link/ruby base | Existing off-grid paths, raw grid values and line advance remain unchanged. Direct paragraph and run controls have distinct horizontal behavior. Eligible paths agree on the delta | Existing engine and OXML test carriers | Deterministic harness and normal save/reopen |
+| A427-2 | Absent/zero, lines-only, direct paragraph and run opt-outs and mixed text/link/ruby base | Existing off-grid paths, raw grid values, line advance and dedicated ruby runs remain unchanged. Direct paragraph and run controls have distinct horizontal behavior. Eligible paths agree on the delta | Existing engine and OXML test carriers | Deterministic harness and normal save/reopen |
 
 ## Test matrix
 
