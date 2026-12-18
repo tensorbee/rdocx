@@ -92,6 +92,8 @@ The paired APA person/corporate probe rendered the same `Smith, A. B. (2020)` bi
 
 Paired Harvard and APA mixed-script probes retained the same Chinese-before-Cyrillic bibliography sequence in Word after reversing the physical source order. Citation order stayed fixed, so the result alone cannot distinguish a style comparator from citation order. The native saved output and original inputs are in `.claude/scratch/S98-native-rotation-and-apa.zip`.
 
+One bounded dense APA instrument put a shared Book source with two authors, editor, translator and date, edition and volume into the thirteen deferred field-locale selectors. Word 16.115.3 refreshed all thirteen exact field instructions, with twelve distinct text results. Selectors 1109 and 1113 agree on this source. The source LCID remains absent, so the outputs discriminate the field selector under that setup. The Word-authored result reopened on disk. Source, Word result, exact per-region text and rich run properties are in `.claude/scratch/S98-F-X192-native-apa-locales.zip`. These observations cover one Book input only. Source inspection confirms that all thirteen numeric selectors reach locale resolution, but none has an APA grammar arm for this Book input. The grammar, Book formatter and rich-run consumer are the bounded change points. The runtime comparator, multi-source and broader catalogue contracts remain open.
+
 ## Dependency readiness
 
 F-282 is done. Recovery of the pinned catalogue and actual Word comparator and APA person context are design blockers.
