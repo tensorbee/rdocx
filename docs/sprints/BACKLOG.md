@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 458 | 445 | 2 | 7 |
-| **Total** | 789 | 727 | 2 | 56 |
+| X, Cross-cutting | 458 | 445 | 3 | 6 |
+| **Total** | 789 | 727 | 3 | 55 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1032,7 +1032,7 @@ HLD14 contract before adopting contributor changes.
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
-| F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | pending |
+| F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | in-progress |
 | F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
 | F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
