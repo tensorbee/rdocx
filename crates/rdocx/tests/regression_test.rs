@@ -412452,6 +412452,180 @@ fn hidden_numbering_marker_keeps_counter_and_heading_identity() {
 }
 
 #[test]
+fn fx428_chinese_list_markers_and_heading_navigation_keep_the_same_numbers() {
+    use rdocx::{ListNumberFormat, NumberingLevelOverride};
+
+    let mut document = Document::new();
+    document
+        .set_style(StyleBuilder::paragraph("Heading1", "Heading 1"))
+        .unwrap();
+    let definition = document
+        .add_numbering_definition(&[
+            ListLevel::new(ListNumberFormat::ChineseCounting).level_text("%1."),
+            ListLevel::new(ListNumberFormat::ChineseCountingThousand).level_text("%1/%2."),
+            ListLevel::new(ListNumberFormat::ChineseCountingThousand)
+                .level_text("%1/%2/%3.")
+                .legal_numbering(true),
+        ])
+        .unwrap();
+    let instance = document
+        .add_numbering_instance(
+            definition,
+            &[
+                NumberingLevelOverride::new(0).start(100),
+                NumberingLevelOverride::new(1).start(101),
+                NumberingLevelOverride::new(2).start(7),
+            ],
+        )
+        .unwrap();
+    for (title, level) in [
+        ("PARENT", 0),
+        ("CHILD", 1),
+        ("LEGAL", 2),
+        ("NEXT PARENT", 0),
+        ("RESTARTED CHILD", 1),
+    ] {
+        let mut paragraph = document.add_paragraph(title);
+        paragraph.set_style("Heading1");
+        assert!(paragraph.set_numbering(instance, level));
+    }
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let expected = [
+        "一○○.",
+        "一○○/一百〇一.",
+        "100/101/7.",
+        "一○一.",
+        "一○一/一百〇一.",
+    ];
+    for document in [&mut document, &mut reopened] {
+        let layout = document.layout_deterministic().unwrap();
+        let mut markers = Vec::new();
+        for page in &layout.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let oxml_layout::PositionedElement::Text(run) = element
+                    && run.source.is_none()
+                {
+                    markers.push(run.text.clone());
+                }
+            });
+        }
+        assert_eq!(markers.concat(), expected.concat(), "{markers:?}");
+        let outline = document.numbered_document_outline().unwrap();
+        assert_eq!(
+            outline
+                .iter()
+                .map(|entry| entry.number.as_deref())
+                .collect::<Vec<_>>(),
+            expected.map(Some),
+        );
+    }
+}
+
+#[test]
+fn fx428_automatic_note_labels_follow_both_chinese_formats_and_keep_custom_marks() {
+    use rdocx_oxml::document::CT_NoteProperties;
+
+    for (
+        footnote_format,
+        footnote_start,
+        footnote_label,
+        endnote_format,
+        endnote_start,
+        endnote_label,
+    ) in [
+        (
+            "chineseCounting",
+            101,
+            "一○一",
+            "chineseCountingThousand",
+            10_001,
+            "一万〇一",
+        ),
+        (
+            "chineseCountingThousand",
+            10_001,
+            "一万〇一",
+            "chineseCounting",
+            101,
+            "一○一",
+        ),
+    ] {
+        let mut document = Document::new();
+        document.add_paragraph("FOOTCALL");
+        document.add_paragraph("ENDCALL");
+        document.add_paragraph("CUSTOMCALL");
+        let location = |document: &Document, index| StoryRunPosition {
+            location: document.paragraph_story_location(index).unwrap().unwrap(),
+            run_index: 1,
+        };
+        document
+            .create_footnote_at(&location(&document, 0), "FOOTNOTE")
+            .unwrap();
+        document
+            .create_endnote_at(&location(&document, 1), "ENDNOTE")
+            .unwrap();
+        let custom = document
+            .create_footnote_at(&location(&document, 2), "CUSTOMNOTE")
+            .unwrap();
+        let mut section = document.section_mut(0).unwrap();
+        section.set_footnote_properties(CT_NoteProperties {
+            num_fmt: Some(footnote_format.to_owned()),
+            num_start: Some(footnote_start),
+            ..Default::default()
+        });
+        section.set_endnote_properties(CT_NoteProperties {
+            num_fmt: Some(endnote_format.to_owned()),
+            num_start: Some(endnote_start),
+            ..Default::default()
+        });
+        let mut package = f249_package(&document.to_bytes().unwrap());
+        let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        let reference = format!(r#"<w:footnoteReference w:id="{custom}"/>"#);
+        assert_eq!(body.matches(&reference).count(), 1);
+        let body = body.replace(
+            &reference,
+            &format!(
+                r#"<w:footnoteReference w:id="{custom}" w:customMarkFollows="1"/><w:t>*</w:t>"#
+            ),
+        );
+        package.set_part("/word/document.xml", body.into_bytes());
+        let notes = std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+        let owner = notes
+            .find(&format!(r#"<w:footnote w:id="{custom}""#))
+            .unwrap();
+        let (prior_notes, custom_note) = notes.split_at(owner);
+        assert_eq!(custom_note.matches("<w:footnoteRef/>").count(), 1);
+        let notes = format!(
+            "{prior_notes}{}",
+            custom_note.replace("<w:footnoteRef/>", "<w:t>*</w:t>"),
+        );
+        package.set_part("/word/footnotes.xml", notes.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let document = Document::from_bytes(bytes.get_ref()).unwrap();
+        let layout = document.layout_deterministic().unwrap();
+        let mut text: String = layout
+            .layout
+            .pages
+            .iter()
+            .map(|page| f252_page_text(page))
+            .collect();
+        text.retain(|character| !character.is_whitespace());
+        for expected in [
+            format!("FOOTCALL{footnote_label}"),
+            format!("ENDCALL{endnote_label}"),
+            format!("{footnote_label}FOOTNOTE"),
+            format!("{endnote_label}ENDNOTE"),
+            "CUSTOMCALL*".to_owned(),
+            "*CUSTOMNOTE".to_owned(),
+        ] {
+            assert!(text.contains(&expected), "missing {expected:?} in {text:?}");
+        }
+    }
+}
+
+#[test]
 fn toc_selectors_remain_distinct_from_outline_and_number_suppression() {
     for inherited in [false, true] {
         for (case, (instruction, count)) in [

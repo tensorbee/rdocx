@@ -2861,6 +2861,14 @@ No paragraph-mark or ordinary-text hidden property is inferred as marker
 formatting. The captured Word 16.114 hidden-marker result matches those
 counters. REF returns 1 and STYLEREF returns 2.
 
+Chinese counting uses positional ideographs above 99 and uses U+25CB for
+zero. Chinese counting thousand uses decimal place units and U+3007 for zero
+and internal gaps. It suppresses the numeral above 999,999. The list template
+still emits any surviving literals, and the counter advances. The shared
+formatter supplies list markers, numbered heading and reference labels, and
+automatic footnote and endnote labels. Legal list numbering and custom note
+marks keep their existing overrides. The source numbering format is preserved.
+
 REF and STYLEREF `\w` keep each level's literal level text. A level whose
 text already contains every ancestor placeholder replaces the accumulated
 path. Any other formatted level is appended, and one trailing full stop is

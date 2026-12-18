@@ -393,6 +393,15 @@ cell and control owners, numbering suppression from outline suppression,
 actual page-local first/last selection, generated cache poison, preserved text
 beside partial caches, stale exclusion refusal and copied SEQ isolation.
 
+Chinese numbering regressions distinguish the two zero glyphs, the switch to
+positional Counting, Thousand grouping and gaps, and literal template text
+after a blank Thousand numeral. A shared input compares positioned markers
+with heading navigation after reopen, including start overrides, nested
+restarts and legal decimal numbering. The two formats are also cross-checked
+in footnote and endnote layout with a custom mark control. The integrated
+native probes use Word 16.115.3 build 26112915 and retain exact marker glyphs
+for the supported boundaries and both locations of each note label.
+
 A multilevel STYLEREF regression compares n/r/r+t/w in the evaluator and actual
 positioned field text before update, after update and after save/reopen. Its
 literal level labels make relative and full context visibly different. A shared

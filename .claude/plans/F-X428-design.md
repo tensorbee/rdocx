@@ -81,9 +81,10 @@ Measure existing numbered documents. Any change outside inputs selecting these t
 
 ## Implementation checklist
 
-- [ ] Pin Word format boundaries and reconcile all existing consumers.
-- [ ] Add focused RED/GREEN cases and apply the smallest matching policy.
-- [ ] Run scoped checks, independent microscope and final integrated checks.
+- [x] Pin Word format boundaries and reconcile all existing consumers.
+- [x] Add focused RED/GREEN cases and apply the smallest matching policy.
+- [x] Pass scoped checks and independent microscope.
+- [ ] Run the integrated full gate, deterministic hashes and pixels, and the same-input Word and product marker and note comparisons.
 
 ## Open questions
 
