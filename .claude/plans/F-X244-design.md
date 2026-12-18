@@ -1,6 +1,6 @@
 # F-X244, Signature field, bindings and CLI option
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S97
 **Size**: M
 **Depends on**: F-X243
@@ -85,7 +85,7 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 ## Implementation checklist
 
 - [x] Implement and check the approved Rust, Python and CLI signatures, both font policies, exact marker and caret projection, and the initial widget appearance in the focused Native, CLI, writer and installed Python regressions.
-- [ ] Run integrated artifact and viewer acceptance, including the signing offer in Acrobat Reader, editing and save/reopen in Reader and Preview, pypdf and veraPDF profiles 2b, 3b and ua1, deterministic hash and pixel, WASM, packaging and installed Python strict typing and stub verification.
+- [x] Run integrated artifact and viewer acceptance, including the signing offer in Acrobat Reader, editing and save/reopen in Reader and Preview, pypdf and veraPDF profiles 2b, 3b and ua1, deterministic hash and pixel, WASM, packaging and installed Python strict typing and stub verification.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

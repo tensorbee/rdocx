@@ -1,6 +1,6 @@
 # F-X242, Form control geometry and AcroForm field model
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S97
 **Size**: L
 **Depends on**: none
@@ -88,7 +88,7 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 - [x] Trace each used owner through the paginated painter, including split, repeated and nested owners. Confirm typed property readers and supported defaults.
 - [x] Add the named provider regressions and update the two HLD files. The twelve focused layout cases and the existing repeated annotation control passed. Independent microscope pass 2 cleared the reviewed source.
 - [x] Integrate the local provider checkpoint at `848affd46`. The reviewed layout source and scoped evidence apply to the integrated tree. F-X243 may now claim the provider.
-- [ ] Pass the integrated pypdf geometry and PDF form structure, veraPDF profiles, Acrobat Reader and Preview edit and reopen, deterministic hash and golden controls, workspace Clippy, packaging and WASM checks.
+- [x] Pass the integrated pypdf geometry and PDF form structure, veraPDF profiles, Acrobat Reader and Preview edit and reopen, deterministic hash and golden controls, workspace Clippy, packaging and WASM checks.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

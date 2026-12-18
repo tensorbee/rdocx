@@ -1,6 +1,6 @@
 # F-X425, Resolve Word round-trip preservation for moved comment threads
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S97
 **Size**: M
 **Depends on**: F-X292
@@ -80,7 +80,7 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 
 ## Implementation checklist
 
-- [ ] Find and pin exact fixtures. Run current local cases. Preserve every output and explicit native acceptance decision. Remediate a genuine move-specific defect separately.
+- [x] Find and pin exact fixtures. Run current local cases. Preserve every output and explicit native acceptance decision. Remediate a genuine move-specific defect separately.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

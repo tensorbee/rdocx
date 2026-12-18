@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 456 | 443 | 2 | 7 |
-| **Total** | 787 | 725 | 2 | 56 |
+| X, Cross-cutting | 456 | 445 | 0 | 7 |
+| **Total** | 787 | 727 | 0 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -812,7 +812,7 @@ HLD14 contract before adopting contributor changes.
 | F-X241 | Python and CLI form reading and filling | S94 | M | done |
 | F-X242 | Form control geometry and AcroForm field model | S97 | L | done |
 | F-X243 | Field appearance streams, full-font resources and conformance | S97 | L | done |
-| F-X244 | Signature field, bindings and CLI option | S97 | M | in-progress |
+| F-X244 | Signature field, bindings and CLI option | S97 | M | done |
 | F-X245 | Preserve chart data changes in Word comparison | S93 | L | done |
 | F-X246 | Honor chart legend position and overlay during rendering | S93 | L | done |
 | F-X247 | Preserve the common LaTeX inputs reported in Issue365 | S94 | L | done |
@@ -1034,7 +1034,7 @@ HLD14 contract before adopting contributor changes.
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
 | F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | pending |
 | F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
-| F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | in-progress |
+| F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
 | F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->

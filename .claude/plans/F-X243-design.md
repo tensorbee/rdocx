@@ -1,6 +1,6 @@
 # F-X243, Field appearance streams, full-font resources and conformance
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S97
 **Size**: L
 **Depends on**: F-X242
@@ -93,7 +93,7 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 - [x] Close repertoire, dates and split policy. Verify actual font embedding license and representation. Close A243-1 through A243-5 discriminator contracts, and approve an actual LOCAL provider gate if F-X244 will start before final differential acceptance.
 
 - [x] Integrate the approved local provider checkpoint at `2f1322a5b`. The five writer cases passed, including the three cases named in Q-S97-06.
-- [ ] Pass final pypdf and veraPDF inspection, Reader and Preview editing and reopen, deterministic hash and pixel checks, WASM, workspace Clippy and packaging.
+- [x] Pass final pypdf and veraPDF inspection, Reader and Preview editing and reopen, deterministic hash and pixel checks, WASM, workspace Clippy and packaging.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

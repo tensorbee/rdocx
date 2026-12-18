@@ -24,8 +24,8 @@ moved-comment Word round trips for Issue #446.
 |------|-------|------|--------|-------|
 | F-X242 | Form control geometry and AcroForm field model | L | done | - |
 | F-X243 | Field appearance streams, full-font resources and conformance | L | done | - |
-| F-X244 | Signature field, bindings and CLI option | M | in-progress | codex |
-| F-X425 | Resolve Word round-trip preservation for moved comment threads | M | in-progress | codex |
+| F-X244 | Signature field, bindings and CLI option | M | done | - |
+| F-X425 | Resolve Word round-trip preservation for moved comment threads | M | done | - |
 
 ## Sequencing note
 

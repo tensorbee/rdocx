@@ -24458,3 +24458,55 @@ Run `49547986644` passed the test jobs but its aggregate gate refused overlappin
 The successor's aggregate gate accepted the signed Linux, macOS and Windows union. The successful run triggered the build-only Python rehearsal on producer `5fe12a518`. The reviewed documentation correction to the paragraph reader and the sprint ledger edits leave all 378 SemVer inputs and every member of the verified crate archives byte-identical. [Aggregate CI gate](https://github.com/tensorbee/rdocx/actions/runs/49570742630/job/152721312454) [Build-only wheel rehearsal](https://github.com/tensorbee/rdocx/actions/runs/49595448503)
 
 The independently refreshed SemVer check authenticated seven result rows on each of Linux, macOS and Windows from ordered attempt `49570742630:1`. Its catalog digest is `2a13b70c379959745ed45c701c1098a9dd2e11683f6cc3d91889d1c2b9f227a5`. The wheel rehearsal accepted the exact producer evidence and completed CI before starting its builds. Publication approval is a separate release step. [Wheel rehearsal evidence gate](https://github.com/tensorbee/rdocx/actions/runs/49595448503/job/152724065548)
+
+### F-X242, Form control geometry and AcroForm field model
+
+**Sprint.** S97
+**Completed.** 2026-12-18
+**Size.** L, estimated 4 to 5 days by the tracker scale. Actual developer effort was not recorded.
+
+**What was built.** Layout projects supported content controls and legacy form fields to AcroForm-ready field and widget data. The projection uses physical page rectangles, preserves the authored occurrence across repeated paint, and records field type, unique name, tooltip and current value without placeholders. The layout provider landed in `848affd46` with 12 focused layout cases covering the model and occurrence geometry.
+
+**Acceptance.** The integrated Native layout and pypdf 7.2.0 agreed on all four rectangle edges for all 14 widgets across the matrix and separate linked control, at the writer's f32 precision. The comparison also checked the physical page in the ordinary and both archival fillable outputs. Geometry receipt SHA-256 `942b49ea72fa32d9f8c5c8adf5ae8fe22f9d3768555ae81352d3043fddb4d99c`.
+
+### F-X243, Field appearance streams, full-font resources and conformance
+
+**Sprint.** S97
+**Completed.** 2026-12-18
+**Size.** L, estimated 4 to 5 days by the tracker scale. Actual developer effort was not recorded.
+
+**What was built.** The PDF writer emits opt-in AcroForm widgets with field appearances and editable font resources. It places tagged widgets in reading order under `/Form` structure elements with object references. The writer provider landed in `2f1322a5b`. Five focused writer cases were replayed at integration in `6ae5e216c`.
+
+**Acceptance.** pypdf 7.2.0 checked the emitted field dictionaries, values, tooltips, flags, appearances, physical page and field links, structure object references, date formatting and the separate linked control. The embedded editable font covered the accented character absent from the initial page font subsets, and both native viewers saved that character. veraPDF 1.30.2 reported zero failed rules for PDF/A-2b, PDF/A-3b and PDF/UA-1.
+
+### F-X244, Signature field, bindings and CLI option
+
+**Sprint.** S97
+**Completed.** 2026-12-18
+**Size.** M, estimated 2 to 3 days by the tracker scale. Actual developer effort was not recorded.
+
+**What was built.** Rust exposes `Document::to_fillable_pdf` and `Document::to_fillable_pdf_with_fonts` for bundled and caller-supplied fonts. Python exposes `fillable=True` and `rdocx convert` exposes `--fillable`. The case-sensitive `rdocx:signature:<name>` marker on a supported empty text control emits an unsigned signature field. A narrow rich field's initial one-line appearance scales to fit its rectangle when a wrapped line would fall outside it. The story landed in `d0ef2b7e9`.
+
+**Acceptance.** The integrated CLI and installed Python export returned identical matrix bytes, SHA-256 `4dbd49e6bdff3cc1d3d60e0abe61d52571d9758d31376633ce2183a382a1bb40`. Adobe Acrobat Reader 26.003.22210 filled and cleared separate copies, saved and reopened each, and presented the Digital ID prompt on the unsigned field. Preview 11.0 build 1147.1.10 filled, saved and reopened its copy with the edit and static neighboring text visible. The ordinary controls remained byte-identical and the three veraPDF profiles passed. The native viewer receipts include four Poppler warnings on viewer-generated files. Native input and oracle receipts are preserved in the local S97 gate archive.
+
+### F-X425, Resolve Word round-trip preservation for moved comment threads
+
+**Sprint.** S97
+**Completed.** 2026-12-18
+**Size.** M, estimated 2 to 3 days by the tracker scale. Actual developer effort was not recorded.
+
+**What was built.** Integration `00be41468` recorded the native Word qualification protocol for the existing moved-comment implementation. The six authenticated inputs paired the moved reporter, nested and imported threads with their untouched controls. Word 16.115.3 build 16.115.26112915, the implementation host's installed version, saved each input to a separate document, closed it and reopened the saved copy.
+
+**Acceptance.** The comparator identified comments by author and full text and confirmed each expected physical start, end and reference marker at its exact paragraph and character offset. Both reporter parent edges stayed intact. Both nested copies changed Cy's parent from A to R, and both imported copies removed Ben's Ada parent edge. The paired untouched controls exhibited the same changes, satisfying the conditional Q-S97-07 decision. Open XML SDK 3.0.1 on .NET 10.0.16 checked all 12 exact input and output packages under Office 2019 and Office 2021, with 24 outcomes and zero errors. The marker and SDK receipts have SHA-256 `fc75c8f760213b75e6e646229f297e03fe17569dede1d790caf393326d7068cc` and `4b80fc881d6f14d39ad7d63390c2f1a7520a4ca3ff20a9b240575692cb2564cd`. The 22 focused Rust comments cases and installed Python reporter case also passed.
+
+## S97 final integrated acceptance
+
+S97 completed F-X242, F-X243, F-X244 and F-X425. F-X423, F-X424 and F-X426 carry to S98 under Q-S97-01 for their missing native inputs. The S98 contract calls for the Word build installed on the implementing host and records that build with the exact documents.
+
+The verified producer is `fb3cac081d17736fc7480cc1edec9538ad2fbadf`, with protected SemVer source SHA-256 `ef24f5d2b76e8b108bd16873923a994c4dbd9b0ddbf17435e8bfc03d9a82527d`. The integrated GitHub Actions run passed on attempt 2, including the workspace, formatting, Clippy, no-default-features, documentation, WASM, Python bindings, fidelity, output stability, archive dry run and release regression jobs. Linux, macOS and Windows each produced signed native results and the aggregate gate verified their union. Optional benchmark and compatibility jobs were skipped in this run. The separate local supply-chain check passed. [Hosted run](https://github.com/tensorbee/rdocx/actions/runs/50258305852/attempts/2) [Aggregate gate](https://github.com/tensorbee/rdocx/actions/runs/50258305852/job/155101416040)
+
+Local full workspace testing with the pinned LibreOffice oracle passed 9,805 tests with 92 ignored and zero failures, using `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py --no-fail-fast`. The separate installed Python suite passed 1,706 tests with 27 existing skips, including the two exact Issue #158 retries after a fixture network error. Strict mypy checked nine files and unmodified stubtest checked eight modules from the installed wheel. Formatting, strict workspace and scoped PowerPoint Clippy, the layout and presentation no-default-feature cases, both WASM targets, Rustdoc with warnings denied, README examples and `cargo deny check` passed. The local patched workspace publication dry run verified all 22 publishable archives. The largest was 9,724,529 bytes.
+
+The deterministic-font `python3 scripts/hash_harness.py --check` run matched all 49 entries without a baseline update. The Poppler 26.01.0 `python3 scripts/golden_png_harness.py --check` run matched all seven images. The reviewed source-availability and SemVer fixes preserve those product inputs. At the final workflow source, the policy suite ran 266 tests with two skips and zero failures, and prose, diff hygiene and generated skill checks passed. Local scoped receipts and command logs are retained in the S97 gate archive.
+
+The independent local `release-semver all --check-evidence ... --refresh-registry` check authenticated 47 rows per host, 141 total, from the three signed packets for attempt 2. The refreshed authority catalog SHA-256 is `4e6402d4c62910e2e46d1398020d8ea490047a141234e81f56c713c719014385`. The receipt records compatibility qualification. Publication approval is a separate release step.
