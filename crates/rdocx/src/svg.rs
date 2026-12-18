@@ -617,7 +617,7 @@ impl<'a> SvgState<'a> {
                             );
                         }
                     }
-                    Effect::LinearOpacityMask { .. } => {}
+                    Effect::LinearOpacityMask { .. } | Effect::GaussianRectShadow { .. } => {}
                     _ => self.diagnose(
                         &format!("{path}.effects[{index}]"),
                         "unsupported group effect was omitted while its children were preserved",
@@ -667,6 +667,31 @@ impl<'a> SvgState<'a> {
         if let Some(clip_id) = clip_id {
             write!(output, "<g clip-path=\"url(#{clip_id})\">").unwrap();
         }
+        for (index, effect) in group.effects.iter().enumerate() {
+            if let Effect::GaussianRectShadow {
+                bounds,
+                dx,
+                dy,
+                blur,
+                color,
+                rotate_with_shape,
+            } = effect
+                && !self.emit_gaussian_rect_shadow(
+                    output,
+                    group_to_page,
+                    *bounds,
+                    (*dx, *dy),
+                    *blur,
+                    *color,
+                    *rotate_with_shape,
+                )
+            {
+                self.diagnose(
+                    &format!("{path}.effects[{index}]"),
+                    "Gaussian rectangle shadow could not be projected, and its foreground was preserved",
+                );
+            }
+        }
         self.emit_elements(
             &group.children,
             &format!("{path}.children"),
@@ -683,6 +708,171 @@ impl<'a> SvgState<'a> {
             output.push_str("</g>");
         }
         output.push_str("</g>");
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_gaussian_rect_shadow(
+        &mut self,
+        output: &mut String,
+        child_to_page: Transform,
+        bounds: Rect,
+        mut offset: (f64, f64),
+        radius: f64,
+        color: Color,
+        rotate_with_shape: bool,
+    ) -> bool {
+        let Some(inverse) = inverse_transform(child_to_page) else {
+            return false;
+        };
+        if !preserves_isotropic_blur(child_to_page)
+            || !rect_is_finite(&bounds)
+            || bounds.width <= 0.0
+            || bounds.height <= 0.0
+            || radius < 0.0
+            || ![
+                radius, offset.0, offset.1, color.r, color.g, color.b, color.a,
+            ]
+            .into_iter()
+            .all(f64::is_finite)
+        {
+            return false;
+        }
+        let scale = child_to_page.a.hypot(child_to_page.b);
+        if !rotate_with_shape {
+            let page_x = offset.0 * scale;
+            let page_y = offset.1 * scale;
+            offset = (
+                inverse.a * page_x + inverse.c * page_y,
+                inverse.b * page_x + inverse.d * page_y,
+            );
+        }
+        let silhouette = Rect {
+            x: bounds.x + offset.0,
+            y: bounds.y + offset.1,
+            ..bounds
+        };
+        let painted = child_to_page.transform_rect_bbox(silhouette);
+        let pad = radius * scale;
+        let support = Rect {
+            x: painted.x - pad,
+            y: painted.y - pad,
+            width: painted.width + 2.0 * pad,
+            height: painted.height + 2.0 * pad,
+        };
+        if !rect_is_finite(&support)
+            || !(support.x + support.width).is_finite()
+            || !(support.y + support.height).is_finite()
+        {
+            return false;
+        }
+        let page = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: self.page_width,
+            height: self.page_height,
+        };
+        let Some(visible) = intersect_rect(support, page) else {
+            return true;
+        };
+        if radius / 3.0 == 0.0 {
+            emit_shadow_rect(output, silhouette, color);
+            return true;
+        }
+        let domain = inverse.transform_rect_bbox(visible);
+        if !rect_is_finite(&domain)
+            || domain.width <= 0.0
+            || domain.height <= 0.0
+            || !(domain.x + domain.width).is_finite()
+            || !(domain.y + domain.height).is_finite()
+        {
+            return false;
+        }
+
+        let corners = [
+            (visible.x, visible.y),
+            (visible.x + visible.width, visible.y),
+            (visible.x + visible.width, visible.y + visible.height),
+            (visible.x, visible.y + visible.height),
+        ]
+        .map(|(x, y)| inverse.apply(oxml_layout::Point { x, y }));
+        if !corners
+            .iter()
+            .all(|point| point.x.is_finite() && point.y.is_finite())
+        {
+            return false;
+        }
+        let clip = self.definition_id();
+        write!(
+            self.defs,
+            "<clipPath id=\"{clip}\" clipPathUnits=\"userSpaceOnUse\"><path d=\"M {} {} L {} {} L {} {} L {} {} Z\"/></clipPath>",
+            number(corners[0].x), number(corners[0].y), number(corners[1].x), number(corners[1].y),
+            number(corners[2].x), number(corners[2].y), number(corners[3].x), number(corners[3].y),
+        ).unwrap();
+        let horizontal =
+            self.gaussian_axis_mask(domain, (silhouette.x, silhouette.width), radius, false);
+        let vertical =
+            self.gaussian_axis_mask(domain, (silhouette.y, silhouette.height), radius, true);
+        write!(output, "<g clip-path=\"url(#{clip})\" mask=\"url(#{horizontal})\"><g mask=\"url(#{vertical})\">").unwrap();
+        emit_shadow_rect(output, domain, color);
+        output.push_str("</g></g>");
+        true
+    }
+
+    fn gaussian_axis_mask(
+        &mut self,
+        domain: Rect,
+        (edge, width): (f64, f64),
+        radius: f64,
+        vertical: bool,
+    ) -> String {
+        let (origin, span) = if vertical {
+            (domain.y, domain.height)
+        } else {
+            (domain.x, domain.width)
+        };
+        let end = origin + span;
+        let mut points = vec![origin, end];
+        // Sample each transition, not the potentially much wider plateau.
+        for edge in [edge, edge + width] {
+            for step in -16..=16 {
+                let x = edge + radius * f64::from(step) / 16.0;
+                if x > origin && x < end {
+                    points.push(x);
+                }
+            }
+        }
+        points.sort_unstable_by(f64::total_cmp);
+        points.dedup();
+        let gradient = self.definition_id();
+        let mask = self.definition_id();
+        let (x1, y1, x2, y2) = if vertical {
+            (0.0, origin, 0.0, end)
+        } else {
+            (origin, 0.0, end, 0.0)
+        };
+        write!(
+            self.defs, "<linearGradient id=\"{gradient}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">",
+            number(x1), number(y1), number(x2), number(y2),
+        ).unwrap();
+        let sigma = radius / 3.0;
+        for coordinate in points {
+            let coverage = Effect::gaussian_edge_cdf((edge + width - coordinate) / sigma)
+                - Effect::gaussian_edge_cdf((edge - coordinate) / sigma);
+            write!(
+                self.defs,
+                "<stop offset=\"{}\" stop-color=\"#FFFFFF\" stop-opacity=\"{}\"/>",
+                number((coordinate - origin) / span),
+                number(coverage.clamp(0.0, 1.0)),
+            )
+            .unwrap();
+        }
+        write!(
+            self.defs,
+            "</linearGradient><mask id=\"{mask}\" maskUnits=\"userSpaceOnUse\" maskContentUnits=\"userSpaceOnUse\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" style=\"mask-type:alpha\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"url(#{gradient})\"/></mask>",
+            number(domain.x), number(domain.y), number(domain.width), number(domain.height),
+            number(domain.x), number(domain.y), number(domain.width), number(domain.height),
+        ).unwrap();
+        mask
     }
 
     fn filter_region(
@@ -1130,6 +1320,20 @@ fn glyph_ink_bounds(
         }
     }
     Ok(result)
+}
+
+fn emit_shadow_rect(output: &mut String, bounds: Rect, color: Color) {
+    write!(
+        output,
+        "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\" fill-opacity=\"{}\"/>",
+        number(bounds.x),
+        number(bounds.y),
+        number(bounds.width),
+        number(bounds.height),
+        color_hex(color),
+        number(color.a.clamp(0.0, 1.0)),
+    )
+    .unwrap();
 }
 
 fn group_effect_bounds(group: &GroupElement, fonts: &[FontData]) -> Result<Option<Rect>, ()> {
@@ -4277,6 +4481,185 @@ mod tests {
         assert!(invalid.svg.contains("<g opacity=\"0\">"));
         assert!(!invalid.svg.contains("NaN"));
         assert_eq!(invalid.svg.matches(">Once</text>").count(), 1);
+    }
+
+    #[test]
+    fn fx269_rotated_gaussian_rect_shadow_keeps_physical_offset_in_svg_and_raster() {
+        let bounds = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 36.0,
+            height: 24.0,
+        };
+        let transform = Transform::rotate_about(20.0, 18.0, 12.0).then(Transform {
+            e: 27.0,
+            f: 22.0,
+            ..Transform::IDENTITY
+        });
+        let renders = |rotate_with_shape| {
+            let effect = Effect::GaussianRectShadow {
+                bounds,
+                dx: 8.0,
+                dy: 7.0,
+                blur: 6.0,
+                color: Color {
+                    a: 0.5,
+                    ..Color::BLACK
+                },
+                rotate_with_shape,
+            };
+            let mut scene = layout(vec![PositionedElement::Group(GroupElement {
+                transform,
+                clip: None,
+                opacity: 1.0,
+                effects: vec![effect],
+                children: vec![PositionedElement::FilledRect {
+                    rect: bounds,
+                    color: Color::from_hex("D63C32"),
+                }],
+            })]);
+            Arc::make_mut(&mut scene.pages[0]).background = Some(Paint::Solid(Color::WHITE));
+            let svg = render_page(&scene, 0).unwrap();
+            assert_eq!(svg.svg.matches("style=\"mask-type:alpha\"").count(), 2);
+            assert!(svg.diagnostics.is_empty(), "{:?}", svg.diagnostics);
+            let png = oxml_pdf::render_page_to_png(&scene, 0, 72.0).unwrap();
+            let raster = resvg::tiny_skia::Pixmap::decode_png(&png).unwrap();
+            let independent =
+                rasterise_with_resvg(&svg.svg, raster.width(), raster.height(), &scene.fonts);
+            for (x, y) in [(45, 34), (65, 50), (53, 55), (61, 57), (105, 75)] {
+                let index = (y * raster.width() as usize + x) * 4;
+                for channel in 0..3 {
+                    let native = raster.data()[index + channel];
+                    let actual = independent[index + channel];
+                    assert!(
+                        native.abs_diff(actual) <= 12,
+                        "{rotate_with_shape} at {x},{y},{channel}: raster {native}, SVG {actual}"
+                    );
+                }
+            }
+            (raster.take(), independent)
+        };
+        let fixed = renders(false);
+        let rotated = renders(true);
+        assert_ne!(fixed.0, rotated.0, "raster must observe the flag");
+        assert_ne!(fixed.1, rotated.1, "SVG must observe the flag");
+    }
+
+    #[test]
+    fn fx269_svg_outer_wipe_masks_the_shadow_once_before_the_caller_clip() {
+        let silhouette = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 36.0,
+            height: 24.0,
+        };
+        let support = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 50.0,
+            height: 37.0,
+        };
+        let owner = PositionedElement::Group(GroupElement {
+            transform: Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![
+                Effect::GaussianRectShadow {
+                    bounds: silhouette,
+                    dx: 8.0,
+                    dy: 7.0,
+                    blur: 6.0,
+                    color: Color {
+                        a: 0.5,
+                        ..Color::BLACK
+                    },
+                    rotate_with_shape: false,
+                },
+                Effect::LinearOpacityMask {
+                    bounds: support,
+                    start: Point { x: 0.0, y: 0.0 },
+                    end: Point { x: 50.0, y: 0.0 },
+                    stops: vec![
+                        GradientStop {
+                            offset: 0.0,
+                            color: Color::WHITE,
+                        },
+                        GradientStop {
+                            offset: 1.0,
+                            color: Color {
+                                a: 0.0,
+                                ..Color::WHITE
+                            },
+                        },
+                    ],
+                },
+            ],
+            children: vec![PositionedElement::FilledRect {
+                rect: silhouette,
+                color: Color::from_hex("D63C32"),
+            }],
+        });
+        let pixel = |clip: Option<Path>, same_group, x, y, channel| {
+            let mut child = owner.clone();
+            let parent_clip = if same_group {
+                let PositionedElement::Group(group) = &mut child else {
+                    unreachable!("fixture owner is a group");
+                };
+                group.clip = clip;
+                None
+            } else {
+                clip
+            };
+            let mut scene = layout(vec![PositionedElement::Group(GroupElement {
+                transform: Transform {
+                    e: 27.0,
+                    f: 22.0,
+                    ..Transform::IDENTITY
+                },
+                clip: parent_clip,
+                opacity: 1.0,
+                effects: vec![],
+                children: vec![child],
+            })]);
+            Arc::make_mut(&mut scene.pages[0]).background = Some(Paint::Solid(Color::WHITE));
+            let svg = render_page(&scene, 0).unwrap();
+            assert!(svg.diagnostics.is_empty(), "{:?}", svg.diagnostics);
+            assert_eq!(svg.svg.matches("style=\"mask-type:alpha\"").count(), 3);
+            let png = oxml_pdf::render_page_to_png(&scene, 0, 72.0).unwrap();
+            let raster = resvg::tiny_skia::Pixmap::decode_png(&png).unwrap();
+            let rendered = rasterise_with_resvg(&svg.svg, raster.width(), raster.height(), &[]);
+            let index = (y * raster.width() as usize + x) * 4 + channel;
+            (raster.data()[index], rendered[index])
+        };
+        let uncut = pixel(None, false, 68, 36, 0);
+        assert!(uncut.0 < 245 && uncut.1 < 245, "{uncut:?}");
+        assert!(uncut.0.abs_diff(uncut.1) <= 3, "{uncut:?}");
+        let wide = Path::rect(Rect {
+            x: -10.0,
+            y: -10.0,
+            width: 100.0,
+            height: 70.0,
+        });
+        let half_clip = Path::rect(Rect {
+            width: 18.5,
+            ..silhouette
+        });
+        let overlap = pixel(None, false, 45, 36, 1);
+        let half_raster = (u16::from(overlap.0) + 255).div_ceil(2) as u8;
+        let half_svg = (u16::from(overlap.1) + 255).div_ceil(2) as u8;
+        for same_group in [false, true] {
+            assert_eq!(pixel(Some(wide.clone()), same_group, 68, 36, 0), uncut);
+            assert_eq!(
+                pixel(Some(Path::rect(silhouette)), same_group, 68, 36, 0),
+                (255, 255)
+            );
+            // The half-pixel clip at x45.5 crosses overlapping foreground and shadow.
+            let actual = pixel(Some(half_clip.clone()), same_group, 45, 36, 1);
+            assert!(
+                actual.0.abs_diff(half_raster) <= 4 && actual.1.abs_diff(half_svg) <= 4,
+                "same-group {same_group}: {actual:?}, expected {half_raster},{half_svg}"
+            );
+        }
     }
 
     #[test]

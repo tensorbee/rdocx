@@ -675,12 +675,22 @@ fn render_elements<'a>(
                         images,
                     );
                 } else if let Some(mut layer) = Pixmap::new(pixmap.width(), pixmap.height()) {
+                    // The Gaussian silhouette and its foreground form one clipped layer.
+                    let clip_composited = group
+                        .effects
+                        .iter()
+                        .any(|effect| matches!(effect, Effect::GaussianRectShadow { .. }));
+                    let (foreground_mask, effect_mask, composited_mask) = if clip_composited {
+                        (None, None, child_mask_ref)
+                    } else {
+                        (child_mask_ref, mask, None)
+                    };
                     render_elements(
                         &mut layer,
                         fonts,
                         &group.children,
                         child_transform,
-                        child_mask_ref,
+                        foreground_mask,
                         images,
                     );
                     if group.effects.is_empty() {
@@ -703,7 +713,7 @@ fn render_elements<'a>(
                             &layer,
                             &group.effects,
                             child_transform,
-                            mask,
+                            effect_mask,
                         );
                         composited.draw_pixmap(
                             0,
@@ -727,7 +737,7 @@ fn render_elements<'a>(
                                 ..PixmapPaint::default()
                             },
                             Transform::identity(),
-                            None,
+                            composited_mask,
                         );
                     }
                 }
@@ -812,7 +822,25 @@ fn render_group_effects(
     mask: Option<&Mask>,
 ) {
     for effect in effects {
-        if let Effect::OuterShadow {
+        if let Effect::GaussianRectShadow {
+            bounds,
+            dx,
+            dy,
+            blur,
+            color,
+            rotate_with_shape,
+        } = effect
+        {
+            render_gaussian_rectangle(
+                pixmap,
+                *bounds,
+                (*dx, *dy),
+                *blur,
+                *color,
+                *rotate_with_shape,
+                transform,
+            );
+        } else if let Effect::OuterShadow {
             dx,
             dy,
             blur,
@@ -900,6 +928,152 @@ fn alpha_bounds(layer: &Pixmap) -> Option<(usize, usize, usize, usize)> {
         found = true;
     }
     found.then_some((left, top, right, bottom))
+}
+
+fn render_gaussian_rectangle(
+    pixmap: &mut Pixmap,
+    bounds: oxml_layout::Rect,
+    offset: (f64, f64),
+    blur: f64,
+    color: oxml_layout::Color,
+    rotate_with_shape: bool,
+    transform: Transform,
+) {
+    let a = f64::from(transform.sx);
+    let b = f64::from(transform.ky);
+    let c = f64::from(transform.kx);
+    let d = f64::from(transform.sy);
+    let scale = a.hypot(b);
+    let cross_scale = c.hypot(d);
+    let [right, bottom] = [bounds.x + bounds.width, bounds.y + bounds.height];
+    if ![
+        a,
+        b,
+        c,
+        d,
+        scale,
+        cross_scale,
+        bounds.x,
+        bounds.y,
+        right,
+        bottom,
+        offset.0,
+        offset.1,
+        blur,
+        color.r,
+        color.g,
+        color.b,
+        color.a,
+    ]
+    .into_iter()
+    .all(f64::is_finite)
+        || bounds.width <= 0.0
+        || bounds.height <= 0.0
+        || blur < 0.0
+        || scale == 0.0
+        || (scale - cross_scale).abs() > scale * 1e-6
+        || (a * c + b * d).abs() > scale * scale * 1e-6
+    {
+        return;
+    }
+    let (dx, dy) = if rotate_with_shape {
+        (a * offset.0 + c * offset.1, b * offset.0 + d * offset.1)
+    } else {
+        (scale * offset.0, scale * offset.1)
+    };
+    let e = f64::from(transform.tx) + dx;
+    let f = f64::from(transform.ty) + dy;
+    let radius = blur * scale;
+    let physical = oxml_layout::Transform { a, b, c, d, e, f }.transform_rect_bbox(bounds);
+    let edges = [
+        physical.x - radius,
+        physical.y - radius,
+        physical.x + physical.width + radius,
+        physical.y + physical.height + radius,
+    ];
+    if !edges.into_iter().all(f64::is_finite) || !e.is_finite() || !f.is_finite() {
+        return;
+    }
+    let color_u8 = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let sigma = blur / 3.0;
+    if radius == 0.0 || sigma == 0.0 {
+        let Some(rect) = tiny_skia::Rect::from_xywh(
+            bounds.x as f32,
+            bounds.y as f32,
+            bounds.width as f32,
+            bounds.height as f32,
+        ) else {
+            return;
+        };
+        let mut paint = Paint {
+            anti_alias: true,
+            ..Paint::default()
+        };
+        paint.set_color_rgba8(
+            color_u8(color.r),
+            color_u8(color.g),
+            color_u8(color.b),
+            color_u8(color.a),
+        );
+        pixmap.fill_rect(
+            rect,
+            &paint,
+            Transform::from_row(
+                transform.sx,
+                transform.ky,
+                transform.kx,
+                transform.sy,
+                e as f32,
+                f as f32,
+            ),
+            None,
+        );
+        return;
+    }
+
+    let left_px = edges[0].floor().clamp(0.0, f64::from(pixmap.width())) as usize;
+    let top_px = edges[1].floor().clamp(0.0, f64::from(pixmap.height())) as usize;
+    let right_px = edges[2].ceil().clamp(0.0, f64::from(pixmap.width())) as usize;
+    let bottom_px = edges[3].ceil().clamp(0.0, f64::from(pixmap.height())) as usize;
+    let stride = pixmap.width() as usize;
+    let determinant = a * d - b * c;
+    if determinant == 0.0 || !determinant.is_finite() {
+        return;
+    }
+    let alpha = color.a.clamp(0.0, 1.0);
+    let rgb = [color.r, color.g, color.b].map(|channel| channel.clamp(0.0, 1.0));
+    let pixels = pixmap.data_mut();
+    for y in top_px..bottom_px {
+        let cy = y as f64 + 0.5;
+        for x in left_px..right_px {
+            let cx = x as f64 + 0.5;
+            if cx < edges[0] || cx >= edges[2] || cy < edges[1] || cy >= edges[3] {
+                continue;
+            }
+            let local_x = (d * (cx - e) - c * (cy - f)) / determinant;
+            let local_y = (a * (cy - f) - b * (cx - e)) / determinant;
+            let coverage_x = Effect::gaussian_edge_cdf((right - local_x) / sigma)
+                - Effect::gaussian_edge_cdf((bounds.x - local_x) / sigma);
+            let coverage_y = Effect::gaussian_edge_cdf((bottom - local_y) / sigma)
+                - Effect::gaussian_edge_cdf((bounds.y - local_y) / sigma);
+            let index = y * stride + x;
+            let opacity = (coverage_x * coverage_y * alpha).clamp(0.0, 1.0);
+            let source_alpha = color_u8(opacity);
+            if source_alpha == 0 {
+                continue;
+            }
+            let pixel = &mut pixels[index * 4..index * 4 + 4];
+            let keep = 255 - u16::from(source_alpha);
+            for (i, dst) in pixel.iter_mut().enumerate() {
+                let src = if i < 3 {
+                    (rgb[i] * f64::from(source_alpha)).round() as u16
+                } else {
+                    u16::from(source_alpha)
+                };
+                *dst = (src + (u16::from(*dst) * keep + 127) / 255).min(255) as u8;
+            }
+        }
+    }
 }
 
 fn box_blur_alpha(alpha: &mut [u8], width: usize, height: usize, radius: usize) {

@@ -21024,6 +21024,112 @@ fn an_authored_outer_shadow_is_drawn_below_and_right_of_its_shape() {
 
 #[test]
 #[cfg(feature = "render")]
+fn fx269_powerpoint_rect_shadow_has_the_native_gaussian_falloff() {
+    let mut deck = Presentation::new().unwrap();
+    deck.add_slide(6).unwrap();
+    let mut slide = deck.slide_mut(0).unwrap();
+    let mut shape = slide
+        .add_shape(
+            "rect",
+            Emu(1_270_000),
+            Emu(1_270_000),
+            Emu(1_270_000),
+            Emu(1_270_000),
+        )
+        .unwrap();
+    shape
+        .set_fill(Fill::from_xml(br#"<a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="D63C32"/></a:solidFill>"#).unwrap())
+        .unwrap();
+    shape
+        .set_line(oxml_drawing::line::CT_LineProperties::from_xml(br#"<a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>"#).unwrap())
+        .unwrap();
+    let mut effects = rpptx::CT_EffectList::default();
+    let mut shadow = outer_shadow(152_400, 127_000, 2_700_000);
+    shadow.alignment = Some(rpptx::RectAlignment::Center);
+    effects.outer_shadow = Some(shadow);
+    shape.set_effects(Some(effects)).unwrap();
+
+    let png = deck.slide_png_deterministic(0, 72.0).unwrap().unwrap();
+    let bitmap = tiny_skia::Pixmap::decode_png(&png).unwrap();
+    let dark = bitmap.pixel(150, 212).unwrap().green();
+    assert!(
+        (243..=248).contains(&dark),
+        "native Gaussian tail at y212: {dark}"
+    );
+    assert_eq!(bitmap.pixel(150, 222).unwrap().green(), 255);
+    assert_eq!(bitmap.pixel(150, 150).unwrap().green(), 60);
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn fx269_powerpoint_wipe_projects_one_ramp_across_the_shadow_union() {
+    let mut deck = Presentation::from_bytes(&powerpoint_timeline_oracle_source_bytes()).unwrap();
+    let index = deck
+        .slide(0)
+        .unwrap()
+        .shapes()
+        .position(|shape| shape.non_visual_name().as_deref() == Some("!!Hero"))
+        .unwrap();
+    let mut slide = deck.slide_mut(0).unwrap();
+    let mut hero = slide.shape_mut(index).unwrap();
+    let mut shadow = outer_shadow(152_400, 381_000, 8_100_000);
+    shadow.alignment = Some(rpptx::RectAlignment::Center);
+    let mut effects = rpptx::CT_EffectList::default();
+    effects.outer_shadow = Some(shadow);
+    hero.set_effects(Some(effects)).unwrap();
+
+    let frame = deck
+        .render_timeline_deterministic(
+            0,
+            TimelinePosition {
+                elapsed_ms: 825,
+                click_count: 0,
+            },
+            None,
+        )
+        .unwrap();
+    let masks: Vec<_> = frame
+        .page
+        .elements
+        .iter()
+        .filter_map(|element| {
+            let PositionedElement::Group(group) = element else {
+                return None;
+            };
+            group.effects.iter().find_map(|effect| {
+                let oxml_layout::Effect::LinearOpacityMask {
+                    bounds, start, end, ..
+                } = effect
+                else {
+                    return None;
+                };
+                Some((bounds, start, end))
+            })
+        })
+        .collect();
+    let [(bounds, start, end)] = masks.as_slice() else {
+        panic!("expected one mask on the direct timeline owner");
+    };
+    let offset = 30.0 / std::f64::consts::SQRT_2;
+    let left = -offset - 12.0;
+    assert!((bounds.x - left).abs() < 1e-8, "{bounds:?}");
+    assert!((bounds.x + bounds.width - 288.0).abs() < 1e-8, "{bounds:?}");
+    assert!(
+        (bounds.y + bounds.height - (216.0 + offset + 12.0)).abs() < 1e-8,
+        "{bounds:?}"
+    );
+    assert!(
+        (start.x - (left + 0.6 * bounds.width)).abs() < 1e-8,
+        "{start:?}"
+    );
+    assert!(
+        (end.x - (left + 5.2 / 7.0 * bounds.width)).abs() < 1e-8,
+        "{end:?}"
+    );
+}
+
+#[test]
+#[cfg(feature = "render")]
 fn added_shape_carries_the_theme_style_and_renders_it() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");

@@ -113,15 +113,49 @@ impl EvaluatedShapeState {
 
     /// Resolve timeline reveal clips into shape-local point geometry.
     pub fn local_clip_paths(&self, size: (f64, f64)) -> Vec<Path> {
+        self.wipe_clips(size, self.local_opacity_mask(size).is_some())
+    }
+
+    /// Lower the evaluator-owned active wipe over its qualified paint domain.
+    /// An admitted shadow also retires an unchanged, completed entrance clip.
+    #[doc(hidden)]
+    pub fn wipe_paint_geometry(
+        &self,
+        size: (f64, f64),
+        shadow_union: Option<Rect>,
+        has_admitted_shadow: bool,
+    ) -> (Option<Effect>, Vec<Path>) {
+        let mut mask = self.local_opacity_mask(size);
+        if let (
+            Some(domain),
+            Some(Effect::LinearOpacityMask {
+                bounds, start, end, ..
+            }),
+        ) = (shadow_union, &mut mask)
+        {
+            let expand = |point: &mut Point| {
+                point.x = domain.x + point.x / size.0 * domain.width;
+                point.y = domain.y + point.y / size.1 * domain.height;
+            };
+            expand(start);
+            expand(end);
+            *bounds = domain;
+        }
+        let admission_owns_terminal_clip = has_admitted_shadow
+            && self.wipe.as_ref().is_some_and(|wipe| {
+                !wipe.exiting && wipe.progress == 1.0 && self.clip == Some(wipe.authored_clip)
+            });
+        let clips = self.wipe_clips(size, mask.is_some() || admission_owns_terminal_clip);
+        (mask, clips)
+    }
+
+    fn wipe_clips(&self, size: (f64, f64), omit_primary: bool) -> Vec<Path> {
         let scale = |point: Point| Point {
             x: point.x * size.0,
             y: point.y * size.1,
         };
         let mut paths = Vec::new();
-        if let Some(clip) = self
-            .clip
-            .filter(|_| self.local_opacity_mask(size).is_none())
-        {
+        if let Some(clip) = self.clip.filter(|_| !omit_primary) {
             paths.push(Path::rect(Rect {
                 x: clip.x * size.0,
                 y: clip.y * size.1,
@@ -154,14 +188,21 @@ impl EvaluatedShapeState {
             .cloned();
     }
 
+    pub(crate) fn has_active_wipe(&self) -> bool {
+        self.active_wipe().is_some()
+    }
+
+    fn active_wipe(&self) -> Option<&EvaluatedWipe> {
+        self.wipe.as_ref().filter(|wipe| {
+            self.clip == Some(wipe.authored_clip) && (0.0..1.0).contains(&wipe.progress)
+        })
+    }
+
     /// Project an unchanged evaluator-authored soft wipe into child-local paint.
     /// Editing or clearing the public clip disables the automatic mask. PDF
     /// ignores group effects under its existing unsupported-effect boundary.
     pub fn local_opacity_mask(&self, size: (f64, f64)) -> Option<Effect> {
-        let wipe = self.wipe.as_ref()?;
-        if self.clip != Some(wipe.authored_clip) || !(0.0..1.0).contains(&wipe.progress) {
-            return None;
-        }
+        let wipe = self.active_wipe()?;
         let first = (8.0 * wipe.progress - 1.0) / 7.0;
         let last = 8.0 * wipe.progress / 7.0;
         let point = |u: f64| match wipe.direction.as_str() {
@@ -320,6 +361,16 @@ pub fn evaluate_timeline(
     transition: Option<&CT_SlideTransition>,
     position: TimelinePosition,
 ) -> Result<EvaluatedFrameState, ResolveError> {
+    // Timing alone cannot distinguish a direct leaf from a group target.
+    evaluate_timeline_with_leaf_owners(timing, transition, position, &HashSet::new())
+}
+
+pub(crate) fn evaluate_timeline_with_leaf_owners(
+    timing: Option<&CT_Timing>,
+    transition: Option<&CT_SlideTransition>,
+    position: TimelinePosition,
+    direct_leaves: &HashSet<u32>,
+) -> Result<EvaluatedFrameState, ResolveError> {
     let mut state = EvaluatedFrameState {
         transition: transition.and_then(|transition| evaluate_transition(transition, position)),
         ..EvaluatedFrameState::default()
@@ -333,6 +384,8 @@ pub fn evaluate_timeline(
             state: &mut state,
             visibility_writes: HashSet::new(),
             pending_entrances: HashSet::new(),
+            direct_leaves,
+            visual_effect_owners: HashMap::new(),
         };
         evaluate_nodes(
             timing.nodes(),
@@ -808,6 +861,8 @@ struct EvaluationContext<'a> {
     state: &'a mut EvaluatedFrameState,
     visibility_writes: HashSet<u32>,
     pending_entrances: HashSet<u32>,
+    direct_leaves: &'a HashSet<u32>,
+    visual_effect_owners: HashMap<u32, *const TimingEffect>,
 }
 
 fn evaluate_nodes(
@@ -820,6 +875,7 @@ fn evaluate_nodes(
     let mut cursor = parent_start;
     let mut previous = None;
     let mut latest_end = parent_start;
+    let mut held_entrances = HashMap::new();
     for node in nodes {
         if let TimingNode::Unsupported(node) = node {
             context.state.diagnostics.push(Diagnostic {
@@ -844,7 +900,51 @@ fn evaluate_nodes(
             (Scheduling::Parallel, _, _) => parent_start,
         };
         let start = scheduled_start(common, suggested, context);
-        let end = evaluate_node(node, start, parent_end, context);
+        let hold_scope = matches!(scheduling, Scheduling::Sequence)
+            && !matches!(common.node_type, Some(TimingNodeType::WithEffect))
+            && parent_end < u64::MAX
+            && context.position.elapsed_ms <= parent_end;
+        let overridden_target = if hold_scope {
+            match node {
+                TimingNode::Animate(node)
+                    if node.attribute_name.as_deref() == Some("style.opacity") =>
+                {
+                    Some(&node.target)
+                }
+                TimingNode::Effect(node)
+                    if node.transition.as_deref() == Some("out")
+                        && node.filter.as_deref().unwrap_or("fade").trim() == "fade" =>
+                {
+                    Some(&node.target)
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let held_alpha = overridden_target.is_some_and(|target| {
+            matches!(target, TimingTarget::Shape(id) if held_entrances.get(id)
+                .is_some_and(|(held_end, owner)| start >= *held_end
+                    && context.visual_effect_owners.get(id) == Some(owner)))
+        });
+        let end = evaluate_node(node, start, parent_end, context, held_alpha);
+        if hold_scope
+            && start < end
+            && end < parent_end
+            && context.position.elapsed_ms >= end
+            && let TimingNode::Effect(effect) = node
+            && let TimingTarget::Shape(id) = effect.target
+            && context.direct_leaves.contains(&id)
+            && matches!(effect.transition.as_deref(), None | Some("in"))
+            && matches!(
+                effect.filter.as_deref().and_then(shape_effect),
+                Some(ShapeEffect::Wipe(_))
+            )
+            && effect.common.fill == Some(TimingFill::Hold)
+            && context.visual_effect_owners.get(&id) == Some(&std::ptr::from_ref(effect))
+        {
+            held_entrances.insert(id, (end, std::ptr::from_ref(effect)));
+        }
         previous = Some((start, end));
         latest_end = latest_end.max(end);
         if matches!(scheduling, Scheduling::Sequence)
@@ -939,6 +1039,7 @@ fn evaluate_node(
     start: u64,
     parent_end: u64,
     context: &mut EvaluationContext<'_>,
+    held_alpha: bool,
 ) -> u64 {
     let common = common(node);
     let condition_end = declared_condition_end(common, start, context);
@@ -981,7 +1082,7 @@ fn evaluate_node(
             let phase_end = declared_end(&node.common, start, start, u64::MAX, condition_end);
             let end = phase_end.min(parent_end);
             if start < parent_end && context.position.elapsed_ms <= parent_end {
-                evaluate_animate(node, start, phase_end, context);
+                evaluate_animate(node, start, phase_end, context, held_alpha);
             }
             end
         }
@@ -989,7 +1090,7 @@ fn evaluate_node(
             let phase_end = declared_end(&node.common, start, start, u64::MAX, condition_end);
             let end = phase_end.min(parent_end);
             if start < parent_end && context.position.elapsed_ms <= parent_end {
-                evaluate_effect(node, start, phase_end, context);
+                evaluate_effect(node, start, phase_end, context, held_alpha);
             }
             end
         }
@@ -1159,6 +1260,7 @@ fn evaluate_animate(
     start: u64,
     end: u64,
     context: &mut EvaluationContext<'_>,
+    held_alpha: bool,
 ) {
     let phase = phase(&node.common, start, end, context.position.elapsed_ms);
     if !phase.applies {
@@ -1197,7 +1299,9 @@ fn evaluate_animate(
     };
     match node.attribute_name.as_deref().unwrap_or_default() {
         "style.opacity" | "opacity" => {
-            shape_state(context.state, id).opacity = normalize_fraction(value) as f32
+            if !held_alpha {
+                shape_state(context.state, id).opacity = normalize_fraction(value) as f32;
+            }
         }
         "ScaleX" | "ScaleY" => {
             let state = shape_state(context.state, id);
@@ -1242,7 +1346,13 @@ fn evaluate_animate(
     }
 }
 
-fn evaluate_effect(node: &TimingEffect, start: u64, end: u64, context: &mut EvaluationContext<'_>) {
+fn evaluate_effect(
+    node: &TimingEffect,
+    start: u64,
+    end: u64,
+    context: &mut EvaluationContext<'_>,
+    held_alpha: bool,
+) {
     let phase = phase(&node.common, start, end, context.position.elapsed_ms);
     let Some(id) = target_shape(&node.target, context.state) else {
         return;
@@ -1267,10 +1377,15 @@ fn evaluate_effect(node: &TimingEffect, start: u64, end: u64, context: &mut Eval
         }
         return;
     }
-    if !phase.applies {
+    if !phase.applies || held_alpha && transition == "out" && matches!(effect, ShapeEffect::Fade) {
         return;
     }
     context.visibility_writes.insert(id);
+    if context.direct_leaves.contains(&id) {
+        context
+            .visual_effect_owners
+            .insert(id, std::ptr::from_ref(node));
+    }
     let state = shape_state(context.state, id);
     let progress = if matches!(effect, ShapeEffect::Appear) {
         1.0
@@ -1607,7 +1722,10 @@ fn evaluate_transition(
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaPlaybackPhase, TimelinePosition, evaluate_media_playback, evaluate_timeline};
+    use super::{
+        HashSet, MediaPlaybackPhase, TimelinePosition, evaluate_media_playback, evaluate_timeline,
+        evaluate_timeline_with_leaf_owners,
+    };
     use oxml_layout::Point;
     use rpptx_oxml::timing::CT_Timing;
 
@@ -2256,6 +2374,53 @@ mod tests {
                 .message
                 .contains("unsupported timing effect wipe(diagonal)")
         }));
+    }
+
+    #[test]
+    fn fx269_terminal_held_entrance_preserves_opacity_until_explicit_visibility_writes() {
+        let target_is_leaf = HashSet::from([7]);
+        let at = |fill, elapsed_ms, direct_leaves: &HashSet<u32>, competing: &str| {
+            let xml = format!(
+                r#"<p:par><p:cTn id="99" dur="2500" nodeType="tmRoot"><p:childTnLst>
+                <p:seq><p:cTn id="100" dur="2500"><p:childTnLst>
+                <p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="101" dur="500" fill="{fill}"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl></p:cBhvr></p:animEffect>
+                {competing}
+                <p:anim from="1" to="0.5"><p:cBhvr><p:cTn id="102" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl><p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst></p:cBhvr></p:anim>
+                <p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="103" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl></p:cBhvr></p:animEffect>
+                <p:set><p:cBhvr><p:cTn id="104" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set>
+                </p:childTnLst></p:cTn></p:seq>
+                <p:anim from="1" to="0.5"><p:cBhvr><p:cTn id="105" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="8"/></p:tgtEl><p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst></p:cBhvr></p:anim>
+                </p:childTnLst></p:cTn></p:par>"#,
+            );
+            evaluate_timeline_with_leaf_owners(
+                Some(&timing(&xml)),
+                None,
+                TimelinePosition {
+                    elapsed_ms,
+                    click_count: 0,
+                },
+                direct_leaves,
+            )
+            .unwrap()
+        };
+        let leaf = |fill, ms| at(fill, ms, &target_is_leaf, "");
+        assert_eq!(leaf("hold", 250).shapes[&7], leaf("remove", 250).shapes[&7]);
+        assert_eq!(leaf("remove", 750).shapes[&7].opacity, 0.75);
+        assert_eq!(leaf("freeze", 750).shapes[&7].opacity, 0.75);
+        assert_eq!(leaf("remove", 1250).shapes[&7].opacity, 0.5);
+        assert_eq!(leaf("hold", 750).shapes[&8].opacity, 0.5);
+        assert_eq!(leaf("hold", 750).shapes[&7].opacity, 1.0);
+        assert_eq!(leaf("hold", 1250).shapes[&7].opacity, 1.0);
+        assert!(!leaf("hold", 1750).shapes[&7].visible);
+        assert!(!leaf("hold", 2501).shapes.contains_key(&7));
+        assert_eq!(
+            at("hold", 750, &HashSet::new(), "").shapes[&7].opacity,
+            0.75
+        );
+        let competing = r#"<p:animEffect transition="in" filter="wipe(right)"><p:cBhvr><p:cTn id="106" dur="700" fill="hold" nodeType="withEffect"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl></p:cBhvr></p:animEffect>"#;
+        let state = at("hold", 750, &target_is_leaf, competing);
+        assert_eq!(state.shapes[&7].opacity, 0.75);
+        assert_eq!(state.shapes[&7].wipe.as_ref().unwrap().direction, "right");
     }
 
     #[test]

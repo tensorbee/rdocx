@@ -114,11 +114,16 @@ No harness change is assumed at design intake. Identify affected ordinary and an
 ## Implementation checklist
 
 - [ ] Authenticate the original source and native static, wipe and held/remove evidence.
-- [ ] Establish the exact paint and timing contract and scope and size the implementation.
-- [ ] Approve the revised plan and run scoped RED/GREEN, independent microscope and integrated gates.
+- [x] Establish the exact paint and timing contract and scope and size the implementation.
+- [x] Approve the revised plan and run scoped RED/GREEN and independent microscope against the implementation.
+- [ ] Run the final integrated deterministic, native and publication verification gates.
 
 ## Open questions
 
 Q-S98-03, A269-1 through A269-3. New independently captured static radius and rotation controls, opposing and beyond-blur wipe controls and a held explicit-hide discriminator establish the bounded design. The user directed fresh evidence generation where originals are unavailable. The missing original source bytes remain historical custody debt. Use the fresh matched controls for scoped design and comparison, and retain the original metrics and final provenance check. The work is re-estimated at L because it needs independent raster, SVG and evaluator changes rather than a threshold adjustment.
 
 S98 generated a static plain/shadow/rotation/overlap deck and a schema-qualified timing pair differing only in the entrance node's hold/remove literal. PowerPoint 16.115.3 build 26112915 exported the static deck and both 1080p movies. At 150 DPI the four foreground bounds match the deterministic product exactly. The plain shadow case differs by 4.32 pt at the retained grayscale cutoff. Ten exact-time deterministic/native comparisons show 12.96 pt and 0.98537 SSIM at the shadowed wipe midpoint. At opacity and exit midpoints the product lightens both variants. PowerPoint retains the darker foreground in the held variant. The product diagnostic binds the retained S97 artifact. Source-bound tests must reproduce the failures on the claimed Base before changing product behavior.
+
+## Scoped implementation checkpoint
+
+The reviewed implementation is `82350547803fe6db093efa72953f3dc173c341bc` from claim Base `460e27cb809676ddc87349291a49b63ed0901c42` under the canonical contract at `319a6287f6fffbbba6337510349dedfa862d9d47`. Source and HLD diff SHA-256 is `7eef2b353df290b364578e53c566a1da12e1d1378333bccd373469dbbf278017`. Scoped RED and GREEN checks and [independent microscope pass 2](../reviews/F-X269-all-pass-2.md) support this checkpoint. The unchanged regenerated inputs and exact source-bound comparator passed 10 primary and 17 additional timing samples at the deciding cutoff 240, with at most 0.96 pt position error and at least 0.999438 SSIM. Static foreground bounds matched exactly and measured shadow bounds were within 0.48 pt. Native and product intake hashes and measurement receipts are recorded in `.claude/scratch/S98-F-X269-source-bound.zip`, SHA-256 `6c06159b8ce19459537eb33c29155e527d7d86e01c275b79cc6d86f8b1a0dc4a`. Retain the adverse cutoff 250 sensitivity and historical source custody debt in final reconciliation. Integrated suite, hash, native source and timing, publication and WASM gates remain pending. The Word sample harness is expected to stay unchanged. The qualified PowerPoint shadow output intentionally changes.

@@ -1026,6 +1026,20 @@ and unchanged static PDF and raster output. The same exact locked golden runs
 in the Ubuntu workspace job and the Ubuntu presentation-fidelity job. Both use
 deterministic bundled fonts and require identical reviewed constants.
 
+F-X269 checks the PowerPoint Gaussian falloff, expanded wipe paint and
+held-entrance lifetime as separate cases. Static comparisons use the same
+plain, zero, intermediate, transformed and overlapping sources in a native
+printing PDF and the deterministic raster output. The axis-aligned wipe
+cases sample the exact independently decoded native movie frames in both
+directions. A beyond-blur offset distinguishes the union support from
+shadow-only or foreground-only projection. The held and removed pair has
+the same source clock, and a separate explicit hide tests scope and
+precedence. Simultaneous uniform rotation, scale and motion use three
+offset controls and a plain rectangle to distinguish the combined paint
+center from the centers of the foreground and shadow. Keep the 1 pt
+geometry and 0.99 SSIM limits in the exact-time comparison. Measured native provenance and scoped source regressions are
+recorded separately from final integrated acceptance.
+
 The ordered-body integration gate opens an in-code package through the public
 Word facade and compares the exact direct sequence of paragraphs, a table, a
 body content control, preserved producer XML, and a final paragraph. It also
