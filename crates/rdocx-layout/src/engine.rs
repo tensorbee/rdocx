@@ -14099,7 +14099,7 @@ fn layout_paragraph_with_source_and_table(
     let grid_char_space_pt = doc_grid
         .filter(|grid| grid.grid_type.is_some_and(ST_DocGrid::snaps_characters))
         .and_then(|grid| grid.char_space)
-        .map_or(0.0, |space| rdocx_oxml::units::Twips(space).to_pt());
+        .map_or(0.0, |space| space as f64 / 4096.0);
     let grid_line_pitch_pt = doc_grid
         .filter(|grid| grid.grid_type.is_some_and(ST_DocGrid::snaps_lines))
         .and_then(|grid| grid.line_pitch)
