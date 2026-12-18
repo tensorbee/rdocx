@@ -18,7 +18,7 @@
 |------|-------|------|--------|-------|
 | F-X219 | Qualify full-range text watermark interoperability | M | pending | - |
 | F-X192 | Complete the remaining Word bibliography catalogue | L | pending | - |
-| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L | pending | - |
+| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L | in-progress | codex |
 | F-X423 | Qualify seven header and footer frame cases in Word | M | in-progress | codex |
 | F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
 | F-X426 | Verify comparison on the original reported document pair | S | pending | - |
