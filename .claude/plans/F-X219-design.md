@@ -21,7 +21,7 @@
 
 ## Approach
 
-Keep the existing signatures and checked staging path. Investigate the actual producer representation rather than inventing opacity semantics. The candidate must encode genuine text fill at the requested alpha under truthful supported capability selection, retain styled WPS text and an equivalent genuine VML fallback, and project exactly one selected branch. Compare schema-defined solid fill and actual Word-produced source before selecting any minimal existing-carrier correction. Do not reverse opacity operands, flatten colour, rasterize text or hide broken source behind fabricated capabilities.
+Keep the existing signatures and checked staging path. The candidate must preserve genuine text at the requested API opacity, a styled WPS representation, an equivalent genuine VML fallback and one selected branch. On 2026-12-18 the user authorized qualifying the Word-native transparency interpretation in the owned Word branch. This revises the earlier blanket rule against complementing authored alpha for that branch. The 0.5 guard remains until the full acceptance matrix qualifies a faithful representation. Preserve ordinary imported opacity semantics, the API range and units, and the existing validation and owner checks.
 
 Any supported correction stays in existing `rdocx/src/document.rs`, existing Word run-properties/drawing projection and layout engine only if the chosen source earns it, and existing regression and Python test carriers. Preserve header variant selection, placement, dimensions, rotation, reserved identity, source fingerprints and strict checked replacement. Keep legacy VML and image paths unchanged. Full-range admission is an intentional labelled behavior change, not a cleanup.
 
@@ -59,7 +59,7 @@ F-X201 is complete. The pending native source and paint discriminator is a desig
 ## Rejected alternatives
 
 - Deleting only the guard leaves the demonstrated native endpoint risk unresolved.
-- Complementing schema alpha, raster text or flattened RGB violates the requested source semantics.
+- Raster text or flattened RGB violates the editable-text contract. Interpreting transparency globally would change imported generic text fills. The user authorized qualification confined to the Word-native owned branch.
 - Repeating the half-opacity positive does not distinguish correct alpha from its complement.
 
 ## Test plan
@@ -109,4 +109,10 @@ Q-S98-01, A219-1 and A219-2. The earlier investigation found no shared faithful 
 
 S98 generated five exact-alpha solid-fill inputs. Word 16.115.3 build 26112915 rendered the complement at 0, 0.25, 0.5, 0.75 and 1. LibreOffice 26.2.5.2 and the deterministic product honored the requested values. Word painted both equal-stop gradient probes fully opaque at 0.25 and 0.75. Both carriers failed the independent Word observation. Sources, local printing PDFs, receipts and specifications are in the F-X219 section of `.claude/scratch/S98-generated-native-evidence.zip`. No faithful candidate is established.
 
-On the same current Word build, a real editable header WordArt object placed behind text was saved with independently entered 25% and 75% Text Fill transparency. Its WPS text-box run and duplicated VML text-box run each have `w14:textFill` with `w14:alpha` values 25000 and 75000 respectively. A separate alpha 60000 belongs to the default shadow. This directly confirms native transparency authoring behavior for the same run-level carrier that inverted the synthetic authored opacity. The native source pairs in `.claude/scratch/S98-wave-native-controls.zip` provide source authority. Treating the authored alpha as semantic transparency in API-owned WPS would require changing the approved no-complement rule. No such contract change is approved here.
+On the same current Word build, a real editable header WordArt object placed behind text was saved with independently entered 25% and 75% Text Fill transparency. Its WPS text-box run and duplicated VML text-box run each have `w14:textFill` with `w14:alpha` values 25000 and 75000 respectively. A separate alpha 60000 belongs to the default shadow. This directly confirms native transparency authoring behavior for the same run-level carrier that inverted the synthetic authored opacity. The native source pairs in `.claude/scratch/S98-wave-native-controls.zip` provide source authority for the subsequent user decision to qualify the Word-native encoding.
+
+### Native encoding qualification under the revised user direction
+
+The revised candidate stores Word transparency 100000/75000/50000/25000/0 for API opacity 0/0.25/0.5/0.75/1. The genuine VML textpath retains direct opacity. Open XML SDK 3.0.1 Office2019 and Office2021 checks admitted all five sources. With pinned Poppler at 144 DPI, both Word and LibreOffice reproduced darkest grayscale 255/191/127/64/0 at first open and after each app saved and reopened its own output. Word's nonzero bounds were stable within one pixel. Product placement equivalence and owner-authenticated product projection remain unqualified.
+
+Word rewrote the zero-opacity file to a plain `wps` choice and a VML text box. LibreOffice 26.2.5.2 painted that Word-saved source black with 46,361 dark pixels in the measured central zone. Changing that generated WPS text warp to `textNoShape` did not restore transparency and rotated the visible result toward horizontal. Changing the native reference's selected run fill from theme black to sRGB was pixel-identical in the finite LibreOffice probe. Neither controlled change repaired the cross-editor endpoint. The complete native and cross-editor packet is `.claude/scratch/S98-F-X219-native-encoding.zip`. Keep the 0.5 restriction and the exact failed transition. Any next candidate must preserve rotation, one editable watermark and correct opacity through the Word-to-LibreOffice lifecycle, as well as native same-app reopen and owned product projection.

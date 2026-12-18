@@ -88,6 +88,8 @@ Retain the signatures in the existing carriers. In particular, `update_bibliogra
 
 In four generated Harvard Anglia collision probes, Word output the same TA/TB bibliography order when physical sources, citation order and seeded RefOrder were varied individually. The first two Word-saved outputs reopened normally. The static stylesheet key prediction alone does not explain these observations or show that Word used the same internal key. The F-X192 section of `.claude/scratch/S98-generated-native-evidence.zip` contains inputs, style hashes, SDK preflights and the saved outputs. The full comparator, APA runtime and catalogue gates remain pending.
 
+The paired APA person/corporate probe rendered the same `Smith, A. B. (2020)` bibliography prefix for both contributors and different citation text. Its bibliography order reversed with physical source order while citation field order stayed fixed. The native saved bytes are in the F-X192 section of `.claude/scratch/S98-later-native-controls.zip`. This bounds the behavior of that finite APA tie and does not expose the runtime comparator input.
+
 ## Dependency readiness
 
 F-282 is done. Recovery of the pinned catalogue and actual Word comparator and APA person context are design blockers.
