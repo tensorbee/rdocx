@@ -1206,6 +1206,21 @@ class SprintWorkflowTests(unittest.TestCase):
             path=Path(directory)/'source';path.write_bytes(b'a\nb\n');lf=workflow._semver_git_blobs(['source'])
             path.write_bytes(b'a\r\nb\r\n');crlf=workflow._semver_git_blobs(['source'])
             self.assertNotEqual(lf,crlf);self.assertEqual(path.read_bytes(),b'a\r\nb\r\n')
+
+    def test_semver_uses_the_short_runner_temp_root_on_windows(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            runner_temp = root / "runner"
+            default_temp = root / "default"
+            runner_temp.mkdir()
+            default_temp.mkdir()
+            with patch.dict(os.environ, {"RUNNER_TEMP": str(runner_temp)}), patch.object(
+                tempfile, "tempdir", str(default_temp)
+            ):
+                for platform, expected in (("win32", runner_temp), ("darwin", default_temp)):
+                    with self.subTest(platform=platform), patch.object(sys, "platform", platform):
+                        self.assertEqual(workflow._semver_external_work("row-").parent, expected)
+
     def test_release_semver_cli_valid_evidence_mode_refuses_without_authority(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

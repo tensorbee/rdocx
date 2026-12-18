@@ -2492,7 +2492,10 @@ def _semver_metadata(manifest, cwd, cargo, env, destination, name, *, no_deps=Fa
 
 
 def _semver_external_work(prefix):
-    root = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+    # The hosted Windows runner provides a shorter root than the profile temp directory.
+    # Cargo's generated target paths must fit within the MSVC tools' path limit.
+    runner_temp = os.environ.get('RUNNER_TEMP') if sys.platform == 'win32' else None
+    root = Path(tempfile.mkdtemp(prefix=prefix, dir=runner_temp)).resolve()
     try:
         if root.is_relative_to(REPO.resolve()) or any((p/'Cargo.toml').exists() for p in (root,*root.parents)):
             raise ValueError('SemVer working root has Cargo workspace ancestry')
