@@ -8967,6 +8967,19 @@ class SprintWorkflowTests(unittest.TestCase):
                 run.replace("Publication follows `/close-sprint`", "Publication precedes close", 1)
             )
 
+    def test_existing_hosted_gate_can_use_reviewed_sprint_source(self) -> None:
+        run = (workflow.REPO / ".claude/commands/run-sprint.md").read_text()
+        checkpoint = run.split("### External CI source availability checkpoint", 1)[1]
+        checkpoint = checkpoint.split("For the ordinary final gate", 1)[0]
+        new_workflow, existing_workflow = checkpoint.split(
+            "**Existing integrated sprint gate.**", 1
+        )
+        self.assertIn("`external-ci-source-availability` handoff", new_workflow)
+        self.assertIn("deterministic hash harness", existing_workflow)
+        self.assertIn("does not require a new feature handoff", existing_workflow)
+        self.assertIn("fast-forward only that ref to the exact reviewed SHA", checkpoint)
+        self.assertIn("Bind actual run and job identities", checkpoint)
+
     def assert_release_command_notes_contract(self, release: str) -> None:
         self.assertIn("release-notes <requested-tag>", release)
         self.assertIn("render the exact `CHANGELOG.md` body", release)
