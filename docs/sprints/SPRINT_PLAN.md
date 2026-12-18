@@ -3894,17 +3894,14 @@ After S96.2 final verification and review, publication requires separate approva
 #### Sprint S97, Fillable PDF forms and Word issue follow-ups
 
 
-**Goal**: complete fillable PDF forms for Issue 381 and resolve the four Word acceptance gaps carried from S96.2. The three form stories retain their provisional 10 to 13 developer-day estimate plus viewer and conformance qualification. Confirm capacity during design, including the four follow-ups and any time needed to obtain native or reporter inputs.
+**Goal**: complete fillable PDF forms for Issue 381 and qualify the moved-comment Word round trips for Issue 446. The three form stories retain their provisional 10 to 13 developer-day estimate plus viewer and conformance qualification.
 
 | F-ID | Title | Size |
 |------|-------|------|
 | F-X242 | Form control geometry and AcroForm field model | L |
 | F-X243 | Field appearance streams, full-font resources and conformance | L |
 | F-X244 | Signature field, bindings and CLI option | M |
-| F-X423 | Qualify seven header and footer frame cases in Word | M |
-| F-X424 | Qualify shared footnote references across a Word save | M |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | M |
-| F-X426 | Verify comparison on the original reported document pair | S |
 
 Run F-X242, then F-X243, then F-X244. All dependencies and all Issue 381 rows must pass. S95.4 form creation/filling provides source inputs, not evidence that PDF widgets already exist.
 
@@ -3920,26 +3917,34 @@ Run F-X242, then F-X243, then F-X244. All dependencies and all Issue 381 rows mu
 
 No PR currently covers these rows. Keep Issue 381 open throughout partial story completion.
 
-Request the shared-footnote fixture and the reporter's document pair at intake. Run each follow-up on its own inputs and record the closure evidence in the corresponding issue.
-
 | Issue | Evidence required before closure | Owner |
 |---|---|---|
-| [#424](https://github.com/tensorbee/rdocx/issues/424) | Compare all seven retained F-X288 cases against Microsoft Word. Six frame edges must meet the 0.5 pt bound. Verify page containment and following text flow for the explicit-text footer. | F-X423 |
-| [#430](https://github.com/tensorbee/rdocx/issues/430) | Find a Word-admitted fixture with two physical references to one normal footnote. Verify its graph after Word saves it, then qualify pending and resolved comparison outputs under Q-A430-28. | F-X424 |
 | [#446](https://github.com/tensorbee/rdocx/issues/446) | Check nested and imported reply graphs and anchors after Word saves edited and untouched copies. Preserve the graph or obtain explicit acceptance for the exact normalization also observed in the untouched control. | F-X425 |
-| [#453](https://github.com/tensorbee/rdocx/issues/453) | Obtain the original pair, a sanitized equivalent with the same trigger, or an equivalent reporter run. Verify compare opens in Word and accept and reject recover the edited and original stories. | F-X426 |
+
+On 2026-12-18 the user chose to carry F-X423, F-X424 and F-X426 to S98 so S97 can finish while their original inputs or equivalent evidence are still being obtained.
 
 [Issue #456](https://github.com/tensorbee/rdocx/issues/456) remains outside the S97 wave. Revisit the README badge under Q-S962-10 after the benchmark maintainer publishes the 0.18.0 rerun and it shows an improvement over the comparable 0.17.0 results.
 
 #### Sprint S98, Deferred native and bibliography recovery
 
-**Goal**: reassess and finish the three unfinished evidence-heavy contracts removed from the overloaded old S96 feature bundle. All remain pending. No old result is recredited as current acceptance.
+**Goal**: reassess and finish the deferred native and bibliography contracts from S96 and qualify the pending Word inputs carried from S97.
 
 | F-ID | Title | Size |
 |------|-------|------|
 | F-X219 | Qualify full-range text watermark interoperability | M |
 | F-X192 | Complete the remaining Word bibliography catalogue | L |
 | F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | M |
+| F-X423 | Qualify seven header and footer frame cases in Word | M |
+| F-X424 | Qualify shared footnote references across a Word save | M |
+| F-X426 | Verify comparison on the original reported document pair | S |
+
+Use the available Word build on the implementing machine and record its version. Retain the same document inputs across each comparison. Obtain the pending sources through the existing issue intake.
+
+| Issue | Evidence required before closure | Owner |
+|---|---|---|
+| [#424](https://github.com/tensorbee/rdocx/issues/424) | Compare all seven retained F-X288 cases against Microsoft Word. Six frame edges must meet the 0.5 pt bound. Verify page containment and following text flow for the explicit-text footer. | F-X423 |
+| [#430](https://github.com/tensorbee/rdocx/issues/430) | Find a Word-admitted fixture with two physical references to one normal footnote. Verify its graph after Word saves it, then qualify pending and resolved comparison outputs under Q-A430-28. | F-X424 |
+| [#453](https://github.com/tensorbee/rdocx/issues/453) | Obtain the original pair, a sanitized equivalent with the same trigger, or an equivalent reporter run. Verify compare opens in Word and accept and reject recover the edited and original stories. | F-X426 |
 
 The original old-S96 five-story estimate 19 to 21 days excluded the later provisional F-X269 addition. It is historical and not a valid capacity promise for either successor. This split prevents that known overload from being hidden in S97. F-X192 and F-X219 require design resets, and F-X269 requires its first evidence-supported design. Their nominal 8 to 11 developer-days excludes unbounded recovery/native research. Establish demonstrable authority and revise estimates before starting the sprint clock. Missing comparator custody, no faithful watermark opacity representation or missing native paint authority is a blocker, not permission to weaken the contract or run speculative grids. Preserve the inactive historical workers and failed evidence. If the reset still exceeds normal capacity, split concrete approved delivery children before implementation, not after a false completion.
 

@@ -101,7 +101,7 @@ The contract covers the named operations, imported states and public routes abov
 
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
 |---|---|---|---|
-| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A |
+| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A. Superseded for sprint placement on 2026-12-18 by the [S97 carry decision](../../docs/sprints/SPRINT_PLAN.md#sprint-s97-fillable-pdf-forms-and-word-issue-follow-ups). |
 | Q-S97-02 | F-X242 A242-4, F-X243 A243-1, F-X244 A244-1 and A244-4 | Apply the split-control refusal approved in F-X242. The layout-to-PDF handoff must preserve occurrence boundaries and physical page indices so the writer can distinguish a split from repeated complete widgets. | Answered by the user on 2026-12-16, option B |
 | Q-S97-04 | F-X243 A243-2 and A243-4 | Use ordinary editable text with the current displayed date and the authored format retained as metadata. Avoid viewer enforcement and keep PDF/A qualification mandatory. | Answered by the user on 2026-12-16, option A |
 | Q-S97-05 | F-X243 A243-3, F-X244 A244-4 and A244-5 | Guarantee the documented coverage of each qualified licensed embedded field font. Fail fillable export with a field-specific error if the font cannot represent existing field text. | Answered by the user on 2026-12-16, option A |

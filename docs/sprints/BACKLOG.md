@@ -1032,10 +1032,10 @@ HLD14 contract before adopting contributor changes.
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
-| F-X423 | Qualify seven header and footer frame cases in Word | S97 | M | pending |
-| F-X424 | Qualify shared footnote references across a Word save | S97 | M | pending |
+| F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | pending |
+| F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | in-progress |
-| F-X426 | Verify comparison on the original reported document pair | S97 | S | pending |
+| F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

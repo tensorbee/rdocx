@@ -2,10 +2,8 @@
 
 **Milestone**: X cross-cutting work, fillable PDF forms and Word compatibility.
 
-**Goal**: Complete opt-in fillable PDF export for Issue #381 and qualify the four
-Word acceptance gaps carried from S96.2. Confirm capacity during design,
-including viewer and conformance testing and time to obtain native or reporter
-inputs.
+**Goal**: Complete opt-in fillable PDF export for Issue #381 and qualify the
+moved-comment Word round trips for Issue #446.
 
 ## Spec references
 
@@ -27,10 +25,7 @@ inputs.
 | F-X242 | Form control geometry and AcroForm field model | L | done | - |
 | F-X243 | Field appearance streams, full-font resources and conformance | L | done | - |
 | F-X244 | Signature field, bindings and CLI option | M | in-progress | codex |
-| F-X423 | Qualify seven header and footer frame cases in Word | M | pending | - |
-| F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | M | in-progress | codex |
-| F-X426 | Verify comparison on the original reported document pair | S | pending | - |
 
 ## Sequencing note
 
@@ -39,10 +34,24 @@ Rows are listed in dependency order, not by F-ID.
 - Complete F-X242 before F-X243, then F-X244. The layout and field model
   supplies the PDF writer, which supplies the signature field and export
   option. S95.4 provides Word form creation and filling inputs.
-- The Word follow-ups have no in-sprint dependencies. F-X423 uses the
-  completed F-X288 frame work. F-X424 uses F-X272a, F-X287 and F-X421.
-  F-X425 uses F-X292, and F-X426 uses F-X421. Identify the shared-footnote
-  fixture and the reporter input or equivalent evidence at intake.
+- F-X425 uses the completed F-X292 work and has no in-sprint dependencies.
+
+## Carried work
+
+On 2026-12-18 the user selected the shortest release path, superseding the
+original S97 scope decision in Q-S97-01. These three stories remain pending
+in S98 with their approved acceptance criteria intact. Use the Word
+version available on the implementing machine and record its build.
+
+- F-X423 needs the original seven frame inputs for Issue #424. The tall
+  header control passed. The six edge cases and explicit-text footer still
+  require their original inputs and the 0.5 pt acceptance checks.
+- F-X424 needs a Word-saved document with two physical references to one
+  normal footnote for Issue #430. Pending and resolved comparison outputs
+  still require Word and SDK qualification.
+- F-X426 needs the original comparison pair, a sanitized equivalent or an
+  equivalent versioned reporter run for Issue #453. Both accept and reject
+  outcomes still require Word qualification.
 
 ## Definition of done for this sprint
 
@@ -52,19 +61,9 @@ Rows are listed in dependency order, not by F-ID.
   reaches Rust, Python and `rdocx convert` and ordinary output stays byte
   identical. Fill, save and reopen in Acrobat Reader and Preview, and
   verify that Reader offers the empty signature field for signing.
-- For Issue #424, compare all seven retained cases in Word. Six frame
-  edges meet the 0.5 pt bound, the explicit-text footer remains on its
-  page with the expected following text flow, and the tall-header
-  control passes.
-- For Issue #430, retain evidence that Word saved two physical references
-  to one normal footnote. Qualify pending and resolved comparison
-  outputs in Word and verify note ownership and cleanup with the SDK.
 - For Issue #446, verify reply graphs and anchors after Word saves moved
   documents and untouched controls. Obtain explicit acceptance for any
   exact normalization shared by both.
-- For Issue #453, verify comparison and accept/reject in Word using the
-  original document pair, a sanitized equivalent or an equivalent
-  reporter run.
 - Complete the scoped story checks and independent microscopes, then
   pass integrated verification, the deterministic hash harness and the
   independent sprint review.

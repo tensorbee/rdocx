@@ -93,7 +93,7 @@ The contract covers the named operations, imported states and public routes abov
 
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
 |---|---|---|---|
-| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A |
+| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A. Superseded for sprint placement on 2026-12-18 by the [S97 carry decision](../../docs/sprints/SPRINT_PLAN.md#sprint-s97-fillable-pdf-forms-and-word-issue-follow-ups). |
 | Q-S97-02 | F-X242 A242-4, F-X243 A243-1, F-X244 A244-1 and A244-4 | Route the approved split-control refusal through all three public surfaces, including for an attempted signature marker on a split control. | Answered by the user on 2026-12-16, option B |
 | Q-S97-03 | F-X242 provider representation, F-X244 A244-1, A244-2 and A244-5 | Use the case-sensitive `rdocx:signature:<name>` tag on a supported empty text control with a nonblank name. Use `fillable=True` in Python, `--fillable` in the CLI, and `to_fillable_pdf(...)` in Rust. | Answered by the user on 2026-12-16, option A |
 | Q-S97-05 | F-X243 A243-3, F-X244 A244-4 and A244-5 | Route the approved embedded font coverage check and refusal through all public exporters. Test typing and reopening a covered character absent from initial page subsets in both viewers. | Answered by the user on 2026-12-16, option A |

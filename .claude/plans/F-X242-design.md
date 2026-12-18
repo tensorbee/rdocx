@@ -96,6 +96,6 @@ The contract covers the named operations, imported states and public routes abov
 
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
 |---|---|---|---|
-| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A |
+| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A. Superseded for sprint placement on 2026-12-18 by the [S97 carry decision](../../docs/sprints/SPRINT_PLAN.md#sprint-s97-fillable-pdf-forms-and-word-issue-follow-ups). |
 | Q-S97-02 | F-X242 A242-4, F-X243 A243-1, F-X244 A244-1 and A244-4 | Refuse fillable PDF export when one control occurrence spans physical pages. Identify the field and the one-based physical pages. Ordinary PDF export remains available. Treat complete occurrences of repeated headers separately from one split occurrence. | Answered by the user on 2026-12-16, option B |
 | Q-S97-03 | F-X242 provider representation, F-X244 A244-1, A244-2 and A244-5 | Retain the exact tag, control kind and current value for the case-sensitive `rdocx:signature:<name>` marker on an empty text control. | Answered by the user on 2026-12-16, option A |
