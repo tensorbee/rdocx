@@ -223,6 +223,11 @@ dependency unblocking, the main merge, tags and publication pending. Record
 the exact remote, ref, SHA and named external checks. Bind actual successful
 CI evidence to the reviewed source before ordinary completion.
 
+Keep deciding hosted runs for the same protected source ordered. Resume the
+recorded run when possible. When another run is required, wait for earlier
+applicable attempts to reach terminal state. Dispatch only when the new run
+will start strictly after every earlier attempt's observed upper bound.
+
 ## S96.1 approved-story implementation ruling
 
 The user directed on 2026-11-24: "keep implementing in parallel where design is complete". For S96.1, an approved story with completed dependencies may start or resume while unrelated sprint plans remain draft. This sprint-specific ruling supersedes the all-designs-first barrier in `/run-sprint`. It does not approve any draft or waive an unresolved question within the selected story.

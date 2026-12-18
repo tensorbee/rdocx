@@ -3039,8 +3039,21 @@ def _collect_release_semver_authority(sprint, scope):
                         raise ValueError('ambiguous attempt-qualified SemVer artifact')
                     if status=='success' and not (same_current and purpose in ('sign','producer')) and (len(proof)!=1 or proof[0].get('expired') is not False):
                         status='incomplete'
-                    started=min((j['started_at'] for j in required if j.get('started_at')),default=attempt.get('run_started_at'))
-                    completed=max((j['completed_at'] for j in required if j.get('completed_at')),default=None) if status!='in_progress' else None
+                    start_times=[j['started_at'] for j in required if j.get('started_at')]
+                    if attempt.get('run_started_at'):
+                        start_times.append(attempt['run_started_at'])
+                    started=min(start_times,key=datetime.fromisoformat,default=None)
+                    end_times=[]
+                    if attempt.get('status')=='completed' and status!='in_progress':
+                        # A terminal run can have no jobs for a required target.
+                        # The authenticated update bounds its end without crediting any job.
+                        updated=attempt.get('updated_at')
+                        if not isinstance(updated,str) or not updated.endswith('Z'):
+                            raise ValueError('terminal SemVer attempt lacks a UTC update timestamp')
+                        end_times.append(updated)
+                    if end_times or (same_current and purpose in ('sign','producer','current-gate') and status=='success'):
+                        end_times.extend(j['completed_at'] for j in required if j.get('completed_at'))
+                    completed=max(end_times,key=datetime.fromisoformat,default=None)
                     attempts.append({'id':f"{run['id']}:{attempt_number}:{target}",'repository':'tensorbee/rdocx','workflow_id':str(workflow['id']),
                         'run_id':str(run['id']),'run_attempt':attempt_number,'target':target,'status':status,'started':started,'completed':completed,
                         'predecessors':[],'source_head':head,'source_ref':'refs/heads/'+run['head_branch'],'event':run['event'],

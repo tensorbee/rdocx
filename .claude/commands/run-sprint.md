@@ -330,12 +330,17 @@ unblocking, the main merge, tags and publication.
 Run the named reviewed workflow with its required jobs and dependencies.
 When acceptance requires a successful standard workflow run, dispatch that
 workflow with the reviewed ref and source and workflow SHAs. Leave unrelated
-optional jobs disabled. Bind actual run and job identities, source SHA and
-outcomes to the existing records. Failed or incomplete gates remain failed or
-pending, keeping feature completion and closure pending. Any source change
-invalidates affected CI evidence. After actual external gates pass, resume
-ordinary final verification, feature completion, sprint review and close
-preflight below. A source availability push leaves final verification pending.
+optional jobs disabled. Look up applicable attempts before dispatch, including
+runs for another SHA with the same protected source. Resume the recorded run
+when it can qualify. Wait for earlier applicable attempts to become terminal
+and dispatch a successor only after every earlier attempt's observed upper
+bound. Record the run ID immediately. Bind actual run and job identities,
+source SHA and outcomes to the existing records. Failed or incomplete gates
+remain failed or pending, keeping feature completion and closure pending.
+Any source change invalidates affected CI evidence. After actual external
+gates pass, resume ordinary final verification, feature completion, sprint
+review and close preflight below. A source availability push leaves final
+verification pending.
 
 For the ordinary final gate, only after every branch is integrated or consumed
 by a dependency-prefix checkpoint:
