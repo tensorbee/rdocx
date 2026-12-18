@@ -303,29 +303,44 @@ human.
 
 ### External CI source availability checkpoint
 
-Use this checkpoint only when an approved feature's new workflow must be on
-GitHub before its named actual external CI gate can run. A validated
-`external-ci-source-availability` handoff must already be consumed by batch
-integration. Every implementation item, named focused local check and independent
-microscope must pass. Hash, oracle and final risk riders remain explicitly
-pending for the integrated union. The plan remains
-approved and the feature in-progress with its named external gates pending.
-Do not write completion ledgers or unblock dependencies.
+Use this checkpoint when a required external CI gate needs reviewed source on
+GitHub. Choose the applicable route.
 
-Review the integrated source and authenticate the clean canonical sprint
-branch, expected remote, exact ref and SHA, and ancestry. Record the local
-evidence, pending gates and intended CI routing in the existing plan, progress
-record and run state. The orchestrator may push this reviewed sprint ref
-without force solely to make the exact source available for acceptance.
-Never push a worker branch, merge main, tag or publish at this checkpoint.
+1. **New feature workflow.** Consume the validated
+   `external-ci-source-availability` handoff through batch integration. Every
+   implementation item, named focused local check and independent microscope
+   must pass. Track the final integrated hash, oracle and risk riders as
+   pending. Keep the feature approved and in progress.
+2. **Existing integrated sprint gate.** Integrate all work retained in the
+   sprint and record any approved carries. Require clean independent reviews
+   of the integrated changes and passing applicable local sprint checks,
+   including the deterministic hash harness. Record which required hosted
+   evidence could not be obtained for the reviewed source and name the
+   existing workflow and required jobs. This route uses the sprint's
+   integrated evidence and does not require a new feature handoff.
 
-Run only the named reviewed CI jobs. Bind actual run and job identities,
+Authenticate the clean canonical sprint branch, expected remote, exact ref and
+SHA, and remote ancestry. Record the local evidence, pending gates and
+intended CI routing in the existing plan, progress record and run state. If
+the source is absent from the canonical remote sprint ref, the orchestrator
+may fast-forward only that ref to the exact reviewed SHA. If it is already
+there, use it directly. This checkpoint defers completion ledgers, dependency
+unblocking, the main merge, tags and publication.
+
+Run the named reviewed workflow with its required jobs and dependencies.
+When acceptance requires a successful standard workflow run, dispatch that
+workflow with the reviewed ref and source and workflow SHAs. Leave unrelated
+optional jobs disabled. Look up applicable attempts before dispatch, including
+runs for another SHA with the same protected source. Resume the recorded run
+when it can qualify. Wait for earlier applicable attempts to become terminal
+and dispatch a successor only after every earlier attempt's observed upper
+bound. Record the run ID immediately. Bind actual run and job identities,
 source SHA and outcomes to the existing records. Failed or incomplete gates
-remain failed or pending, keeping the feature in-progress and closure
-forbidden. Any source change invalidates affected CI evidence. After actual
-external gates pass, resume ordinary final verification, feature completion,
-sprint review and close preflight below. A source availability push is not a
-claim that the final sprint gate passed.
+remain failed or pending, keeping feature completion and closure pending.
+Any source change invalidates affected CI evidence. After actual external
+gates pass, resume ordinary final verification, feature completion, sprint
+review and close preflight below. A source availability push leaves final
+verification pending.
 
 For the ordinary final gate, only after every branch is integrated or consumed
 by a dependency-prefix checkpoint:
@@ -346,8 +361,9 @@ by a dependency-prefix checkpoint:
      --scope full --passed --harness "unchanged | <delta>"
    ```
 
-5. Fix failures and re-run the affected commands. Do not push while the sprint
-   is red. Record an incomplete gate as a failure, never as a pass.
+5. Fix failures and re-run the affected commands. The source availability
+   checkpoint above is the sole pre-verification sprint push route. Record an
+   incomplete gate as a failure, never as a pass.
 
 ## 7. Finalise the record
 

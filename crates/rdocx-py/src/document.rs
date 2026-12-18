@@ -17867,7 +17867,7 @@ impl PyDocument {
         Ok(boundary)
     }
 
-    #[pyo3(signature = (*, fonts = None, font_dir = None, font_dirs = None, system_fonts = false, revision_view = "accepted", revision_style = "plain"))]
+    #[pyo3(signature = (*, fonts = None, font_dir = None, font_dirs = None, system_fonts = false, revision_view = "accepted", revision_style = "plain", fillable = false))]
     #[allow(clippy::too_many_arguments)]
     fn to_pdf<'py>(
         &self,
@@ -17878,6 +17878,7 @@ impl PyDocument {
         system_fonts: bool,
         revision_view: &str,
         revision_style: &str,
+        fillable: bool,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let mut options = parse_render_options(revision_view, revision_style)?;
         options.use_system_fonts = system_fonts;
@@ -17889,6 +17890,10 @@ impl PyDocument {
                 .collect::<Vec<_>>()
         });
         py.detach(|| match font_refs.as_deref() {
+            fonts if fillable => {
+                self.inner
+                    .to_fillable_pdf_with_fonts(fonts.unwrap_or_default(), options, None)
+            }
             None if system_fonts => self.inner.to_pdf_with_options(options),
             None => self.inner.to_pdf_deterministic_with_options(options),
             Some(fonts) if system_fonts => self
@@ -17944,11 +17949,12 @@ impl PyDocument {
         let messages = PyTuple::new(py, diagnostics.iter().map(|d| d.message.as_str()))?;
         Ok((PyBytes::new(py, &payload), messages))
     }
-    #[pyo3(signature = (profile = "pdfa-2b"))]
+    #[pyo3(signature = (profile = "pdfa-2b", *, fillable = false))]
     fn to_pdfa_deterministic<'py>(
         &self,
         py: Python<'py>,
         profile: &str,
+        fillable: bool,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let profile = match profile {
             "pdfa-2b" => rdocx::PdfConformance::PdfA2b,
@@ -17959,9 +17965,19 @@ impl PyDocument {
                 )));
             }
         };
-        py.detach(|| self.inner.to_pdfa_deterministic(profile))
-            .map(|bytes| PyBytes::new(py, &bytes))
-            .map_err(|error| rdocx_to_pyerr(py, error))
+        py.detach(|| {
+            if fillable {
+                self.inner.to_fillable_pdf_with_fonts(
+                    &[],
+                    rdocx::RenderOptions::default(),
+                    Some(profile),
+                )
+            } else {
+                self.inner.to_pdfa_deterministic(profile)
+            }
+        })
+        .map(|bytes| PyBytes::new(py, &bytes))
+        .map_err(|error| rdocx_to_pyerr(py, error))
     }
 
     #[pyo3(signature = (page_index, dpi = 150.0, *, fonts = None, font_dir = None, font_dirs = None, system_fonts = false, revision_view = "accepted", revision_style = "plain"))]

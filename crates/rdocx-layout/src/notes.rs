@@ -232,7 +232,9 @@ impl NoteRegistry {
                                             None,
                                         )?;
                                     if let Some(registry) = sources {
-                                        registry.bind_text_boxes(&mut block, &mut paint, source)?;
+                                        registry.bind_paragraph_sources(
+                                            &mut block, &mut paint, source,
+                                        )?;
                                     }
                                     vec![(block, direction, paint)]
                                 }

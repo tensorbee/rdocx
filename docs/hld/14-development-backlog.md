@@ -19436,3 +19436,37 @@ F-X353 provides the lower bookmark-target and physical-edit operations for
 the F-X333 copied-story consumer. F-X321 accounts for the additive public
 Rust methods on the lower crate, including the scoped publication outcomes.
 Existing ordinary callers still receive their original error variant.
+
+### S97 Word issue follow-ups
+
+#### F-X423, Qualify seven header and footer frame cases in Word (M)
+
+Use the seven retained cases from F-X288 for [Issue #424](https://github.com/tensorbee/rdocx/issues/424). Compare the same inputs in Word and rdocx with the recorded fonts and authored offsets. Retain the input identities, Word build and measurements. Repair any remaining difference inside the ordinary header and footer frame scope in HLD 08.
+
+**Depends on**: F-X288.
+
+**Test gate**: differential. All six native frame edge measurements meet the 0.5 pt bound. The explicit-text footer frame fits on its page and its following text matches Word under the retained flow criterion. The reporter's tall-header control still passes.
+
+#### F-X424, Qualify shared footnote references across a Word save (M)
+
+Resolve Q-A430-28 for [Issue #430](https://github.com/tensorbee/rdocx/issues/430). Obtain a fixture that Word opens and saves with two physical `w:footnoteReference` elements targeting the same normal definition. Confirm the graph from the saved bytes and retain failed admission probes. Apply HLD 03 note custody and HLD 12 native acceptance to the actual comparison outputs.
+
+**Depends on**: F-X272a, F-X287, F-X421.
+
+**Test gate**: differential. Word opens the actual pending and resolved outputs without repair. Native and SDK checks confirm reference ownership, selective resolution, and definition cleanup. The issue stays open while the qualifying fixture is unavailable or the positive case fails.
+
+#### F-X425, Resolve Word round-trip preservation for moved comment threads (M)
+
+For [Issue #446](https://github.com/tensorbee/rdocx/issues/446), compare before and after graphs and anchors for the original reply move, a grandchild with sibling replies, and the imported full-range reply. Use the same Word build to save both moved documents and untouched controls. Preserve the HLD 10 comment-thread contract at rdocx output and validate packages before and after the native save.
+
+**Depends on**: F-X292.
+
+**Test gate**: differential. The moved threads retain the expected anchors and reply edges through Word save. If Word normalizes both moved and untouched cases identically, closure requires explicit acceptance of those exact observed differences. Any move-specific loss requires repair.
+
+#### F-X426, Verify comparison on the original reported document pair (S)
+
+Obtain the private pair from [Issue #453](https://github.com/tensorbee/rdocx/issues/453), a sanitized pair retaining the same comparison trigger, or equivalent versioned evidence from the reporter. Keep private inputs out of the repository. Retain the six public synthetic controls and apply the HLD 03 comparison contract to any remaining refusal.
+
+**Depends on**: F-X421.
+
+**Test gate**: round-trip. The redline opens in Word without repair, and accept and reject recover the intended edited and original stories after save and reopen. The issue stays open while equivalent evidence is unavailable. Re-estimate after reproducing any remaining product defect.

@@ -518,6 +518,147 @@ fn prepare_pair(
     None
 }
 
+/// A complete static TrueType face with its independently addressable field glyphs.
+pub(crate) struct FieldFont {
+    pub data: FontData,
+    pub postscript_name: String,
+    pub codes: BTreeMap<char, u16>,
+    pub widths: Vec<f32>,
+    pub cid_to_gid: Vec<u8>,
+    alternates: BTreeMap<(u16, String), u16>,
+}
+
+impl FieldFont {
+    pub fn new(data: &FontData) -> Option<Self> {
+        if data.face_index != 0
+            || !data.variations.is_empty()
+            || data.synthetic_bold
+            || data.synthetic_italic
+            || data.data.get(..4)? != [0, 1, 0, 0]
+        {
+            return None;
+        }
+        let face = ttf_parser::Face::parse(&data.data, 0).ok()?;
+        let postscript_name = face
+            .names()
+            .into_iter()
+            .filter(|name| name.name_id == ttf_parser::name_id::POST_SCRIPT_NAME)
+            .find_map(|name| {
+                name.to_string()
+                    .or_else(|| {
+                        name.name
+                            .is_ascii()
+                            .then(|| String::from_utf8_lossy(name.name).into_owned())
+                    })
+                    .filter(|name| !name.trim().is_empty())
+            })?;
+
+        if face.is_variable()
+            || !face.is_outline_embedding_allowed()
+            || !matches!(
+                face.permissions(),
+                Some(ttf_parser::Permissions::Installable | ttf_parser::Permissions::Editable)
+            )
+        {
+            return None;
+        }
+        let mut coverage = BTreeSet::new();
+        let mut oversized = false;
+        for table in face
+            .tables()
+            .cmap?
+            .subtables
+            .into_iter()
+            .filter(|table| table.is_unicode())
+        {
+            table.codepoints(|code| {
+                if let Some(ch) = char::from_u32(code).filter(|ch| !ch.is_control()) {
+                    if coverage.len() < u16::MAX as usize {
+                        coverage.insert(ch);
+                    } else if !coverage.contains(&ch) {
+                        oversized = true;
+                    }
+                }
+            });
+        }
+        if oversized {
+            return None;
+        }
+        let scale = 1000.0 / f32::from(face.units_per_em());
+        let mut codes = BTreeMap::new();
+        let mut widths = Vec::new();
+        let mut cid_to_gid = vec![0, 0];
+        for ch in coverage {
+            let Some(glyph) = face.glyph_index(ch) else {
+                continue;
+            };
+            let width = face.glyph_hor_advance(glyph)?;
+            let cid = u16::try_from(widths.len() + 1).ok()?;
+            codes.insert(ch, cid);
+            widths.push(f32::from(width) * scale);
+            cid_to_gid.extend_from_slice(&glyph.0.to_be_bytes());
+        }
+        if codes.is_empty() {
+            return None;
+        }
+        Some(Self {
+            data: data.clone(),
+            postscript_name,
+            codes,
+            widths,
+            cid_to_gid,
+            alternates: BTreeMap::new(),
+        })
+    }
+
+    /// Resolve one glyph from the actual shaped appearance without changing
+    /// the existing full-font codes used for field input.
+    pub fn appearance_code(&mut self, glyph: u16, logical: &str) -> Option<u16> {
+        if glyph == 0 || logical.is_empty() {
+            return None;
+        }
+        let mut chars = logical.chars();
+        if let (Some(ch), None) = (chars.next(), chars.next())
+            && let Some(&cid) = self.codes.get(&ch)
+        {
+            let offset = usize::from(cid) * 2;
+            if self.cid_to_gid.get(offset..offset + 2) == Some(&glyph.to_be_bytes()) {
+                return Some(cid);
+            }
+        }
+        let pair = (glyph, logical.to_owned());
+        if let Some(&cid) = self.alternates.get(&pair) {
+            return Some(cid);
+        }
+        let face = ttf_parser::Face::parse(&self.data.data, 0).ok()?;
+        let width = face.glyph_hor_advance(ttf_parser::GlyphId(glyph))?;
+        let cid = u16::try_from(self.widths.len() + 1).ok()?;
+        self.widths
+            .push(f32::from(width) * (1000.0 / f32::from(face.units_per_em())));
+        self.cid_to_gid.extend_from_slice(&glyph.to_be_bytes());
+        self.alternates.insert(pair, cid);
+        Some(cid)
+    }
+
+    pub fn unicode_cmap(&self) -> Vec<u8> {
+        let mut cmap = UnicodeCmap::new(
+            Name(b"Adobe"),
+            SystemInfo {
+                registry: Str(b"Adobe"),
+                ordering: Str(b"Identity"),
+                supplement: 0,
+            },
+        );
+        for (&ch, &cid) in &self.codes {
+            cmap.pair(cid, ch);
+        }
+        for ((_, logical), &cid) in &self.alternates {
+            cmap.pair_with_multiple(cid, logical.chars());
+        }
+        cmap.finish().to_vec()
+    }
+}
+
 /// Subset a font and prepare it for PDF embedding.
 pub(crate) fn prepare_font(font_data: &FontData, usage: &mut FontUsage) -> Option<PreparedFont> {
     // Subset the font

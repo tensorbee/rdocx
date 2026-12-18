@@ -1925,13 +1925,14 @@ fn paint_flowed_table_row(
     body_index: Option<usize>,
     draw_top_border: bool,
     draw_bottom_border: bool,
-) {
+    repeat_scope: Option<u64>,
+) -> bool {
     let table_x = pager.geometry.margin_left + table.table_indent;
     let row_y = pager.geometry.margin_top + pager.cursor_y;
     if let Some(body_index) = body_index {
         pager.record_body_fragment(body_index, table_x, row_y, table.table_width, row.height);
     }
-    pager.accept_layers(render_table_row(
+    let mut painted = render_table_row(
         row,
         semantics,
         &table.col_widths,
@@ -1945,7 +1946,13 @@ fn paint_flowed_table_row(
         pager.media,
         draw_top_border,
         draw_bottom_border,
-    ));
+    );
+    let scoped_forms = repeat_scope.is_some_and(|scope| {
+        painted
+            .as_mut()
+            .is_ok_and(|layers| layers.scope_repeated_forms(scope))
+    });
+    pager.accept_layers(painted);
     pager.record_table_row_comment_anchors(
         row,
         &table.col_widths,
@@ -1956,6 +1963,7 @@ fn paint_flowed_table_row(
     pager.cursor_y += row.height;
     pager.previous_space_after = 0.0;
     pager.mark_content();
+    scoped_forms
 }
 
 fn repeat_table_headers(
@@ -1964,6 +1972,8 @@ fn repeat_table_headers(
     before_row: usize,
     body_index: Option<usize>,
 ) {
+    // One replay can paint several heading rows of the same control.
+    let form_scope = pager.next_repetition_scope;
     for &header_index in &table.header_row_indices {
         if header_index < before_row {
             let row = &table.rows[header_index];
@@ -1982,7 +1992,17 @@ fn repeat_table_headers(
                     return;
                 }
             };
-            if scoped.is_some() {
+            let scoped_forms = paint_flowed_table_row(
+                pager,
+                table,
+                row,
+                scoped.as_ref().or(semantics),
+                body_index,
+                true,
+                true,
+                Some(form_scope),
+            );
+            if scoped.is_some() || scoped_forms {
                 let Some(next) = pager.next_repetition_scope.checked_add(1) else {
                     pager
                         .pending_furniture_failure
@@ -1991,15 +2011,6 @@ fn repeat_table_headers(
                 };
                 pager.next_repetition_scope = next;
             }
-            paint_flowed_table_row(
-                pager,
-                table,
-                row,
-                scoped.as_ref().or(semantics),
-                body_index,
-                true,
-                true,
-            );
         }
     }
 }
@@ -2364,6 +2375,7 @@ impl<'a> Pager<'a> {
                             body_index,
                             first_fragment,
                             false,
+                            None,
                         );
                         pending = rest;
                         pending_semantics = rest_semantics;
@@ -2393,6 +2405,7 @@ impl<'a> Pager<'a> {
                         body_index,
                         first_fragment,
                         true,
+                        None,
                     );
                     break;
                 }
@@ -6646,6 +6659,9 @@ fn render_paragraph_lines(
         };
         y += top;
         let mut text_provenance = Vec::new();
+        let mut form_ranges = Vec::new();
+        let project_forms = word_paint
+            .is_some_and(|paint| !paint.inline_forms.is_empty() || !paint.block_forms.is_empty());
         let mut tab_provenance = Vec::new();
         let conditional_hyphens = para
             .reflow
@@ -6725,6 +6741,9 @@ fn render_paragraph_lines(
                             matches!(elements[*position], PositionedElement::MultilingualText(_))
                         })
                         .expect("rich text rendering emits its positioned text");
+                    if project_forms {
+                        form_ranges.push((element_position, first..elements.len()));
+                    }
                     text_provenance.push(ReflowTextProvenance {
                         element_position,
                         visual_item,
@@ -6751,6 +6770,7 @@ fn render_paragraph_lines(
                     let segment_extra = segment_spaces as f64 * justify_extra;
                     let effective_width = seg.width + segment_extra;
 
+                    let first_value_paint = elements.len();
                     // Render highlight background
                     if let Some(hl_color) = seg.highlight.filter(|_| !hanging) {
                         elements.push(PositionedElement::FilledRect {
@@ -6923,6 +6943,16 @@ fn render_paragraph_lines(
                             color: seg.color,
                             dash_pattern: None,
                         });
+                    }
+
+                    if project_forms {
+                        form_ranges.push((
+                            text_provenance
+                                .last()
+                                .expect("emitted text")
+                                .element_position,
+                            first_value_paint..elements.len(),
+                        ));
                     }
 
                     // Render hyperlink annotation
@@ -7137,6 +7167,143 @@ fn render_paragraph_lines(
                 }
                 _ => x += item.width(),
             }
+        }
+
+        if let Some(paint) = word_paint
+            .filter(|paint| !paint.inline_forms.is_empty() || !paint.block_forms.is_empty())
+        {
+            for provenance in &text_provenance {
+                let leaf = &elements[provenance.element_position];
+                let (source, field_source, origin, advance, size, rtl) = match leaf {
+                    PositionedElement::Text(run) => (
+                        run.source,
+                        run.field_source,
+                        run.origin,
+                        run.advances.iter().sum::<f64>(),
+                        run.font_size,
+                        false,
+                    ),
+                    PositionedElement::MultilingualText(run) => (
+                        run.source,
+                        run.field_source,
+                        run.origin,
+                        run.x_advances.iter().sum::<f64>(),
+                        run.font_size,
+                        run.direction == oxml_layout::TextDirection::RightToLeft,
+                    ),
+                    _ => continue,
+                };
+                let top = geometry.margin_top + y - origin.y;
+                let left = geometry.margin_left + line.indent_left;
+                let right = left + line.available_width;
+                let caret_geometry = |offset: f64| {
+                    let x = origin.x + offset;
+                    let width = size.min((right - x).max(0.0));
+                    (x >= left && width > 0.0).then_some((offset, width))
+                };
+                let owner = paint
+                    .inline_forms
+                    .iter()
+                    .find(|owner| {
+                        owner
+                            .legacy_source
+                            .is_some_and(|legacy| Some(legacy) == field_source)
+                    })
+                    .or_else(|| {
+                        let LineItem::MultilingualText(segment) =
+                            &line.items[provenance.visual_item]
+                        else {
+                            return None;
+                        };
+                        paint
+                            .logical_forms
+                            .binary_search_by_key(&segment.logical_index(), |(index, _)| *index)
+                            .ok()
+                            .map(|index| &paint.logical_forms[index].1)
+                    })
+                    .or_else(|| {
+                        paint.inline_forms.iter().find(|owner| {
+                            source.is_some_and(|source| {
+                                owner.node == source.node
+                                    && owner.spans.iter().any(|span| {
+                                        span.start <= source.char_start
+                                            && source.char_end <= span.end
+                                    })
+                            })
+                        })
+                    })
+                    .or_else(|| {
+                        let node = source
+                            .map(|span| span.node)
+                            .or(field_source.map(|field| field.node))?;
+                        paint
+                            .block_forms
+                            .iter()
+                            .find_map(|(owner, form)| (*owner == node).then_some(form))
+                    });
+                if let Some(owner) = owner {
+                    let caret = (advance == 0.0).then(|| caret_geometry(0.0)).flatten().map(
+                        |(offset, width)| {
+                            (
+                                offset,
+                                width,
+                                owner.caret.is_some_and(|(_, before)| !before),
+                            )
+                        },
+                    );
+                    if advance != 0.0 || caret.is_some() {
+                        policies.attach_form_line(
+                            provenance.element_position,
+                            top,
+                            line.height,
+                            Arc::clone(owner),
+                            caret,
+                        )?;
+                    }
+                }
+                if let Some(owner) = owner
+                    && let Ok(index) = form_ranges
+                        .binary_search_by_key(&provenance.element_position, |(position, _)| {
+                            *position
+                        })
+                {
+                    for position in form_ranges[index].1.clone() {
+                        if matches!(
+                            elements[position],
+                            PositionedElement::FilledRect { .. } | PositionedElement::Line { .. }
+                        ) {
+                            policies.attach_form_decoration(position, Arc::clone(owner))?;
+                        }
+                    }
+                }
+                if let Some(source) = source {
+                    for owner in &paint.inline_forms {
+                        if let Some((at, before)) = owner.caret
+                            && owner.node == source.node
+                            && at
+                                == if before {
+                                    source.char_start
+                                } else {
+                                    source.char_end
+                                }
+                        {
+                            let offset = if before == rtl { advance } else { 0.0 };
+                            if let Some(caret) = caret_geometry(offset) {
+                                policies.attach_form_line(
+                                    provenance.element_position,
+                                    top,
+                                    line.height,
+                                    Arc::clone(owner),
+                                    Some((caret.0, caret.1, !before)),
+                                )?;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if project_forms {
+            policies.sort_form_lines();
         }
 
         let text_positions = text_provenance

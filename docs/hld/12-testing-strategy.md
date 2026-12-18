@@ -4221,6 +4221,32 @@ required, and no binary fixture enters the repository.
   each `TH` to its paragraph child, checks parent-tree ownership on every page,
   and requires one MCR for every emitted semantic MCID. Source-compatibility
   tests construct the unchanged image and group variants directly.
+- Fillable Word PDF tests cover the Native, installed Python and CLI export
+  paths, caller-font handling, omission byte equality and refusal before output
+  replacement. A tagged empty inline widget uses the logical caret boundary.
+  An unsigned signature widget requires a normal appearance and Acrobat
+  Reader's signing offer in the final native qualification.
+- AcroForm local tests follow fields, page widget references and their back
+  references. They check physical rectangles, flags, split refusal, separate
+  checkbox appearances, absent and empty choice values, and filtered page
+  paint next to an editable field. The embedded font bytes, CID map and
+  Unicode mapping establish coverage for a glyph absent from the rendered page.
+  Tagged form controls check the annotation parent-tree keys and alternative
+  names for absent and blank tooltips. A grouped and ungrouped marked
+  paragraph proves the Form lies between its retained leading and trailing
+  marked-content references without splitting the graphics group. An empty
+  inline widget resolves its explicit before or after anchor within the same
+  paragraph before the paint traversal changes. List controls check ordered
+  list-body marks for a direct Form and for a Form under a paragraph child,
+  with matching stream tags and parent-tree references. A sibling list item
+  without a Form retains its direct marks. The enclosing list mark case
+  also checks that a nested paragraph separates the outer paint into
+  sibling MCIDs, including when the widget owns the paragraph's entire
+  paint. A separate artifact retains its BMC marker. The finite
+  endpoint controls prove that an overflowing appearance width or height
+  refuses before output. The integrated
+  gate adds pypdf inspection, veraPDF 1.30.2 PDF/A-2b, PDF/A-3b and PDF/UA-1
+  validation, and Acrobat Reader and Preview editing, saving and reopening.
 - The external accessibility oracle is veraPDF 1.30.2 with profile `ua1`. Its
   source installer and signature are pinned outside the repository. The
   ignored differential test requires that exact version and a conforming
@@ -5269,6 +5295,37 @@ Final bounded Word open/save/reopen and SDK full-error receipts bind the exact
 moved nested-thread and imported representative bytes, including actual
 Word-saved packages. Their execution and custody stay explicit in delivery
 records, with no inferred native result from a self round-trip.
+
+F-X425 qualifies three cases from Issue 446. The reporter's two-comment case
+moves the root and reply to `bearing positions` and removes the old paragraph.
+The other cases contain a nested grandchild with siblings and an imported
+full-range reply. In the rdocx-emitted documents, verify comment IDs, parent
+edges, metadata, anchors and physical range/reference markers against the
+expected result before sending the packages to Word.
+
+Open, save and reopen each moved document and a separate untouched control in
+the same Word build. Match the uniquely identified fixture comments by author
+and complete comment text. Record numeric ID changes separately and verify
+that every physical range start, range end and reference still resolves to the
+matched comment at its expected endpoint. Compare each copy to its own
+pre-save anchors and compare exact parent-edge and marker changes between the
+moved and untouched copies. The reporter's root and reply must retain both
+anchors and their parent edge. Record lexical metadata changes, including
+absent versus explicitly empty initials. Preserve the inputs and actual
+outputs by SHA-256 with the Word build and full Open XML SDK 3.0.1 Office 2019
+and Office 2021 validation receipts.
+
+The retained S96.2 Word 16.115.3 build 26112915 observations recorded the
+grandchild's parent change from A to R and the imported reply's change from Ada
+to no parent in both moved and untouched saves. Each copy retained its own
+anchors. Word wrote empty initials where the reporter and nested inputs had
+omitted them. In the imported case Word swapped numeric comment IDs in the
+untouched save while leaving the moved IDs as they were. The historical
+reporter packet includes the moved and saved result. The separate untouched
+reporter check is still due. Final acceptance requires applicable S97 evidence
+and an explicit disposition for the two exact parent-edge changes. A
+move-specific loss of anchors, graph edges or endpoint mappings fails the
+gate.
 
 
 ### Ordinary Word literal work
@@ -6339,6 +6396,24 @@ archives, scoped checks and unchanged deterministic hashes complete the gate.
 Markdown timing qualification binds the exact fixture and route rosters, ordinary release artifacts, actual public calls, independent preflight checks and the monitored serial session. A reviewed replacement workload preserves the specified public boundaries and reports its new corpus and results with separate provenance. SDK runs distinguish the first export from subsequent exports of the same model. CLI runs include process start, open, export and publication. Report actual raw values and size growth, and keep different output work and semantic acceptance separate from the elapsed values.
 
 ## Typed content-control native Word qualification
+
+F-X242 layout regressions observe the positioned form model for modern and
+legacy controls. Distinct controls with equal tags and a colliding authored
+suffix exercise name allocation. A flagged placeholder and the same
+unflagged literal distinguish displayed paint from the current value.
+Page-two controls, repeated section headers and repeated table headings in
+two columns distinguish physical placement and occurrence identity. A block
+that crosses a page keeps two fragments on one occurrence. A true empty control uses the existing caret without adding a
+paint leaf. A row control and a cell control retain their own text and
+bounds, excluding adjacent cells. Value ownership resolves against final
+zero-based paint leaves with static same-text neighbors and transformed
+groups. An editable combo retains free text outside its list. Editing a
+placeholder into real data with identical visible text retains the old
+immutable value and updates warm, fresh and reopened layouts. Cache
+accounting distinguishes a larger retained choice label without any change
+to geometry and counts a shared owner once within each carrier. These
+regressions do not establish the downstream PDF writer,
+viewer editing or standards conformance.
 
 Word CJK line-metric controls classify synthetic raw font tables by actual OS/2 codepage coverage, not caller names or text script. Each supported bit and adjacent non-CJK bits, sizes, Windows and typographic alternatives, nonzero hhea gap, invalid hhea and old, missing or truncated OS/2 tables discriminate the policy. Shared font metrics and bundled-font coverage remain unchanged. Plain and rich CJK lines, inline objects, blank and break carriers, single, proportional, at-least and Exact modes test the existing Word restoration owner. Initial and float-induced reflow use the same face policy. Synthetic arithmetic does not qualify native compatibility. Independent Word PDFs with exact vendor-face glyph identity distinguish gap-free hhea from Windows and gap-inclusive metrics, and distinguish symmetric leading from proportional ascent/descent scaling. Native dense-form A7 still requires its eight source/state comparisons at the approved threshold. The fixed face classification is included in final source and memory applicability without an edit-history allocation.
 

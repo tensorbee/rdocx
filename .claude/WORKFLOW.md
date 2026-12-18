@@ -209,15 +209,24 @@ Notes for future sessions.
 
 ### External CI source availability
 
-When an approved feature requires actual external CI execution of its new
-workflow, that gate can require reviewed source on GitHub before feature
-completion. Use the source availability checkpoint in `/run-sprint`. Every
-named focused local check and independent microscope must pass first. Record
-external gates and final sprint hash/oracle/rider checks explicitly as pending. The feature remains
-approved and in-progress, without completion ledgers or dependency unblocking.
-Only the clean reviewed canonical sprint ref may be pushed at this checkpoint.
-No worker push, force push, main merge, tag or publication is permitted.
-Actual CI evidence must bind the pushed SHA before ordinary completion.
+Use the source availability checkpoint in `/run-sprint` when a required
+external CI gate needs reviewed source on GitHub. This applies to both a new
+feature workflow with a validated handoff and an existing workflow required
+by the integrated sprint gate. The existing-workflow route requires the
+applicable local sprint checks to have passed, all retained work to be
+integrated and the required hosted evidence to be unavailable for that
+source. Record any approved carry before using this route.
+
+Only a fast-forward push of the clean, independently reviewed canonical
+sprint ref is authorized at this checkpoint. Keep completion ledgers,
+dependency unblocking, the main merge, tags and publication pending. Record
+the exact remote, ref, SHA and named external checks. Bind actual successful
+CI evidence to the reviewed source before ordinary completion.
+
+Keep deciding hosted runs for the same protected source ordered. Resume the
+recorded run when possible. When another run is required, wait for earlier
+applicable attempts to reach terminal state. Dispatch only when the new run
+will start strictly after every earlier attempt's observed upper bound.
 
 ## S96.1 approved-story implementation ruling
 

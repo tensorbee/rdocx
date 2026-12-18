@@ -213,6 +213,88 @@ impl WordAnnotationRecipe {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WordFormPaintOwner {
+    pub node: SourceNodeId,
+    pub first_run: usize,
+    pub order_within_run: usize,
+    pub tag: Option<String>,
+    pub alias: Option<String>,
+    pub kind: Option<rdocx_oxml::content_control::SdtType>,
+    pub legacy_source: Option<oxml_layout::FieldSource>,
+    pub legacy_name: Option<String>,
+    pub help: Option<String>,
+    pub value: crate::FormValue,
+    pub spans: Vec<std::ops::Range<u32>>,
+    pub caret: Option<(u32, bool)>,
+}
+
+impl WordFormPaintOwner {
+    fn rebind(&mut self, node: SourceNodeId) {
+        self.node = node;
+        if let Some(source) = &mut self.legacy_source {
+            source.node = node;
+        }
+    }
+
+    fn retained_bytes(&self) -> Option<usize> {
+        let mut bytes = std::mem::size_of::<Self>()
+            .checked_add(2 * std::mem::size_of::<usize>())?
+            .checked_add(
+                self.spans
+                    .capacity()
+                    .checked_mul(std::mem::size_of::<std::ops::Range<u32>>())?,
+            )?;
+        for text in [&self.tag, &self.alias, &self.legacy_name, &self.help]
+            .into_iter()
+            .flatten()
+        {
+            bytes = bytes.checked_add(text.capacity())?;
+        }
+        match &self.value {
+            crate::FormValue::Text {
+                value, date_format, ..
+            } => bytes
+                .checked_add(value.capacity())?
+                .checked_add(date_format.as_ref().map_or(0, String::capacity)),
+            crate::FormValue::CheckBox { .. } => Some(bytes),
+            crate::FormValue::Choice {
+                options, selected, ..
+            } => {
+                bytes = bytes
+                    .checked_add(
+                        options
+                            .capacity()
+                            .checked_mul(std::mem::size_of::<(String, String)>())?,
+                    )?
+                    .checked_add(selected.as_ref().map_or(0, String::capacity))?;
+                for (value, label) in options {
+                    bytes = bytes
+                        .checked_add(value.capacity())?
+                        .checked_add(label.capacity())?;
+                }
+                Some(bytes)
+            }
+        }
+    }
+}
+
+fn retained_form_owner_bytes<'a>(
+    owners: impl Iterator<Item = &'a Arc<WordFormPaintOwner>>,
+) -> Option<usize> {
+    let mut seen = std::collections::HashSet::new();
+    let mut bytes = 0usize;
+    for owner in owners {
+        let identity = Arc::as_ptr(owner);
+        if !seen.contains(&identity) {
+            seen.try_reserve(1).ok()?;
+            seen.insert(identity);
+            bytes = bytes.checked_add(owner.retained_bytes()?)?;
+        }
+    }
+    Some(bytes)
+}
+
 /// Private source facts retained alongside the exact Word paragraph occurrence.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WordParagraphPaint {
@@ -220,6 +302,9 @@ pub(crate) struct WordParagraphPaint {
     pub input_annotations: Vec<WordInputAnnotation>,
     pub line_annotations: Vec<WordLineAnnotation>,
     pub field_occurrences: Vec<(usize, WordFieldOccurrence)>,
+    pub inline_forms: Vec<Arc<WordFormPaintOwner>>,
+    pub logical_forms: Vec<(usize, Arc<WordFormPaintOwner>)>,
+    pub block_forms: Vec<(SourceNodeId, Arc<WordFormPaintOwner>)>,
     pub anchors: Vec<WordAnchorPaint>,
     pub rows: Vec<WordRowPaint>,
     pub plain_field_policy: Option<(bool, bool)>,
@@ -343,6 +428,28 @@ impl WordParagraphPaint {
                     .capacity()
                     .checked_mul(std::mem::size_of::<(usize, WordFieldOccurrence)>())?,
             )?;
+        bytes = bytes
+            .checked_add(
+                self.inline_forms
+                    .capacity()
+                    .checked_mul(std::mem::size_of::<Arc<WordFormPaintOwner>>())?,
+            )?
+            .checked_add(
+                self.logical_forms
+                    .capacity()
+                    .checked_mul(std::mem::size_of::<(usize, Arc<WordFormPaintOwner>)>())?,
+            )?
+            .checked_add(
+                self.block_forms
+                    .capacity()
+                    .checked_mul(std::mem::size_of::<(SourceNodeId, Arc<WordFormPaintOwner>)>())?,
+            )?
+            .checked_add(retained_form_owner_bytes(
+                self.inline_forms
+                    .iter()
+                    .chain(self.logical_forms.iter().map(|(_, owner)| owner))
+                    .chain(self.block_forms.iter().map(|(_, owner)| owner)),
+            )?)?;
         for annotation in &self.input_annotations {
             bytes = bytes
                 .checked_add(annotation.recipe.retained_bytes()?)?
@@ -440,10 +547,22 @@ struct PaintEntry {
     occurrence: Option<WordFieldOccurrence>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FormPaintLine {
+    path: Vec<usize>,
+    top_from_baseline: u64,
+    height: u64,
+    owner: Arc<WordFormPaintOwner>,
+    caret: Option<(u64, u64, bool)>,
+    decoration: bool,
+    repeat_scope: Option<u64>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PaintPolicies {
     entries: Vec<PaintEntry>,
     annotations: Vec<PaintAnnotation>,
+    form_lines: Vec<FormPaintLine>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -552,7 +671,236 @@ impl PaintPolicies {
         if cursor != self.entries.len() {
             return Err(paint_error());
         }
+        if self
+            .form_lines
+            .windows(2)
+            .any(|pair| pair[0].path > pair[1].path)
+            || self.form_lines.iter().any(|line| {
+                let leaf = paint_at_path(elements, &line.path);
+                if line.decoration {
+                    !matches!(
+                        leaf,
+                        Some(PositionedElement::Line { .. } | PositionedElement::FilledRect { .. })
+                    )
+                } else {
+                    !matches!(
+                        leaf,
+                        Some(PositionedElement::Text(_) | PositionedElement::MultilingualText(_))
+                    )
+                }
+            })
+        {
+            return Err(paint_error());
+        }
         self.validate_annotations(elements)
+    }
+
+    /// Keep the actual line band relative to its paint leaf. Moving the leaf
+    /// along with a table or frame also moves this rectangle.
+    pub(crate) fn attach_form_line(
+        &mut self,
+        index: usize,
+        top_from_baseline: f64,
+        height: f64,
+        owner: Arc<WordFormPaintOwner>,
+        caret: Option<(f64, f64, bool)>,
+    ) -> oxml_layout::Result<()> {
+        if !top_from_baseline.is_finite() || !height.is_finite() || height <= 0.0 {
+            return Err(paint_error());
+        }
+        self.form_lines.try_reserve(1).map_err(|_| paint_error())?;
+        self.form_lines.push(FormPaintLine {
+            path: copy_paint_path(&[index])?,
+            top_from_baseline: top_from_baseline.to_bits(),
+            height: height.to_bits(),
+            owner,
+            caret: caret.map(|(offset, width, after)| (offset.to_bits(), width.to_bits(), after)),
+            decoration: false,
+            repeat_scope: None,
+        });
+        Ok(())
+    }
+
+    pub(crate) fn attach_form_decoration(
+        &mut self,
+        index: usize,
+        owner: Arc<WordFormPaintOwner>,
+    ) -> oxml_layout::Result<()> {
+        self.form_lines.try_reserve(1).map_err(|_| paint_error())?;
+        self.form_lines.push(FormPaintLine {
+            path: copy_paint_path(&[index])?,
+            top_from_baseline: 0,
+            height: 0,
+            owner,
+            caret: None,
+            decoration: true,
+            repeat_scope: None,
+        });
+        Ok(())
+    }
+
+    pub(crate) fn sort_form_lines(&mut self) {
+        self.form_lines.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    }
+
+    pub(crate) fn nest_form_lines(&mut self, root: usize) -> oxml_layout::Result<()> {
+        for line in &mut self.form_lines {
+            line.path.try_reserve(1).map_err(|_| paint_error())?;
+            line.path.insert(0, root);
+        }
+        Ok(())
+    }
+
+    fn form_lines(&self, path: &[usize]) -> &[FormPaintLine] {
+        let first = self
+            .form_lines
+            .partition_point(|line| line.path.as_slice() < path);
+        let count = self.form_lines[first..].partition_point(|line| line.path.as_slice() == path);
+        &self.form_lines[first..first + count]
+    }
+
+    pub(crate) fn walk_form_lines<'a>(
+        &'a self,
+        elements: &[PositionedElement],
+        visit: &mut impl FnMut(
+            Option<usize>,
+            Option<(usize, bool)>,
+            &'a WordFormPaintOwner,
+            Option<u64>,
+            Option<(crate::Rect, oxml_layout::FontId)>,
+        ),
+    ) {
+        fn walk<'a>(
+            policies: &'a PaintPolicies,
+            elements: &[PositionedElement],
+            transform: oxml_layout::Transform,
+            path: &mut Vec<usize>,
+            leaf_index: &mut usize,
+            visit: &mut impl FnMut(
+                Option<usize>,
+                Option<(usize, bool)>,
+                &'a WordFormPaintOwner,
+                Option<u64>,
+                Option<(crate::Rect, oxml_layout::FontId)>,
+            ),
+        ) {
+            use crate::{Point, Rect};
+
+            for (index, element) in elements.iter().enumerate() {
+                path.push(index);
+                match element {
+                    PositionedElement::Group(group) => walk(
+                        policies,
+                        &group.children,
+                        group.transform.then(transform),
+                        path,
+                        leaf_index,
+                        visit,
+                    ),
+                    PositionedElement::MarkedContent { children, .. } => {
+                        walk(policies, children, transform, path, leaf_index, visit)
+                    }
+                    leaf => {
+                        let current = *leaf_index;
+                        *leaf_index += 1;
+                        for line in policies.form_lines(path) {
+                            if line.decoration {
+                                visit(
+                                    Some(current),
+                                    None,
+                                    line.owner.as_ref(),
+                                    line.repeat_scope,
+                                    None,
+                                );
+                                continue;
+                            }
+                            let (origin, advances, font) = match leaf {
+                                PositionedElement::Text(run) => {
+                                    (run.origin, &run.advances, run.font_id)
+                                }
+                                PositionedElement::MultilingualText(run) => {
+                                    (run.origin, &run.x_advances, run.font_id)
+                                }
+                                _ => unreachable!("validated form geometry leaf"),
+                            };
+                            let glyph_advance: f64 = advances.iter().sum();
+                            let (offset, advance) =
+                                line.caret
+                                    .map_or((0.0, glyph_advance), |(offset, width, _)| {
+                                        (f64::from_bits(offset), f64::from_bits(width))
+                                    });
+                            let origin = Point {
+                                x: origin.x + offset,
+                                ..origin
+                            };
+                            let top = origin.y + f64::from_bits(line.top_from_baseline);
+                            let height = f64::from_bits(line.height);
+                            let corners = [
+                                Point {
+                                    x: origin.x,
+                                    y: top,
+                                },
+                                Point {
+                                    x: origin.x + advance,
+                                    y: top,
+                                },
+                                Point {
+                                    x: origin.x + advance,
+                                    y: top + height,
+                                },
+                                Point {
+                                    x: origin.x,
+                                    y: top + height,
+                                },
+                            ]
+                            .map(|point| transform.apply(point));
+                            let (mut left, mut right) = (corners[0].x, corners[0].x);
+                            let (mut top, mut bottom) = (corners[0].y, corners[0].y);
+                            for corner in &corners[1..] {
+                                left = left.min(corner.x);
+                                right = right.max(corner.x);
+                                top = top.min(corner.y);
+                                bottom = bottom.max(corner.y);
+                            }
+                            if [left, top, right, bottom]
+                                .iter()
+                                .all(|value| value.is_finite())
+                                && right > left
+                                && bottom > top
+                            {
+                                visit(
+                                    line.caret.is_none().then_some(current),
+                                    line.caret.map(|(_, _, after)| (current, after)),
+                                    line.owner.as_ref(),
+                                    line.repeat_scope,
+                                    Some((
+                                        Rect {
+                                            x: left,
+                                            y: top,
+                                            width: right - left,
+                                            height: bottom - top,
+                                        },
+                                        font,
+                                    )),
+                                );
+                            }
+                        }
+                    }
+                }
+                path.pop();
+            }
+        }
+
+        if !self.form_lines.is_empty() {
+            walk(
+                self,
+                elements,
+                oxml_layout::Transform::IDENTITY,
+                &mut Vec::new(),
+                &mut 0,
+                visit,
+            );
+        }
     }
 
     pub(crate) fn field_occurrence(
@@ -751,7 +1099,21 @@ impl PaintPolicies {
                 )?
                 .checked_add(annotation.recipe.retained_bytes()?)?;
         }
-        Some(bytes)
+        bytes = bytes.checked_add(
+            self.form_lines
+                .capacity()
+                .checked_mul(std::mem::size_of::<FormPaintLine>())?,
+        )?;
+        for line in &self.form_lines {
+            bytes = bytes.checked_add(
+                line.path
+                    .capacity()
+                    .checked_mul(std::mem::size_of::<usize>())?,
+            )?;
+        }
+        bytes.checked_add(retained_form_owner_bytes(
+            self.form_lines.iter().map(|line| &line.owner),
+        )?)
     }
 }
 
@@ -1017,6 +1379,63 @@ impl PaintedElements {
             });
         }
         retained_annotations.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+        let mut retained_form_lines = Vec::new();
+        let mut removed_form_lines = Vec::new();
+        retained_form_lines
+            .try_reserve(
+                self.policies
+                    .form_lines
+                    .len()
+                    .checked_add(replacement.policies.form_lines.len())
+                    .ok_or_else(paint_error)?,
+            )
+            .map_err(|_| paint_error())?;
+        removed_form_lines
+            .try_reserve(self.policies.form_lines.len())
+            .map_err(|_| paint_error())?;
+        for line in &self.policies.form_lines {
+            let mut next = FormPaintLine {
+                path: copy_paint_path(&line.path)?,
+                ..line.clone()
+            };
+            if next.path.starts_with(parent)
+                && let Some(slot) = next.path.get(parent.len()).copied()
+            {
+                if range.contains(&slot) {
+                    next.path.drain(..parent.len());
+                    next.path[0] -= range.start;
+                    removed_form_lines.push(next);
+                    continue;
+                }
+                if slot >= range.end {
+                    next.path[parent.len()] = slot
+                        .checked_sub(removed_len)
+                        .and_then(|n| n.checked_add(replacement_len))
+                        .ok_or_else(paint_error)?;
+                }
+            }
+            retained_form_lines.push(next);
+        }
+        for line in &replacement.policies.form_lines {
+            let length = parent
+                .len()
+                .checked_add(line.path.len())
+                .ok_or_else(paint_error)?;
+            let mut path = Vec::new();
+            path.try_reserve_exact(length).map_err(|_| paint_error())?;
+            path.extend_from_slice(parent);
+            path.push(
+                line.path[0]
+                    .checked_add(range.start)
+                    .ok_or_else(paint_error)?,
+            );
+            path.extend_from_slice(&line.path[1..]);
+            retained_form_lines.push(FormPaintLine {
+                path,
+                ..line.clone()
+            });
+        }
+        retained_form_lines.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         let mut final_elements = Vec::new();
         let mut removed_elements = Vec::new();
         final_elements
@@ -1046,6 +1465,8 @@ impl PaintedElements {
         *destination = final_elements;
         self.policies.entries = retained;
         self.policies.annotations = retained_annotations;
+        self.policies.form_lines = retained_form_lines;
+        replacement.policies.form_lines.clear();
         replacement.policies.entries.clear();
         replacement.policies.annotations.clear();
         Ok(Self {
@@ -1053,6 +1474,7 @@ impl PaintedElements {
             policies: PaintPolicies {
                 entries: removed,
                 annotations: removed_annotations,
+                form_lines: removed_form_lines,
             },
         })
     }
@@ -1146,6 +1568,24 @@ impl PaintedElements {
             });
         }
         annotations.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+        let mut form_lines = Vec::new();
+        form_lines
+            .try_reserve_exact(self.policies.form_lines.len())
+            .map_err(|_| paint_error())?;
+        for line in &self.policies.form_lines {
+            let mut path = copy_paint_path(&line.path)?;
+            if path.starts_with(parent)
+                && let Some(slot) = path.get(parent.len()).copied()
+                && let Ok(old) = positions.binary_search(&slot)
+            {
+                path[parent.len()] = positions[inverse[old]];
+            }
+            form_lines.push(FormPaintLine {
+                path,
+                ..line.clone()
+            });
+        }
+        form_lines.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         let mut slots = Vec::new();
         slots
             .try_reserve_exact(positions.len())
@@ -1169,6 +1609,7 @@ impl PaintedElements {
         }
         self.policies.entries = entries;
         self.policies.annotations = annotations;
+        self.policies.form_lines = form_lines;
         Ok(())
     }
 
@@ -1184,6 +1625,10 @@ impl PaintedElements {
         for annotation in &mut self.policies.annotations {
             annotation.path.try_reserve(1).map_err(|_| paint_error())?;
             annotation.path.insert(0, 0);
+        }
+        for line in &mut self.policies.form_lines {
+            line.path.try_reserve(1).map_err(|_| paint_error())?;
+            line.path.insert(0, 0);
         }
         let mut roots = Vec::new();
         roots.try_reserve_exact(1).map_err(|_| paint_error())?;
@@ -1259,6 +1704,17 @@ pub(crate) struct PaintLayers {
 }
 
 impl PaintLayers {
+    pub(crate) fn scope_repeated_forms(&mut self, scope: u64) -> bool {
+        let mut scoped = false;
+        for layer in [&mut self.behind, &mut self.regular, &mut self.front] {
+            for line in &mut layer.policies.form_lines {
+                line.repeat_scope = Some(scope);
+                scoped = true;
+            }
+        }
+        scoped
+    }
+
     pub(crate) fn accept_note(
         &mut self,
         note: oxml_layout::Result<(f64, PaintLayers)>,
@@ -1286,6 +1742,19 @@ impl WordParagraphPaint {
         &mut self,
         nodes: &std::collections::HashMap<SourceNodeId, SourceNodeId>,
     ) -> oxml_layout::Result<()> {
+        for form in self
+            .inline_forms
+            .iter_mut()
+            .chain(self.logical_forms.iter_mut().map(|(_, owner)| owner))
+        {
+            let node = *nodes.get(&form.node).ok_or_else(paint_error)?;
+            Arc::make_mut(form).rebind(node);
+        }
+        for (paragraph, form) in &mut self.block_forms {
+            *paragraph = *nodes.get(paragraph).ok_or_else(paint_error)?;
+            let node = *nodes.get(&form.node).ok_or_else(paint_error)?;
+            Arc::make_mut(form).rebind(node);
+        }
         for (_, occurrence) in &mut self.field_occurrences {
             occurrence.source.node = *nodes.get(&occurrence.source.node).ok_or_else(paint_error)?;
         }
@@ -1324,6 +1793,13 @@ impl WordParagraphPaint {
             self.field_occurrences.clear();
             return Ok(());
         };
+        for form in self
+            .inline_forms
+            .iter_mut()
+            .chain(self.logical_forms.iter_mut().map(|(_, owner)| owner))
+        {
+            Arc::make_mut(form).rebind(node);
+        }
         for (_, occurrence) in &mut self.field_occurrences {
             occurrence.source.node = node;
         }
@@ -1347,6 +1823,10 @@ impl PaintPolicies {
         &mut self,
         nodes: &std::collections::HashMap<SourceNodeId, SourceNodeId>,
     ) -> oxml_layout::Result<()> {
+        for line in &mut self.form_lines {
+            let node = *nodes.get(&line.owner.node).ok_or_else(paint_error)?;
+            Arc::make_mut(&mut line.owner).rebind(node);
+        }
         for entry in &mut self.entries {
             if let Some(occurrence) = &mut entry.occurrence {
                 occurrence.source.node =
@@ -2337,6 +2817,49 @@ pub fn build_paragraph_block(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fx242_retained_form_bytes_include_shared_choice_label_capacity() {
+        let bytes = |capacity| {
+            let mut label = String::with_capacity(capacity);
+            label.push_str("same visible label");
+            let owner = Arc::new(WordFormPaintOwner {
+                node: SourceNodeId::new(1).unwrap(),
+                first_run: 0,
+                order_within_run: 0,
+                tag: Some("field".into()),
+                alias: None,
+                kind: None,
+                legacy_source: None,
+                legacy_name: None,
+                help: None,
+                value: crate::FormValue::Choice {
+                    editable: false,
+                    options: vec![("a".into(), label)],
+                    selected: None,
+                },
+                spans: vec![0..1, 2..3],
+                caret: None,
+            });
+            let paragraph = WordParagraphPaint {
+                inline_forms: vec![Arc::clone(&owner)],
+                logical_forms: vec![(0, Arc::clone(&owner))],
+                ..WordParagraphPaint::default()
+            };
+            let mut page = PaintPolicies::default();
+            page.attach_form_line(0, -3.0, 10.0, Arc::clone(&owner), None)
+                .unwrap();
+            page.attach_form_line(1, -3.0, 10.0, owner, None).unwrap();
+            (
+                paragraph.retained_bytes().unwrap(),
+                page.retained_bytes().unwrap(),
+            )
+        };
+        let small = bytes(32);
+        let large = bytes(4096);
+        assert_eq!(large.0 - small.0, 4096 - 32);
+        assert_eq!(large.1 - small.1, 4096 - 32);
+    }
 
     #[test]
     fn paragraph_block_height() {

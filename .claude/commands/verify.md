@@ -292,6 +292,10 @@ jobs, while external full verification also requires completed successful CI.
 Owner-only dispatch, forks without signing permission and scheduled jobs do not
 qualify this union. Missing real hosted proof remains pending.
 
+If the required source is still local, return to the existing integrated
+sprint gate route in the `/run-sprint` source availability checkpoint. A
+source availability push or a queued job leaves the evidence check pending.
+
 Execution is the separate native acquisition interface:
 
 ```bash

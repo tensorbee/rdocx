@@ -2492,7 +2492,10 @@ def _semver_metadata(manifest, cwd, cargo, env, destination, name, *, no_deps=Fa
 
 
 def _semver_external_work(prefix):
-    root = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+    # The hosted Windows runner provides a shorter root than the profile temp directory.
+    # Cargo's generated target paths must fit within the MSVC tools' path limit.
+    runner_temp = os.environ.get('RUNNER_TEMP') if sys.platform == 'win32' else None
+    root = Path(tempfile.mkdtemp(prefix=prefix, dir=runner_temp)).resolve()
     try:
         if root.is_relative_to(REPO.resolve()) or any((p/'Cargo.toml').exists() for p in (root,*root.parents)):
             raise ValueError('SemVer working root has Cargo workspace ancestry')
@@ -2620,6 +2623,16 @@ def _semver_generated_side(source_root, target_root, crate, version, view, commo
     return qualified[0]
 
 
+def _semver_api_argv(executable, crate, baseline_root, target, view):
+    manifest = f'crates/{crate}/Cargo.toml'
+    if target.endswith('-msvc'):
+        manifest = str(PureWindowsPath(manifest))
+    return [executable, 'check-release', '--manifest-path', manifest, '--package', crate,
+            '--baseline-root', str(baseline_root), '--target', target,
+            '--default-features' if view == 'default' else '--all-features',
+            '--color', 'never', '--verbose']
+
+
 def _semver_api_row(crate, version, baseline, archive_source, view, common, row_directory):
     work = _semver_external_work('rdocx-semver-row-')
     metadata=None;baseline_metadata=None;retain_work=False
@@ -2638,9 +2651,7 @@ def _semver_api_row(crate, version, baseline, archive_source, view, common, row_
         metadata = _semver_metadata(manifest,REPO,common['rust']['cargo']['path'],common['env'],row_directory,'current-source',no_deps=True)
         baseline_metadata = _semver_metadata(baseline_root/'Cargo.toml',REPO,common['rust']['cargo']['path'],common['env'],row_directory,'baseline-source',no_deps=True)
         projects={role:_semver_snapshot_projects(observed['target_directory']) for role,observed in [('current',metadata),('baseline',baseline_metadata)]}
-        argv = [common['tool']['executable'],'check-release','--manifest-path',str(manifest.relative_to(REPO)),
-                '--package',crate,'--baseline-root',str(baseline_root),'--target',common['target'],
-                '--default-features' if view=='default' else '--all-features','--color','never','--verbose']
+        argv = _semver_api_argv(common['tool']['executable'], crate, baseline_root, common['target'], view)
         process = _semver_run(argv,REPO,common['env'],row_directory,'check-release')
         stdout = (row_directory/'check-release.stdout').read_text()
         stderr = (row_directory/'check-release.stderr').read_text()
@@ -3039,8 +3050,21 @@ def _collect_release_semver_authority(sprint, scope):
                         raise ValueError('ambiguous attempt-qualified SemVer artifact')
                     if status=='success' and not (same_current and purpose in ('sign','producer')) and (len(proof)!=1 or proof[0].get('expired') is not False):
                         status='incomplete'
-                    started=min((j['started_at'] for j in required if j.get('started_at')),default=attempt.get('run_started_at'))
-                    completed=max((j['completed_at'] for j in required if j.get('completed_at')),default=None) if status!='in_progress' else None
+                    start_times=[j['started_at'] for j in required if j.get('started_at')]
+                    if attempt.get('run_started_at'):
+                        start_times.append(attempt['run_started_at'])
+                    started=min(start_times,key=datetime.fromisoformat,default=None)
+                    end_times=[]
+                    if attempt.get('status')=='completed' and status!='in_progress':
+                        # A terminal run can have no jobs for a required target.
+                        # The authenticated update bounds its end without crediting any job.
+                        updated=attempt.get('updated_at')
+                        if not isinstance(updated,str) or not updated.endswith('Z'):
+                            raise ValueError('terminal SemVer attempt lacks a UTC update timestamp')
+                        end_times.append(updated)
+                    if end_times or (same_current and purpose in ('sign','producer','current-gate') and status=='success'):
+                        end_times.extend(j['completed_at'] for j in required if j.get('completed_at'))
+                    completed=max(end_times,key=datetime.fromisoformat,default=None)
                     attempts.append({'id':f"{run['id']}:{attempt_number}:{target}",'repository':'tensorbee/rdocx','workflow_id':str(workflow['id']),
                         'run_id':str(run['id']),'run_attempt':attempt_number,'target':target,'status':status,'started':started,'completed':completed,
                         'predecessors':[],'source_head':head,'source_ref':'refs/heads/'+run['head_branch'],'event':run['event'],
@@ -3278,8 +3302,7 @@ def _semver_validate_row(row, directory, receipt):
             _semver_validate_side(directory,side,crate,version if role=='current' else baseline,target,view,process['cwd'])
         if set(sides)!={'current','baseline'} or any(_semver_path(sides['current'][name],target)==_semver_path(sides['baseline'][name],target) for name in ('project','target','json_path')):
             raise ValueError('both-side generated artifacts are missing/aliased')
-        argv=[origin['tool']['executable'],'check-release','--manifest-path',f'crates/{crate}/Cargo.toml','--package',crate,
-              '--baseline-root',sides['baseline']['source_root'],'--target',target,'--default-features' if view=='default' else '--all-features','--color','never','--verbose']
+        argv = _semver_api_argv(origin['tool']['executable'], crate, sides['baseline']['source_root'], target, view)
         if process['argv']!=argv or result['baseline_lock']['changed'] is not False:
             raise ValueError('API argv or original/generated lock disposition differs')
         current_source=_semver_path(sides['current']['source_root'],target)

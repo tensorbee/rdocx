@@ -338,6 +338,74 @@ pub(crate) struct ParagraphNavigation {
     pub accepted_runs: usize,
 }
 
+/// Current value of one placed Word form field.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormValue {
+    /// A plain, rich, date or legacy text field.
+    Text {
+        value: String,
+        multiline: bool,
+        date_format: Option<String>,
+    },
+    /// A modern or legacy checkbox.
+    CheckBox { checked: bool },
+    /// An ordered drop-down list or editable combo box.
+    Choice {
+        editable: bool,
+        /// Each option contains its export value and visible label.
+        options: Vec<(String, String)>,
+        /// Selected export value, or free text for an editable combo.
+        selected: Option<String>,
+    },
+}
+
+/// One page fragment of an actual layout occurrence.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FormWidget {
+    /// Zero-based physical page index.
+    pub page_index: usize,
+    /// Page-local rectangle in points relative to the top-left origin.
+    pub rect: Rect,
+    /// A font resolved by this layout, when present.
+    pub font_id: Option<FontId>,
+    /// Zero-based value and placeholder leaf indices in this page's final walk.
+    pub value_leaf_indices: Vec<usize>,
+    /// Final page leaf index and whether the logical caret follows that leaf.
+    pub reading_order_anchor: Option<(usize, bool)>,
+}
+
+/// Reserved PDF marker syntax shared with the Native export adapter.
+#[doc(hidden)]
+pub fn pdf_signature_field_name(
+    tag: Option<&str>,
+    kind: Option<rdocx_oxml::content_control::SdtType>,
+) -> std::result::Result<Option<&str>, &'static str> {
+    use rdocx_oxml::content_control::SdtType;
+
+    let Some(name) = tag.and_then(|tag| tag.strip_prefix("rdocx:signature:")) else {
+        return Ok(None);
+    };
+    if name.trim().is_empty() {
+        return Err("a signature name must be nonblank");
+    }
+    if !matches!(kind, Some(SdtType::PlainText | SdtType::RichText)) {
+        return Err("a signature marker requires a plain or rich text control");
+    }
+    Ok(Some(name))
+}
+
+/// A form field and its physical occurrences in this layout snapshot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedFormField {
+    pub name: String,
+    pub tooltip: Option<String>,
+    pub value: FormValue,
+    pub source_tag: Option<String>,
+    pub source_control_type: Option<rdocx_oxml::content_control::SdtType>,
+    /// Each complete occurrence contains one or more physical page fragments.
+    pub occurrences: Vec<Vec<FormWidget>>,
+}
+
 /// Complete layout output plus its result-local Word source map.
 #[derive(Debug)]
 pub struct WordLayoutResult {
@@ -354,6 +422,8 @@ pub struct WordLayoutResult {
     page_reference_names: Vec<String>,
     page_sections: Vec<WordPageSection>,
     field_placements: Vec<WordFieldPlacement>,
+    form_fields: Vec<PlacedFormField>,
+    invalid_pdf_signature_marker: Option<(String, &'static str)>,
     bookmark_pages: std::collections::BTreeMap<usize, WordPageSection>,
     field_source_xml: std::collections::BTreeMap<oxml_layout::FieldSource, Vec<u8>>,
     text_box_owner_indices: std::collections::BTreeMap<WordStory, usize>,
@@ -403,6 +473,19 @@ impl WordLayoutResult {
                 .filter(|other| other.story == path.story)
                 .count(),
         )
+    }
+
+    /// Form fields physically placed by this immutable layout.
+    pub fn form_fields(&self) -> &[PlacedFormField] {
+        &self.form_fields
+    }
+
+    /// First invalid reserved marker associated with selected, placed source.
+    #[doc(hidden)]
+    pub fn invalid_pdf_signature_marker(&self) -> Option<(&str, &'static str)> {
+        self.invalid_pdf_signature_marker
+            .as_ref()
+            .map(|(tag, reason)| (tag.as_str(), *reason))
     }
 
     /// Every placed field occurrence, including shared story repetitions.
@@ -645,6 +728,8 @@ fn finish_word_layout_result(
         body_fragments,
         page_sections,
         field_placements,
+        form_fields: engine.take_form_fields(),
+        invalid_pdf_signature_marker: engine.take_invalid_pdf_signature_marker(),
         bookmark_pages: ordered(bookmark_pages),
         field_source_xml: ordered(engine.take_field_source_xml()),
         text_box_owner_indices: ordered(engine.take_text_box_owner_indices()),

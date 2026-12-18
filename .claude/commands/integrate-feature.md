@@ -121,7 +121,8 @@ without a conflict. Preserve current decisions and re-review semantic changes.
 3. **Do not claim consolidated verification** in the commit message or anywhere
    else. It has not run yet. Write `Harness, deferred to sprint gate` when the
    worker's harness result has not been re-established on the integrated tree.
-4. Do not push. `/run-sprint` pushes once, after its gate and its review loop.
+4. Do not push from batch integration. `/run-sprint` owns the canonical
+   sprint push and any external CI source availability checkpoint.
 
 ### Final sprint acceptance handoff
 

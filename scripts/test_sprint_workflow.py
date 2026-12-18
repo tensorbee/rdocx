@@ -937,7 +937,8 @@ class SprintWorkflowTests(unittest.TestCase):
 
     @contextlib.contextmanager
     def _semver_owned_authority_fixture(self, *, current=False, gate_complete=True, owner=False,
-                                        source_match=True, native_outcome='success', missing_native=False):
+                                        source_match=True, native_outcome='success', missing_native=False,
+                                        canceled_without_jobs=False):
         with tempfile.TemporaryDirectory(prefix='f275-collector-') as directory, contextlib.ExitStack() as stack:
             root = Path(directory)
             scratch = root / 'scratch'
@@ -969,7 +970,8 @@ class SprintWorkflowTests(unittest.TestCase):
                    'head_repository': {'id': 1164240333}, 'event': 'workflow_dispatch',
                    'head_branch': 'sprint/s96', 'head_sha': 'd' * 40, 'run_attempt': 1,
                    'status': 'completed' if gate_complete else 'in_progress',
-                   'conclusion': 'success' if gate_complete else None, 'updated_at': '2026-10-30T10:00:00Z'}
+                   'conclusion': 'success' if gate_complete else None,
+                   'run_started_at': '2026-10-30T08:59:00Z', 'updated_at': '2026-10-30T10:00:00Z'}
             jobs = []
             artifacts = []
             for index, (target, policy) in enumerate(workflow.SEMVER_NATIVE_JOBS.items(), 1):
@@ -985,6 +987,10 @@ class SprintWorkflowTests(unittest.TestCase):
             jobs.append(job('CI gate', 99, complete=gate_complete))
             if owner:
                 jobs.append(job('Owner unchanged compatibility corpus', 100))
+            if canceled_without_jobs:
+                run.update(status='completed', conclusion='cancelled')
+                jobs.clear()
+                artifacts.clear()
             calls = []
             def api(endpoint, destination, sequence, *, paginated=False):
                 calls.append(endpoint)
@@ -1036,6 +1042,36 @@ class SprintWorkflowTests(unittest.TestCase):
                 self.assertEqual(len(catalog['attempts']), len(workflow.SEMVER_NATIVE_JOBS))
                 self.assertEqual({row['status'] for row in catalog['attempts']}, {expected})
                 self._assert_semver_preserved_prior_state(fixture)
+
+    def test_semver_collector_orders_terminal_missing_jobs_before_a_later_success(self):
+        with self._semver_owned_authority_fixture(canceled_without_jobs=True) as fixture:
+            _, catalog = workflow._collect_release_semver_authority('S96', fixture['scope'])
+            for canceled in catalog['attempts']:
+                self.assertEqual(canceled['status'], 'incomplete')
+                self.assertEqual(canceled['completed'], '2026-10-30T10:00:00Z')
+                prior = {**canceled, 'row_key': 'native-union', 'input_sha256': 'same-source'}
+                successor = {**prior, 'id': '102:1:' + prior['target'], 'run_id': '102',
+                             'started': '2026-10-30T10:01:00Z', 'completed': '2026-10-30T10:30:00Z',
+                             'status': 'success'}
+                self.assertEqual(workflow.select_semver_attempt([prior, successor]), successor)
+
+    def test_semver_collector_leaves_open_attempt_with_missing_jobs_unordered(self):
+        with self._semver_owned_authority_fixture(gate_complete=False, missing_native=True) as fixture:
+            _, catalog = workflow._collect_release_semver_authority('S96', fixture['scope'])
+            for pending in catalog['attempts']:
+                self.assertEqual(pending['status'], 'incomplete')
+                self.assertIsNone(pending['completed'])
+
+    def test_semver_collector_keeps_runs_with_late_native_jobs_incomparable(self):
+        with self._semver_owned_authority_fixture() as fixture:
+            _, catalog = workflow._collect_release_semver_authority('S96', fixture['scope'])
+            for active in catalog['attempts']:
+                observed = {**active, 'row_key': 'native-union', 'input_sha256': 'same-source'}
+                prior = {**observed, 'id': '100:1:' + active['target'], 'run_id': '100',
+                         'started': '2026-10-30T08:30:00Z', 'completed': '2026-10-30T08:59:30Z',
+                         'status': 'incomplete'}
+                with self.assertRaisesRegex(ValueError, 'incomparable deciding attempts'):
+                    workflow.select_semver_attempt([prior, observed])
 
     def test_semver_current_gate_consumes_finished_native_and_sign_jobs_external_waits(self):
         for current, expected in ((True, 'success'), (False, 'in_progress')):
@@ -1170,11 +1206,47 @@ class SprintWorkflowTests(unittest.TestCase):
             path=Path(directory)/'source';path.write_bytes(b'a\nb\n');lf=workflow._semver_git_blobs(['source'])
             path.write_bytes(b'a\r\nb\r\n');crlf=workflow._semver_git_blobs(['source'])
             self.assertNotEqual(lf,crlf);self.assertEqual(path.read_bytes(),b'a\r\nb\r\n')
+
+    def test_semver_uses_the_short_runner_temp_root_on_windows(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            runner_temp = root / "runner"
+            default_temp = root / "default"
+            runner_temp.mkdir()
+            default_temp.mkdir()
+            with patch.dict(os.environ, {"RUNNER_TEMP": str(runner_temp)}), patch.object(
+                tempfile, "tempdir", str(default_temp)
+            ):
+                for platform, expected in (("win32", runner_temp), ("darwin", default_temp)):
+                    with self.subTest(platform=platform), patch.object(sys, "platform", platform):
+                        self.assertEqual(workflow._semver_external_work("row-").parent, expected)
+
+    def test_semver_api_command_uses_the_producer_manifest_path_syntax(self) -> None:
+        for target, manifest in (
+            ("x86_64-pc-windows-msvc", r"crates\rdocx\Cargo.toml"),
+            ("x86_64-unknown-linux-gnu", "crates/rdocx/Cargo.toml"),
+            ("aarch64-apple-darwin", "crates/rdocx/Cargo.toml"),
+        ):
+            with self.subTest(target=target):
+                self.assertEqual(
+                    workflow._semver_api_argv("tool", "rdocx", "baseline", target, "all"),
+                    ["tool", "check-release", "--manifest-path", manifest, "--package",
+                     "rdocx", "--baseline-root", "baseline", "--target", target,
+                     "--all-features", "--color", "never", "--verbose"],
+                )
+
     def test_release_semver_cli_valid_evidence_mode_refuses_without_authority(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            missing = Path(directory) / "untrusted-evidence"
+            root = Path(directory)
+            missing = root / "untrusted-evidence"
+            invoke_with_empty_scratch = (
+                "import sys; from pathlib import Path; "
+                "from scripts import sprint_workflow; "
+                "sprint_workflow.SCRATCH = Path(sys.argv.pop(1)); "
+                "raise SystemExit(sprint_workflow.main())"
+            )
             result = subprocess.run(
-                [sys.executable, str(workflow.REPO / "scripts/sprint_workflow.py"),
+                [sys.executable, "-c", invoke_with_empty_scratch, str(root / "scratch"),
                  "release-semver", "all", "--check-evidence", str(missing)],
                 cwd=workflow.REPO, capture_output=True, text=True,
             )
@@ -8966,6 +9038,21 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assert_run_sprint_dependency_release_checkpoint_contract(
                 run.replace("Publication follows `/close-sprint`", "Publication precedes close", 1)
             )
+
+    def test_existing_hosted_gate_can_use_reviewed_sprint_source(self) -> None:
+        run = (workflow.REPO / ".claude/commands/run-sprint.md").read_text()
+        checkpoint = run.split("### External CI source availability checkpoint", 1)[1]
+        checkpoint = checkpoint.split("For the ordinary final gate", 1)[0]
+        new_workflow, existing_workflow = checkpoint.split(
+            "**Existing integrated sprint gate.**", 1
+        )
+        self.assertIn("`external-ci-source-availability` handoff", new_workflow)
+        self.assertIn("deterministic hash harness", existing_workflow)
+        self.assertIn("does not require a new feature handoff", existing_workflow)
+        self.assertIn("fast-forward only that ref to the exact reviewed SHA", checkpoint)
+        self.assertIn("runs for another SHA with the same protected source", checkpoint)
+        self.assertIn("Wait for earlier applicable attempts to become terminal", checkpoint)
+        self.assertIn("Bind actual run and job identities", checkpoint)
 
     def assert_release_command_notes_contract(self, release: str) -> None:
         self.assertIn("release-notes <requested-tag>", release)

@@ -3923,7 +3923,7 @@ impl ParsedFieldMetadata {
                 prove_begin,
                 prove_name,
             ) {
-                Ok(Some((data, reset, text, begin, name))) => {
+                Ok(Some((data, reset, text, begin, name, _))) => {
                     (Some(data), reset, text, begin, name, false)
                 }
                 Ok(None) => (None, None, None, None, None, false),
@@ -14626,6 +14626,42 @@ impl Field {
         }))
     }
 
+    /// A literal legacy help string, without evaluating AutoText.
+    #[doc(hidden)]
+    pub fn legacy_form_literal_help(&self) -> Result<Option<String>> {
+        self.validate_legacy_form_owner()?;
+        if self.legacy_form.is_none() {
+            return Ok(None);
+        }
+        if let Some(author) = &self.legacy_author {
+            return Ok(match &author.help_text {
+                Some(LegacyFormInfoText::Text(text)) => Some(text.clone()),
+                _ => None,
+            });
+        }
+        let FieldSource::Parsed {
+            raw_xml,
+            word_prefixes,
+            original_instruction,
+            original_cached_result,
+            original_result_published,
+            ..
+        } = self.source.as_ref()
+        else {
+            return Ok(None);
+        };
+        Ok(parse_legacy_form_data(
+            crate::document::WordXmlInput::Contiguous(raw_xml),
+            word_prefixes,
+            &original_instruction.name,
+            original_cached_result,
+            *original_result_published,
+            false,
+            false,
+        )?
+        .and_then(|(_, _, _, _, _, help)| help))
+    }
+
     /// Read explicit reset-default metadata. `None` means that metadata is absent.
     pub fn legacy_form_default_value(&self) -> Result<Option<LegacyFormFieldValue>> {
         self.validate_legacy_form_owner()?;
@@ -21229,6 +21265,7 @@ struct LegacyFormProjection {
     entry_macro_seen: bool,
     exit_macro_seen: bool,
     help_text_seen: bool,
+    literal_help: Option<String>,
     status_text_seen: bool,
     kind: Option<LegacyFormFieldKind>,
     text_type_seen: bool,
@@ -21264,6 +21301,7 @@ type ParsedLegacyForm = (
     Option<String>,
     Option<std::ops::Range<usize>>,
     Option<std::ops::Range<usize>>,
+    Option<String>,
 );
 type LegacyAuthorParts = (
     &'static str,
@@ -21611,6 +21649,7 @@ fn parse_legacy_form_data(
         text_default,
         begin_image,
         name_image,
+        projection.literal_help,
     )))
 }
 
@@ -21868,6 +21907,12 @@ fn project_legacy_form_element(
             Some("helpText") => {
                 mark_legacy_form_singleton(&mut projection.help_text_seen, "w:helpText")?;
                 validate_legacy_info_text(element, word_prefixes, "w:helpText", 255)?;
+                if legacy_form_word_attribute(element, word_prefixes, b"type", "w:type")?.as_deref()
+                    != Some("autoText")
+                {
+                    projection.literal_help =
+                        legacy_form_word_attribute(element, word_prefixes, b"val", "w:val")?;
+                }
             }
             Some("statusText") => {
                 mark_legacy_form_singleton(&mut projection.status_text_seen, "w:statusText")?;

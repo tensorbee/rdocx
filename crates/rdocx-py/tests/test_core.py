@@ -28888,3 +28888,119 @@ def test_cnf_style_payload_survives_public_append(tmp_path):
         assert row_node.attrib["{urn:producer}row"] == "a&b"
         assert cell_node.attrib["{" + word + "}val"] == "001000000001"
         assert cell_node.attrib["{urn:producer}cell"] == "KEEP"
+
+
+def test_fillable_pdf_public_options():
+    import inspect
+    from pathlib import Path
+
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("SIGNATURE")
+    source = io.BytesIO(document.to_bytes())
+    edited = io.BytesIO()
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(edited, "w") as result:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "word/document.xml":
+                old = b"<w:r><w:t>SIGNATURE</w:t></w:r>"
+                marker = (b'<w:sdt><w:sdtPr><w:tag w:val="rdocx:signature:review"/>'
+                          b'<w:text/></w:sdtPr><w:sdtContent/></w:sdt>')
+                assert old in data
+                data = data.replace(old, marker, 1)
+            result.writestr(name, data)
+    document = rdocx.Document.from_bytes(edited.getvalue())
+
+    for route in (document.to_pdf, document.to_pdfa_deterministic):
+        parameter = inspect.signature(route).parameters["fillable"]
+        assert parameter.default is False and parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        ordinary = route()
+        assert ordinary == route(fillable=False)
+        assert b"/AcroForm" not in ordinary
+        assert b"/FT /Sig" in route(fillable=True)
+        with pytest.raises(TypeError):
+            route(fillable=None)
+
+    assert b"<pdfaid:part>3</pdfaid:part>" in document.to_pdfa_deterministic("pdfa-3b", fillable=True)
+    font = Path(__file__).resolve().parents[2] / "oxml-layout/fonts/LiberationSans-Regular.ttf"
+    fonts = [("Liberation Sans", font.read_bytes())]
+    for kwargs in ({"fonts": fonts}, {"fonts": fonts, "system_fonts": True}):
+        assert document.to_pdf(**kwargs) == document.to_pdf(fillable=False, **kwargs)
+        assert b"/FT /Sig" in document.to_pdf(fillable=True, **kwargs)
+    with pytest.raises(OSError):
+        document.to_pdf(font_dir=font / "missing", fillable=True)
+
+
+@pytest.mark.parametrize("story", ["footnote", "endnote", "text_box"])
+def test_fillable_pdf_signature_admission_tracks_rendered_stories(story):
+    import rdocx
+
+    document = rdocx.Document()
+    paragraph = document.add_paragraph("BODY")
+    if story != "text_box":
+        getattr(document, f"add_{story}")(paragraph, "NOTE")
+
+    def source(kind, visible=True, marker_in_deletion=False):
+        field = (
+            f'<w:sdt><w:sdtPr><w:tag w:val="rdocx:signature:{story}-{kind}"/>'
+            f'<w:{kind}/></w:sdtPr><w:sdtContent/></w:sdt>'
+        ).encode()
+        if marker_in_deletion:
+            field = b'<w:del w:id="301" w:author="Editor">' + field + b'</w:del>'
+        seed = io.BytesIO(document.to_bytes())
+        edited = io.BytesIO()
+
+        with zipfile.ZipFile(seed) as original, zipfile.ZipFile(edited, "w") as result:
+            for name in original.namelist():
+                data = original.read(name)
+                if story == "text_box" and name == "word/document.xml":
+                    drawing = (
+                        b'<w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+                        b'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" '
+                        b'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                        b'<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+                        b'<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+                        b'<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+                        b'<wp:extent cx="1800000" cy="900000"/><wp:wrapNone/><wp:docPr id="70" name="Form box"/>'
+                        b'<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx>'
+                        b'<w:txbxContent><w:p><w:r><w:t>Inside box</w:t></w:r>' + field +
+                        b'</w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
+                    )
+                    if not visible:
+                        drawing = b'<w:del w:id="300" w:author="Editor">' + drawing + b'</w:del>'
+                    old = b"<w:r><w:t>BODY</w:t></w:r>"
+                    assert data.count(old) == 1
+                    data = data.replace(old, old + drawing)
+                if story != "text_box" and name == f"word/{story}s.xml":
+                    old = b"<w:r><w:t>NOTE</w:t></w:r>"
+                    assert data.count(old) == 1
+                    data = data.replace(old, old + field)
+                if story != "text_box" and not visible and name == "word/document.xml":
+                    note_ref = rb"<w:" + story.encode() + rb'Reference\b[^>]*/>'
+                    data, count = re.subn(note_ref, b"", data)
+                    assert count == 1
+                result.writestr(name, data)
+        return rdocx.Document.from_bytes(edited.getvalue())
+
+    supported = source("text").to_pdf(fillable=True)
+    assert b"/FT /Sig" in supported
+
+    bad = source("picture")
+    assert b"/AcroForm" not in bad.to_pdf()
+    with pytest.raises(rdocx.RdocxError, match=f"rdocx:signature:{story}-picture"):
+        bad.to_pdf(fillable=True)
+
+    omitted = source("picture", visible=False)
+    assert omitted.to_pdf(fillable=True) == omitted.to_pdf()
+    if story == "text_box":
+        assert b"/FT /Sig" in source("text", visible=False).to_pdf(
+            fillable=True, revision_view="tracked"
+        )
+        with pytest.raises(rdocx.RdocxError, match=f"rdocx:signature:{story}-picture"):
+            omitted.to_pdf(fillable=True, revision_view="tracked")
+    if story == "footnote":
+        deleted = source("picture", marker_in_deletion=True)
+        assert deleted.to_pdf(fillable=True) == deleted.to_pdf()
+        with pytest.raises(rdocx.RdocxError, match="rdocx:signature:footnote-picture"):
+            deleted.to_pdf(fillable=True, revision_view="tracked")

@@ -1,6 +1,6 @@
 //! Deterministic allocation and serialization of tagged PDF structure.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use oxml_layout::{DocumentStructure, PageFrame, PositionedElement, StructureId, StructureRole};
 use pdf_writer::types::{StructRole, TableHeaderScope};
@@ -10,6 +10,7 @@ use pdf_writer::{Finish, Name, Pdf, Ref, TextStr};
 struct MarkOccurrence {
     page_index: usize,
     mcid: i32,
+    leaf_order: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -18,13 +19,25 @@ enum StructureKid {
     MarkedContent(MarkOccurrence),
 }
 
+pub(crate) struct FormTag {
+    pub reference: Ref,
+    pub annotation: Ref,
+    pub page: usize,
+    pub leaf_order: usize,
+    pub owner: Option<StructureId>,
+    pub alt: Option<String>,
+}
+
 pub(crate) struct PreparedStructure<'a> {
     structure: &'a DocumentStructure,
     pub(crate) root_ref: Ref,
     node_refs: BTreeMap<StructureId, Ref>,
     list_body_refs: BTreeMap<StructureId, Ref>,
+    parents: HashMap<StructureId, StructureId>,
+    routed_list_bodies: BTreeSet<StructureId>,
     page_parent_refs: Vec<Ref>,
     occurrences: BTreeMap<StructureId, Vec<MarkOccurrence>>,
+    form_tags: Vec<FormTag>,
 }
 
 impl<'a> PreparedStructure<'a> {
@@ -52,15 +65,24 @@ impl<'a> PreparedStructure<'a> {
         let mut occurrences = BTreeMap::new();
         for (page_index, page) in pages.iter().enumerate() {
             let mut mcid = 0;
-            collect_marks(&page.elements, page_index, &mut mcid, &mut occurrences);
+            collect_marks(
+                &page.elements,
+                page_index,
+                &mut mcid,
+                &mut 0,
+                &mut occurrences,
+            );
         }
         Some(Self {
             structure,
             root_ref,
             node_refs,
             list_body_refs,
+            parents: parent_map(structure),
+            routed_list_bodies: BTreeSet::new(),
             page_parent_refs,
             occurrences,
+            form_tags: Vec::new(),
         })
     }
 
@@ -69,7 +91,31 @@ impl<'a> PreparedStructure<'a> {
     }
 
     pub(crate) fn role_name(&self, id: StructureId) -> Option<&'static [u8]> {
-        self.structure.node(id).map(|node| role_name(node.role))
+        if self.routed_list_bodies.contains(&id) {
+            Some(b"LBody")
+        } else {
+            self.structure.node(id).map(|node| role_name(node.role))
+        }
+    }
+
+    fn content_ref(&self, owner: StructureId) -> Option<Ref> {
+        self.list_body_refs
+            .get(&owner)
+            .copied()
+            .or_else(|| self.node_ref(owner))
+    }
+
+    pub(crate) fn add_form(&mut self, tag: FormTag) -> i32 {
+        let mut owner = tag.owner;
+        while let Some(id) = owner {
+            if self.list_body_refs.contains_key(&id) {
+                self.routed_list_bodies.insert(id);
+            }
+            owner = self.parents.get(&id).copied();
+        }
+        let key = self.page_parent_refs.len() + self.form_tags.len();
+        self.form_tags.push(tag);
+        key as i32
     }
 
     pub(crate) fn write(&self, pdf: &mut Pdf, page_ids: &[Ref]) {
@@ -83,7 +129,7 @@ impl<'a> PreparedStructure<'a> {
             root.pair(Name(b"K"), document_ref);
             root.pair(
                 Name(b"ParentTreeNextKey"),
-                self.page_parent_refs.len() as i32,
+                (self.page_parent_refs.len() + self.form_tags.len()) as i32,
             );
             let mut parent_tree = root.insert(Name(b"ParentTree")).dict();
             let mut nums = parent_tree.insert(Name(b"Nums")).array();
@@ -91,23 +137,24 @@ impl<'a> PreparedStructure<'a> {
                 nums.item(page_index as i32);
                 nums.item(*parent_ref);
             }
+            for (index, form) in self.form_tags.iter().enumerate() {
+                nums.item((self.page_parent_refs.len() + index) as i32);
+                nums.item(form.reference);
+            }
             nums.finish();
             parent_tree.finish();
             root.finish();
         }
 
-        let parents = parent_map(self.structure);
         for node in &self.structure.nodes {
             let Some(node_ref) = self.node_ref(node.id) else {
                 continue;
             };
-            let parent_ref = parents.get(&node.id).map_or(self.root_ref, |parent| {
-                self.list_body_refs
-                    .get(parent)
-                    .copied()
-                    .or_else(|| self.node_ref(*parent))
-                    .unwrap_or(self.root_ref)
-            });
+            let parent_ref = self
+                .parents
+                .get(&node.id)
+                .and_then(|&parent| self.content_ref(parent))
+                .unwrap_or(self.root_ref);
             let mut element = pdf.struct_element(node_ref);
             element.kind(pdf_role(node.role));
             element.parent(parent_ref);
@@ -120,50 +167,44 @@ impl<'a> PreparedStructure<'a> {
                 attributes.finish();
             }
             let marks = self.occurrences.get(&node.id);
-            if !node.children.is_empty() || marks.is_some_and(|marks| !marks.is_empty()) {
+            let forms_here = self
+                .form_tags
+                .iter()
+                .any(|form| form.owner.unwrap_or(self.structure.root) == node.id);
+            let has_content = !node.children.is_empty()
+                || marks.is_some_and(|marks| !marks.is_empty())
+                || forms_here;
+            let body_ref = self.list_body_refs.get(&node.id).copied();
+            let routed = self.routed_list_bodies.contains(&node.id);
+            if has_content || routed {
                 let mut children = element.children();
-                if node.role == StructureRole::ListItem {
-                    if let Some(body_ref) = self.list_body_refs.get(&node.id) {
-                        children.struct_element(*body_ref);
+                if let Some(body_ref) = body_ref {
+                    children.struct_element(body_ref);
+                    if !routed {
+                        write_kids(
+                            &mut children,
+                            marks
+                                .into_iter()
+                                .flatten()
+                                .copied()
+                                .map(StructureKid::MarkedContent),
+                            page_ids,
+                        );
                     }
                 } else {
-                    for kid in self.ordered_kids(node.id) {
-                        match kid {
-                            StructureKid::Element(reference) => {
-                                children.struct_element(reference);
-                            }
-                            StructureKid::MarkedContent(mark) => {
-                                let Some(page_ref) = page_ids.get(mark.page_index).copied() else {
-                                    continue;
-                                };
-                                children
-                                    .marked_content_ref()
-                                    .page(page_ref)
-                                    .marked_content_id(mark.mcid);
-                            }
-                        }
-                    }
-                }
-                if node.role == StructureRole::ListItem {
-                    for mark in marks.into_iter().flatten() {
-                        let Some(page_ref) = page_ids.get(mark.page_index).copied() else {
-                            continue;
-                        };
-                        children
-                            .marked_content_ref()
-                            .page(page_ref)
-                            .marked_content_id(mark.mcid);
-                    }
+                    write_kids(&mut children, self.ordered_kids(node.id), page_ids);
                 }
                 children.finish();
             }
             element.finish();
 
-            if let Some(body_ref) = self.list_body_refs.get(&node.id) {
-                let mut body = pdf.struct_element(*body_ref);
+            if let Some(body_ref) = body_ref {
+                let mut body = pdf.struct_element(body_ref);
                 body.kind(StructRole::LBody);
                 body.parent(node_ref);
-                if !node.children.is_empty() {
+                if routed && has_content {
+                    write_kids(&mut body.children(), self.ordered_kids(node.id), page_ids);
+                } else if !node.children.is_empty() {
                     let mut children = body.children();
                     for child in &node.children {
                         if let Some(child_ref) = self.node_ref(*child) {
@@ -176,11 +217,33 @@ impl<'a> PreparedStructure<'a> {
             }
         }
 
+        for form in &self.form_tags {
+            let owner = form.owner.unwrap_or(self.structure.root);
+            let parent = self.content_ref(owner).unwrap_or(document_ref);
+            let mut element = pdf.struct_element(form.reference);
+            element
+                .kind(StructRole::Form)
+                .parent(parent)
+                .page(page_ids[form.page]);
+            if let Some(alt) = &form.alt {
+                element.alt(TextStr(alt));
+            }
+            element
+                .object_child()
+                .page(page_ids[form.page])
+                .object(form.annotation);
+        }
+
         for (page_index, parent_ref) in self.page_parent_refs.iter().enumerate() {
             let mut by_mcid = Vec::new();
-            for (id, marks) in &self.occurrences {
-                for mark in marks.iter().filter(|mark| mark.page_index == page_index) {
-                    if let Some(reference) = self.node_ref(*id) {
+            for (&id, marks) in &self.occurrences {
+                let reference = if self.routed_list_bodies.contains(&id) {
+                    self.content_ref(id)
+                } else {
+                    self.node_ref(id)
+                };
+                if let Some(reference) = reference {
+                    for mark in marks.iter().filter(|mark| mark.page_index == page_index) {
                         by_mcid.push((mark.mcid, reference));
                     }
                 }
@@ -198,53 +261,72 @@ impl<'a> PreparedStructure<'a> {
         let Some(node) = self.structure.node(id) else {
             return Vec::new();
         };
-        if self
-            .occurrences
-            .get(&id)
-            .is_none_or(|marks| marks.is_empty())
-        {
-            return node
-                .children
-                .iter()
-                .filter_map(|child| self.node_ref(*child).map(StructureKid::Element))
-                .collect();
-        }
-        let mut kids = Vec::new();
-        for (index, child) in node.children.iter().enumerate() {
-            if let Some(reference) = self.node_ref(*child) {
-                kids.push((
-                    self.first_occurrence(*child)
-                        .unwrap_or((usize::MAX, i32::MAX)),
-                    index,
+        let marks = self.occurrences.get(&id).map_or(&[][..], Vec::as_slice);
+        let mut kids: Vec<_> = node
+            .children
+            .iter()
+            .filter_map(|&child| {
+                let reference = self.node_ref(child)?;
+                Some((
+                    self.first_occurrence(child)
+                        .unwrap_or((usize::MAX, usize::MAX)),
                     StructureKid::Element(reference),
-                ));
+                ))
+            })
+            .collect();
+        kids.extend(
+            marks
+                .iter()
+                .copied()
+                .map(|mark| (self.mark_order(mark), StructureKid::MarkedContent(mark))),
+        );
+        if !marks.is_empty() {
+            kids.sort_by_key(|&(order, _)| order);
+        }
+        let mut forms: Vec<_> = self
+            .form_tags
+            .iter()
+            .filter(|form| form.owner.unwrap_or(self.structure.root) == id)
+            .map(|form| {
+                (
+                    (form.page, form.leaf_order),
+                    StructureKid::Element(form.reference),
+                )
+            })
+            .collect();
+        forms.sort_by_key(|&(order, _)| order);
+        let mut forms = forms.into_iter().peekable();
+        let mut combined = Vec::with_capacity(kids.len() + forms.len());
+        for (order, kid) in kids {
+            while forms
+                .peek()
+                .is_some_and(|&(form_order, _)| form_order <= order)
+            {
+                combined.extend(forms.next().map(|(_, form)| form));
             }
+            combined.push(kid);
         }
-        let mark_offset = node.children.len();
-        for (index, mark) in self
-            .occurrences
-            .get(&id)
-            .into_iter()
-            .flatten()
-            .copied()
-            .enumerate()
-        {
-            kids.push((
-                (mark.page_index, mark.mcid),
-                mark_offset + index,
-                StructureKid::MarkedContent(mark),
-            ));
-        }
-        kids.sort_by_key(|(order, stable_index, _)| (*order, *stable_index));
-        kids.into_iter().map(|(_, _, kid)| kid).collect()
+        combined.extend(forms.map(|(_, form)| form));
+        combined
     }
 
-    fn first_occurrence(&self, id: StructureId) -> Option<(usize, i32)> {
+    fn mark_order(&self, mark: MarkOccurrence) -> (usize, usize) {
+        (
+            mark.page_index,
+            if self.form_tags.is_empty() {
+                mark.mcid as usize
+            } else {
+                mark.leaf_order
+            },
+        )
+    }
+
+    fn first_occurrence(&self, id: StructureId) -> Option<(usize, usize)> {
         let own = self
             .occurrences
             .get(&id)
             .and_then(|marks| marks.first())
-            .map(|mark| (mark.page_index, mark.mcid));
+            .map(|&mark| self.mark_order(mark));
         let child = self
             .structure
             .node(id)?
@@ -252,7 +334,35 @@ impl<'a> PreparedStructure<'a> {
             .iter()
             .filter_map(|child| self.first_occurrence(*child))
             .min();
-        own.into_iter().chain(child).min()
+        let form = self
+            .form_tags
+            .iter()
+            .filter(|form| form.owner.unwrap_or(self.structure.root) == id)
+            .map(|form| (form.page, form.leaf_order))
+            .min();
+        own.into_iter().chain(child).chain(form).min()
+    }
+}
+
+fn write_kids(
+    children: &mut pdf_writer::writers::StructChildren<'_>,
+    kids: impl IntoIterator<Item = StructureKid>,
+    page_ids: &[Ref],
+) {
+    for kid in kids {
+        match kid {
+            StructureKid::Element(reference) => {
+                children.struct_element(reference);
+            }
+            StructureKid::MarkedContent(mark) => {
+                if let Some(&page_ref) = page_ids.get(mark.page_index) {
+                    children
+                        .marked_content_ref()
+                        .page(page_ref)
+                        .marked_content_id(mark.mcid);
+                }
+            }
+        }
     }
 }
 
@@ -328,6 +438,7 @@ fn collect_marks(
     elements: &[PositionedElement],
     page_index: usize,
     next_mcid: &mut i32,
+    leaf_order: &mut usize,
     occurrences: &mut BTreeMap<StructureId, Vec<MarkOccurrence>>,
 ) {
     for element in elements {
@@ -339,17 +450,32 @@ fn collect_marks(
                 occurrences.entry(*id).or_default().push(MarkOccurrence {
                     page_index,
                     mcid: *next_mcid,
+                    leaf_order: *leaf_order,
                 });
                 *next_mcid += 1;
-                collect_marks(children, page_index, next_mcid, occurrences);
+                collect_marks(children, page_index, next_mcid, leaf_order, occurrences);
             }
             PositionedElement::MarkedContent { children, .. }
             | PositionedElement::Group(oxml_layout::GroupElement { children, .. }) => {
-                collect_marks(children, page_index, next_mcid, occurrences);
+                collect_marks(children, page_index, next_mcid, leaf_order, occurrences);
             }
-            _ => {}
+            _ => *leaf_order += 1,
         }
     }
+}
+
+pub(crate) fn has_marked_content(elements: &[PositionedElement]) -> bool {
+    elements.iter().any(|element| match element {
+        PositionedElement::MarkedContent {
+            structure,
+            children,
+        } => {
+            structure.is_some() && has_content_stream_output(children)
+                || has_marked_content(children)
+        }
+        PositionedElement::Group(group) => has_marked_content(&group.children),
+        _ => false,
+    })
 }
 
 pub(crate) fn has_content_stream_output(elements: &[PositionedElement]) -> bool {

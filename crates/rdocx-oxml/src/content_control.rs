@@ -576,6 +576,101 @@ impl CT_SdtPr {
         }
     }
 
+    /// Whether the qualified placeholder property is present and enabled.
+    #[doc(hidden)]
+    pub fn form_showing_placeholder(&self) -> Result<bool> {
+        for slot in &self.slots {
+            let PropertySlot::Raw(raw) = slot else {
+                continue;
+            };
+            let mut reader = Reader::from_reader(raw.as_slice());
+            if let Event::Start(start) | Event::Empty(start) = reader.read_event()? {
+                let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
+                if !is_word_element(start.name().as_ref(), b"showingPlcHdr", &prefixes) {
+                    continue;
+                }
+                for attribute in start.attributes() {
+                    let attribute = attribute?;
+                    if is_word_attribute(attribute.key.as_ref(), b"val", &prefixes) {
+                        let value = attribute.decoded_and_normalized_value(
+                            XmlVersion::Implicit1_0,
+                            start.decoder(),
+                        )?;
+                        return Ok(crate::numbering::parse_on_off_token(&value).unwrap_or(false));
+                    }
+                }
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The authored setting for whether a plain text form field admits newlines.
+    #[doc(hidden)]
+    pub fn form_plain_multiline(&self) -> bool {
+        self.type_element
+            .as_ref()
+            .filter(|element| element.control_type == SdtType::PlainText)
+            .is_some_and(|element| {
+                element.attributes.iter().any(|(name, value)| {
+                    name.split_once(':').is_some_and(|(prefix, local)| {
+                        local == "multiLine"
+                            && element.namespace_bindings.iter().any(|(bound, namespace)| {
+                                bound == prefix
+                                    && crate::namespace::is_word_namespace_str(namespace)
+                            })
+                            && crate::numbering::parse_on_off_token(value) == Some(true)
+                    })
+                })
+            })
+    }
+
+    /// The authored date format without applying a date conversion.
+    #[doc(hidden)]
+    pub fn form_date_format(&self) -> Result<Option<String>> {
+        Ok(self
+            .value_children()?
+            .into_iter()
+            .find(|child| child.name == b"dateFormat")
+            .and_then(|child| child.value))
+    }
+
+    /// Choice values paired with their visible labels, in source order.
+    #[doc(hidden)]
+    pub fn form_choices(&self) -> Result<Vec<(String, String)>> {
+        Ok(self
+            .value_children()?
+            .into_iter()
+            .filter(|child| child.name == b"listItem")
+            .filter_map(|child| {
+                let value = child.value?;
+                let display = child.display.unwrap_or_else(|| value.clone());
+                Some((value, display))
+            })
+            .collect())
+    }
+
+    /// The current checked value, independent of the visual glyph.
+    #[doc(hidden)]
+    pub fn form_checkbox_checked(&self) -> Result<bool> {
+        let Some(child) = self.checkbox_child(b"checked")? else {
+            return Ok(false);
+        };
+        let Some(range) = child.value else {
+            return Ok(true);
+        };
+        let element = self
+            .type_element
+            .as_ref()
+            .ok_or_else(|| OxmlError::MissingElement("checkbox type payload".into()))?;
+        let value = quick_xml::escape::unescape(std::str::from_utf8(&element.children[range])?)
+            .map_err(|error| {
+                OxmlError::InvalidValue(format!("checkbox value decode failed: {error}"))
+            })?;
+        crate::numbering::parse_on_off_token(&value)
+            .ok_or_else(|| OxmlError::InvalidValue(format!("invalid checkbox value {value:?}")))
+    }
+
     /// The selected checkbox glyph and its physical state font travel together.
     pub fn checkbox_state(&self, checked: bool) -> Result<(char, String)> {
         let name = if checked {

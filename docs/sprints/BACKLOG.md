@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 452 | 441 | 0 | 7 |
-| **Total** | 783 | 723 | 0 | 56 |
+| X, Cross-cutting | 456 | 445 | 0 | 7 |
+| **Total** | 787 | 727 | 0 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -810,9 +810,9 @@ HLD14 contract before adopting contributor changes.
 | F-X239 | python-pptx notes names and refusal of silent zero values | S94 | M | done |
 | F-X240 | Python and CLI signing and signature verification | S94 | M | done |
 | F-X241 | Python and CLI form reading and filling | S94 | M | done |
-| F-X242 | Form control geometry and AcroForm field model | S97 | L | pending |
-| F-X243 | Field appearance streams, full-font resources and conformance | S97 | L | pending |
-| F-X244 | Signature field, bindings and CLI option | S97 | M | pending |
+| F-X242 | Form control geometry and AcroForm field model | S97 | L | done |
+| F-X243 | Field appearance streams, full-font resources and conformance | S97 | L | done |
+| F-X244 | Signature field, bindings and CLI option | S97 | M | done |
 | F-X245 | Preserve chart data changes in Word comparison | S93 | L | done |
 | F-X246 | Honor chart legend position and overlay during rendering | S93 | L | done |
 | F-X247 | Preserve the common LaTeX inputs reported in Issue365 | S94 | L | done |
@@ -1032,6 +1032,10 @@ HLD14 contract before adopting contributor changes.
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
+| F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | pending |
+| F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
+| F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
+| F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

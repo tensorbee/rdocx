@@ -237,6 +237,15 @@ fn max_page_limit_from_zero_based(indices: &[usize]) -> Option<usize> {
     indices.iter().copied().max()?.checked_add(1)
 }
 
+#[cfg(feature = "render")]
+fn invalid_fillable_signature(tag: &str, reason: &str) -> Error {
+    oxml_pdf::PdfError::InvalidFormField {
+        field: tag.to_owned(),
+        reason: reason.to_owned(),
+    }
+    .into()
+}
+
 fn font_policy(options: RenderOptions) -> FontPolicy {
     if options.use_system_fonts {
         FontPolicy::SystemWithBundledFallback
@@ -77744,6 +77753,129 @@ impl Document {
     pub fn to_pdf_with_options(&self, options: RenderOptions) -> Result<Vec<u8>> {
         let layout = self.layout_with_options(options)?;
         Ok(oxml_pdf::render_to_pdf_checked(&layout.layout)?)
+    }
+
+    /// Render PDF with interactive widgets for supported Word form controls.
+    #[cfg(feature = "render")]
+    pub fn to_fillable_pdf(&self, options: RenderOptions) -> Result<Vec<u8>> {
+        self.to_fillable_pdf_with_fonts(&[], options, None)
+    }
+
+    /// Render a fillable PDF with the selected fonts, revision view and optional profile.
+    ///
+    /// Empty caller fonts use the same policy as the options-only method.
+    /// A supported empty text control tagged `rdocx:signature:<name>` becomes
+    /// one unsigned signature field.
+    #[cfg(feature = "render")]
+    pub fn to_fillable_pdf_with_fonts(
+        &self,
+        fonts: &[(&str, &[u8])],
+        options: RenderOptions,
+        profile: Option<oxml_pdf::PdfConformance>,
+    ) -> Result<Vec<u8>> {
+        use oxml_pdf::{PdfFormField, PdfFormValue, PdfFormWidget};
+        use rdocx_layout::FormValue;
+
+        let layout = self.layout_with_font_policy(font_policy(options), fonts, options)?;
+        if let Some((tag, reason)) = layout.invalid_pdf_signature_marker() {
+            return Err(invalid_fillable_signature(tag, reason));
+        }
+        let placed_fields = layout.form_fields();
+        let signatures = placed_fields
+            .iter()
+            .map(|field| {
+                rdocx_layout::pdf_signature_field_name(
+                    field.source_tag.as_deref(),
+                    field.source_control_type,
+                )
+                .map_err(|reason| {
+                    invalid_fillable_signature(
+                        field.source_tag.as_deref().unwrap_or_default(),
+                        reason,
+                    )
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mut used = placed_fields
+            .iter()
+            .zip(&signatures)
+            .filter_map(|(field, marker)| marker.is_none().then_some(field.name.clone()))
+            .collect::<HashSet<_>>();
+        let authored: HashSet<_> = signatures.iter().copied().flatten().collect();
+        let fields = placed_fields
+            .iter()
+            .zip(&signatures)
+            .map(|(field, signature)| {
+                let mut name = field.name.clone();
+                let value = if let Some(stem) = *signature {
+                    if !matches!(&field.value, FormValue::Text { value, .. } if value.is_empty()) {
+                        return Err(invalid_fillable_signature(
+                            field.source_tag.as_deref().unwrap_or(stem),
+                            "a signature marker requires an empty text control",
+                        ));
+                    }
+                    name = stem.to_owned();
+                    let mut suffix = 2;
+                    while used.contains(&name) || (name != stem && authored.contains(name.as_str()))
+                    {
+                        name = format!("{stem}~{suffix}");
+                        suffix += 1;
+                    }
+                    used.insert(name.clone());
+                    PdfFormValue::Signature
+                } else {
+                    match &field.value {
+                        FormValue::Text {
+                            value,
+                            multiline,
+                            date_format,
+                        } => PdfFormValue::Text {
+                            value: value.clone(),
+                            multiline: *multiline,
+                            date_format: date_format.clone(),
+                        },
+                        FormValue::CheckBox { checked } => {
+                            PdfFormValue::CheckBox { checked: *checked }
+                        }
+                        FormValue::Choice {
+                            editable,
+                            options,
+                            selected,
+                        } => PdfFormValue::Choice {
+                            editable: *editable,
+                            options: options.clone(),
+                            selected: selected.clone(),
+                        },
+                    }
+                };
+                Ok(PdfFormField {
+                    name,
+                    value,
+                    tooltip: field.tooltip.clone(),
+                    occurrences: field
+                        .occurrences
+                        .iter()
+                        .map(|occurrence| {
+                            occurrence
+                                .iter()
+                                .map(|widget| PdfFormWidget {
+                                    page_index: widget.page_index,
+                                    rect: widget.rect,
+                                    font_id: widget.font_id,
+                                    value_leaf_indices: widget.value_leaf_indices.clone(),
+                                    reading_order_anchor: widget.reading_order_anchor,
+                                })
+                                .collect()
+                        })
+                        .collect(),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(oxml_pdf::render_to_pdf_with_form_fields(
+            &layout.layout,
+            &fields,
+            profile,
+        )?)
     }
 
     /// Render the document to PDF bytes using bundled fonts without system

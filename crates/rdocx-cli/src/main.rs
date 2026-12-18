@@ -152,6 +152,9 @@ enum Command {
         /// DOCX template for HTML or Markdown input
         #[arg(long)]
         template: Option<PathBuf>,
+        /// Export supported Word form controls as interactive PDF widgets
+        #[arg(long)]
+        fillable: bool,
         /// Replace existing output files, but never the input file
         #[arg(long)]
         force: bool,
@@ -877,6 +880,7 @@ fn run_cli() {
             to,
             output,
             template,
+            fillable,
             force,
             dpi,
             font_dir,
@@ -890,6 +894,7 @@ fn run_cli() {
             &file,
             to.as_deref(),
             template.as_deref(),
+            fillable,
             dpi.is_some()
                 || revision_view.is_some()
                 || revision_style.is_some()
