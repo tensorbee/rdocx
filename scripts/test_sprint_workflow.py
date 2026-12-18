@@ -1221,6 +1221,20 @@ class SprintWorkflowTests(unittest.TestCase):
                     with self.subTest(platform=platform), patch.object(sys, "platform", platform):
                         self.assertEqual(workflow._semver_external_work("row-").parent, expected)
 
+    def test_semver_api_command_uses_the_producer_manifest_path_syntax(self) -> None:
+        for target, manifest in (
+            ("x86_64-pc-windows-msvc", r"crates\rdocx\Cargo.toml"),
+            ("x86_64-unknown-linux-gnu", "crates/rdocx/Cargo.toml"),
+            ("aarch64-apple-darwin", "crates/rdocx/Cargo.toml"),
+        ):
+            with self.subTest(target=target):
+                self.assertEqual(
+                    workflow._semver_api_argv("tool", "rdocx", "baseline", target, "all"),
+                    ["tool", "check-release", "--manifest-path", manifest, "--package",
+                     "rdocx", "--baseline-root", "baseline", "--target", target,
+                     "--all-features", "--color", "never", "--verbose"],
+                )
+
     def test_release_semver_cli_valid_evidence_mode_refuses_without_authority(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
