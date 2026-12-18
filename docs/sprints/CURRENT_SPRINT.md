@@ -27,16 +27,16 @@
 
 ## Sequencing note
 
-The stories have no in-sprint implementation dependencies. The user approved starting independent approved designs while unrelated native evidence remains open. F-X219 and F-X192 remain in design recovery. F-X269 and F-X423 have approved bounded designs from new native controls. Preserve historical worker state and failed evidence. The user added PRs #460 and #461 as distinct stories. Stage affected layout test binaries and the shared hash harness in separate waves where their changes overlap.
+The stories have no in-sprint implementation dependencies. The user approved starting independent approved designs while unrelated native evidence remains open. F-X269 and F-X423 have approved bounded designs from new native controls. Preserve historical worker state and failed evidence. The user added PRs #460 and #461 as distinct stories. Stage affected layout test binaries and the shared hash harness in separate waves where their changes overlap.
+
+## Carried to S113
+
+The user carried F-X192, F-X219, F-X424 and F-X426 to S113. The four pending rows remain above as the original S98 wave record. Carry reasons and entry conditions are in the [sprint plan](SPRINT_PLAN.md#sprint-s113-deferred-word-interoperability-and-bibliography-recovery).
 
 ## Definition of done for this sprint
 
-- F-X219 establishes faithful zero, intermediate and full-opacity text watermarks in native Word and the pinned LibreOffice version, with own-renderer and API agreement and atomic refusal controls.
-- F-X192 qualifies the remaining Word bibliography catalogue with the pinned styles, selectors, collation, rich source behavior and exact reopened outputs.
 - F-X269 separately qualifies native static shadow geometry and falloff, the wipe paint domain and held entrance-wipe composition using the retained controls and thresholds.
 - F-X423 uses the original seven frame inputs. The six frame-edge comparisons meet 0.5 pt, and the explicit-text footer fits its page with matching following text flow. Keep the tall-header control.
-- F-X424 starts from a Word-saved document with two physical references to one normal footnote. Verify the graph and qualify pending and resolved comparison outputs in Word and the SDK under Q-A430-28.
-- F-X426 verifies the original comparison pair, a sanitized equivalent or an equivalent reporter run. Word opens the redline without repair, and accepting and rejecting recover the intended edited and original stories after save and reopen.
 - F-X427 applies the signed 1/4096 pt character pitch delta to eligible character-grid runs. A synthetic negative-pitch source retains its text and horizontal flow after the fix. Run opt-out and direct paragraph controls distinguish their observed horizontal behavior.
 - F-X428 renders both Chinese counting markers through the existing numbering consumers and qualifies Word-specific value boundaries, legal numbering overrides, and heading/navigation agreement.
 - Use the Word build installed on the implementing machine and record its version and build with the exact test inputs. Finish the applicable scoped checks, deterministic hash verification and independent review.

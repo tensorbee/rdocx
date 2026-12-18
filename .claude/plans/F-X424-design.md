@@ -1,7 +1,7 @@
 # F-X424, Qualify shared footnote references across a Word save
 
 **Status**: approved
-**Sprint**: S98
+**Sprint**: S113
 **Size**: M
 **Depends on**: F-X272a, F-X287, F-X421
 

@@ -3931,12 +3931,8 @@ On 2026-12-18 the user chose to carry F-X423, F-X424 and F-X426 to S98 so S97 ca
 
 | F-ID | Title | Size |
 |------|-------|------|
-| F-X219 | Qualify full-range text watermark interoperability | M |
-| F-X192 | Complete the remaining Word bibliography catalogue | L |
 | F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L |
 | F-X423 | Qualify seven header and footer frame cases in Word | M |
-| F-X424 | Qualify shared footnote references across a Word save | M |
-| F-X426 | Verify comparison on the original reported document pair | S |
 | F-X427 | Correct Word document-grid character pitch units | S |
 | F-X428 | Render Chinese counting numbering formats | M |
 
@@ -3964,6 +3960,8 @@ The original old-S96 five-story estimate 19 to 21 days excluded the later provis
 **S98 sequencing decision.** On 2026-12-18 the user approved starting independently approved stories as they become ready while unrelated evidence and design blockers remain open. This applies to S98 and preserves all eight stories and their acceptance. Each start requires its own approved design, completed dependencies and exclusive writer. Full verification and final sprint review remain integrated. F-X427 is the first ready story. F-X428 uses the observed Word numbering results to finish its design.
 
 **2026-12-18 native follow-up.** F-X423 isolates legacy own-footer reservation through mode 14 versus 15 and retains the measured word-box residual. F-X269's 0/6/12 pt and rotation controls establish the bounded Gaussian effect. Its native opposed and beyond-blur offsets establish the wipe's full paint bounds, and an explicit hide distinguishes visibility writes from later opacity and fade. The S98 evidence archives remain in the feature plans. These two designs are approved against their bounded source and consumer contracts. Independent review and final native/product verification remain due.
+
+**S98 carry decision.** The user moved F-X192, F-X219, F-X424 and F-X426 to [S113](#sprint-s113-deferred-word-interoperability-and-bibliography-recovery). Keep their existing evidence and acceptance criteria. The four retained S98 stories proceed through final verification and review. Issue #424 remains in S98 under F-X423.
 
 #### Sprint S99, Collaboration authoring
 
@@ -4256,6 +4254,17 @@ formula and pivot recalculation, selected Power Query refresh, sandboxed script
 automation, save, reopen, and deterministic PDF rendering. Every unavailable
 execution surface remains preserved and diagnosed. Distribution follows the
 shape M13 established only after that complete lifecycle passes.
+
+#### Sprint S113, Deferred Word interoperability and bibliography recovery
+
+Resume each story when its required evidence is available. Preserve the acceptance criteria, rejected probes and verified controls recorded in the existing feature plans. The S98 carry does not imply implementation approval or native qualification.
+
+| F-ID | Title | Size | Evidence needed to resume |
+|------|-------|------|---------------------------|
+| F-X192 | Complete the remaining Word bibliography catalogue | L | Recover actual Word sort operands and APA person-key provenance before implementing beyond the qualified Book observations. Reset the draft design before starting. |
+| F-X219 | Qualify full-range text watermark interoperability | M | Find an editable representation that retains opacity and rotation through Word and LibreOffice saves. Keep the current 0.5 API restriction and reset the draft design before starting. |
+| F-X424 | Qualify shared footnote references across a Word save | M | Obtain a Word-saved document that retains two physical references to the same footnote. Preserve the rejected admission controls. |
+| F-X426 | Verify comparison on the original reported document pair | S | Obtain the original pair, a sanitized equivalent or an equivalent reporter run. Preserve the successful reduced controls. |
 
 ## Future release boundaries
 

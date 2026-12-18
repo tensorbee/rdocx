@@ -6736,7 +6736,7 @@ before sprint close.
 
 ### F-X192, Complete the remaining Word bibliography catalogue (L)
 
-Complete the unfinished Word bibliography catalogue scheduled for S98. F-282 delivers the native source-authoring foundation and its measured
+Complete the unfinished Word bibliography catalogue carried from S98 to S113. F-282 delivers the native source-authoring foundation and its measured
 formatter subset. This story owns the full pinned Word catalogue result
 contract, without claiming the existing subset establishes complete parity.
 
@@ -7019,7 +7019,7 @@ raise once, preserving explicit position shifts. Native typeface substitution
 and print-background preferences are reported separately from deterministic
 repository paint.
 
-The new DrawingML text watermark route admits only opacity 0.5 and refuses other requested values atomically. F-X219 retains the unfinished full-range DrawingML text opacity work now scheduled in S98 after the original user-approved S96 carry. Legacy VML text opacity and DrawingML image opacity remain unchanged.
+The new DrawingML text watermark route admits only opacity 0.5 and refuses other requested values atomically. F-X219 retains the unfinished full-range DrawingML text opacity work now scheduled in S113 after the user-approved S98 carry. Legacy VML text opacity and DrawingML image opacity remain unchanged.
 
 **Depends on**: F-X206.
 **Test gate**: regression. Reproduce each missing operation or reported defect
@@ -7859,7 +7859,7 @@ Detached results carry text, owned assets and ordered diagnostics. Python string
 
 ### F-X219, Qualify full-range text watermark interoperability
 
-**Scheduling**: S98 after the 2026-10-28 capacity reorganization. Originally carried unfinished from S95.11 to S96. No faithful shared
+**Scheduling**: S113 after the user-approved S98 carry. Originally carried unfinished from S95.11 to S96. No faithful shared
 Word and pinned LibreOffice representation was established. Preserve the0.5-only
 restriction and original failed endpoints. Reopen design before implementation.
 

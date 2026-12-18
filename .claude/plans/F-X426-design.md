@@ -1,7 +1,7 @@
 # F-X426, Verify comparison on the original reported document pair
 
 **Status**: approved
-**Sprint**: S98
+**Sprint**: S113
 **Size**: S
 **Depends on**: F-X421
 

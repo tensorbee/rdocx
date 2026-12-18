@@ -1,7 +1,7 @@
 # F-X192, Complete the remaining Word bibliography catalogue
 
 **Status**: draft
-**Sprint**: S98
+**Sprint**: S113
 **Size**: L
 **Depends on**: F-282
 

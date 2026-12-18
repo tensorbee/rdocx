@@ -754,7 +754,7 @@ HLD14 contract before adopting contributor changes.
 | F-X187 | Scoped paragraph and cell text replacement | S90 | M | done |
 | F-X188 | Preserve comment ownership when replacing or removing whole stories | S90 | L | done |
 | F-X190 | Preserve cached text in multi-run complex field story snapshots | S90 | M | done |
-| F-X192 | Complete the remaining Word bibliography catalogue | S98 | L | pending |
+| F-X192 | Complete the remaining Word bibliography catalogue | S113 | L | pending |
 | F-X191 | Ignore namespace declarations in numbering reader completeness | S90 | S | done |
 | F-X189 | Prepare Word 0.16.0 and PowerPoint 0.14.0 families | S90 | L | done |
 | F-X193 | Preserve semantic mark highlights through nested HTML runs | S91 | S | done |
@@ -787,7 +787,7 @@ HLD14 contract before adopting contributor changes.
 | F-X216 | Import complete slides and merge decks with source formatting | S91 | L | done |
 | F-X217 | Import HTML and Markdown through public Word surfaces | S91 | L | done |
 | F-X218 | Export presentations as semantic HTML and Markdown | S91 | L | done |
-| F-X219 | Qualify full-range text watermark interoperability | S98 | M | pending |
+| F-X219 | Qualify full-range text watermark interoperability | S113 | M | pending |
 | F-X220 | Embed fonts through both native and public package families | S91 | L | done |
 | F-X221 | Prepare Word 0.16.1 and PowerPoint 0.14.1 patch releases | S91 | L | done |
 | F-X222 | Restore linear Word story range inventory and empty owners | S91 | M | done |
@@ -1033,9 +1033,9 @@ HLD14 contract before adopting contributor changes.
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
 | F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | in-progress |
-| F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
+| F-X424 | Qualify shared footnote references across a Word save | S113 | M | pending |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
-| F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
+| F-X426 | Verify comparison on the original reported document pair | S113 | S | pending |
 | F-X427 | Correct Word document-grid character pitch units | S98 | S | in-progress |
 | F-X428 | Render Chinese counting numbering formats | S98 | M | in-progress |
 

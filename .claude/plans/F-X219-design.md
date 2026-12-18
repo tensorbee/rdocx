@@ -1,7 +1,7 @@
 # F-X219, Qualify full-range text watermark interoperability
 
 **Status**: draft
-**Sprint**: S98
+**Sprint**: S113
 **Size**: M
 **Depends on**: F-X201
 
@@ -83,7 +83,7 @@ Retain `/private/tmp/S91-F-X201-LO-opacity-endpoints-root-1/failed-endpoint-visu
 - docs/hld/12-testing-strategy.md
 - docs/hld/14-development-backlog.md
 
-Update implemented intent before microscope/final freeze, preserving pending native qualification explicitly and correcting current scheduling references to S98. Do not rewrite historical delivery entries.
+Update implemented intent before microscope/final freeze, preserving pending native qualification explicitly and correcting current scheduling references to S113. Do not rewrite historical delivery entries.
 
 ## Risk routing
 
