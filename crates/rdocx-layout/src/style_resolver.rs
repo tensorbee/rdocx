@@ -1144,11 +1144,71 @@ pub(crate) fn format_number(n: u32, fmt: ST_NumberFormat) -> String {
         ST_NumberFormat::Bullet | ST_NumberFormat::None | ST_NumberFormat::Other(_) => {
             String::new()
         }
-        // F-247 makes every standard OOXML token typed and round-trippable.
-        // Rendering algorithms beyond the established decimal, letter, and
-        // Roman families remain outside this package-level story.
+        ST_NumberFormat::ChineseCounting => to_chinese_counting(n, false),
+        ST_NumberFormat::ChineseCountingThousand => to_chinese_counting(n, true),
         _ => String::new(),
     }
+}
+
+/// Chinese counting numerals (公文编号): 1 -> 一, 10 -> 十, 11 -> 十一, 21 -> 二十一.
+/// `thousand` adds 零/百/千 grouping for values above one hundred.
+fn to_chinese_counting(n: u32, thousand: bool) -> String {
+    const DIGITS: [char; 10] = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+    if n == 0 {
+        return "零".to_string();
+    }
+    if !thousand && n < 100 {
+        let tens = n / 10;
+        let ones = n % 10;
+        let mut s = String::new();
+        if tens > 0 {
+            if tens > 1 {
+                s.push(DIGITS[tens as usize]);
+            }
+            s.push('十');
+        }
+        if ones > 0 {
+            s.push(DIGITS[ones as usize]);
+        }
+        return s;
+    }
+    if n < 10000 {
+        let units = ['千', '百', '十', ' '];
+        let mut s = String::new();
+        let mut started = false;
+        let mut zero_pending = false;
+        for (i, &unit) in units.iter().enumerate() {
+            let divisor = match i {
+                0 => 1000,
+                1 => 100,
+                2 => 10,
+                _ => 1,
+            };
+            let d = (n / divisor) % 10;
+            if d == 0 {
+                if started {
+                    zero_pending = true;
+                }
+            } else {
+                if zero_pending {
+                    s.push('零');
+                    zero_pending = false;
+                }
+                if unit == '十' && d == 1 && !started {
+                    // Ten is 十, not 一十, when nothing precedes it.
+                    s.push('十');
+                } else if unit != ' ' {
+                    s.push(DIGITS[d as usize]);
+                    s.push(unit);
+                } else if !(n > 10 && n % 10 == 0 && i == 3) {
+                    s.push(DIGITS[d as usize]);
+                }
+                started = true;
+            }
+        }
+        return s;
+    }
+    n.to_string()
 }
 
 fn number_format_has_visible_renderer(format: &ST_NumberFormat) -> bool {
@@ -1159,6 +1219,8 @@ fn number_format_has_visible_renderer(format: &ST_NumberFormat) -> bool {
             | ST_NumberFormat::LowerRoman
             | ST_NumberFormat::UpperLetter
             | ST_NumberFormat::LowerLetter
+            | ST_NumberFormat::ChineseCounting
+            | ST_NumberFormat::ChineseCountingThousand
     )
 }
 
@@ -3123,5 +3185,35 @@ mod tests {
         assert_eq!(state.current(num_id, 0), 1);
         assert!(generate_marker(num_id, 0, &numbering, &mut state).is_none());
         assert_eq!(state.current(num_id, 0), 2);
+    }
+
+    #[test]
+    fn chinese_counting_number_formats_render_markers() {
+        assert_eq!(format_number(1, ST_NumberFormat::ChineseCounting), "\u{4e00}");
+        assert_eq!(format_number(10, ST_NumberFormat::ChineseCounting), "\u{5341}");
+        assert_eq!(format_number(11, ST_NumberFormat::ChineseCounting), "\u{5341}\u{4e00}");
+        assert_eq!(format_number(21, ST_NumberFormat::ChineseCounting), "\u{4e8c}\u{5341}\u{4e00}");
+        assert_eq!(format_number(1, ST_NumberFormat::ChineseCountingThousand), "\u{4e00}");
+        assert_eq!(format_number(10, ST_NumberFormat::ChineseCountingThousand), "\u{5341}");
+        assert_eq!(format_number(11, ST_NumberFormat::ChineseCountingThousand), "\u{5341}\u{4e00}");
+        assert_eq!(format_number(21, ST_NumberFormat::ChineseCountingThousand), "\u{4e8c}\u{5341}\u{4e00}");
+        assert_eq!(format_number(100, ST_NumberFormat::ChineseCountingThousand), "\u{4e00}\u{767e}");
+        assert_eq!(format_number(101, ST_NumberFormat::ChineseCountingThousand), "\u{4e00}\u{767e}\u{96f6}\u{4e00}");
+        assert_eq!(format_number(110, ST_NumberFormat::ChineseCountingThousand), "\u{4e00}\u{767e}\u{4e00}\u{5341}");
+        assert_eq!(format_number(1001, ST_NumberFormat::ChineseCountingThousand), "\u{4e00}\u{5343}\u{96f6}\u{4e00}");
+
+        let mut numbering = CT_Numbering::new();
+        let num_id = numbering.add_numbered_list();
+        numbering.abstract_nums[0].levels[0].num_fmt = Some(ST_NumberFormat::ChineseCountingThousand);
+        numbering.abstract_nums[0].levels[0].lvl_text = Some("%1\u{3001}".to_owned());
+        let mut state = NumberingState::new();
+        assert_eq!(
+            generate_marker(num_id, 0, &numbering, &mut state).unwrap().marker_text,
+            "\u{4e00}\u{3001}"
+        );
+        assert_eq!(
+            generate_marker(num_id, 0, &numbering, &mut state).unwrap().marker_text,
+            "\u{4e8c}\u{3001}"
+        );
     }
 }
