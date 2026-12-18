@@ -19,6 +19,8 @@ The single section-grid conversion in `layout_paragraph_with_source_and_table` i
 
 Divide the signed integer by 4096 in its existing conversion site. Correct the model documentation. Keep the existing type, parsed and written integer, eligibility checks, line pitch and run spacing policy. No public signature changes.
 
+The generated A427-2 source exposed a pre-existing direct paragraph eligibility gap. The imported property is parsed, but `merge_direct_ppr` drops the direct `snap_to_grid` value before the existing grid gate reads it. Carry an explicitly present Boolean through the effective paragraph merge so a direct off or on value has the same precedence as neighboring direct properties. Inheritance still governs an absent direct value. This narrow correction is required for the planned paragraph opt-out control. It retains the existing rule that the effective paragraph opt-out governs both line and character snapping.
+
 ## Consumer map
 
 | Rule | Entry points and outputs | Shared policy | Stages |
@@ -79,4 +81,4 @@ Measure during implementation. Any intentional geometry delta must be limited to
 
 ## Open questions
 
-No material API or product policy choice remains. The signed units, direct source preservation, eligibility and current consumer paths were confirmed for design approval on 2026-12-18. A427-1 requires the actual failing scoped regression at Base before applying the conversion. Native capture remains a final gate.
+No material API or product policy choice remains. The signed units, direct source preservation, and current consumer paths were confirmed for design approval on 2026-12-18. The same pinned source observed the incorrect signed advance and the dropped direct paragraph opt-out on the 0.18.0 baseline. Reproduce both against the claimed Base in the scoped regression before the fixes. Native comparisons remain in final acceptance.

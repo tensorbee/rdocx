@@ -22,7 +22,7 @@
 | F-X423 | Qualify seven header and footer frame cases in Word | M | pending | - |
 | F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
 | F-X426 | Verify comparison on the original reported document pair | S | pending | - |
-| F-X427 | Correct Word document-grid character pitch units | S | pending | - |
+| F-X427 | Correct Word document-grid character pitch units | S | in-progress | codex |
 | F-X428 | Render Chinese counting numbering formats | M | pending | - |
 
 ## Sequencing note
