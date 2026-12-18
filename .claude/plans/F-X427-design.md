@@ -19,7 +19,7 @@ The single section-grid conversion in `layout_paragraph_with_source_and_table` i
 
 Divide the signed integer by 4096 in its existing conversion site. Correct the model documentation. Keep the existing type, parsed and written integer, eligibility checks, line pitch and run spacing policy. No public signature changes.
 
-The generated A427-2 source exposed a pre-existing direct paragraph eligibility gap. The imported property is parsed, but `merge_direct_ppr` drops the direct `snap_to_grid` value before the existing grid gate reads it. Carry an explicitly present Boolean through the effective paragraph merge so a direct off or on value has the same precedence as neighboring direct properties. Inheritance still governs an absent direct value. This narrow correction is required for the planned paragraph opt-out control. It retains the existing rule that the effective paragraph opt-out governs both line and character snapping.
+The generated A427-2 source revealed that the direct paragraph Boolean is parsed but absent from `merge_direct_ppr`. Word's native horizontal measures resolve the apparent conflict. Direct paragraph `snapToGrid=false` retained the same character pitch as the default paragraph, while run `snapToGrid=false` removed the character pitch. The [paragraph rule](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.snaptogrid?view=openxml-3.0.1) describes line pitch, and [the Word run rule](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.docgrid.characterspace?view=openxml-3.0.1) is distinct. Leave the direct paragraph merge and inherited eligibility as they are for this unit correction. A separate authority check on paragraph line pitch remains follow-up evidence, without a corresponding product change here.
 
 ## Consumer map
 
@@ -30,7 +30,7 @@ The generated A427-2 source exposed a pre-existing direct paragraph eligibility 
 
 ## Behavior contracts and evidence
 
-Keep the signed `Option<i32>` field. Absent and zero contribute 0 pt. `40960` contributes 10 pt, `-842` contributes -0.20556640625 pt and `4096` contributes 1 pt without intermediate rounding. The existing snap-to-characters modes admit the delta. A lines-only grid and run/paragraph opt-outs retain their no-delta behavior. `linePitch` stays in twips. Retain existing off-grid and story policies.
+Keep the signed `Option<i32>` field. Absent and zero contribute 0 pt. `40960` contributes 10 pt, `-842` contributes -0.20556640625 pt and `4096` contributes 1 pt without intermediate rounding. The existing snap-to-characters modes admit the delta. A lines-only grid and run opt-outs retain their no-delta behavior. Direct paragraph opt-out does not remove the horizontal delta in the pinned current Word case. `linePitch` stays in twips. Retain existing effective paragraph, off-grid and story policies.
 
 ## Dependency readiness
 
@@ -41,7 +41,7 @@ F-266c delivered the document-grid provider and is done in BACKLOG. The current 
 | ID | Input | Expected result | Local evidence | Final evidence |
 |---|---|---|---|---|
 | A427-1 | Reporter `-842` synthetic horizontal text and positive `4096` control | Exact signed delta on measured advances, complete visible text and expected horizontal flow | Focused positioned-text test in the existing engine suite | Same-input Word printing PDF and deterministic native renderer |
-| A427-2 | Absent/zero, lines-only, opt-outs and mixed text/link/ruby base | Existing off-grid paths, raw grid values and line advance remain unchanged. Eligible paths agree on the delta | Existing engine and OXML test carriers | Deterministic harness and normal save/reopen |
+| A427-2 | Absent/zero, lines-only, direct paragraph and run opt-outs and mixed text/link/ruby base | Existing off-grid paths, raw grid values and line advance remain unchanged. Direct paragraph and run controls have distinct horizontal behavior. Eligible paths agree on the delta | Existing engine and OXML test carriers | Deterministic harness and normal save/reopen |
 
 ## Test matrix
 
@@ -81,4 +81,4 @@ Measure during implementation. Any intentional geometry delta must be limited to
 
 ## Open questions
 
-No material API or product policy choice remains. The signed units, direct source preservation, and current consumer paths were confirmed for design approval on 2026-12-18. The same pinned source observed the incorrect signed advance and the dropped direct paragraph opt-out on the 0.18.0 baseline. Reproduce both against the claimed Base in the scoped regression before the fixes. Native comparisons remain in final acceptance.
+No material API or product policy choice remains. The signed units, direct source preservation and current consumer paths were confirmed for design approval on 2026-12-18. Native evidence from Word 16.115.3 build 26112915 confirms the revised direct paragraph scope. For a 16-glyph line, Word's signed inputs change the final horizontal edge by about -3.083 pt and +15 pt for default and direct paragraph-opt-out rows, while the run-opt-out row keeps its zero-delta edge. Reproduce the unit failure against the claimed Base before applying the correction. Final integrated evidence remains pending.
