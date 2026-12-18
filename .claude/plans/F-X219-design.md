@@ -7,7 +7,7 @@
 
 ## Problem
 
-`crates/rdocx/src/document.rs:27106` refuses every text watermark opacity except0.5 because previous native Word and LibreOffice endpoint controls disagreed with authored semantic opacity. The half-opacity representation and its strict source fingerprint are qualified, but deleting the guard would expose an unqualified native result. F-X201 is done in BACKLOG. No existing F-X219 plan, progress or review was found.
+`Document::set_drawingml_text_watermark_for` in `crates/rdocx/src/document.rs` refuses every text watermark opacity except 0.5 because previous native Word and LibreOffice endpoint controls disagreed with authored semantic opacity. The half-opacity representation and its strict source fingerprint are qualified. F-X201 is done in BACKLOG.
 
 ## Spec reference
 
@@ -25,7 +25,36 @@ Keep the existing signatures and checked staging path. Investigate the actual pr
 
 Any supported correction stays in existing `rdocx/src/document.rs`, existing Word run-properties/drawing projection and layout engine only if the chosen source earns it, and existing regression and Python test carriers. Preserve header variant selection, placement, dimensions, rotation, reserved identity, source fingerprints and strict checked replacement. Keep legacy VML and image paths unchanged. Full-range admission is an intentional labelled behavior change, not a cleanup.
 
-Implementation may prepare source-qualified candidate packages and local regression controls before native acceptance. Final Word/LibreOffice producer experiments and endpoint qualification run once in the integrated sprint union. If no faithful representation qualifies, retain the named restriction and record the specific failed controls. Do not mark this contract completed or silently substitute a weaker acceptance decision. A materially different representation needs a plan revision before product implementation.
+First authenticate the prior endpoint inputs. A minimal design discriminator compares the same editable text, on the same background, at 0, 0.25, 0.5, 0.75 and 1 in both native viewers. Capture the selected branch and actual paint before and after native save. This preliminary discriminator chooses whether a representation qualifies for design. Final integrated qualification covers ownership, geometry and reopen as well. S98 intake confirmed Word 16.115.3 build 26112915 and the retained LibreOffice executable reporting 26.2.5.2 `cd7284b4cbbfeb507e630c1aac019f4157393acb`, executable SHA-256 `5a5cfc4621df7a9284c1152b9f1a04dbc71e961b5883b7609ba88079abb97940`. The historical endpoint receipt is absent at its cited location.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Governed behavior | Stages |
+|---|---|---|---|
+| Editable alpha | Rust and Python section watermark authoring, package XML, layout and PDF | Document staging publishes a selected header only after both the active source and fallback are representable | Set, inspect source and getter, render, native save, reopen |
+| Physical custody | Existing watermark replacement and removal, including imported VML and inactive branches | Existing source fingerprints govern which physical owner can be changed | Compare original and staged packages, live handles and ordinary reopen |
+
+## Behavior contracts and evidence
+
+The existing Rust and Python APIs and opacity unit interval stay in scope. The qualified half-opacity case remains the control. Zero must be invisible, one fully opaque, and 0.25 and 0.75 must retain their order and distinct alpha in the same physical text. Nonfinite or out-of-range values fail before publication. The concrete carrier, conversion and schema-ordered publication remain pending native evidence. The existing refusal applies until a carrier qualifies.
+
+## Dependency readiness
+
+F-X201 is complete. The pending native source and paint discriminator is a design blocker.
+
+## Acceptance criteria
+
+| ID | Input | Observable result | Consumers | Local / final evidence |
+|---|---|---|---|---|
+| A219-1 | Zero, asymmetric intermediates, half and full opacity | One selected editable text watermark with faithful requested alpha and existing geometry | Authoring, own layout/PDF, Word, LibreOffice | Full-range source regression and native differential matrix below |
+| A219-2 | Replace/remove with active and inactive branches, then invalid input and a changed owner | Qualified active edit only, exact retained inactive source, atomic refusal and usable unrelated handles | Staging, package, Rust and Python | Existing source ownership and refusal controls, ordinary reopen |
+
+## Test matrix
+
+| Case | Modes or state | Expected discriminator |
+|---|---|---|
+| C219-1 | Same text at 0, 0.25, 0.5, 0.75 and 1 | Asymmetric inputs expose complemented alpha that half opacity alone would pass |
+| C219-2 | Active and inactive sources, before/after replacement and after invalid input | Byte comparisons expose destructive fallback replacement or a publication before refusal |
 
 ## Rejected alternatives
 
@@ -76,4 +105,6 @@ Expected unchanged for the49 hash and7 deterministic pixel cases. A discovered i
 
 ## Open questions
 
-The user approved carrying this unfinished contract from S95.11 to S96. The bounded source investigation established no faithful shared representation. Repeated deferral triggers a design reset under WORKFLOW.md. This draft preserves the previous contract as input, not an approved implementation candidate. The 2026-10-28 reorganization schedules recovery in S98. Before S98 implementation, identify a concrete evidence-supported approach and revise the test plan or obtain an explicit acceptance disposition. No product implementation, full-range support or native acceptance is claimed. Preserve the existing0.5-only restriction and failed endpoint evidence.
+Q-S98-01, A219-1 and A219-2. The earlier investigation found no shared faithful representation. Establish a concrete source and independent native result under the existing opacity contract before approving this draft. This is an evidence blocker. The previous user-approved carry and 0.5 restriction still apply.
+
+S98 generated five exact-alpha solid-fill inputs. Word 16.115.3 build 26112915 rendered the complement at 0, 0.25, 0.5, 0.75 and 1. LibreOffice 26.2.5.2 and the deterministic product honored the requested values. Word painted both equal-stop gradient probes fully opaque at 0.25 and 0.75. Both carriers failed the independent Word observation. Sources, local printing PDFs, receipts and specifications are in the F-X219 section of `.claude/scratch/S98-generated-native-evidence.zip`. No faithful candidate is established.

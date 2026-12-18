@@ -57,23 +57,58 @@ full bibliography catalogue.
 
 ## Problem
 
-The current source still refuses more than one selected bibliography operand at
-`crates/rdocx/src/bibliography.rs:2700`, empty output at`:2844` and non-ASCII
-collection sorting at`:7781`. `bibliography_sort_key` at`:7723` still constructs
+The current source still limits selected bibliography operands, empty results
+and collection sorting in `crates/rdocx/src/bibliography.rs`.
+`bibliography_sort_key` still constructs
 a lowercased people/year/title tuple, which the retained complete-key native
 collision and tie evidence does not establish as Word's general comparator.
-`source_bibliography_paragraph` at`:11999` retains localized sparse/contributor
-admission limits and the non-APA path at`:12169` admits a narrow one-person ASCII
+`source_bibliography_paragraph` retains localized sparse/contributor
+admission limits and the non-APA path admits a narrow one-person ASCII
 subset. Citation kinds, modifiers, selection and context also remain incomplete.
 These recognized standard branches cannot become unsupported-extension cache
 retention.
 
-The existing `full_bibliography_catalogue_matches_pinned_word` at
-`crates/rdocx/tests/regression_test.rs:65224` currently checks one source's metadata
-only. Its passing start contract does not certify the named full catalogue gate.
-The current concrete update transaction at `bibliography.rs:16187` already
+The existing `full_bibliography_catalogue_matches_pinned_word` in
+`crates/rdocx/tests/regression_test.rs` checks one source's metadata.
+`update_bibliography_transaction` already
 stages the document, invokes physical cache rebuilding and publishes once.
 Reconstruct missing consumers inside that mechanism rather than replacing it.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Governed behavior | Stages |
+|---|---|---|---|
+| Catalogue and grouping | `Document::insert_citation`, `insert_bibliography`, `update_bibliography`, `update_bibliography_with_default_locale` | Existing checked field insertion and bibliography transaction own instructions and selected sources | Author, update, save, ordinary reopen, Word regenerate and reopen |
+| Locale, order and numeric assignment | Same update methods, existing field evaluators and physical cache rebuilding | Source, field and caller context determine effective locale. Sorting and numeric assignment must agree across related output | Resolve candidates, render citation and bibliography, persist and compare order |
+| Rich content and custody | Existing field cache, layout and display consumers | The bibliography transaction atomically publishes paragraphs, runs and IEEE tables with the physical owner | Same-input update, Word/native rendering and save/reopen |
+
+## Behavior contracts and evidence
+
+Retain the signatures in the existing carriers. In particular, `update_bibliography(&mut self) -> Result<BibliographyUpdateReport>` omits application-default context, while `update_bibliography_with_default_locale(&mut self, locale: u32) -> Result<BibliographyUpdateReport>` supplies that context without persisting it. The intra-catalogue selector and ordering rules require the pinned Word evidence in the test plan. F-282 bounds the current shipping subset. The current host reports Word 16.115.3 build 26112915 and its application bundle contains all twelve styles. Current style hashes and the historical pinned catalogue have separate evidence requirements.
+
+In four generated Harvard Anglia collision probes, Word output the same TA/TB bibliography order when physical sources, citation order and seeded RefOrder were varied individually. The first two Word-saved outputs reopened normally. The static stylesheet key prediction alone does not explain these observations or show that Word used the same internal key. The F-X192 section of `.claude/scratch/S98-generated-native-evidence.zip` contains inputs, style hashes, SDK preflights and the saved outputs. The full comparator, APA runtime and catalogue gates remain pending.
+
+## Dependency readiness
+
+F-282 is done. Recovery of the pinned catalogue and actual Word comparator and APA person context are design blockers.
+
+## Acceptance criteria
+
+| ID | Input | Expected result | Consumers | Evidence |
+|---|---|---|---|---|
+| A192-1 | Pinned twelve styles, seventeen kinds and 223 documented selectors | Exact complete native text, instructions and rich results, including every remaining dense APA selector | Formatters, physical caches and Word | Full catalogue gate in the test plan |
+| A192-2 | Empty and multiple selections, grouped citations, sparse/repeated contributors and modifiers | Exact independent field-specific selection, disambiguation, suppression and locator results | Citation and bibliography updates | Sparse/operands and groups/modifiers gates |
+| A192-3 | Non-ASCII, equal-key and same-key/different-source controls, explicit and default locale | Word-equivalent order, stable ties and numeric assignment | Collections, both update entry points and reopened fields | Sort and locale precedence gates |
+| A192-4 | Rich IEEE table, unsupported extension and late recognized failure | Correct layout/cache boundary, opaque preservation and atomic refusal for a late recognized failure | Document staging, package, layout and rendered output | Existing local refusal/preservation cases and final rich and rendering gates |
+
+## Test matrix
+
+| Case | States | Wrong implementation rejected |
+|---|---|---|
+| C192-1 | Dense vs sparse APA, ordinary vs alternate style, personal vs corporate | Borrowing a nearby style/selector or substituting a partial grammar |
+| C192-2 | Zero/one/many selections, field and source overrides, caller-default context | Shared ambient default or formatting every source regardless of selection |
+| C192-3 | Non-ASCII comparator collision and exact tie, before/after reopen | Lowercase tuple or premature tie-break and independently assigned citation numbers |
+| C192-4 | Rich valid owner beside a late refused owner and an opaque extension | Partial publication, flattened run properties or destructive opaque-cache rewrite |
 
 ## Spec reference
 
@@ -284,7 +319,7 @@ so there is no such approval request to answer by guessing. The fresh canonical
 implementation route follows the explicit S95.2 recovery direction. Old source
 and finding loss is not being hidden as an answered product question.
 
-The material unresolved items are technical: actual native SortingString and
+Q-S98-02 covers A192-1 through A192-4. The unresolved items are evidence: actual native SortingString and
 comparison context, exact APA person author0 runtime provenance, and a supported
 source/app/style route for any missing authoritative native controls. Before
 selecting a new backend, attaching to a process, modifying an app bundle,

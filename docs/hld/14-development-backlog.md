@@ -19470,3 +19470,21 @@ Obtain the private pair from [Issue #453](https://github.com/tensorbee/rdocx/iss
 **Depends on**: F-X421.
 
 **Test gate**: round-trip. The redline opens in Word without repair, and accept and reject recover the intended edited and original stories after save and reopen. The issue stays open while equivalent evidence is unavailable. Re-estimate after reproducing any remaining product defect.
+
+### S98 Word layout contributions
+
+#### F-X427, Correct Word document-grid character pitch units (S)
+
+Reconcile [PR #460](https://github.com/tensorbee/rdocx/pull/460) with ISO/IEC 29500-1 §17.6.5. The stored signed integer is a character pitch delta scaled by 4096. Consume it as points in eligible layout. Keep the written integer and grid line pitch behavior. Cover explicit negative and positive deltas, zero, absent grid, and paragraph/run opt-outs. Compare the unaffected ordinary spacing carrier and every existing text path that receives the grid delta.
+
+**Depends on**: F-266c.
+
+**Test gate**: regression. A generated linesAndChars document with `w:charSpace="-842"` must keep its full logical text and horizontal positioning. Pin measured positive and negative advances and the ineligible controls. Run matched Word PDF and deterministic product outputs at final qualification.
+
+#### F-X428, Render Chinese counting numbering formats (M)
+
+Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29500-1 §17.18.59 and Microsoft Word's documented deviations. Render `chineseCounting` and `chineseCountingThousand` through the existing marker and numbering-aware heading/navigation consumers, retaining written numbering XML, list starts, restarts, levels and decimal legal overrides. Verify the formats separately across zeros, grouping and Word's supported upper range. The contribution's decimal fallback from 10,000 needs replacement or an explicitly approved narrower policy.
+
+**Depends on**: F-247.
+
+**Test gate**: regression. Use exact glyph sequences and positioned markers, including nested/overridden levels, an unsupported-format control, and matching heading/navigation values. Run independent Word marker and boundary comparisons in the final qualification.

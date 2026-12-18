@@ -1,7 +1,7 @@
 # F-X423, Qualify seven header and footer frame cases in Word
 
-**Status**: approved
-**Sprint**: S97
+**Status**: draft
+**Sprint**: S98
 **Size**: M
 **Depends on**: F-X288
 
@@ -16,6 +16,14 @@ HLD08, ordinary header and footer frames. HLD12, original 0.5 pt and frame/flow 
 ## Approach
 
 Recover the original seven identified inputs and font proofs from the F-X288 campaign. Local `.claude/scratch/S96.1-design-inputs/rendering` is absent. F-X273 also names both original comparison packets under `.claude/scratch/S96-final-evidence/s96-release-freeze-20261108-1/native-refresh`. Authenticate recovered artifacts by source/member hashes. Establish the precise Word build and font inventory including the measured physical faces. Compare the exact same input at current integrated CLI and public layout. If a measured difference warrants a product fix, revise this plan with the causal invariant, affected consumers, bounded geometry policy and exact harness keys before changing source.
+
+## S98 reconstructed diagnostic
+
+The user requested generated evidence on 2026-12-18. The archived generator reconstructs the seven recorded anchor cases using Letter pages, the documented position and width, exact line height, and 11 pt Liberation Sans. The seven package hashes differ from the recorded originals. Word 16.115.3 build 26112915 opened all seven and produced local printing PDFs. The pinned `rdocx` 0.18.0 CLI produced deterministic PDFs from the identical packages. Six reconstructed cases had a 0.193192 pt maximum labelled frame-text bounding-box difference with Poppler 26.01.0. This is a text-paint measurement. The original frame-edge metric remains pending.
+
+The reconstructed explicit-text footer produced on-page frame text in both outputs. Word placed `FLOW_TARGET` at x=72 pt and the product placed it at x=216 pt. The explicit `wrap="around"` control retained that difference. On the `wrap="none"` control the product placed the following text at x=72 pt and omitted the frame text, which remained visible in Word. The result discriminates current footer flow reservation and frame visibility. Scope an existing-caller diagnosis and an actual RED/GREEN regression around these cases before proposing a fix. Archive `.claude/scratch/S98-generated-native-evidence.zip`, F-X423 receipts. A423-1 and A423-2 still require source and measurement applicability review. A423-3 tall-header evidence remains valid at its recorded source.
+
+Two one-attribute controls changed the authored offset to 0 twips or the declared height to 600 twips. Both passed the pinned SDK and positioned frame and following text at the same x72 and y761.6088 pt in Word. Product frame y differs by only 0.033192 pt, while following text stays at x216. This excludes an overflow-only or line-overlap-only explanation on the reconstructed source. The F-X288 historical native source showed actual wrapping, so a blanket removal is unqualified. The causal difference in package or active story policy still needs an independent discriminator. See F-X423 receipts in `.claude/scratch/S98-native-follow-up.zip`.
 
 ## Consumer map
 

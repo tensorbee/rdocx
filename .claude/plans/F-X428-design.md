@@ -1,0 +1,87 @@
+# F-X428, Render Chinese counting numbering formats
+
+**Status**: draft
+**Sprint**: S98
+**Size**: M
+**Depends on**: F-247
+
+## Problem
+
+`format_number` and `number_format_has_visible_renderer` in `crates/rdocx-layout/src/style_resolver.rs` skip the two typed Chinese numbering formats. [PR #461](https://github.com/tensorbee/rdocx/pull/461) adds both, but uses decimal fallback at 10,000, and tests the ordinary counting format only below 100.
+
+## Spec reference
+
+- HLD08, Numbering-aware heading placement. HLD12, Numbering-aware navigation regression. HLD14, F-247 and F-X428.
+- ISO/IEC 29500-1 §17.18.59 and [Word numbering behavior deviations](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/ea3612c8-a099-46c3-99a9-93658a30cb01), particularly e and j.
+- PR #461 head `636c0a07d140dff203b20a234674d4f606322827`, body SHA-256 `63bf9bacfc68ad50bed0156f2237e13d94a73a252fef172e41f05d1be620742e`.
+
+## Approach
+
+Use the existing numbering policy owner and display-eligibility predicate. Preserve numbering XML, label templates, legal numbering and the list-state algorithm. Establish Word expectations for each format separately before selecting a shared numeral formatter. Do not generalize the donor's common fallback to either format.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared provider | Stages |
+|---|---|---|---|
+| Ordinary marker | `generate_marker`, list glyph rendering and PDF | Resolved level plus `format_number` | Parse, increment, expand template, position, render |
+| Related number text | Level references, heading labels and navigation projection | Same format and legal-override policy | Multi-level evaluation, heading/footer consumers where reached, reopen |
+
+## Behavior contracts and evidence
+
+Existing XML already models both formats. Current Word documentation describes Chinese counting thousand output in the 10,000 to 100,000 range and absence above 999,999. That conflicts with a decimal fallback from 10,000. The two formats' exact zero behavior, grouping, separators and maximum values must be pinned per format with independent observations. Keep existing numbering starts, overrides, restarts, counter advancement and unsupported sibling formats. No public signature changes.
+
+Word 16.115.3 build 26112915 printed all 38 witnesses from the two-format probe. The ordinary format uses `○` (U+25CB) for zero and positional digits above 99, including `一○○` and `一○○○○○○` at one million. The thousand format uses `〇` (U+3007) for zero and the sampled internal gaps. Observed values include `一百〇一`, `一千〇一`, `一万〇一`, `一万二千三百四十五` and `九十九万九千九百九十九`. The thousand marker is blank at one million. Both formats use `十` and `十一` at 10 and 11. The PDF embeds STHeitiSC-Light. Extracted Kangxi radical equivalents are normalized only for matching ideographs, while the distinct zeros remain exact. The source and raw PDF evidence is archived in `.claude/scratch/S98-native-follow-up.zip`.
+
+The common `format_number` function also supplies footnote and endnote labels through `engine.rs`. Qualify their actual Word behavior before sharing the new handling with automatic note labels. Keep the existing custom-note mark and restart behavior.
+
+## Dependency readiness
+
+F-247 is done. Native exact glyph results at the discriminating boundaries remain pending.
+
+## Acceptance criteria
+
+| ID | Input | Expected result | Local evidence | Final evidence |
+|---|---|---|---|---|
+| A428-1 | Both numFmt tokens, markers and surrounding label literals | Exact styled text and one marker per paragraph | Formatter and positioned marker tests | Same-input Word PDF |
+| A428-2 | Zero, 9/10/11, 99/100/101, 999/1000/1001, 9999/10000/10001, 999999/1000000 | Exact per-format spelling, suppression, and fallback only where established | Table of pinned expected glyphs | Native Word range probes |
+| A428-3 | Nested levels, start/restart, legal decimal override, heading navigation and unaffected unknown format | Same resolved labels across the supported consumers and unaltered list-state semantics | Shared label and heading-navigation cases | Deterministic public render and reopen |
+
+## Test matrix
+
+| Case | Comparison | Discriminates |
+|---|---|---|
+| C428-1 | Both formats below and above 100, with interior zeros | Unjustified identical conversion or digit grouping |
+| C428-2 | 9,999 to 10,001 and high supported/unsupported values | Premature decimal fallback or guessed maximum |
+| C428-3 | Normal, nested and legal override in a heading and an ordinary list | New visibility branch that bypasses counter or navigation policy |
+
+## Rejected alternatives
+
+- adopting the contributed fallback as Word compatibility without boundary evidence.
+- Implementing unrelated `numFmt` values as part of these two formats.
+
+## Test plan
+
+**Test gate**: regression. Add targeted cases in the existing style resolver and layout/navigation test carriers after exact native expectations are available. Prove the Base miss with an actual positioned marker. Run the affected consumers locally and the pinned Word and deterministic comparisons at the integrated gate. Record missing fonts and capture provenance explicitly.
+
+## HLD impact
+
+- `docs/hld/08-rendering-spec.md`, numbering marker and heading placement.
+- `docs/hld/12-testing-strategy.md`, numbering-aware regression and native probes.
+
+## Risk routing
+
+Contributed PR, numeric conversion, text layout, shared consumers and differential oracle rows. Pin Word build and font. Use deterministic bundled fonts for baseline outputs and collect actual glyph and placement observations with existing consumers.
+
+## Hash harness
+
+Measure existing numbered documents. Any change outside inputs selecting these two formats requires triage. Keep intentional, independently approved output deltas separate.
+
+## Implementation checklist
+
+- [ ] Pin Word format boundaries and reconcile all existing consumers.
+- [ ] Add focused RED/GREEN cases and apply the smallest matching policy.
+- [ ] Run scoped checks, independent microscope and final integrated checks.
+
+## Open questions
+
+Q-S98-04 covers A428-1 through A428-3. Observed list behavior resolves the format split and thousand limit for the measured cases. Check the ordinary format's upper bound and applicable automatic note labels, and specify how a deliberately blank marker affects template literals and navigation. A narrower range requires an explicit acceptance decision.

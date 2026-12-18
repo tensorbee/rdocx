@@ -1,7 +1,7 @@
 # F-X424, Qualify shared footnote references across a Word save
 
 **Status**: approved
-**Sprint**: S97
+**Sprint**: S98
 **Size**: M
 **Depends on**: F-X272a, F-X287, F-X421
 
@@ -81,6 +81,8 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 
 ## Open questions
+
+On 2026-12-18 two generated inputs had two physical references to the same normal definition, in ordinary paragraphs and a tracked move. Both passed Open XML SDK 3.0.1 Office2019 and Office2021 validation. Word 16.115.3 build 26112915 reported unreadable content for each, while the two-owner control opened. The repair prompts were declined. These are negative A424-1 admission observations and keep A424-2 and A424-3 pending. The original inputs, graphs and SDK receipts are in the F-X424 section of `.claude/scratch/S98-generated-native-evidence.zip`.
 
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
 |---|---|---|---|

@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 456 | 445 | 0 | 7 |
-| **Total** | 787 | 727 | 0 | 56 |
+| X, Cross-cutting | 458 | 445 | 0 | 9 |
+| **Total** | 789 | 727 | 0 | 58 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1036,6 +1036,8 @@ HLD14 contract before adopting contributor changes.
 | F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
 | F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
+| F-X427 | Correct Word document-grid character pitch units | S98 | S | pending |
+| F-X428 | Render Chinese counting numbering formats | S98 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

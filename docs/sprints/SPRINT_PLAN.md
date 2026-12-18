@@ -3937,6 +3937,8 @@ On 2026-12-18 the user chose to carry F-X423, F-X424 and F-X426 to S98 so S97 ca
 | F-X423 | Qualify seven header and footer frame cases in Word | M |
 | F-X424 | Qualify shared footnote references across a Word save | M |
 | F-X426 | Verify comparison on the original reported document pair | S |
+| F-X427 | Correct Word document-grid character pitch units | S |
+| F-X428 | Render Chinese counting numbering formats | M |
 
 Use the available Word build on the implementing machine and record its version. Retain the same document inputs across each comparison. Obtain the pending sources through the existing issue intake.
 
@@ -3947,6 +3949,19 @@ Use the available Word build on the implementing machine and record its version.
 | [#453](https://github.com/tensorbee/rdocx/issues/453) | Obtain the original pair, a sanitized equivalent with the same trigger, or an equivalent reporter run. Verify compare opens in Word and accept and reject recover the edited and original stories. | F-X426 |
 
 The original old-S96 five-story estimate 19 to 21 days excluded the later provisional F-X269 addition. It is historical and not a valid capacity promise for either successor. This split prevents that known overload from being hidden in S97. F-X192 and F-X219 require design resets, and F-X269 requires its first evidence-supported design. Their nominal 8 to 11 developer-days excludes unbounded recovery/native research. Establish demonstrable authority and revise estimates before starting the sprint clock. Missing comparator custody, no faithful watermark opacity representation or missing native paint authority is a blocker, not permission to weaken the contract or run speculative grids. Preserve the inactive historical workers and failed evidence. If the reset still exceeds normal capacity, split concrete approved delivery children before implementation, not after a false completion.
+
+**2026-12-18 issue intake.** All three linked issues remain open with their design-pinned body hashes. Latest comments [424](https://github.com/tensorbee/rdocx/issues/424#issuecomment-7841202903), [430](https://github.com/tensorbee/rdocx/issues/430#issuecomment-7841203491) and [453](https://github.com/tensorbee/rdocx/issues/453#issuecomment-7841203964) confirm the outstanding evidence mapped to A423-1/A423-2, A424-1 through A424-3 and A426-2/A426-3. The latest comments supply no new original inputs or reporter results. The tall-header and reduced comparison cases remain applicable as controls at their recorded source identities.
+
+**2026-12-18 PR intake.** No new standalone issue was filed in the refreshed intake window. The user added these two contributions to S98. They share layout verification and the deterministic harness with the existing wave. Reassess the expanded wave before implementation, and validate the respective standards, test gaps and omissions before adopting either patch.
+
+| PR | Pinned body SHA-256 and head | S98 acceptance mapping |
+|---|---|---|
+| [#460](https://github.com/tensorbee/rdocx/pull/460) | Body `20639d84dea9eba781cc3a4611958e9cfbdd7c98ec960b71c970d77b4349cb64`, head `71724d6e863c4ec8ca4613d269dcc4819d77e926` | F-X427. A427-1 signed conversion and reported `-842` repro. A427-2 unchanged opt-outs, line pitch, stored integer and text consumers. The diff updates `rdocx-layout/src/engine.rs` only and omits a regression and the stale model comment. The contributor's WPS page-count report remains external evidence. |
+| [#461](https://github.com/tensorbee/rdocx/pull/461) | Body `63bf9bacfc68ad50bed0156f2237e13d94a73a252fef172e41f05d1be620742e`, head `636c0a07d140dff203b20a234674d4f606322827` | F-X428. A428-1 visible markers in both formats. A428-2 native format boundaries. A428-3 shared numbering consumers and retained list overrides. The diff changes `rdocx-layout/src/style_resolver.rs` and its unit tests. Decimal fallback at 10,000 omits documented Word behavior for `chineseCountingThousand`. The contributor tested counting only below 100 and did not cover upper-bound or navigation evidence. |
+
+**Generated evidence.** The six original stories now have source and output receipts in `.claude/scratch/S98-generated-native-evidence.zip`, SHA-256 `d8a18ccf9ff198acf067cafa97eed6e3a2b018df67606bbb69c805d7f53173db`. Word and PowerPoint report 16.115.3 build 26112915. LibreOffice reports 26.2.5.2. F-X423 and F-X269 returned to draft with measurable footer flow and shadow/wipe failures. F-X192 has new Word bibliography observations, F-X219 reproduced the opacity failure, F-X424 retained two negative native admissions, and F-X426 qualified the extra synthetic Word round trip while the original trigger remains unverified. The original recovery obligations and exact remaining blockers are recorded in the feature plans. No implementation wave has started.
+
+**S98 sequencing decision.** On 2026-12-18 the user approved starting independently approved stories as they become ready while unrelated evidence and design blockers remain open. This applies to S98 and preserves all eight stories and their acceptance. Each start requires its own approved design, completed dependencies and exclusive writer. Full verification and final sprint review remain integrated. F-X427 is the first ready story. F-X428 uses the observed Word numbering results to finish its design.
 
 #### Sprint S99, Collaboration authoring
 
