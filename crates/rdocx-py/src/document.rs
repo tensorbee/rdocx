@@ -20303,6 +20303,26 @@ impl PyDocument {
         Ok(id)
     }
 
+    /// Return the provider and user identity associated with the comment's author.
+    fn comment_person(&self, id: i32, py: Python<'_>) -> PyResult<Option<(String, String)>> {
+        self.inner
+            .comment_person(id)
+            .map_err(|error| rdocx_to_pyerr(py, error))
+    }
+
+    /// Assign a provider and user identity to the author's shared people record.
+    fn set_comment_person(
+        &mut self,
+        id: i32,
+        provider_id: &str,
+        user_id: &str,
+        py: Python<'_>,
+    ) -> PyResult<()> {
+        self.inner
+            .set_comment_person(id, provider_id, user_id)
+            .map_err(|error| rdocx_to_pyerr(py, error))
+    }
+
     #[pyo3(signature = (id, *, resolved = true))]
     fn resolve_comment(&mut self, id: i32, resolved: bool, py: Python<'_>) -> PyResult<bool> {
         let mut candidate = self.inner.clone_for_staging();

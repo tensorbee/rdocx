@@ -1362,6 +1362,25 @@ Ambiguous linkage, a surviving endpoint or reference, or unrelated anchors
 inside a removed comment definition refuse atomically. Unknown root and entry
 payload remains unchanged outside the selected owned rows.
 
+New explicitly authored comments publish a checked main-owner graph. The legacy
+comment ID selects the definition. The last paragraph's identity selects the
+CommentEx entry and joins to a distinct durable ID in commentsIds.
+CommentsExtensible selects that durable ID and stores a supplied timestamp in UTC.
+A display author selects its separate people entry and carries no fabricated
+presence. Use the actual relationship targets for existing companion parts.
+Append and identity assignment preserve opaque XML and qualified namespace scope.
+An unrelated edit leaves imported legacy and modern representations intact.
+When a supported content edit changes a comment's final paragraph, the staged
+publisher updates its qualified CommentEx paragraph and parent links and its
+commentsIds paragraph link. The durable ID, extensible data, people record and
+unrelated bytes retain their existing ownership. The edited definition's
+exact author must have a unique people association when one is present.
+Unrelated people rows retain their source bytes. An ambiguous selected graph
+refuses the entire mutation, including related media. Resolution needs one
+qualified root path. A missing CommentEx target may be published only through
+its exact locally reserved relationship. A legacy document without the
+relationship can allocate it normally.
+
 Selected modern comment import transports qualified commentsIds and
 commentsExtensible entries through their actual main-owner relationships.
 Terminal paragraph and parent edits use the ordinary importer allocation maps.
@@ -3080,10 +3099,13 @@ markers across body and copied stories, normal note definitions, selected
 header/footer owners and owner-local relationships use the actual completed
 allocation maps. Imported normal and extended comment entries inherit missing
 namespace declarations and resolved `mc:Ignorable` grants from their source
-roots while keeping destination roots immutable. Unsupported selected modern
-comment entries (`commentsIds` and `commentsExtensible`), opaque comment root
-payload, incomplete or unprojected marker ownership, missing parts and exhausted
-allocations refuse atomically before the outer live commit. Append retains its
+roots while keeping destination roots immutable. F-293 admits selected
+`commentsIds` and `commentsExtensible` rows through the existing selected
+transport and imports people records for the selected exact authors. Reuse a
+compatible existing author identity and retain unrelated destination records.
+Conflicting supplied identities, unproved opaque people context, opaque
+comment root payload, incomplete or unprojected marker ownership, missing
+parts and exhausted allocations refuse before the outer live commit. Append retains its
 mandatory dependency-bundle and style-graph prefix plus destination-wins style
 merging, and `append_with_break` commits its section break and imported content
 in the same outer transaction.

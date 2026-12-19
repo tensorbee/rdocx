@@ -101,6 +101,270 @@ pub(crate) const COMMENTS_EXTENDED_CONTENT_TYPE: &str =
 const DEFAULT_COMMENTS_PART: &str = "/word/comments.xml";
 const DEFAULT_COMMENTS_EXTENDED_PART: &str = "/word/commentsExtended.xml";
 
+#[derive(Clone, Copy)]
+struct CommentCompanion {
+    relationship: &'static str,
+    content_type: &'static str,
+    namespace: &'static str,
+    root: &'static str,
+    item: &'static str,
+}
+
+const COMMENT_IDS: CommentCompanion = CommentCompanion {
+    relationship: "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+    content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
+    namespace: "http://schemas.microsoft.com/office/word/2016/wordml/cid",
+    root: "commentsIds",
+    item: "commentId",
+};
+const COMMENT_EXTENSIBLE: CommentCompanion = CommentCompanion {
+    relationship: "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+    content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml",
+    namespace: "http://schemas.microsoft.com/office/word/2018/wordml/cex",
+    root: "commentsExtensible",
+    item: "commentExtensible",
+};
+const COMMENT_PEOPLE: CommentCompanion = CommentCompanion {
+    relationship: "http://schemas.microsoft.com/office/2011/relationships/people",
+    content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.people+xml",
+    namespace: rdocx_oxml::comments_extended::W15_NS,
+    root: "people",
+    item: "person",
+};
+
+struct CommentCompanionFile {
+    name: String,
+    rows: Vec<CommentPartEntry>,
+}
+
+impl CommentCompanion {
+    fn read(self, document: &Document) -> Result<Option<CommentCompanionFile>> {
+        let Some(name) =
+            document.comment_relationship_part_at(&document.doc_part_name, self.relationship)?
+        else {
+            return Ok(None);
+        };
+        let xml = document
+            .package
+            .get_part(&name)
+            .expect("checked relationship");
+        let rows = comment_part_entries(
+            xml,
+            self.namespace,
+            self.root.as_bytes(),
+            self.item.as_bytes(),
+        )?;
+        Ok(Some(CommentCompanionFile { name, rows }))
+    }
+
+    fn append(self, document: &mut Document, name: Option<&str>, row: &[u8]) -> Result<()> {
+        if let Some(name) = name {
+            let xml = document.package.get_part(name).expect("checked companion");
+            let trailing =
+                comment_part_entries(xml, self.namespace, self.root.as_bytes(), b"extLst")?;
+            let updated = if let Some(extension) = trailing.first() {
+                let mut updated = xml.to_vec();
+                updated.splice(
+                    extension.span.start..extension.span.start,
+                    row.iter().copied(),
+                );
+                updated
+            } else {
+                crate::revision::append_children_to_element(xml, row)?
+            };
+            return self.replace(document, name, updated);
+        }
+        let mut xml = format!("<m:{0} xmlns:m=\"{1}\">", self.root, self.namespace).into_bytes();
+        xml.extend_from_slice(row);
+        xml.extend_from_slice(format!("</m:{}>", self.root).as_bytes());
+        validate_comment_companion(&xml)?;
+        let identifiers = Arc::make_mut(&mut document.identifiers);
+        identifiers.observe_package_graph(&document.package)?;
+        let name = identifiers.reserve_preferred_part_name(&format!("/word/{}.xml", self.root))?;
+        document.ensure_part_relationship_checked(&name, self.relationship, self.content_type)?;
+        document.package.set_part(&name, xml);
+        Ok(())
+    }
+
+    fn replace(self, document: &mut Document, name: &str, xml: Vec<u8>) -> Result<()> {
+        require_exclusive_comment_companion(document, name)?;
+        validate_comment_companion(&xml)?;
+        document.package.set_part(name, xml);
+        Ok(())
+    }
+}
+
+fn require_exclusive_comment_companion(document: &Document, name: &str) -> Result<()> {
+    let owner = crate::document::part_name_identity(&document.doc_part_name);
+    let identity = crate::document::part_name_identity(name);
+    let claims = |owner, relationships: &oxml_opc::Relationships| {
+        relationships.items.iter().any(|relationship| {
+            crate::document::relationship_is_internal(relationship)
+                && crate::document::part_name_identity(&OpcPackage::resolve_rel_target(
+                    owner,
+                    &relationship.target,
+                )) == identity
+        })
+    };
+    if claims("/", &document.package.package_rels)
+        || document
+            .package
+            .part_rels
+            .iter()
+            .any(|(other, relationships)| {
+                crate::document::part_name_identity(other) != owner && claims(other, relationships)
+            })
+    {
+        return Err(Error::Other(
+            "comment companion has another physical owner".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_comment_companion(xml: &[u8]) -> Result<()> {
+    oxml_core::xml::validate_strict_xml_1_0(xml)
+        .map_err(|error| Error::Other(format!("invalid comment companion XML: {error:?}")))
+}
+
+fn comment_identity_row<'a>(
+    file: &'a Option<CommentCompanionFile>,
+    attribute: &str,
+    value: &str,
+    numeric: bool,
+) -> Result<Option<&'a CommentPartEntry>> {
+    let mut rows = file.iter().flat_map(|file| &file.rows).filter(|row| {
+        row.attributes.get(attribute).is_some_and(|candidate| {
+            if numeric {
+                candidate.eq_ignore_ascii_case(value)
+            } else {
+                candidate == value
+            }
+        })
+    });
+    let row = rows.next();
+    if rows.next().is_some() {
+        return Err(Error::Other(format!(
+            "comment companion {attribute} is ambiguous"
+        )));
+    }
+    Ok(row)
+}
+
+fn comment_attribute(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
+fn person_presence_xml(provider: &str, user: &str) -> Vec<u8> {
+    format!(
+        "<m:presenceInfo xmlns:m=\"{}\" m:providerId=\"{}\" m:userId=\"{}\"/>",
+        COMMENT_PEOPLE.namespace,
+        comment_attribute(provider),
+        comment_attribute(user),
+    )
+    .into_bytes()
+}
+
+fn comment_person_presence(
+    xml: &[u8],
+    person: &CommentPartEntry,
+) -> Result<Option<(String, String)>> {
+    let scope = crate::document::story_namespace_scope_at(xml, person.span.start)?;
+    let closed =
+        crate::document::close_content_fragment_namespaces(&xml[person.span.clone()], &scope)?;
+    let rows = comment_part_entries(
+        &closed,
+        COMMENT_PEOPLE.namespace,
+        b"person",
+        b"presenceInfo",
+    )?;
+    match rows.as_slice() {
+        [] => Ok(None),
+        [row] => {
+            let get = |key: &str| {
+                row.attributes
+                    .get(key)
+                    .filter(|value| !value.is_empty())
+                    .cloned()
+                    .ok_or_else(|| Error::Other(format!("comment presence has no {key}")))
+            };
+            Ok(Some((get("providerId")?, get("userId")?)))
+        }
+        _ => Err(Error::Other("comment presence is ambiguous".into())),
+    }
+}
+
+fn plain_people_record(xml: &[u8]) -> Result<bool> {
+    let mut reader = NsReader::from_reader(xml);
+    let mut depth = 0;
+    loop {
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        match event {
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let (resolved, name) = reader.resolver().resolve_element(element.name());
+                let fields: &[&[u8]] = match (depth, name.as_ref()) {
+                    (0, b"person") => &[b"author"],
+                    (1, b"presenceInfo") => &[b"providerId", b"userId"],
+                    _ => return Ok(false),
+                };
+                if !matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == COMMENT_PEOPLE.namespace.as_bytes())
+                {
+                    return Ok(false);
+                }
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    if attribute.key.as_namespace_binding().is_some() {
+                        continue;
+                    }
+                    let (resolved, name) = reader.resolver().resolve_attribute(attribute.key);
+                    if !matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == COMMENT_PEOPLE.namespace.as_bytes())
+                        || !fields.contains(&name.as_ref())
+                    {
+                        return Ok(false);
+                    }
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => depth -= 1,
+            Event::Text(text) if text.iter().all(u8::is_ascii_whitespace) => {}
+            Event::Eof => return Ok(true),
+            _ => return Ok(false),
+        }
+    }
+}
+
+/// A copied opaque person row must be self-contained apart from inherited
+/// namespace bindings. The destination has no claim to source-part context.
+fn portable_opaque_people_record(part: &[u8], row: &[u8]) -> Result<bool> {
+    let mut reader = NsReader::from_reader(part);
+    loop {
+        match reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?
+        {
+            Event::Start(root) | Event::Empty(root) => {
+                for attribute in root.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    if attribute.key.as_namespace_binding().is_none() {
+                        return Ok(false);
+                    }
+                }
+                break;
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+    Ok(crate::field::relationship_ids_in_xml(row)?.is_empty())
+}
+
 /// A stable insertion point between runs in a body paragraph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RunPosition {
@@ -1523,6 +1787,108 @@ impl Document {
         self.publish_fragment_comment_delta(source, source_extended, &included_ids, completed)
     }
 
+    /// Carry selected people joins only for the checked Native copy routes.
+    pub(crate) fn import_native_comment_people(
+        &mut self,
+        source: &Document,
+        imported: &FragmentCommentImport,
+    ) -> Result<()> {
+        if imported.selected_comment_ids.is_empty() {
+            return Ok(());
+        }
+        let source_file = COMMENT_PEOPLE.read(source)?;
+        let Some(file) = &source_file else {
+            return Ok(());
+        };
+        let mut authors = std::collections::BTreeSet::new();
+        for id in &imported.selected_comment_ids {
+            let (_, definition) = source.comment_definition(*id)?;
+            authors.extend(definition.author.as_deref());
+        }
+        if !file.rows.iter().any(|row| {
+            row.attributes
+                .get("author")
+                .is_some_and(|author| authors.contains(author.as_str()))
+        }) {
+            return Ok(());
+        }
+        require_exclusive_comment_companion(source, &file.name)?;
+        let source_xml = source
+            .package
+            .get_part(&file.name)
+            .expect("checked people source");
+        for author in authors {
+            let Some(person) = comment_identity_row(&source_file, "author", author, false)? else {
+                continue;
+            };
+            let source_identity = comment_person_presence(source_xml, person)?;
+            let scope = crate::document::story_namespace_scope_at(source_xml, person.span.start)?;
+            let mut record = crate::document::close_content_fragment_namespaces(
+                &source_xml[person.span.clone()],
+                &scope,
+            )?;
+            if plain_people_record(&record)? {
+                self.ensure_comment_person(
+                    author,
+                    source_identity
+                        .as_ref()
+                        .map(|(provider, user)| (provider.as_str(), user.as_str())),
+                )?;
+                continue;
+            }
+            if !portable_opaque_people_record(source_xml, &record)? {
+                return Err(Error::Other(
+                    "selected comment people payload has unproved context".into(),
+                ));
+            }
+            let people = COMMENT_PEOPLE.read(self)?;
+            let part = people.as_ref().map(|file| file.name.as_str());
+            if let Some(existing) = comment_identity_row(&people, "author", author, false)? {
+                let name = part.expect("selected person has a part");
+                let xml = self
+                    .package
+                    .get_part(name)
+                    .expect("checked destination people");
+                let existing_identity = comment_person_presence(xml, existing)?;
+                if source_identity.is_some()
+                    && existing_identity.is_some()
+                    && source_identity != existing_identity
+                {
+                    return Err(Error::Other(
+                        "comment author already has a different people identity".into(),
+                    ));
+                }
+                let scope = crate::document::story_namespace_scope_at(xml, existing.span.start)?;
+                let closed = crate::document::close_content_fragment_namespaces(
+                    &xml[existing.span.clone()],
+                    &scope,
+                )?;
+                if closed == record {
+                    continue;
+                }
+                if !plain_people_record(&closed)? {
+                    return Err(Error::Other(
+                        "comment people opaque records cannot be merged".into(),
+                    ));
+                }
+                if source_identity.is_none()
+                    && let Some((provider, user)) = existing_identity
+                {
+                    record = crate::revision::append_children_to_element(
+                        &record,
+                        &person_presence_xml(&provider, &user),
+                    )?;
+                }
+                let mut updated = xml.to_vec();
+                updated.splice(existing.span.clone(), record);
+                COMMENT_PEOPLE.replace(self, name, updated)?;
+            } else {
+                COMMENT_PEOPLE.append(self, part, &record)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Qualify modern ownership only after the original ordinary import prefix.
     /// All paragraph identities come from its completed single allocation pass.
     pub(crate) fn fragment_modern_comment_parts(
@@ -2143,7 +2509,10 @@ impl Document {
         Ok(id)
     }
 
-    /// Add a dated comment over a checked body, table-cell, header, footer, or note run range.
+    /// Add a dated comment over a checked body, table-cell, or endnote run range.
+    ///
+    /// Word does not retain new direct anchors in text boxes, headers, footers,
+    /// or footnotes. Those physical destinations refuse without publication.
     ///
     /// A body location can also name a paragraph inside a block content
     /// control with the two-segment path that
@@ -2158,6 +2527,7 @@ impl Document {
         text: &str,
         date: Option<&str>,
     ) -> Result<i32> {
+        reject_non_xml_comment(author, initials, text)?;
         let mut candidate = self.clone_for_staging();
         let id = candidate.add_story_comment_staged(range, author, initials, text, date)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -2174,7 +2544,7 @@ impl Document {
         Ok(id)
     }
 
-    /// Add a comment over a checked body, table-cell, header, footer, or note run range, as
+    /// Add a comment over a checked body, table-cell, or endnote run range, as
     /// [`Self::add_story_comment_with_date`] does without a date.
     pub fn add_story_comment(
         &mut self,
@@ -2205,7 +2575,8 @@ impl Document {
             || range.end.location.index_path().len() == 2
             || matches!(
                 range.start.location.story().kind(),
-                crate::StoryKind::Header
+                crate::StoryKind::TableCell
+                    | crate::StoryKind::Header
                     | crate::StoryKind::Footer
                     | crate::StoryKind::Footnote
                     | crate::StoryKind::Endnote
@@ -2213,13 +2584,11 @@ impl Document {
                     | crate::StoryKind::TextBox
             )
         {
-            let mut identifiers = self.identifiers.clone();
-            let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
+            let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
             self.anchor_story_range(&range, RangeAnchor::Comment(id), "comment", false, None)?;
             self.ensure_comment_models()?;
             self.ensure_comment_relationships()?;
             self.push_comment_definition(id, author, initials, text, date)?;
-            self.identifiers = identifiers;
             self.comments_dirty = true;
             self.invalidate_layout();
             return Ok(id);
@@ -2244,8 +2613,7 @@ impl Document {
             ));
         }
 
-        let mut identifiers = self.identifiers.clone();
-        let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
+        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
         if range.start.location == range.end.location {
             anchor_paragraph_range(
                 &mut start,
@@ -2277,7 +2645,6 @@ impl Document {
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
         self.push_comment_definition(id, author, initials, text, date)?;
-        self.identifiers = identifiers;
         self.comments_dirty = true;
         self.invalidate_layout();
         Ok(id)
@@ -2295,8 +2662,7 @@ impl Document {
         self.validate_run_range(range)?;
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
-        let mut identifiers = self.identifiers.clone();
-        let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
+        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
         self.push_comment_definition(id, author, initials, text, date)?;
         anchor_body_range(
             &mut self.document.body.content,
@@ -2304,7 +2670,6 @@ impl Document {
             RangeAnchor::Comment(id),
             "comment",
         )?;
-        self.identifiers = identifiers;
         self.comments_dirty = true;
         self.invalidate_layout();
         Ok(id)
@@ -2360,11 +2725,9 @@ impl Document {
         }
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
-        let mut identifiers = self.identifiers.clone();
-        let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
+        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
         self.anchor_existing_comment_on_text(id, anchor, occurrence)?;
         self.push_comment_definition(id, author, initials, text, date)?;
-        self.identifiers = identifiers;
         self.comments_dirty = true;
         self.invalidate_layout();
         Ok(id)
@@ -2523,8 +2886,7 @@ impl Document {
         date: Option<&str>,
     ) -> Result<()> {
         self.prepare_comment_authoring()?;
-        let mut occupied =
-            occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
+        let mut occupied = self.comment_authoring_para_ids()?;
         let (paragraphs, paragraph_ids, para_id) = comment_text_paragraphs(text, &mut occupied)?;
         self.comments
             .as_mut()
@@ -2541,6 +2903,7 @@ impl Document {
                 extra_attributes: Vec::new(),
                 extra_xml: Vec::new(),
             });
+        self.ensure_modern_comment(&para_id, Some(author), date)?;
         self.comments_extended
             .as_mut()
             .map(Arc::make_mut)
@@ -2712,16 +3075,9 @@ impl Document {
         date: Option<&str>,
     ) -> Result<i32> {
         validate_comment_date(date)?;
-        let parent_index = self
-            .comments
-            .as_deref()
-            .and_then(|comments| {
-                comments
-                    .comments
-                    .iter()
-                    .position(|item| item.id == parent_id)
-            })
-            .ok_or_else(|| Error::Other(format!("comment id {parent_id} does not exist")))?;
+        let (parent_index, parent) = self.comment_definition(parent_id)?;
+        let parent_author = parent.author.clone();
+        let parent_date = parent.date.clone();
         let id = self.anchor_reply_to_parent(parent_id)?;
         self.prepare_comment_authoring()?;
         let existing_parent_para_id = last_para_id(
@@ -2732,15 +3088,35 @@ impl Document {
                 .comments[parent_index],
         )
         .map(str::to_owned);
-        let mut occupied =
-            occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
+        let mut occupied = self.comment_authoring_para_ids()?;
         let parent_para_id = match existing_parent_para_id {
-            Some(para_id) => para_id,
+            Some(para_id) => {
+                let owners = self
+                    .comments
+                    .iter()
+                    .flat_map(|part| &part.comments)
+                    .flat_map(|comment| comment.paragraph_ids.iter().flatten())
+                    .filter(|id| id.eq_ignore_ascii_case(&para_id))
+                    .count();
+                if owners != 1 {
+                    return Err(Error::Other(
+                        "comment parent paragraph identity is ambiguous".into(),
+                    ));
+                }
+                para_id
+            }
             None => allocate_para_id_from_occupied(&mut occupied)?,
         };
         let (paragraphs, paragraph_ids, para_id) = comment_text_paragraphs(text, &mut occupied)?;
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
+
+        self.ensure_modern_comment(
+            &parent_para_id,
+            parent_author.as_deref(),
+            parent_date.as_deref(),
+        )?;
+        self.ensure_modern_comment(&para_id, Some(author), date)?;
 
         let comments = self
             .comments
@@ -2879,6 +3255,195 @@ impl Document {
         Ok(id)
     }
 
+    fn find_comment_definition(&self, id: i32) -> Result<Option<(usize, &CT_Comment)>> {
+        let mut matches = self
+            .comments
+            .iter()
+            .flat_map(|part| part.comments.iter().enumerate())
+            .filter(|(_, item)| item.id == id);
+        let definition = matches.next();
+        if matches.next().is_some() {
+            return Err(Error::Other(format!("comment id {id} is ambiguous")));
+        }
+        Ok(definition)
+    }
+
+    fn comment_definition(&self, id: i32) -> Result<(usize, &CT_Comment)> {
+        self.find_comment_definition(id)?
+            .ok_or_else(|| Error::Other(format!("comment id {id} does not exist")))
+    }
+
+    /// Look up the supplied Word people identity shared by this comment's author.
+    pub fn comment_person(&self, id: i32) -> Result<Option<(String, String)>> {
+        let (_, comment) = self.comment_definition(id)?;
+        let Some(author) = comment.author.as_deref() else {
+            return Ok(None);
+        };
+        self.comment_person_for_author(author)
+    }
+
+    fn comment_person_for_author(&self, author: &str) -> Result<Option<(String, String)>> {
+        let people = COMMENT_PEOPLE.read(self)?;
+        let Some(person) = comment_identity_row(&people, "author", author, false)? else {
+            return Ok(None);
+        };
+        let part = &people.as_ref().expect("person has a part").name;
+        comment_person_presence(self.package.get_part(part).expect("checked people"), person)
+    }
+
+    /// Set a nonempty provider and user identity shared by this comment's author.
+    /// Repeating the same assignment leaves the document untouched.
+    pub fn set_comment_person(&mut self, id: i32, provider_id: &str, user_id: &str) -> Result<()> {
+        if provider_id.is_empty() || user_id.is_empty() {
+            return Err(Error::Other(
+                "comment provider and user identities must be nonempty".into(),
+            ));
+        }
+        oxml_core::xml::reject_non_xml_characters("comment provider identity", provider_id)?;
+        oxml_core::xml::reject_non_xml_characters("comment user identity", user_id)?;
+        let (_, comment) = self.comment_definition(id)?;
+        let author = comment
+            .author
+            .as_deref()
+            .ok_or_else(|| Error::Other("comment has no annotation author".into()))?;
+        let mut candidate = self.clone_for_staging();
+        if candidate.ensure_comment_person(author, Some((provider_id, user_id)))? {
+            self.commit_staged_mutation(candidate);
+        }
+        Ok(())
+    }
+
+    fn ensure_comment_person(
+        &mut self,
+        author: &str,
+        supplied: Option<(&str, &str)>,
+    ) -> Result<bool> {
+        let people = COMMENT_PEOPLE.read(self)?;
+        let part = people.as_ref().map(|file| file.name.as_str());
+        if let Some(person) = comment_identity_row(&people, "author", author, false)? {
+            let Some((provider, user)) = supplied else {
+                return Ok(false);
+            };
+            let name = part.expect("person has a part");
+            let xml = self.package.get_part(name).expect("checked people");
+            if let Some(assigned) = comment_person_presence(xml, person)? {
+                if assigned.0 == provider && assigned.1 == user {
+                    return Ok(false);
+                }
+                return Err(Error::Other(
+                    "comment author already has a different people identity".into(),
+                ));
+            }
+            let updated_person = crate::revision::append_children_to_element(
+                &xml[person.span.clone()],
+                &person_presence_xml(provider, user),
+            )?;
+            let mut updated = xml.to_vec();
+            updated.splice(person.span.clone(), updated_person);
+            COMMENT_PEOPLE.replace(self, name, updated)?;
+            return Ok(true);
+        }
+        let mut row = format!(
+            "<m:person xmlns:m=\"{}\" m:author=\"{}\"",
+            COMMENT_PEOPLE.namespace,
+            comment_attribute(author),
+        )
+        .into_bytes();
+        if let Some((provider, user)) = supplied {
+            row.push(b'>');
+            row.extend(person_presence_xml(provider, user));
+            row.extend_from_slice(b"</m:person>");
+        } else {
+            row.extend_from_slice(b"/>");
+        }
+        COMMENT_PEOPLE.append(self, part, &row)?;
+        Ok(true)
+    }
+
+    fn comment_authoring_para_ids(&self) -> Result<HashSet<u32>> {
+        let mut occupied =
+            occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
+        if let Some(part) = COMMENT_IDS.read(self)? {
+            occupied.extend(
+                part.rows
+                    .iter()
+                    .filter_map(|row| parse_para_id(row.attributes.get("paraId")?)),
+            );
+        }
+        Ok(occupied)
+    }
+
+    fn ensure_modern_comment(
+        &mut self,
+        para_id: &str,
+        author: Option<&str>,
+        date: Option<&str>,
+    ) -> Result<()> {
+        if parse_para_id(para_id).is_none() {
+            return Err(Error::Other(
+                "comment has an invalid last paragraph identity".into(),
+            ));
+        }
+        let ids = COMMENT_IDS.read(self)?;
+        let extensions = COMMENT_EXTENSIBLE.read(self)?;
+        let selected = comment_identity_row(&ids, "paraId", para_id, true)?;
+        let durable = match selected {
+            Some(row) => {
+                let value = row.attributes.get("durableId").ok_or_else(|| {
+                    Error::Other("comment companion has no durable identity".into())
+                })?;
+                if parse_para_id(value).is_none() {
+                    return Err(Error::Other(
+                        "comment companion has invalid durable identity".into(),
+                    ));
+                }
+                comment_identity_row(&ids, "durableId", value, true)?;
+                value.clone()
+            }
+            None => {
+                let mut occupied = ids
+                    .iter()
+                    .chain(&extensions)
+                    .flat_map(|file| &file.rows)
+                    .filter_map(|row| parse_para_id(row.attributes.get("durableId")?))
+                    .collect();
+                let durable = allocate_para_id_from_occupied(&mut occupied)?;
+                let row = format!(
+                    "<m:commentId xmlns:m=\"{}\" m:paraId=\"{para_id}\" m:durableId=\"{durable}\"/>",
+                    COMMENT_IDS.namespace
+                );
+                COMMENT_IDS.append(
+                    self,
+                    ids.as_ref().map(|file| file.name.as_str()),
+                    row.as_bytes(),
+                )?;
+                durable
+            }
+        };
+        if comment_identity_row(&extensions, "durableId", &durable, true)?.is_none() {
+            let date_utc = date
+                .and_then(crate::revision::parse_rfc3339)
+                .map(|instant| instant.utc_xml_value())
+                .transpose()?;
+            let date_attribute = date_utc
+                .map(|value| format!(" m:dateUtc=\"{value}\""))
+                .unwrap_or_default();
+            let row = format!(
+                "<m:commentExtensible xmlns:m=\"{}\" m:durableId=\"{durable}\"{date_attribute}/>",
+                COMMENT_EXTENSIBLE.namespace
+            );
+            COMMENT_EXTENSIBLE.append(
+                self,
+                extensions.as_ref().map(|file| file.name.as_str()),
+                row.as_bytes(),
+            )?;
+        }
+        if let Some(author) = author {
+            self.ensure_comment_person(author, None)?;
+        }
+        Ok(())
+    }
+
     /// Set or clear the resolved state for a comment.
     pub fn resolve_comment(&mut self, id: i32, resolved: bool) -> Result<bool> {
         let mut candidate = self.clone_for_staging();
@@ -2891,24 +3456,42 @@ impl Document {
     }
 
     fn resolve_comment_staged(&mut self, id: i32, resolved: bool) -> Result<bool> {
-        let Some(comment_index) = self
-            .comments
-            .as_deref()
-            .and_then(|comments| comments.comments.iter().position(|item| item.id == id))
-        else {
+        let Some((comment_index, comment)) = self.find_comment_definition(id)? else {
             return Ok(false);
         };
-        let existing_para_id = last_para_id(
-            &self
-                .comments
-                .as_deref()
-                .expect("comment lookup proved the model exists")
-                .comments[comment_index],
-        )
-        .map(str::to_owned);
-        let para_id = match existing_para_id {
-            Some(para_id) => para_id,
-            None => allocate_para_id(self.comments.as_deref(), self.comments_extended.as_deref())?,
+        if let Some(part) = self.comment_relationship_part_at(
+            &self.doc_part_name,
+            oxml_opc::relationship::rel_types::COMMENTS,
+        )? {
+            require_exclusive_comment_companion(self, &part)?;
+        }
+        // Only a locally reserved extension can have a relationship before
+        // its modeled bytes are flushed. A legacy graph with no edge can
+        // still allocate an extension through the normal publication path.
+        let pending_extension = if self.comments_extended_owned && self.comments_extended.is_some()
+        {
+            self.comments_extended_part_name.as_deref()
+        } else {
+            None
+        };
+        if let Some(part) = self.comment_relationship_target_at(
+            &self.doc_part_name,
+            COMMENTS_EXTENDED_REL_TYPE,
+            pending_extension,
+        )? {
+            require_exclusive_comment_companion(self, &part)?;
+        }
+        let definitions = self
+            .comments
+            .as_deref()
+            .expect("selected comment has a definition part");
+        let extended = self.comments_extended.as_deref();
+        let (para_id, root_para_id, root_index) = if let Some(para_id) = last_para_id(comment) {
+            let (root, index) = thread_root_para_id(definitions, extended, para_id)?;
+            (para_id.to_owned(), root, index)
+        } else {
+            let para_id = allocate_para_id(Some(definitions), extended)?;
+            (para_id.clone(), para_id, None)
         };
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
@@ -2925,19 +3508,14 @@ impl Document {
             comment.paragraph_ids.resize(comment.paragraphs.len(), None);
         }
         let last = comment.paragraphs.len() - 1;
-        comment.paragraph_ids[last] = Some(para_id.clone());
+        comment.paragraph_ids[last] = Some(para_id);
         let extended = self
             .comments_extended
             .as_mut()
             .map(Arc::make_mut)
             .expect("model was initialized");
-        let root_para_id = thread_root_para_id(extended, &para_id);
-        if let Some(entry) = extended
-            .comments
-            .iter_mut()
-            .find(|entry| entry.para_id == root_para_id)
-        {
-            entry.done = Some(resolved);
+        if let Some(index) = root_index {
+            extended.comments[index].done = Some(resolved);
         } else {
             extended.comments.push(CT_CommentEx {
                 para_id: root_para_id,
@@ -3818,21 +4396,71 @@ fn take_paragraph<'a>(paragraph: &'a CT_P, remaining: &mut usize) -> Option<&'a 
     }
 }
 
-fn thread_root_para_id(extended: &CT_CommentsEx, para_id: &str) -> String {
-    let mut current = para_id.to_owned();
+/// Locate the single physical root row that resolution may change.
+/// A legacy parent link may name an earlier paragraph of a unique definition.
+fn thread_root_para_id(
+    definitions: &CT_Comments,
+    extended: Option<&CT_CommentsEx>,
+    para_id: &str,
+) -> Result<(String, Option<usize>)> {
+    let paragraph_owner = |paragraph: &str| {
+        let mut owners = definitions.comments.iter().flat_map(|comment| {
+            para_ids(comment)
+                .filter(|id| id.eq_ignore_ascii_case(paragraph))
+                .map(move |_| comment)
+        });
+        let owner = owners.next().ok_or_else(|| {
+            Error::Other(format!("comment paragraph {paragraph} has no definition"))
+        })?;
+        if owners.next().is_some()
+            || definitions
+                .comments
+                .iter()
+                .filter(|item| item.id == owner.id)
+                .count()
+                != 1
+        {
+            return Err(Error::Other(format!(
+                "comment paragraph {paragraph} has ambiguous ownership"
+            )));
+        }
+        Ok(owner)
+    };
+
+    let mut current = para_id;
     let mut seen = HashSet::new();
-    while seen.insert(current.clone()) {
-        let Some(parent) = extended
-            .comments
-            .iter()
-            .find(|entry| entry.para_id == current)
-            .and_then(|entry| entry.para_id_parent.as_ref())
-        else {
-            break;
+    loop {
+        let identity = parse_para_id(current).ok_or_else(|| {
+            Error::Other(format!(
+                "comment paragraph {current} has an invalid identity"
+            ))
+        })?;
+        if !seen.insert(identity) {
+            return Err(Error::Other(
+                "comment thread has a cyclic parent path".into(),
+            ));
+        }
+        paragraph_owner(current)?;
+        let mut rows = extended
+            .into_iter()
+            .flat_map(|part| part.comments.iter().enumerate())
+            .filter(|(_, entry)| entry.para_id.eq_ignore_ascii_case(current));
+        let row = rows.next();
+        if rows.next().is_some() {
+            return Err(Error::Other(format!(
+                "comment paragraph {current} has ambiguous extension rows"
+            )));
+        }
+        let Some(parent) = row.and_then(|(_, entry)| entry.para_id_parent.as_deref()) else {
+            return Ok((current.to_owned(), row.map(|(index, _)| index)));
         };
-        current.clone_from(parent);
+        let owner = paragraph_owner(parent)?;
+        current = last_para_id(owner).ok_or_else(|| {
+            Error::Other(format!(
+                "comment parent paragraph {parent} has no terminal identity"
+            ))
+        })?;
     }
-    current
 }
 
 fn allocate_para_id(
@@ -5206,6 +5834,15 @@ impl Document {
         owner: &str,
         relationship_type: &str,
     ) -> Result<Option<String>> {
+        self.comment_relationship_target_at(owner, relationship_type, None)
+    }
+
+    fn comment_relationship_target_at(
+        &self,
+        owner: &str,
+        relationship_type: &str,
+        pending_part: Option<&str>,
+    ) -> Result<Option<String>> {
         let mut target = None;
         for relationship in self
             .package
@@ -5232,7 +5869,12 @@ impl Document {
             let part = OpcPackage::resolve_rel_target(owner, &relationship.target);
             #[cfg(debug_assertions)]
             crate::document::note_template_comment_strings(&[&part]);
-            if self.package.get_part(&part).is_none() {
+            if self.package.get_part(&part).is_none()
+                && (pending_part != Some(part.as_str())
+                    || self
+                        .identifiers
+                        .relationship_is_preserved(owner, &relationship.id))
+            {
                 return Err(Error::Other(format!(
                     "comment relationship targets missing part {part}"
                 )));
@@ -5699,6 +6341,9 @@ impl Document {
             if !(appended && last_para_id(comment).is_none()) && !changed_terminal {
                 continue;
             }
+            if let Some(author) = previous.author.as_deref() {
+                self.comment_person_for_author(author)?;
+            }
             if comment.paragraphs.is_empty() {
                 return Err(Error::Other(
                     "comment companion needs an actual final paragraph".into(),
@@ -5722,42 +6367,77 @@ impl Document {
         }
         let mut updates = BTreeMap::new();
         let mut next_extended = None;
-        if let Some(part) =
-            self.comment_relationship_part_at(&self.doc_part_name, COMMENTS_EXTENDED_REL_TYPE)?
-        {
+        for (relationship, namespace, root, item, keys) in [
+            (
+                COMMENTS_EXTENDED_REL_TYPE,
+                rdocx_oxml::comments_extended::W15_NS,
+                b"commentsEx".as_slice(),
+                b"commentEx".as_slice(),
+                &["paraId", "paraIdParent"][..],
+            ),
+            (
+                COMMENT_IDS.relationship,
+                COMMENT_IDS.namespace,
+                COMMENT_IDS.root.as_bytes(),
+                COMMENT_IDS.item.as_bytes(),
+                &["paraId"][..],
+            ),
+        ] {
+            let Some(part) =
+                self.comment_relationship_part_at(&self.doc_part_name, relationship)?
+            else {
+                continue;
+            };
             let source = self
                 .package
                 .get_part(&part)
                 .expect("checked companion source");
-            let mut source_spellings = BTreeMap::new();
-            for entry in comment_part_entries(
-                source,
-                rdocx_oxml::comments_extended::W15_NS,
-                b"commentsEx",
-                b"commentEx",
-            )? {
-                for key in ["paraId", "paraIdParent"] {
-                    if let Some(old_value) = entry.attributes.get(key)
-                        && let Some(new_value) = rebind.get(&old_value.to_ascii_uppercase())
-                    {
-                        source_spellings.insert(old_value.clone(), new_value.clone());
+            let mut updated = source.to_vec();
+            for entry in comment_part_entries(source, namespace, root, item)?
+                .into_iter()
+                .rev()
+            {
+                let replacements = keys
+                    .iter()
+                    .filter_map(|key| {
+                        let old = entry.attributes.get(*key)?;
+                        let new = rebind.get(&old.to_ascii_uppercase())?;
+                        Some(((*key).to_owned(), new.clone()))
+                    })
+                    .collect::<BTreeMap<_, _>>();
+                if replacements.is_empty() {
+                    continue;
+                }
+                let scope = crate::document::story_namespace_scope_at(source, entry.span.start)?;
+                let row = &source[entry.span.clone()];
+                let closed =
+                    crate::document::close_content_fragment_namespaces_in(row, &scope, capture)?;
+                // Namespace closure inserts bindings after the original opening
+                // attributes. Transfer only the proven value edits back to the
+                // original part, leaving the row envelope and nested XML intact.
+                let edits = fragment_modern_comment_row_edits(&closed, namespace, &replacements)?;
+                if edits.len() != replacements.len() {
+                    return Err(Error::Other(
+                        "comment paragraph rebind has unproved attributes".into(),
+                    ));
+                }
+                for (start, end, value) in edits.into_iter().rev() {
+                    if row.get(..end) != closed.get(..end) {
+                        return Err(Error::Other(
+                            "comment paragraph rebind has unproved source offsets".into(),
+                        ));
                     }
+                    updated.splice(entry.span.start + start..entry.span.start + end, value);
                 }
             }
-            if !source_spellings.is_empty() {
-                let xml = crate::field::patch_ref_comment_identity_attributes(
-                    source,
-                    &BTreeMap::new(),
-                    &source_spellings,
-                    &BTreeMap::new(),
-                )?;
-                next_extended = Some(CT_CommentsEx::from_xml(&xml)?);
-                updates.insert(part, xml);
+            if updated != source {
+                require_exclusive_comment_companion(self, &part)?;
+                if relationship == COMMENTS_EXTENDED_REL_TYPE {
+                    next_extended = Some(CT_CommentsEx::from_xml(&updated)?);
+                }
+                updates.insert(part, updated);
             }
         }
-        // Preserve the existing last-paragraph-only law. In particular a
-        // present imported commentsIds part is never rewritten. If its old
-        // target cannot remain valid, this staged publication refuses here.
         self.comment_owned_graph_at(
             &self.doc_part_name,
             Some(next),
@@ -6484,24 +7164,6 @@ impl Document {
                             .into(),
                     ));
                 }
-            }
-        }
-        for relationship in [
-            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
-            "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
-        ] {
-            if let Some(part) =
-                self.comment_relationship_part_at(&self.doc_part_name, relationship)?
-                && ownership
-                    .entries
-                    .get(&part)
-                    .into_iter()
-                    .flatten()
-                    .any(|(id, _)| selected_ids.contains(id))
-            {
-                return Err(Error::Other(format!(
-                    "native document fragment selected comment companion is unsupported: {relationship}"
-                )));
             }
         }
         // Root opaque payload cannot be assigned to one selected definition.
@@ -7442,6 +8104,73 @@ mod tests {
 
     use super::*;
 
+    const F293_EXCLUDED_ANCHOR: &str = "new comments are unavailable in this physical story";
+
+    fn f293_use_legacy_companions(package: &mut OpcPackage, owner: &str) {
+        let companion_types = [
+            COMMENT_IDS.relationship,
+            COMMENT_EXTENSIBLE.relationship,
+            COMMENT_PEOPLE.relationship,
+        ];
+        let relationships = package.get_or_create_part_rels(owner);
+        let targets = relationships
+            .items
+            .iter()
+            .filter(|edge| companion_types.contains(&edge.rel_type.as_str()))
+            .map(|edge| OpcPackage::resolve_rel_target(owner, &edge.target))
+            .collect::<Vec<_>>();
+        relationships
+            .items
+            .retain(|edge| !companion_types.contains(&edge.rel_type.as_str()));
+        for target in targets {
+            package.remove_part(&target);
+            package.content_types.remove_override(&target);
+        }
+    }
+
+    // Old Word files can carry anchors in headers. Construct that input as
+    // retained OOXML so parser tests never bypass the public destination policy.
+    fn f293_imported_header_root(document: &mut Document, comment: &str) -> i32 {
+        let header = document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == crate::StoryKind::Header)
+            .unwrap()
+            .part_name()
+            .to_owned();
+        const SOURCE: &str = "F293 header fixture donor";
+        document.add_paragraph(SOURCE);
+        let id = document
+            .add_comment_on_text(SOURCE, 0, "Ada", None, comment, None)
+            .unwrap();
+        document.flush_to_package(None).unwrap();
+        let main = document.doc_part_name.clone();
+        let mut xml =
+            String::from_utf8(document.package.get_part(&main).unwrap().to_vec()).unwrap();
+        let at = xml.find(SOURCE).unwrap();
+        let start = xml[..at].rfind("<w:p>").unwrap();
+        let end = at + xml[at..].find("</w:p>").unwrap() + "</w:p>".len();
+        xml.replace_range(start..end, "");
+        document.package.set_part(&main, xml.into_bytes());
+        let mut xml =
+            String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+        let start = xml.find("<w:p>").unwrap() + "<w:p>".len();
+        let end = xml.find("</w:p>").unwrap();
+        xml.insert_str(
+            end,
+            &format!(
+                r#"<w:commentRangeEnd w:id="{id}"/><w:r><w:commentReference w:id="{id}"/></w:r>"#
+            ),
+        );
+        xml.insert_str(start, &format!(r#"<w:commentRangeStart w:id="{id}"/>"#));
+        document.package.set_part(&header, xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        document.package.write_to(&mut bytes).unwrap();
+        *document = Document::from_bytes(bytes.get_ref()).unwrap();
+        id
+    }
+
     #[test]
     fn q3458_comment_definition_writer_order_keeps_the_raw_row() {
         let original = br#"<w:comment w:id="17" w:initials="XY" w:author="A&amp;B" w:date="opaque" ext:a="one" ext:b="two"><w:p/></w:comment>"#;
@@ -7622,11 +8351,11 @@ mod tests {
 
     #[test]
     fn story_comment_addition_after_a_crossing_reply_keeps_both_story_owners() {
-        for header in [false, true] {
+        for note_first in [false, true] {
             let mut document = Document::new();
             document.add_paragraph("body anchor");
-            document.set_header("header anchor");
-            document.add_footnote("note anchor");
+            let at = document.paragraph_story_location(0).unwrap().unwrap();
+            document.create_endnote(&at, "note anchor").unwrap();
             let range = |document: &Document, kind| {
                 let location = document
                     .story_range_paragraphs()
@@ -7646,15 +8375,15 @@ mod tests {
                     },
                 }
             };
-            let first = if header {
-                crate::StoryKind::Header
+            let first = if note_first {
+                crate::StoryKind::Endnote
             } else {
                 crate::StoryKind::Body
             };
-            let target = if header {
-                crate::StoryKind::Footnote
+            let target = if note_first {
+                crate::StoryKind::Body
             } else {
-                crate::StoryKind::Header
+                crate::StoryKind::Endnote
             };
             let root = document
                 .add_story_comment(range(&document, first), "Ada", None, "root")
@@ -7871,7 +8600,7 @@ mod tests {
                     && value.split_ascii_whitespace().any(|token| token == "w14"))
         );
         assert!(
-            !document
+            document
                 .package
                 .parts
                 .keys()
@@ -8067,6 +8796,7 @@ mod tests {
                 );
             }
             seed.package.set_part(&part, source.as_bytes().to_vec());
+            f293_use_legacy_companions(&mut seed.package, &seed.doc_part_name);
             let ids = b"<w16cid:commentsIds xmlns:w16cid=\"http://schemas.microsoft.com/office/word/2016/wordml/cid\"/>".to_vec();
             seed.package.set_part("/word/commentsIds.xml", ids.clone());
             seed.package.content_types.add_override(
@@ -8095,23 +8825,35 @@ mod tests {
             } else {
                 result.unwrap();
                 document.to_bytes().unwrap();
-                assert_eq!(
-                    document.package.get_part("/word/commentsIds.xml").unwrap(),
-                    ids
-                );
-                assert_eq!(
-                    document
-                        .package
-                        .get_part_rels(&document.doc_part_name)
-                        .unwrap()
-                        .to_xml()
-                        .unwrap(),
-                    seed.package
-                        .get_part_rels(&seed.doc_part_name)
-                        .unwrap()
-                        .to_xml()
-                        .unwrap()
-                );
+                let authored_ids = document.package.get_part("/word/commentsIds.xml").unwrap();
+                let entries = comment_part_entries(
+                    authored_ids,
+                    COMMENT_IDS.namespace,
+                    b"commentsIds",
+                    b"commentId",
+                )
+                .unwrap();
+                assert_eq!(entries.len(), 2);
+                assert!(authored_ids.starts_with(&ids[..ids.len() - 2]));
+                let admitted_edges = &seed
+                    .package
+                    .get_part_rels(&seed.doc_part_name)
+                    .unwrap()
+                    .items;
+                let saved_edges = &document
+                    .package
+                    .get_part_rels(&document.doc_part_name)
+                    .unwrap()
+                    .items;
+                assert_eq!(saved_edges.len(), admitted_edges.len() + 2);
+                for prior in admitted_edges {
+                    assert!(saved_edges.iter().any(|edge| {
+                        edge.id == prior.id
+                            && edge.rel_type == prior.rel_type
+                            && edge.target == prior.target
+                            && edge.target_mode == prior.target_mode
+                    }));
+                }
                 assert_eq!(
                     document
                         .package
@@ -8895,7 +9637,7 @@ mod tests {
     }
 
     #[test]
-    fn fx292_moves_complete_thread_to_header_owner() {
+    fn fx292_refuses_new_thread_anchor_in_header_owner() {
         let mut document = fx292_destination_seed();
         document.set_header("HEADER TARGET");
         let target = fx292_exact_run_range(&document, "HEADER TARGET");
@@ -8903,12 +9645,12 @@ mod tests {
             target.start.location.story().kind(),
             crate::StoryKind::Header
         );
-        fx292_move_to_unique_target(&mut document, target, "HEADER TARGET");
-        assert!(document.try_remove_content(0).unwrap());
-        assert_eq!(document.comments().len(), 2);
+        let before = document.to_bytes().unwrap();
+        assert!(document.move_comment(0, target).is_err());
+        assert_eq!(document.to_bytes().unwrap(), before);
         assert_eq!(
             document.comment_anchor_text(1).unwrap().as_deref(),
-            Some("HEADER TARGET")
+            Some("SOURCE")
         );
     }
 
@@ -9448,12 +10190,13 @@ mod tests {
             document.add_paragraph("ANCHOR");
             document.add_paragraph("neighbor");
             let root = if mode == 2 {
-                document.set_header("header anchor");
+                let at = document.paragraph_story_location(0).unwrap().unwrap();
+                document.create_endnote(&at, "related anchor").unwrap();
                 let location = document
                     .story_range_paragraphs()
                     .unwrap()
                     .into_iter()
-                    .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                    .find(|(location, _)| location.story().kind() == crate::StoryKind::Endnote)
                     .unwrap()
                     .0;
                 document
@@ -9574,30 +10317,7 @@ mod tests {
         let mut document = Document::new();
         document.add_paragraph("body");
         document.set_header("header anchor");
-        let location = document
-            .story_range_paragraphs()
-            .unwrap()
-            .into_iter()
-            .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-            .unwrap()
-            .0;
-        let root = document
-            .add_story_comment(
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "root",
-            )
-            .unwrap();
+        let root = f293_imported_header_root(&mut document, "root");
         document.flush_to_package(None).unwrap();
         let header = document
             .package
@@ -9655,54 +10375,29 @@ mod tests {
             header_paragraphs,
             [(false, false), (true, true), (false, false), (false, false)]
         );
+        let parent = read.project(root).unwrap().0.unwrap();
+        assert!(read.reply_boundary(root, &parent).is_ok());
         drop(read);
         assert_eq!(
             document.comment_anchor(root).unwrap_err().to_string(),
             "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement"
         );
-        let reply = document.reply_to(root, "Ben", "reply").unwrap();
-        document.flush_to_package(None).unwrap();
-        let saved =
-            String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
-        assert!(saved.contains(r#"<w:sz w:val="x"/>"#));
-        // Open accepts the malformed value, so the saved reply reopens.
-        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
-        let saved_reply = reopened
-            .comments()
-            .into_iter()
-            .find(|comment| comment.id() == reply)
-            .unwrap();
-        assert_eq!(saved_reply.parent_id(), Some(root));
+        let before = document.to_bytes().unwrap();
+        assert_eq!(
+            document
+                .reply_to(root, "Ben", "reply")
+                .unwrap_err()
+                .to_string(),
+            F293_EXCLUDED_ANCHOR
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
         // Only the parent's own markers bound the read. A typed malformed
         // paragraph inside another comment's header range lies outside the
         // range of a body parent, so it does not refuse a reply to that parent.
         let mut other = Document::new();
         other.add_paragraph("body");
         other.set_header("header anchor");
-        let location = other
-            .story_range_paragraphs()
-            .unwrap()
-            .into_iter()
-            .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-            .unwrap()
-            .0;
-        let header_comment = other
-            .add_story_comment(
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "other",
-            )
-            .unwrap();
+        let header_comment = f293_imported_header_root(&mut other, "other");
         let body_root = other
             .add_comment_on_text("body", 0, "Ada", None, "root", None)
             .unwrap();
@@ -9809,30 +10504,7 @@ mod tests {
             let mut document = Document::new();
             document.add_paragraph("body");
             document.set_header("header anchor");
-            let location = document
-                .story_range_paragraphs()
-                .unwrap()
-                .into_iter()
-                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                .unwrap()
-                .0;
-            let root = document
-                .add_story_comment(
-                    StoryRunRange {
-                        start: StoryRunPosition {
-                            location: location.clone(),
-                            run_index: 0,
-                        },
-                        end: StoryRunPosition {
-                            location,
-                            run_index: 1,
-                        },
-                    },
-                    "Ada",
-                    None,
-                    "root",
-                )
-                .unwrap();
+            let root = f293_imported_header_root(&mut document, "root");
             document.flush_to_package(None).unwrap();
             let header = document
                 .package
@@ -9971,30 +10643,7 @@ mod tests {
             let mut document = Document::new();
             document.add_paragraph("body");
             document.set_header("header anchor");
-            let location = document
-                .story_range_paragraphs()
-                .unwrap()
-                .into_iter()
-                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                .unwrap()
-                .0;
-            let root = document
-                .add_story_comment(
-                    StoryRunRange {
-                        start: StoryRunPosition {
-                            location: location.clone(),
-                            run_index: 0,
-                        },
-                        end: StoryRunPosition {
-                            location,
-                            run_index: 1,
-                        },
-                    },
-                    "Ada",
-                    None,
-                    "root",
-                )
-                .unwrap();
+            let root = f293_imported_header_root(&mut document, "root");
             document.flush_to_package(None).unwrap();
             let header = document
                 .package
@@ -10050,18 +10699,17 @@ mod tests {
                     assert_eq!(opened.to_bytes().unwrap(), before, "{placement}");
                 }
                 None => {
-                    let reply = result.unwrap();
-                    let reopened = Document::from_bytes(&opened.to_bytes().unwrap()).unwrap();
+                    let read =
+                        CommentAnchorRead::from_prepared(&opened, AnchorReadScope::Parent(root))
+                            .unwrap();
+                    let parent = read.project(root).unwrap().0.unwrap();
+                    assert!(read.reply_boundary(root, &parent).is_ok(), "{placement}");
                     assert_eq!(
-                        reopened
-                            .comments()
-                            .into_iter()
-                            .find(|comment| comment.id() == reply)
-                            .unwrap()
-                            .parent_id(),
-                        Some(root),
+                        result.unwrap_err().to_string(),
+                        F293_EXCLUDED_ANCHOR,
                         "{placement}"
                     );
+                    assert_eq!(opened.to_bytes().unwrap(), before, "{placement}");
                 }
             }
         }
@@ -10168,30 +10816,7 @@ mod tests {
             let mut document = Document::new();
             document.add_paragraph("body");
             document.set_header("header anchor");
-            let location = document
-                .story_range_paragraphs()
-                .unwrap()
-                .into_iter()
-                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                .unwrap()
-                .0;
-            let root = document
-                .add_story_comment(
-                    StoryRunRange {
-                        start: StoryRunPosition {
-                            location: location.clone(),
-                            run_index: 0,
-                        },
-                        end: StoryRunPosition {
-                            location,
-                            run_index: 1,
-                        },
-                    },
-                    "Ada",
-                    None,
-                    "root",
-                )
-                .unwrap();
+            let root = f293_imported_header_root(&mut document, "root");
             document.flush_to_package(None).unwrap();
             let header = document
                 .package
@@ -10350,30 +10975,7 @@ mod tests {
                 document.add_paragraph("anchor text");
                 document.set_header("header text");
                 let root = if parent_in_header {
-                    let location = document
-                        .story_range_paragraphs()
-                        .unwrap()
-                        .into_iter()
-                        .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                        .unwrap()
-                        .0;
-                    document
-                        .add_story_comment(
-                            StoryRunRange {
-                                start: StoryRunPosition {
-                                    location: location.clone(),
-                                    run_index: 0,
-                                },
-                                end: StoryRunPosition {
-                                    location,
-                                    run_index: 1,
-                                },
-                            },
-                            "Ada",
-                            None,
-                            "root",
-                        )
-                        .unwrap()
+                    f293_imported_header_root(&mut document, "root")
                 } else {
                     document
                         .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
@@ -10825,26 +11427,7 @@ mod tests {
                 "own header owner" | "between markers" | "parent text box"
             );
             let root = if in_header {
-                let location = document
-                    .story_range_paragraphs()
-                    .unwrap()
-                    .into_iter()
-                    .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                    .unwrap()
-                    .0;
-                let range = StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                };
-                document
-                    .add_story_comment(range, "Ada", None, "root")
-                    .unwrap()
+                f293_imported_header_root(&mut document, "root")
             } else {
                 document
                     .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
@@ -11061,7 +11644,11 @@ mod tests {
                             "{label}\n  reply through the parent read differs from the complete read"
                         ));
                     }
-                    if parent.is_ok() {
+                    if parent.is_ok()
+                        || parent
+                            .as_ref()
+                            .is_err_and(|error| error == F293_EXCLUDED_ANCHOR)
+                    {
                         matched += 1;
                         let values = |read: &CommentAnchorRead| {
                             read.paragraphs
@@ -11082,6 +11669,14 @@ mod tests {
                     continue;
                 }
                 relaxed += 1;
+                if placement == "own header owner" {
+                    let mut candidate = Document::from_bytes(&bytes).unwrap();
+                    let before = candidate.to_bytes().unwrap();
+                    let refused = candidate.reply_to(root, "Ben", "reply").unwrap_err();
+                    assert_eq!(refused.to_string(), F293_EXCLUDED_ANCHOR, "{label}");
+                    assert_eq!(candidate.to_bytes().unwrap(), before, "{label}");
+                    continue;
+                }
                 let kept = reply(&bytes, root, false).and_then(|saved| {
                     let reopened =
                         Document::from_bytes(&saved).map_err(|error| error.to_string())?;
@@ -11099,7 +11694,7 @@ mod tests {
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
         eprintln!(
-            "{compared} inputs opened, {matched} matched saved replies, {distinguished} of them told apart by their reads, {fallbacks} parent read fallbacks, {relaxed} relaxed replies"
+            "{compared} inputs opened, {matched} matched replies or policy refusals, {distinguished} of them told apart by their reads, {fallbacks} parent read fallbacks, {relaxed} relaxed replies"
         );
         // Exact counts, so a reply that newly falls back to the complete read
         // fails here even though each matched save passed. When the shapes or
@@ -11108,7 +11703,7 @@ mod tests {
         assert_eq!(
             (compared, matched, distinguished, fallbacks, relaxed),
             (459, 126, 88, 38, 36),
-            "inputs opened, matched saved replies, told apart, fallbacks, relaxed replies"
+            "inputs opened, matched replies or policy refusals, told apart, fallbacks, relaxed replies"
         );
     }
 
@@ -11133,30 +11728,7 @@ mod tests {
             let mut document = Document::new();
             document.add_paragraph("body");
             document.set_header("header anchor");
-            let location = document
-                .story_range_paragraphs()
-                .unwrap()
-                .into_iter()
-                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                .unwrap()
-                .0;
-            let root = document
-                .add_story_comment(
-                    StoryRunRange {
-                        start: StoryRunPosition {
-                            location: location.clone(),
-                            run_index: 0,
-                        },
-                        end: StoryRunPosition {
-                            location,
-                            run_index: 1,
-                        },
-                    },
-                    "Ada",
-                    None,
-                    "root",
-                )
-                .unwrap();
+            let root = f293_imported_header_root(&mut document, "root");
             document.flush_to_package(None).unwrap();
             let header = document
                 .package
@@ -11279,30 +11851,7 @@ mod tests {
                         .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
                         .unwrap()
                 } else {
-                    let location = document
-                        .story_range_paragraphs()
-                        .unwrap()
-                        .into_iter()
-                        .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
-                        .unwrap()
-                        .0;
-                    document
-                        .add_story_comment(
-                            StoryRunRange {
-                                start: StoryRunPosition {
-                                    location: location.clone(),
-                                    run_index: 0,
-                                },
-                                end: StoryRunPosition {
-                                    location,
-                                    run_index: 1,
-                                },
-                            },
-                            "Ada",
-                            None,
-                            "root",
-                        )
-                        .unwrap()
+                    f293_imported_header_root(&mut document, "root")
                 };
                 document.flush_to_package(None).unwrap();
                 let header = document
@@ -11342,6 +11891,25 @@ mod tests {
                         assert_eq!(opened.to_bytes().unwrap(), before, "{placement} {bad}");
                     }
                     None => {
+                        if placement != "unrelated" {
+                            assert_eq!(
+                                result.unwrap_err().to_string(),
+                                F293_EXCLUDED_ANCHOR,
+                                "{placement} {bad}"
+                            );
+                            let read = CommentAnchorRead::from_prepared(
+                                &opened,
+                                AnchorReadScope::Parent(root),
+                            )
+                            .unwrap();
+                            let parent = read.project(root).unwrap().0.unwrap();
+                            assert!(
+                                read.reply_boundary(root, &parent).is_ok(),
+                                "{placement} {bad}"
+                            );
+                            assert_eq!(opened.to_bytes().unwrap(), before, "{placement} {bad}");
+                            continue;
+                        }
                         let reply = result.unwrap();
                         let saved = opened.to_bytes().unwrap();
                         let package =
@@ -11380,7 +11948,7 @@ mod tests {
                             );
                             assert_eq!(
                                 edit.unwrap_err().to_string(),
-                                "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement",
+                                F293_EXCLUDED_ANCHOR,
                                 "{placement}"
                             );
                         }
@@ -11829,20 +12397,21 @@ mod tests {
     }
 
     #[test]
-    fn issue434_reply_multiparagraph_and_header_owner() {
-        for header in [false, true] {
+    fn issue434_reply_multiparagraph_and_endnote_owner() {
+        for endnote in [false, true] {
             let mut document = Document::new();
             document.add_paragraph("first");
             document.add_paragraph("last");
-            if header {
-                document.set_header("header anchor");
+            if endnote {
+                let at = document.paragraph_story_location(0).unwrap().unwrap();
+                document.create_endnote(&at, "related anchor").unwrap();
             }
-            let root = if header {
+            let root = if endnote {
                 let location = document
                     .story_range_paragraphs()
                     .unwrap()
                     .into_iter()
-                    .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                    .find(|(location, _)| location.story().kind() == crate::StoryKind::Endnote)
                     .unwrap()
                     .0;
                 document
@@ -12227,6 +12796,8 @@ mod tests {
                 .resolve_comment(root, true)
                 .expect("resolve candidate thread")
         );
+        // Keep the recorded F-148 Word witness's historical package profile.
+        f293_use_legacy_companions(&mut document.package, &document.doc_part_name);
         document
     }
 
@@ -12706,6 +13277,7 @@ mod tests {
         let extended = r#"<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w15:commentEx w15:paraId="1A000001" w15:done="0"/><w15:commentEx w15:paraId="1B000002" w15:paraIdParent="1A000001" w15:done="0"/><w15:commentEx w15:paraId="2A000002" w15:done="0"/><w15:commentEx w15:paraId="2B000001" w15:paraIdParent="2A000002" w15:done="0"/><w15:commentEx w15:paraId="3A000002" w15:done="1"/></w15:commentsEx>"#;
         let mut package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+        f293_use_legacy_companions(&mut package, &document.doc_part_name);
         package.parts.insert(
             DEFAULT_COMMENTS_PART.to_owned(),
             comments.into_bytes().into(),

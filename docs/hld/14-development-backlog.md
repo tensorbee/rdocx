@@ -3185,12 +3185,16 @@ plus paired move-from and move-to ranges in every valid story.
 result and resolve atomically in both directions.
 
 ### F-293, Complete comments and modern comment metadata (L)
-Create comments, replies, people identities, resolved state, anchors, and modern
-comment extension metadata across body, tables, notes, headers, footers, and
-text boxes.
-**Depends on**: F-275, F-291.
+Author comment threads and modern comment metadata for supported body and
+ordinary table-cell anchors and retain existing endnote behavior. Refuse new
+anchors in headers, footers, footnotes and text boxes. Preserve imported anchors,
+threads and metadata through read, save and unrelated edits.
+**Depends on**: F-275, F-291 and the completed F-X374 and F-X381 providers.
 **Test gate**: round-trip. Every comment thread retains its range, identity,
-reply graph, and resolved state after unrelated story edits.
+reply graph, and resolved state after unrelated story edits. F-293 also
+admits qualified selected modern comments and people through Native document
+copy and preserves durable identities when supported comment content edits
+change a thread member's final paragraph.
 
 ### F-294, Permission ranges and protection integration (M)
 Author editable ranges for users and groups, validate paired markers, and
@@ -10243,7 +10247,7 @@ Native `insert_document`, `append` and `append_with_break` route through the sha
 
 `insert_document` preserves source-effective body defaults, style renaming, clamped indexing, distinct list instances and empty-source no-op behavior. `append` and `append_with_break` retain their mandatory dependency-bundle and style-graph validation prefix ahead of companion work, destination-wins same-ID style merging across initial, appended-owner and suffix planners, distinct list instances, unused-numbering pruning on nonempty sources and existing empty-source behavior (including adding the section break on empty `append_with_break`). All three infallible methods retain their existing staged panic boundaries and atomic rollback with no leaked break or partial mutation.
 
-Both Native caller modes admit accepted imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`, `[1,1,1]`) after proving the complete selected physical source union against `validate_native_document_fragment_comments`, and intentionally refuse selected modern comment companions (`commentsIds`, `commentsExtensible`) or opaque comment root payload before publication. General `import_fragment`, Python `Document.insert_document` and rich merge keep their separate strict cardinality and F-X381 modern-comment policies. Imported normal and extended comment entries inherit missing namespace declarations and resolved `mc:Ignorable` grants from their source roots without altering destination roots.
+Both Native caller modes admit accepted imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`, `[1,1,1]`) after proving the complete selected physical source union against `validate_native_document_fragment_comments`. F-X374 originally refused selected modern comment companions. F-293 supersedes that restriction for qualified Native selected rows and compatible people records. Opaque comment root payload still refuses before publication. General `import_fragment`, Python `Document.insert_document` and rich merge keep their separate strict cardinality and F-X381 modern-comment policies. Imported normal and extended comment entries inherit missing namespace declarations and resolved `mc:Ignorable` grants from their source roots without altering destination roots.
 
 Local regression coverage (`fx374_*` in `crates/rdocx/tests/regression_test.rs` and `crates/rdocx/src/comments.rs`) verifies all three Native entry points across comments, multi-level replies, footnotes, endnotes, pictures, hyperlinks, selected headers/footers, imported cardinalities, atomic refusals, style/numbering/empty/priority contracts, save/reopen and `Document::validate()`. Final integrated schema, Word, Python binding, hash harness and CI riders remain sprint-level gates.
 
@@ -10456,7 +10460,9 @@ relationships from the physical main owner. Preserve source row order,
 selected opaque payload and unrelated owners. Use deterministic durable maps,
 prove selected/unselected identity uniqueness and retained envelope context,
 and refuse unsupported demanded linkage atomically without changing earlier
-mandatory errors. Native selected-modern refusal remains its separate policy.
+mandatory errors. F-X381 originally left Native selected modern companions
+outside scope. F-293 reuses this transport in Native copy after its separate
+physical proof and adds selected people transport only for those Native paths.
 
 F378 is the sole formal provider. Its integrated LOCAL checkpoint is required
 before implementation. Repeated scoped copies use the actual current related

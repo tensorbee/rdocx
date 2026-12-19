@@ -5318,6 +5318,21 @@ same-document source cell handle and grouped selection in both directions.
 `self_closing_story_paragraph_fields_evaluate` keeps the original twelve shape and story controls. The original `add_footnote` seed stays unreferenced. A fresh copy of that seed appends the same note id with `paragraph_mut(0).add_footnote_ref`, adding three referenced footnote shapes and fifteen observations in all. One `PAGE` row has cached result `9` and defers pagination. A visible ordinary update returns `1`, keeps cached `9`, and may change bytes. It is not a byte no-op. Pure evaluation and layout reads preserve bytes. The unreferenced footnote has no placement, layout-backed `page_fields` `0`, cached `9`, and the unplaced-source diagnostic. Header, footer, referenced footnote, and endnote place physical page 1 and displayed page 1 on direct child paths `[2]`, `[3]`, and `[2]`. Header and footer layout-backed update keeps `page_fields` `0` and cached `9`, with the dynamic header and footer retention diagnostic. A placed footnote or endnote writes `page_fields` `1` and cached `1`. Save and reopen check the cache and either the placement or the deliberate non-placement. Dirty state is the model flag, not an XML spelling. The endnote `PAGE` hash corpus stays final and unrun. This check claims no native Word result.
 
 
+F-293 adds scoped native and installed Python witnesses for authored body
+and body table-cell threads, imported related anchors and refusal of new
+anchors in text boxes, headers, footers and footnotes. The modern graph
+witness distinguishes legacy IDs, terminal paragraph IDs, durable IDs and
+shared display-author identities. It checks UTC projection, conflicting
+assignment refusal and exact opaque companion XML after unrelated edits.
+The resolution refusal witness exercises duplicate companion relationships,
+paragraph identifiers and extension rows, missing parents and cycles beside
+ordinary and legacy resolution. Native composition witnesses all three copy
+entry points with overlapping identities and exact-author conflicts, and
+paragraph and picture edits that retain durable IDs while updating qualified
+links. An installed Python content insertion checks the same terminal rebind.
+Native Word reopening remains a separate comparison, including resolved
+thread state after save.
+
 ### Checked Word comment moves
 
 The exact Issue446 case2 keeps the reporter's live-model operation order,

@@ -54033,6 +54033,18 @@ impl Document {
                 "{label} range endpoints must be ordered in one story owner"
             )));
         }
+        let comment_anchor = matches!(anchor, RangeAnchor::Comment(_));
+        let excludes_comment = |kind| {
+            matches!(
+                kind,
+                StoryKind::Header | StoryKind::Footer | StoryKind::Footnote | StoryKind::TextBox
+            )
+        };
+        let excluded =
+            || Error::Other("new comments are unavailable in this physical story".into());
+        if comment_anchor && excludes_comment(start.story.kind()) {
+            return Err(excluded());
+        }
         let nested_body_control = [start, end].iter().any(|location| {
             location.index_path.len() == 2
                 && self
@@ -54087,6 +54099,18 @@ impl Document {
         #[cfg(test)]
         let reply_endpoint_before = STORY_SOURCE_BUILDS.get();
         let (source, start_item) = self.story_range_paragraph_source(start)?;
+        if comment_anchor
+            && start.story.kind() == StoryKind::TableCell
+            && (excludes_comment(source.root_kind)
+                || scan_story_owners(&source.xml, source.root_kind, false, None)?
+                    .iter()
+                    .any(|owner| {
+                        owner.kind == StoryKind::TextBox
+                            && owner.full.contains(&start_item.full.start)
+                    }))
+        {
+            return Err(excluded());
+        }
         let part_name = source.part_name.clone();
         let source_xml = source.xml.into_owned();
         let same_endpoint = start == end;

@@ -2979,6 +2979,23 @@ lists. `comment add --anchor TEXT`, with an optional zero-based
 its refusals. Every mutation publishes a complete validated document
 to an explicit output. Python and WASM keep their package-preserving owners.
 
+F-293 keeps explicit comment, reply and resolution operations. The physical
+destination admits body and ordinary body table cells, as well as existing
+supported owners outside Q-S99-05. Direct new anchors in text boxes, headers,
+footers and footnotes refuse atomically, including nested tables in those
+stories. Imported anchors remain readable and may retain their metadata
+through unrelated edits. A move may publish an existing thread at a supported
+destination. `Document.comment_person(id)` returns the shared Annotation Author
+identity as `tuple[str, str] | None` in Python and
+`Result<Option<(String, String)>>` in Rust. `set_comment_person(id, provider_id,
+user_id)` takes a nonempty XML-valid pair. An identical pair is a no-op and a
+conflict or ambiguous people mapping refuses atomically. Every comment with
+that exact author sees the same pair after reopen. Successful changes to the
+last paragraph of a comment or reply rebind its qualified CommentEx and
+commentsIds links while preserving the durable identity, timestamps, people
+entry and resolution. The Native picture and content writers and Python
+`insert_content` use the same checked publisher.
+
 Native Word callers remove one exact non-empty literal with
 `Document::redact_text`. The returned `RedactionReport` separates Word story,
 metadata, chart-cache, and embedded-workbook replacement counts. The method is
@@ -5894,17 +5911,19 @@ sources and retain their existing empty-source handling (including adding the
 requested break on empty `append_with_break`). Native caller modes accept
 supported imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`,
 `[1,1,1]`) when proved against the complete selected physical source union and
-intentionally refuse selected modern comment metadata (`commentsIds` and
-`commentsExtensible`) or opaque comment root payload. General `import_fragment`,
-Python `Document.insert_document` and rich merge retain their separate strict
-cardinality and modern-comment policies.
+admit qualified selected modern comment metadata (`commentsIds` and
+`commentsExtensible`) and selected people joins under F-293 after that proof. Opaque
+comment root payload and incompatible or unproved people joins still refuse.
+General `import_fragment`, Python `Document.insert_document` and rich merge
+retain their separate strict cardinality and modern-comment policies.
 General import, Python `insert_document` and rich merge preserve selected modern
 comment rows using the same actual comment, paragraph and durable maps. They
 resolve implicit modern parts through the physical main owner, including
 relocated targets. Legacy absence remains absence. Incomplete or ambiguous
 selected linkage and unmergeable retained envelopes refuse before public
 publication, after mandatory earlier errors. Rich external-edge policy remains
-unchanged. Native selected-modern refusal does not extend to these callers.
+unchanged. These import modes leave the people part outside the transported
+graph.
 No Python export or public Source API is added. The actual production Bytes continuation uses
 the same evaluation and current comments owner after ordinary preparation,
 with a complete writer/read handoff only when that owner changes. A fresh
@@ -5934,7 +5953,7 @@ boundary refusals retain their existing policy and error text.
 
 PictureOptions exposes checked metadata, crop and the supported inline and floating placement vocabulary. Document.add_picture, Run.add_picture and Cell.add_picture import path or bytes and return frozen factory-created Picture snapshots. Document.pictures returns physical source order across admitted stories. Snapshots carry document origin, revision, physical owner and unchanged source identity. Document.set_picture_size accepts one snapshot and resizes that occurrence only. The former relationship-wide Python operation is explicitly named set_picture_sizes_for_relationship. Native relationship-wide sizing and replace_image retain their separate compatibility contracts. Foreign, stale, malformed and unsupported inputs refuse before publication.
 
-Python Document.insert_document(other, at=..., policy=...) publishes through native import_fragment and preserves its companion and complete relationship closure. Native Document.insert_document(index, other) uses the same importer for selected body, supported media and ordinary companion dependencies. Native append and append_with_break use the shared closure with their legacy destination-wins style policy, mandatory preflight order and distinct numbering. Selected modern comment metadata refuses atomically in all three Native caller modes. Both preserve source-effective ASCII and high-ANSI fonts and half-point size on ordinary body and table-cell paragraphs, including typed row and cell content controls and modeled hyperlink runs. Source defaults precede bounded nonconditional table, paragraph and character styles, with direct components strongest. Inline run controls, revised raw payload and conditional table formatting are outside this font-materialization contract. Prepared body bytes remain authoritative through import and save/reopen. Destination paragraphs keep their existing default style. Omitted Python policy and the native default allocate distinct numbering instances, while explicit reuse_equivalent and direct import_fragment keep reuse. Native FragmentConflictPolicy::for_insert_document selects this behavior without changing Default. Boolean at values raise TypeError. Empty-source insertion is a no-op. Success publishes once and stales prior handles, while refusal retains bytes and handles. Native insertion keeps its infallible signature and panics on a staged preflight failure before publication. Its media control uses a source and destination that already share the intended media graph. Python inserted picture bytes stay with their drawings for both orders, default policy and related-part reuse turned off, through save and reopen.
+Python Document.insert_document(other, at=..., policy=...) publishes through native import_fragment and preserves its companion and complete relationship closure. Native Document.insert_document(index, other) uses the same importer for selected body, supported media and ordinary companion dependencies. Native append and append_with_break use the shared closure with their legacy destination-wins style policy, mandatory preflight order and distinct numbering. Qualified selected modern comment metadata and compatible people records use the same staged Native transaction. Both preserve source-effective ASCII and high-ANSI fonts and half-point size on ordinary body and table-cell paragraphs, including typed row and cell content controls and modeled hyperlink runs. Source defaults precede bounded nonconditional table, paragraph and character styles, with direct components strongest. Inline run controls, revised raw payload and conditional table formatting are outside this font-materialization contract. Prepared body bytes remain authoritative through import and save/reopen. Destination paragraphs keep their existing default style. Omitted Python policy and the native default allocate distinct numbering instances, while explicit reuse_equivalent and direct import_fragment keep reuse. Native FragmentConflictPolicy::for_insert_document selects this behavior without changing Default. Boolean at values raise TypeError. Empty-source insertion is a no-op. Success publishes once and stales prior handles, while refusal retains bytes and handles. Native insertion keeps its infallible signature and panics on a staged preflight failure before publication. Its media control uses a source and destination that already share the intended media graph. Python inserted picture bytes stay with their drawings for both orders, default policy and related-part reuse turned off, through save and reopen.
 
 Public template rendering refuses atomically when its final candidate would
 leave a retained comment root without an anchor. The same rule applies to

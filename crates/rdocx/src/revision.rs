@@ -10483,7 +10483,7 @@ fn tracked_grid_attribute(
     Ok(None)
 }
 
-fn append_children_to_element(element_xml: &[u8], children: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn append_children_to_element(element_xml: &[u8], children: &[u8]) -> Result<Vec<u8>> {
     if children.is_empty() {
         return Ok(element_xml.to_vec());
     }
@@ -10492,14 +10492,15 @@ fn append_children_to_element(element_xml: &[u8], children: &[u8]) -> Result<Vec
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
+    let displacement = crate::document::story_xml_source_displacement(element_xml);
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = displacement + reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer).map_err(xml_error)? {
             Event::Start(_) => {
                 depth += 1;
             }
             Event::Empty(element) if depth == 0 => {
-                let end = reader.buffer_position() as usize;
+                let end = displacement + reader.buffer_position() as usize;
                 let slash = element_xml[..end]
                     .iter()
                     .rposition(|byte| *byte == b'/')
@@ -10737,6 +10738,36 @@ impl Instant {
     fn parse(value: &str) -> Result<Self> {
         parse_rfc3339(value)
             .ok_or_else(|| Error::Other(format!("invalid RFC 3339 revision timestamp: {value}")))
+    }
+
+    pub(crate) fn utc_xml_value(&self) -> Result<String> {
+        // Invert days_from_civil on the UTC day, independent of the local offset.
+        let days = self.seconds.div_euclid(86_400) + 719_468;
+        let era = days.div_euclid(146_097);
+        let day_of_era = days.rem_euclid(146_097);
+        let year_of_era =
+            (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+        let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+        let month_from_march = (5 * day_of_year + 2) / 153;
+        let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+        let month = (month_from_march + 2) % 12 + 1;
+        let year = year_of_era + 400 * era + i64::from(month <= 2);
+        if !(1..=9999).contains(&year) {
+            return Err(Error::Other(
+                "comment UTC date falls outside the Word date range".into(),
+            ));
+        }
+        let clock = self.seconds.rem_euclid(86_400);
+        let hour = clock / 3600;
+        let minute = clock / 60 % 60;
+        let second = clock % 60;
+        let mut utc = format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
+        if !self.fraction.is_empty() {
+            utc.push('.');
+            utc.push_str(&self.fraction);
+        }
+        utc.push('Z');
+        Ok(utc)
     }
 }
 

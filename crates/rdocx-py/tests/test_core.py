@@ -5063,6 +5063,12 @@ def test_comment_anchor_typed_related_ranges_are_owned_and_reusable(kind):
     span = rdocx.StoryRunRange(
         start=rdocx.StoryRunPosition(item=item, run_index=0),
         end=rdocx.StoryRunPosition(item=item, run_index=1))
+    if kind in {"header", "footer"}:
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError, match="physical story"):
+            document.add_comment(span, author="Ada", text="Review")
+        assert document.to_bytes() == before
+        return
     document.add_comment(span, author="Ada", text="Review")
     before = document.to_bytes()
     comment = document.comments[0]
@@ -5169,8 +5175,9 @@ def test_comment_anchor_header_block_control_preserves_nonbody_identity():
     assert comment.anchor.start.item.story.part_name == header.part_name
     assert comment.anchor.start.item.direct_body_index is None
     assert document.to_bytes() == before
-    document.add_comment(comment.anchor, author="Ben", text="Same header")
-    assert document.comments[-1].anchor_text == "HEADER"
+    with pytest.raises(rdocx.RdocxError, match="physical story"):
+        document.add_comment(comment.anchor, author="Ben", text="Same header")
+    assert document.to_bytes() == before
 
 
 def test_comment_moves_refuse_unknown_reply_and_invalid_ranges_atomically():
@@ -5309,6 +5316,13 @@ def test_fx292_range_destinations_keep_held_publication(kind):
         end=rdocx.StoryRunPosition(item=item, run_index=1))
     metadata = document.comments
     held = document.paragraphs[0]
+    if kind in {"header", "footer"}:
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError, match="physical story"):
+            document.move_comment(root, bounds)
+        assert document.to_bytes() == before
+        assert held.text == "SOURCE"
+        return
     document.move_comment(root, bounds)
     with pytest.raises(rdocx.StaleElementError):
         _ = held.text
@@ -5568,27 +5582,28 @@ def test_whole_story_comment_refusals_preserve_bytes_and_revision(kind):
         document = rdocx.Document()
         document.add_paragraph("main retained")
         getattr(document, f"set_{kind}")("old story")
-        item = next(item for item in document.story_items
-                    if item.kind == "paragraph" and item.story.kind == kind)
-        root = document.add_comment(rdocx.StoryRunRange(
-            start=rdocx.StoryRunPosition(item=item, run_index=0),
-            end=rdocx.StoryRunPosition(item=item, run_index=1)),
-            author="Ada", text="root")
+        document.add_paragraph("old story")
+        root = document.add_comment_on_text("old story", author="Ada", text="root")
         reply = document.reply_to(root, author="Ben", text="reply")
         document.reply_to(reply, author="Cyd", text="grandchild")
-        if not partial and not malformed:
-            return rdocx.Document.from_bytes(document.to_bytes())
         output = io.BytesIO()
         with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source:
+            main = source.read("word/document.xml")
+            paragraph = next(value for value in re.findall(rb'<w:p>.*?</w:p>', main)
+                             if b'<w:t>old story</w:t>' in value)
+            marker = f'<w:commentRangeStart w:id="{root}"/>'.encode()
+            header_payload = paragraph.replace(marker, b"") if partial else paragraph
             with zipfile.ZipFile(output, "w") as target:
                 for info in source.infolist():
                     data = source.read(info.filename)
-                    if partial:
-                        marker = f'<w:commentRangeStart w:id="{root}"/>'.encode()
-                        if info.filename.startswith(f"word/{kind}") and info.filename.endswith(".xml"):
-                            data = data.replace(marker, b"")
-                        if info.filename == "word/document.xml":
+                    if info.filename == "word/document.xml":
+                        data = data.replace(paragraph, b"", 1)
+                        if partial:
                             data = data.replace(b"<w:p>", b"<w:p>" + marker, 1)
+                    if info.filename.startswith(f"word/{kind}") and info.filename.endswith(".xml"):
+                        data, changed = re.subn(rb'<w:p>.*?</w:p>', lambda _: header_payload,
+                                                data, count=1)
+                        assert changed == 1
                     if malformed and info.filename == "word/commentsExtended.xml":
                         data = re.sub(rb'(w15:paraId=")[^"]+', rb'\g<1>DEADBEEF', data, count=1)
                     target.writestr(info, data)
@@ -19852,7 +19867,7 @@ def test_issue434_python_authored_comment_markup_and_untouched_import():
         comments_bytes = package.read("word/comments.xml")
         comments = ET.fromstring(comments_bytes)
         assert comments.get(f"{{{mc}}}Ignorable").split() == ["w14"]
-        assert "word/commentsIds.xml" not in package.namelist()
+        assert {"word/commentsIds.xml", "word/commentsExtensible.xml", "word/people.xml"} <= set(package.namelist())
         for comment in comments.findall("w:comment", ns):
             paragraphs = comment.findall("w:p", ns)
             assert len(paragraphs) == 2
@@ -20221,10 +20236,29 @@ def test_issue434_python_insert_preserves_companions_nested_image_and_destinatio
              b'<c:chart/><c:spPr><a:blipFill><a:blip r:embed="rIdImage"/></a:blipFill></c:spPr></c:chartSpace>')
     rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
     ct_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+    # This control transports a legacy thread and preserves an unrelated,
+    # imported empty commentsIds container already in the destination.
+    companion_names = {"word/commentsIds.xml", "word/commentsExtensible.xml", "word/people.xml"}
+    companion_targets = {name.removeprefix("word/") for name in companion_names}
+
+    def legacy_parts(package):
+        for entry in package.infolist():
+            name = entry.filename
+            if name in companion_names:
+                continue
+            data = package.read(entry)
+            if name in ("[Content_Types].xml", "word/_rels/document.xml.rels"):
+                root = ET.fromstring(data)
+                for row in list(root):
+                    target = row.get("PartName", "").removeprefix("/")
+                    if target in companion_names or row.get("Target") in companion_targets:
+                        root.remove(row)
+                data = ET.tostring(root)
+            yield entry, data
+
     output = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(source.to_bytes())) as old, zipfile.ZipFile(output, "w") as new:
-        for entry in old.infolist():
-            data = old.read(entry.filename)
+        for entry, data in legacy_parts(old):
             if entry.filename == "word/comments.xml":
                 data = data.replace(b"</w:p>", drawing.encode() + b"</w:p>", 1)
             if entry.filename == "[Content_Types].xml":
@@ -20254,8 +20288,7 @@ def test_issue434_python_insert_preserves_companions_nested_image_and_destinatio
     ids = b'<w16cid:commentsIds xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid"/>'
     output = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(destination.to_bytes())) as old, zipfile.ZipFile(output, "w") as new:
-        for entry in old.infolist():
-            data = old.read(entry.filename)
+        for entry, data in legacy_parts(old):
             if entry.filename == "[Content_Types].xml":
                 root = ET.fromstring(data)
                 ET.SubElement(root, f"{{{ct_ns}}}Override", PartName="/word/commentsIds.xml", ContentType="application/vnd.ms-word.commentsIds+xml")
@@ -29173,3 +29206,185 @@ def test_s99_schema_permission_ranges_keep_legacy_groups_and_checked_owners():
     assert paragraph.text == "FirstSecond"
     assert disjoint.to_bytes() == before
     assert disjoint.add_permission_range(later, group="everyone") == 2
+
+
+def test_s99_comment_publication_uses_modern_graph_and_checked_owners():
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body")
+    document.set_header("header")
+    root = document.add_comment_on_text("body", author="Ada", text="root")
+    reply = document.reply_to(root, author="Ada", text="reply", date="2026-01-01T00:30:00.125+01:00")
+    assert document.comment_person(root) is None
+    document.set_comment_person(root, "provider & company", 'user "identity"')
+    assert document.comment_person(reply) == ("provider & company", 'user "identity"')
+    before = document.to_bytes()
+    item = next(item for item in document.story_items
+                if item.story.kind == "header" and item.kind == "paragraph")
+    span = rdocx.StoryRunRange(
+        start=rdocx.StoryRunPosition(item=item, run_index=0),
+        end=rdocx.StoryRunPosition(item=item, run_index=1),
+    )
+    with pytest.raises(rdocx.RdocxError, match="physical story"):
+        document.add_comment(span, author="Ben", text="unsupported")
+    with pytest.raises(rdocx.RdocxError, match="different people identity"):
+        document.set_comment_person(reply, "other", "user")
+    document.set_comment_person(reply, "provider & company", 'user "identity"')
+    assert document.to_bytes() == before
+
+    with zipfile.ZipFile(io.BytesIO(before)) as package:
+        parts = set(package.namelist())
+        extensions = ET.fromstring(package.read("word/commentsExtensible.xml"))
+        namespace = "{http://schemas.microsoft.com/office/word/2018/wordml/cex}"
+        assert [item.get(namespace + "dateUtc") for item in extensions] == [
+            None, "2025-12-31T23:30:00.125Z",
+        ]
+    assert {"word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml",
+            "word/commentsExtensible.xml", "word/people.xml"} <= parts
+    reopened = rdocx.Document.from_bytes(before)
+    assert [(item.id, item.parent_id) for item in reopened.comments] == [(root, None), (reply, root)]
+    assert reopened.comment_person(root) == reopened.comment_person(reply) == (
+        "provider & company", 'user "identity"',
+    )
+
+
+def test_s99_comment_resolution_refuses_ambiguous_modern_owners():
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("root anchor")
+    seed.add_paragraph("other anchor")
+    root = seed.add_comment_on_text("root anchor", author="Ada", text="root")
+    reply = seed.reply_to(root, author="Ben", text="reply")
+    seed.add_comment_on_text("other anchor", author="Cy", text="other")
+    ordinary = rdocx.Document.from_bytes(seed.to_bytes())
+    assert ordinary.resolve_comment(reply)
+    assert [comment.resolved for comment in ordinary.comments] == [True, False, False]
+
+    def duplicate_root_extension(raw):
+        first = re.search(rb"<w15:commentEx\s[^>]*/>", raw)
+        assert first is not None
+        return raw[:first.end()] + first[0] + raw[first.end():]
+
+    def duplicate_terminal_paragraph(raw):
+        paragraphs = list(re.finditer(rb'(?<=w14:paraId=")[0-9A-Fa-f]{8}(?=")', raw))
+        assert len(paragraphs) == 3
+        return raw[:paragraphs[-1].start()] + paragraphs[0][0] + raw[paragraphs[-1].end():]
+
+    accepted = []
+    for part, edit in [
+        ("word/commentsExtended.xml", duplicate_root_extension),
+        ("word/comments.xml", duplicate_terminal_paragraph),
+    ]:
+        imported = _fx261_replace_part(seed, part, edit)
+        before = imported.to_bytes()
+        held = imported.paragraphs[0]
+        try:
+            imported.resolve_comment(root)
+        except rdocx.RdocxError:
+            assert imported.to_bytes() == before
+            assert held.text == "root anchor"
+        else:
+            accepted.append(part)
+    assert not accepted, f"resolution accepted an ambiguous owner in {accepted}"
+
+
+def test_s99_comment_story_edits_keep_modern_identity_after_reopen():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body target")
+    root = document.add_comment_on_text("body target", author="Ada", text="Root")
+    reply = document.reply_to(root, author="Ben", text="Reply", date="2026-02-03T10:20:30+01:00")
+    document.set_comment_person(root, "Fixture", "Ada")
+    assert document.resolve_comment(root)
+    document.add_paragraph("Additional comment paragraph")
+    fragment = document.pop_content(1)
+    story = next(item.story for item in document.story_items
+                 if item.story.kind == "comment" and item.text == "Root")
+    before = document.to_bytes()
+
+    def retained(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as package:
+            return (package.read("word/commentsExtensible.xml"), package.read("word/people.xml"))
+
+    document.insert_content(story, fragment)
+    saved = document.to_bytes()
+    assert retained(saved) == retained(before)
+    reopened = rdocx.Document.from_bytes(saved)
+    assert reopened.comment_person(root) == ("Fixture", "Ada")
+    root_item, reply_item = reopened.comments
+    assert root_item.text == "Root\nAdditional comment paragraph"
+    assert root_item.resolved is True
+    assert reply_item.id == reply and reply_item.parent_id == root
+    assert reply_item.anchor_text == "body target"
+
+
+def test_s99_comment_resolution_refuses_imported_missing_extension():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body")
+    root = document.add_comment_on_text("body", author="Ada", text="Root")
+    reply = document.reply_to(root, author="Ben", text="Reply")
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as original, zipfile.ZipFile(output, "w") as edited:
+        for part in original.infolist():
+            if part.filename != "word/commentsExtended.xml":
+                edited.writestr(part, original.read(part))
+    accepted = []
+    for selected in (root, reply):
+        imported = rdocx.Document.from_bytes(output.getvalue())
+        before = imported.to_bytes()
+        try:
+            imported.resolve_comment(selected)
+        except rdocx.RdocxError:
+            assert imported.to_bytes() == before
+        else:
+            accepted.append(selected)
+    assert not accepted, f"dangling imported CommentEx relationship accepted for {accepted}"
+
+
+@pytest.mark.parametrize("affected", [True, False])
+def test_s99_comment_terminal_edit_checks_only_affected_people(affected):
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("body")
+    root = seed.add_comment_on_text("body", author="Ada", text="Root")
+    reply = seed.reply_to(root, author="Ben", text="Reply")
+    seed.set_comment_person(root, "school", "Ada")
+    seed.set_comment_person(reply, "school", "Ben")
+    author = "Ada" if affected else "Ben"
+
+    def duplicate(raw):
+        row = (f'<m:person m:author="{author}"><m:presenceInfo m:providerId="school" '
+               'm:userId="competing"/></m:person>').encode()
+        return raw.replace(b"</m:people>", row + b"</m:people>")
+
+    document = _fx261_replace_part(seed, "word/people.xml", duplicate)
+    donor = document.add_paragraph("extra paragraph")
+    fragment = document.pop_content(document.find_content_index(donor))
+    story = next(item.story for item in document.story_items
+                 if item.story.kind == "comment" and item.text == "Root")
+    before = document.to_bytes()
+
+    if affected:
+        with pytest.raises(rdocx.RdocxError, match="author is ambiguous"):
+            document.insert_content(story, fragment)
+        assert document.to_bytes() == before
+    else:
+        document.insert_content(story, fragment)
+        after = document.to_bytes()
+        with zipfile.ZipFile(io.BytesIO(before)) as original, zipfile.ZipFile(io.BytesIO(after)) as edited:
+            assert edited.read("word/people.xml") == original.read("word/people.xml")
+        reopened = rdocx.Document.from_bytes(after)
+        assert reopened.comment_person(root) == ("school", "Ada")
+        assert reopened.comments[1].parent_id == root
+        with pytest.raises(rdocx.RdocxError, match="author is ambiguous"):
+            reopened.comment_person(reply)

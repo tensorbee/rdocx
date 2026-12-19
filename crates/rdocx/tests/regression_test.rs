@@ -3454,6 +3454,9 @@ fn f255_install_producer_story_drawing(
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
             .unwrap();
+    if part_name == "/word/comments.xml" {
+        f293_strip_default_companions(&mut package);
+    }
     let producer = format!(
         r#"<x:shadow xmlns:x="urn:f255" xmlns:wp="urn:producer-wp"><wp:docPr id="88" x:kept="exact"/></x:shadow><w:p xmlns:w="{W_NS}"><w:r><w:drawing><wp:inline xmlns:wp="{}"><wp:docPr id="77" name="producer"/><a:graphic xmlns:a="{}"><x:sentinel xmlns:x="urn:f255" x:kept="exact"/><a:blip xmlns:r="{}" r:embed="producerImage"/></a:graphic></wp:inline></w:drawing></w:r></w:p>{story_close}"#,
         rdocx_oxml::drawing::drawing_ns::WP,
@@ -4640,6 +4643,7 @@ fn typed_comment_flush_preserves_canonical_story_history() {
                 "/word/commentsExtended.xml",
                 &["w15:paraId", "w15:paraIdParent"][..],
             ),
+            ("/word/commentsIds.xml", &["m:paraId"][..]),
         ] {
             let mut xml = String::from_utf8(parts[part].clone()).unwrap();
             for (index, id) in ids.iter().enumerate() {
@@ -4690,6 +4694,7 @@ fn typed_comment_flush_preserves_canonical_story_history() {
             .reply_to(parent, "Grace", "later typed reply")
             .unwrap();
 
+        document.validate_comment_ownership().unwrap();
         let bytes = document.to_bytes().unwrap();
         let saved = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
         let current = rdocx_oxml::comments::CT_Comments::from_xml(
@@ -4904,6 +4909,7 @@ fn comment_story_mutation_preserves_shadowed_r_and_wp_raw_meaning() {
         .unwrap();
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    f293_strip_default_companions(&mut package);
     let comments = std::str::from_utf8(package.get_part("/word/comments.xml").unwrap())
         .unwrap()
         .replace(
@@ -50768,29 +50774,27 @@ fn rich_footnote_edit_preserves_unmodelled_children() {
 }
 
 #[test]
-fn footnote_comment_anchors_package_backed_paragraph() {
+fn imported_footnote_comment_anchors_package_backed_paragraph() {
     let mut document = Document::new();
     document.add_paragraph("body");
     let location = document.paragraph_story_location(0).unwrap().unwrap();
     let id = document.create_footnote(&location, "noted text").unwrap();
     let story = document.footnote_story(id).unwrap().unwrap();
-    let location = f254_item(&document, &story, 0);
-    let point = StoryRunPosition {
-        location: location.clone(),
-        run_index: 0,
-    };
-    let end = StoryRunPosition {
-        location,
-        run_index: 1,
-    };
-    let comment_id = document
-        .add_story_comment(
-            StoryRunRange { start: point, end },
-            "Author",
-            Some("A"),
-            "note comment",
-        )
-        .unwrap();
+    let range = s99_comment_span(&document, StoryKind::Footnote);
+    let before = document.to_bytes().unwrap();
+    assert!(
+        document
+            .add_story_comment(range, "Author", Some("A"), "note comment")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let comment_id = f293_imported_comment_thread(
+        &mut document,
+        story.part_name(),
+        "noted text",
+        "note comment",
+        0,
+    );
     let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
     let story = reopened.footnote_story(id).unwrap().unwrap();
     let package =
@@ -64865,32 +64869,22 @@ fn comment_removal_checks_cell_row_table_and_related_story_ownership() {
             .into_iter()
             .find(|story| story.kind() == kind)
             .unwrap();
-        let location = document
-            .story_items(&story)
-            .unwrap()
-            .into_iter()
-            .find(|item| item.kind() == rdocx::StoryItemKind::Paragraph)
-            .unwrap()
-            .location()
-            .clone();
-        let id = document
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "root",
-            )
-            .unwrap();
-        document.reply_to(id, "Ben", "reply").unwrap();
+        let id = if kind == StoryKind::TableCell {
+            let id = document
+                .add_story_comment(s99_comment_span(&document, kind), "Ada", None, "root")
+                .unwrap();
+            document.reply_to(id, "Ben", "reply").unwrap();
+            id
+        } else {
+            let text = match kind {
+                StoryKind::Header => "header anchor",
+                StoryKind::Footer => "footer anchor",
+                StoryKind::Footnote => "note anchor",
+                StoryKind::TextBox => "box anchor",
+                _ => unreachable!("one of the imported fixture owners"),
+            };
+            f293_imported_comment_thread(&mut document, story.part_name(), text, "root", 1)
+        };
         document.validate_comment_ownership().unwrap();
         let bytes = document.to_bytes().unwrap();
         let mut detached = Document::from_bytes(&bytes).unwrap();
@@ -64990,6 +64984,7 @@ fn comment_removal_preserves_selective_relocated_companions_and_opaque_parts() {
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
             .unwrap();
+    f293_strip_default_companions(&mut package);
     let comments = rdocx_oxml::comments::CT_Comments::from_xml(
         package.get_part("/word/comments.xml").unwrap(),
     )
@@ -65535,15 +65530,28 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
                 run_index: run_count,
             },
         };
-        let id = document
-            .add_story_comment(original, "Ada", Some("A"), "note")
-            .unwrap();
+        let excluded = matches!(
+            kind,
+            StoryKind::Header | StoryKind::Footer | StoryKind::Footnote
+        );
+        let anchor_text = if excluded {
+            expected.trim_start()
+        } else {
+            &expected
+        };
+        let id = if excluded {
+            f293_imported_comment_thread(&mut document, story.part_name(), anchor_text, "note", 0)
+        } else {
+            document
+                .add_story_comment(original, "Ada", Some("A"), "note")
+                .unwrap()
+        };
         let before = document.to_bytes().unwrap();
         let range = document.comment_anchor(id).unwrap().unwrap();
         assert_eq!(range.start.location.story().kind(), kind);
         assert_eq!(
             document.comment_anchor_text(id).unwrap().as_deref(),
-            Some(expected.as_str()),
+            Some(anchor_text),
             "{kind:?}"
         );
         let snapshot = document
@@ -65558,7 +65566,7 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
         assert_eq!(reference.anchor().unwrap(), Some(range.clone()));
         assert_eq!(
             reference.anchor_text().unwrap().as_deref(),
-            Some(expected.as_str())
+            Some(anchor_text)
         );
         assert!(format!("{reference:?}").contains("CommentRef"));
         assert_eq!(
@@ -65566,13 +65574,27 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
             before,
             "reads must preserve bytes"
         );
+        if excluded {
+            assert!(
+                document
+                    .add_story_comment(range, "Ben", None, "same span")
+                    .is_err()
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            let reopened = Document::from_bytes(&before).unwrap();
+            assert_eq!(
+                reopened.comment_anchor_text(id).unwrap().as_deref(),
+                Some(anchor_text)
+            );
+            continue;
+        }
         let stale = range.clone();
         let copied = document
             .add_story_comment(range, "Ben", None, "same span")
             .unwrap();
         assert_eq!(
             document.comment_anchor_text(copied).unwrap().as_deref(),
-            Some(expected.as_str())
+            Some(anchor_text)
         );
         let unchanged = document.to_bytes().unwrap();
         assert!(
@@ -65584,7 +65606,7 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
         let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
         assert_eq!(
             reopened.comment_anchor_text(id).unwrap().as_deref(),
-            Some(expected.as_str())
+            Some(anchor_text)
         );
         assert!(reopened.comment_anchor(i32::MAX).is_err());
     }
@@ -65968,13 +65990,12 @@ fn comment_anchor_related_block_paths_aliases_and_cross_owner_refusal() {
                 .unwrap();
             assert_eq!(snapshot.direct_body_index(), None);
             assert!(!snapshot.is_direct_child());
-            let copied = document
-                .add_story_comment(range, "Ben", None, "same header")
-                .unwrap();
-            assert_eq!(
-                document.comment_anchor_text(copied).unwrap().as_deref(),
-                Some("HEADER")
+            assert!(
+                document
+                    .add_story_comment(range, "Ben", None, "same header")
+                    .is_err()
             );
+            assert_eq!(document.to_bytes().unwrap(), before);
             assert!(document_xml(&mut document).contains("seed"));
         }
         if cross_owner {
@@ -66062,23 +66083,33 @@ fn comment_anchor_nested_cell_and_selected_text_box_ranges_reuse_source_identity
             .unwrap()
             .location()
             .clone();
-        let id = document
-            .add_story_comment(
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
+        let id = if kind == StoryKind::TextBox {
+            f293_imported_comment_thread(
+                &mut document,
+                location.story().part_name(),
+                expected,
                 "source",
+                0,
             )
-            .unwrap();
+        } else {
+            document
+                .add_story_comment(
+                    StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: 0,
+                        },
+                        end: StoryRunPosition {
+                            location,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "source",
+                )
+                .unwrap()
+        };
         let before = document.to_bytes().unwrap();
         assert_eq!(
             document.comment_anchor_text(id).unwrap().as_deref(),
@@ -66094,6 +66125,15 @@ fn comment_anchor_nested_cell_and_selected_text_box_ranges_reuse_source_identity
             None
         );
         assert_eq!(document.to_bytes().unwrap(), before);
+        if kind == StoryKind::TextBox {
+            assert!(
+                document
+                    .add_story_comment(range, "Ben", None, "same exact owner")
+                    .is_err()
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
         let copied = document
             .add_story_comment(range, "Ben", None, "same exact owner")
             .unwrap();
@@ -66224,7 +66264,8 @@ fn comment_moves_preserve_thread_identity() {
     let mut seed = Document::new();
     seed.add_paragraph("SOURCE");
     seed.add_paragraph("KEPT");
-    seed.set_header("TARGET");
+    let reference = seed.paragraph_story_location(1).unwrap().unwrap();
+    seed.create_endnote(&reference, "TARGET").unwrap();
     let id = seed
         .add_comment_with_date(
             RunRange {
@@ -66280,23 +66321,36 @@ fn comment_moves_preserve_thread_identity() {
     let original_metadata = metadata(&document);
     // Root-only comment movement uses its qualified selected-comment proof.
     // Generic story_ranges retains its stricter nesting contract.
-    let header = f254_story(&document, StoryKind::Header);
+    let endnote = f254_story(&document, StoryKind::Endnote);
     let location = document
-        .story_items(&header)
+        .story_items(&endnote)
         .unwrap()
         .into_iter()
         .find(|i| i.kind() == StoryItemKind::Paragraph)
         .unwrap()
         .location()
         .clone();
+    let source = document.story_range_paragraph_snapshot(&location).unwrap();
+    let paragraph = CT_P::from_xml_fragment(source.xml()).unwrap();
+    let run_index = paragraph
+        .accepted_run_paths()
+        .iter()
+        .position(|path| {
+            paragraph.accepted_run(path).is_some_and(|run| {
+                run.content.iter().any(|item| {
+            matches!(item, rdocx_oxml::text::RunContent::Text(text) if text.text == "TARGET")
+        })
+            })
+        })
+        .unwrap();
     let target = StoryRunRange {
         start: StoryRunPosition {
             location: location.clone(),
-            run_index: 0,
+            run_index,
         },
         end: StoryRunPosition {
             location,
-            run_index: 1,
+            run_index: run_index + 1,
         },
     };
     // Before proof uses the existing move route, not missing API availability.
@@ -66309,15 +66363,15 @@ fn comment_moves_preserve_thread_identity() {
     let output =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
             .unwrap();
-    let header_xml = std::str::from_utf8(output.get_part(header.part_name()).unwrap()).unwrap();
+    let endnote_xml = std::str::from_utf8(output.get_part(endnote.part_name()).unwrap()).unwrap();
     assert!(
-        header_xml.contains("x:transport=\"exact\""),
-        "the reference run's source attributes must move with it: {header_xml}"
+        endnote_xml.contains("x:transport=\"exact\""),
+        "the reference run's source attributes must move with it: {endnote_xml}"
     );
-    assert!(header_xml.contains("<w:b/>") && header_xml.contains("<w:i/>"));
-    assert!(header_xml.contains("x:id=\"foreign-exact\""));
+    assert!(endnote_xml.contains("<w:b/>") && endnote_xml.contains("<w:i/>"));
+    assert!(endnote_xml.contains("x:id=\"foreign-exact\""));
     for (part, original) in &package.parts {
-        if part != "/word/document.xml" && part != header.part_name() {
+        if part != "/word/document.xml" && part != endnote.part_name() {
             assert_eq!(output.get_part(part), Some(original.as_slice()), "{part}");
         }
     }
@@ -67058,21 +67112,26 @@ fn comment_moves_cover_related_owners_and_refuse_invalid_graphs_atomically() {
                     .map(|_| index)
             })
             .unwrap();
-        document
-            .move_comment(
-                id,
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: target_index,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: target_index + 1,
-                    },
-                },
-            )
-            .unwrap();
+        let target = StoryRunRange {
+            start: StoryRunPosition {
+                location: location.clone(),
+                run_index: target_index,
+            },
+            end: StoryRunPosition {
+                location,
+                run_index: target_index + 1,
+            },
+        };
+        if matches!(
+            kind,
+            StoryKind::Header | StoryKind::Footer | StoryKind::Footnote | StoryKind::TextBox
+        ) {
+            let before = document.to_bytes().unwrap();
+            assert!(document.move_comment(id, target).is_err());
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
+        document.move_comment(id, target).unwrap();
         assert_eq!(
             document.comment_anchor_text(id).unwrap().as_deref(),
             Some("TARGET"),
@@ -68963,29 +69022,17 @@ fn whole_note_removal_reconciles_comment_companions() {
             .add(relationship, "../notes/relocated.xml");
         let mut document = Document::from_bytes(&f236_package_bytes(package)).unwrap();
         let story = f254_story(&document, kind);
-        let location = f254_item(&document, &story, 0);
-        let root = document
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "note root",
-            )
-            .unwrap();
-        let reply = document.reply_to(root, "Ben", "reply").unwrap();
-        document.reply_to(reply, "Cyd", "grandchild").unwrap();
+        f293_imported_comment_thread(
+            &mut document,
+            story.part_name(),
+            "note anchor",
+            "note root",
+            2,
+        );
         let mut package =
             oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
                 .unwrap();
+        f293_strip_default_companions(&mut package);
         let comments = rdocx_oxml::comments::CT_Comments::from_xml(
             package.get_part("/word/comments.xml").unwrap(),
         )
@@ -69156,27 +69203,16 @@ fn building_block_transfer_omits_selected_note_and_textbox_review_dependencies()
             },
         )
         .unwrap();
-    for kind in [StoryKind::Body, StoryKind::Footnote, StoryKind::TextBox] {
+    let root = source
+        .add_comment_on_text("body anchor", 0, "Ada", None, "root", None)
+        .unwrap();
+    source.reply_to(root, "Ben", "reply").unwrap();
+    for (kind, text) in [
+        (StoryKind::Footnote, "note anchor"),
+        (StoryKind::TextBox, "box anchor"),
+    ] {
         let story = f254_story(&source, kind);
-        let location = f254_item(&source, &story, 0);
-        let root = source
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "root",
-            )
-            .unwrap();
-        source.reply_to(root, "Ben", "reply").unwrap();
+        f293_imported_comment_thread(&mut source, story.part_name(), text, "root", 1);
     }
     source.validate_comment_ownership().unwrap();
     let before = source.to_bytes().unwrap();
@@ -69749,27 +69785,19 @@ fn building_block_forward_recurses_from_footnote_textbox_to_endnote() {
             },
         )
         .unwrap();
-    for kind in [StoryKind::Footnote, StoryKind::Endnote, StoryKind::TextBox] {
+    for (kind, text) in [
+        (StoryKind::Footnote, "RECURSIVE_FOOTNOTE"),
+        (StoryKind::Endnote, "RECURSIVE_ENDNOTE"),
+        (StoryKind::TextBox, "RECURSIVE_BOX"),
+    ] {
         let story = f254_story(&source, kind);
-        let location = f254_item(&source, &story, 0);
-        let root = source
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "selected note review",
-            )
-            .unwrap();
-        source.reply_to(root, "Ben", "reply").unwrap();
+        f293_imported_comment_thread(
+            &mut source,
+            story.part_name(),
+            text,
+            "selected note review",
+            1,
+        );
     }
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
@@ -405197,25 +405225,14 @@ fn fx198_authored_boxes(count: usize) -> Document {
 #[test]
 fn scoped_text_box_replacement_updates_alternate_copies_and_preserves_comments() {
     let mut document = fx198_authored_boxes(1);
-    let location = f254_item(&document, &f254_story(&document, StoryKind::TextBox), 0);
-    let comment = document
-        .add_story_comment(
-            StoryRunRange {
-                start: StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 0,
-                },
-                end: StoryRunPosition {
-                    location,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "retained root",
-        )
-        .unwrap();
-    document.reply_to(comment, "Ben", "retained reply").unwrap();
+    let story = f254_story(&document, StoryKind::TextBox);
+    f293_imported_comment_thread(
+        &mut document,
+        story.part_name(),
+        "box NEEDLE",
+        "retained root",
+        1,
+    );
     let bytes = document.to_bytes().unwrap();
     let story = f254_story(&document, StoryKind::TextBox);
     let location = f254_item(&document, &story, 0);
@@ -420255,6 +420272,7 @@ fn comment_terminal_paragraph_publication_rebinds_owned_thread_without_losing_al
         let mut package =
             oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
                 .unwrap();
+        f293_strip_default_companions(&mut package);
         let mut comments = rdocx_oxml::comments::CT_Comments::from_xml(
             package.get_part("/word/comments.xml").unwrap(),
         )
@@ -420425,8 +420443,7 @@ fn comment_terminal_paragraph_publication_rebinds_owned_thread_without_losing_al
 }
 
 #[test]
-fn comment_terminal_paragraph_publication_refuses_incompatible_imported_ids_and_ambiguous_rows_atomically()
- {
+fn comment_terminal_paragraph_publication_rebinds_relocated_ids_and_refuses_ambiguous_rows() {
     for duplicate in [false, true] {
         let mut seed = Document::new();
         seed.add_paragraph("anchor");
@@ -420475,6 +420492,7 @@ fn comment_terminal_paragraph_publication_refuses_incompatible_imported_ids_and_
             );
             package.set_part("/word/commentsExtended.xml", xml.into_bytes());
         } else {
+            f293_strip_default_companions(&mut package);
             let xml = format!(
                 r#"<ci:commentsIds xmlns:ci="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:x="urn:keep"><ci:commentId ci:paraId="{old}" ci:durableId="00000010" x:kept="exact"/></ci:commentsIds>"#
             );
@@ -420500,21 +420518,23 @@ fn comment_terminal_paragraph_publication_refuses_incompatible_imported_ids_and_
         let mut document = Document::from_bytes(input.get_ref()).unwrap();
         let before = document.to_bytes().unwrap();
         let comment = f254_story(&document, StoryKind::Comment);
-        assert!(
-            document
-                .insert_content(
-                    &ContentLocation::end(comment),
-                    f254_paragraph("new terminal")
-                )
-                .is_err()
+        let append = document.insert_content(
+            &ContentLocation::end(comment),
+            f254_paragraph("new terminal"),
         );
-        assert_eq!(document.to_bytes().unwrap(), before);
-        if !duplicate {
-            let output = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(before)).unwrap();
-            assert_eq!(
-                output.get_part("/annotations/ids.xml"),
-                package.get_part("/annotations/ids.xml")
-            );
+        if duplicate {
+            assert!(append.is_err());
+            assert_eq!(document.to_bytes().unwrap(), before);
+        } else {
+            append.unwrap();
+            document.validate_comment_ownership().unwrap();
+            let links = s99_modern_durable_links(&mut document);
+            let (updated, durable) = &links[&parent];
+            assert_ne!(updated, old);
+            assert_eq!(durable, "00000010");
+            let xml = document.part_xml("/annotations/ids.xml").unwrap();
+            assert!(xml.contains(&format!(r#"ci:paraId="{updated}""#)));
+            assert!(xml.contains(r#"x:kept="exact""#));
         }
     }
 }
@@ -433836,7 +433856,11 @@ fn fx374_build_rich_companion_source() -> Document {
     let _unused_fn = source.add_footnote("FX374_UNREFERENCED_FOOTNOTE_SENTINEL");
     // Add a source final-section header to prove final sectPr stories stay excluded.
     source.set_header("FX374_SOURCE_FINAL_HEADER_SENTINEL");
-    Document::from_bytes(&source.to_bytes().unwrap()).unwrap()
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+            .unwrap();
+    f293_strip_default_companions(&mut package);
+    s99_reopen_comment_package(&package)
 }
 
 fn fx374_build_populated_host() -> Document {
@@ -434254,7 +434278,7 @@ fn fx374_native_insert_append_and_break_preserve_imported_comment_cardinalities(
 }
 
 #[test]
-fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_markers_atomically() {
+fn fx374_native_insert_append_and_break_preserve_modern_comments_and_refuse_unselected_markers() {
     const CID_REL: &str = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
     const EXT_REL: &str =
         "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
@@ -434270,6 +434294,7 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
             .unwrap();
         let bytes = src.to_bytes().unwrap();
         let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        f293_strip_default_companions(&mut pkg);
         let comments_xml =
             String::from_utf8(pkg.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
         let marker = r#"w14:paraId=""#;
@@ -434334,38 +434359,23 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
         Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap()
     };
 
-    // 1. Selected commentsIds and selected commentsIds+commentsExtensible refuse atomically in Native modes.
+    // Qualified Ids-only and complete modern graphs travel through Native routes.
     for with_ext in [false, true] {
         let mut modern_source = make_modern_source(with_ext, true);
         let source_before = modern_source.to_bytes().unwrap();
         for op in Fx374NativeOp::all_three() {
             let mut host = fx374_build_populated_host();
-            let host_before = host.to_bytes().unwrap();
-            let count_before = host.content_count();
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                op.apply(&mut host, &modern_source);
-            }));
-            let msg = fx374_panic_message(result.expect_err("selected modern comment must refuse"));
-            assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
-            assert!(
-                msg.contains("native document fragment selected comment companion is unsupported:"),
-                "{op:?}: {msg}"
-            );
-            assert_eq!(
-                host.content_count(),
-                count_before,
-                "{op:?}: no leaked break/items"
-            );
-            assert_eq!(
-                host.to_bytes().unwrap(),
-                host_before,
-                "{op:?}: host unchanged"
-            );
-            assert_eq!(
-                modern_source.to_bytes().unwrap(),
-                source_before,
-                "{op:?}: source unchanged"
-            );
+            op.apply(&mut host, &modern_source);
+            host.validate_comment_ownership().unwrap();
+            let bytes = host.to_bytes().unwrap();
+            let mut saved = Document::from_bytes(&bytes).unwrap();
+            assert_eq!(saved.comments().len(), 2);
+            let links = s99_modern_durable_links(&mut saved);
+            assert_eq!(links.len(), 2);
+            assert!(links.values().any(|(_, durable)| durable == "12345678"));
+            let extensions = saved.part_xml("/word/commentsExtensible.xml").unwrap();
+            assert_eq!(extensions.contains("2026-12-01T12:00:00Z"), with_ext);
+            assert_eq!(modern_source.to_bytes().unwrap(), source_before);
         }
 
         // Positive control: General import_fragment still transports full [1,1,1] modern comments (F-X381).
@@ -434392,13 +434402,23 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
     let unrelated_modern = make_modern_source(false, false);
     for op in Fx374NativeOp::all_three() {
         let mut host = fx374_build_populated_host();
+        let host_before =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap()))
+                .unwrap();
         op.apply(&mut host, &unrelated_modern);
         let saved = host.to_bytes().unwrap();
         let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
-        assert!(
-            !out_pkg.contains_part("/word/commentsIds.xml"),
-            "{op:?}: unrelated modern part must not be copied"
-        );
+        for part in [
+            "/word/commentsIds.xml",
+            "/word/commentsExtensible.xml",
+            "/word/people.xml",
+        ] {
+            assert_eq!(
+                out_pkg.get_part(part),
+                host_before.get_part(part),
+                "{op:?}: unrelated source companion must not change the host part {part}"
+            );
+        }
         assert_eq!(
             host.comments().len(),
             2,
@@ -434419,6 +434439,7 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
         unselected_reply_src.to_bytes().unwrap(),
     ))
     .unwrap();
+    f293_strip_default_companions(&mut pkg);
     let hdr_xml = format!(
         r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="{reply_id}"/><w:r><w:t>hdr</w:t></w:r><w:commentRangeEnd w:id="{reply_id}"/><w:r><w:commentReference w:id="{reply_id}"/></w:r></w:p></w:hdr>"#
     );
@@ -434740,6 +434761,7 @@ fn fx374_native_insert_append_and_break_remap_selected_header_footer_comments_no
     let mut pkg =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
             .unwrap();
+    f293_strip_default_companions(&mut pkg);
     let hdr_xml = format!(
         concat!(
             r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:pPr><w:pStyle w:val="HfOnlyStyle"/></w:pPr>"#,
@@ -438520,4 +438542,978 @@ fn s99_permission_pairs_survive_checked_lifecycle_edits() {
             .unwrap(),
         1
     );
+}
+
+// Build an imported thread fixture from independently positioned OOXML. The
+// public author's physical destination rules therefore remain part of each test.
+fn f293_imported_comment_thread(
+    document: &mut Document,
+    part: &str,
+    text: &str,
+    comment: &str,
+    replies: usize,
+) -> i32 {
+    const SOURCE: &str = "F293 fixture donor";
+    document.add_paragraph(SOURCE);
+    let id = document
+        .add_comment_on_text(SOURCE, 0, "Ada", None, comment, None)
+        .unwrap();
+    let mut parent = id;
+    for author in ["Ben", "Cyd"].into_iter().take(replies) {
+        parent = document.reply_to(parent, author, "reply").unwrap();
+    }
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let at = main.find(SOURCE).unwrap();
+    let first = main[..at].rfind("<w:p>").unwrap();
+    let last = at + main[at..].find("</w:p>").unwrap();
+    let payload = main[first + "<w:p>".len()..last].replace(SOURCE, text);
+    let mut updated = main;
+    updated.replace_range(first..last + "</w:p>".len(), "");
+    package.set_part("/word/document.xml", updated.into_bytes());
+
+    let mut target = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+    let (prefix, at) = ["w:", "q:"]
+        .into_iter()
+        .find_map(|prefix| {
+            target
+                .find(&format!(">{text}</{prefix}t>"))
+                .map(|at| (prefix, at))
+        })
+        .unwrap();
+    let first = target[..at].rfind(&format!("<{prefix}r>")).unwrap();
+    let close = format!("</{prefix}r>");
+    let last = at + target[at..].find(&close).unwrap() + close.len();
+    target.replace_range(first..last, &payload.replace("w:", prefix));
+    package.set_part(part, target.into_bytes());
+    *document = s99_reopen_comment_package(&package);
+    id
+}
+
+fn f293_strip_default_companions(package: &mut oxml_opc::OpcPackage) {
+    let names = ["commentsIds.xml", "commentsExtensible.xml", "people.xml"];
+    for name in names {
+        let path = format!("/word/{name}");
+        package.remove_part(&path);
+        package.content_types.remove_override(&path);
+    }
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .items
+        .retain(|edge| !names.contains(&edge.target.as_str()));
+}
+
+fn s99_comment_span(document: &Document, kind: StoryKind) -> StoryRunRange {
+    let story = f254_story(document, kind);
+    let location = document
+        .story_items(&story)
+        .unwrap()
+        .into_iter()
+        .find(|item| {
+            item.kind() == StoryItemKind::Paragraph
+                && item.text().unwrap().is_some_and(|text| !text.is_empty())
+        })
+        .unwrap()
+        .location()
+        .clone();
+    StoryRunRange {
+        start: StoryRunPosition {
+            location: location.clone(),
+            run_index: 0,
+        },
+        end: StoryRunPosition {
+            location,
+            run_index: 1,
+        },
+    }
+}
+
+fn s99_reopen_comment_package(package: &oxml_opc::OpcPackage) -> Document {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    Document::from_bytes(bytes.get_ref()).unwrap()
+}
+
+#[test]
+fn s99_comment_threads_reopen_in_each_physical_owner() {
+    let mut document = fx198_authored_boxes(1);
+    document
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .set_text("cell anchor");
+    document.set_header("header anchor");
+    document.set_footer("footer anchor");
+    document.add_footnote("footnote anchor");
+
+    for (kind, expected) in [
+        (StoryKind::Body, "host outside NEEDLE"),
+        (StoryKind::TableCell, "cell anchor"),
+    ] {
+        let root = document
+            .add_story_comment(s99_comment_span(&document, kind), "Ada", None, "root")
+            .unwrap();
+        let reply = document.reply_to(root, "Ben", "reply").unwrap();
+        assert!(document.resolve_comment(root, true).unwrap());
+        document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        for id in [root, reply] {
+            let range = document.comment_anchor(id).unwrap().unwrap();
+            assert_eq!(range.start.location.story().kind(), kind);
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some(expected)
+            );
+        }
+        let comments = document.comments();
+        assert_eq!(
+            comments
+                .iter()
+                .find(|item| item.id() == root)
+                .unwrap()
+                .resolved(),
+            Some(true)
+        );
+        assert_eq!(
+            comments
+                .iter()
+                .find(|item| item.id() == reply)
+                .unwrap()
+                .parent_id(),
+            Some(root)
+        );
+    }
+
+    let before = document.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+    let mut definitions = Vec::new();
+    let fixtures = [
+        (StoryKind::Header, "header anchor"),
+        (StoryKind::Footer, "footer anchor"),
+        (StoryKind::Footnote, "footnote anchor"),
+        (StoryKind::TextBox, "box NEEDLE"),
+    ];
+    for (index, (kind, text)) in fixtures.iter().copied().enumerate() {
+        let range = s99_comment_span(&document, kind);
+        let part = range.start.location.story().part_name().to_owned();
+        assert!(
+            document
+                .add_story_comment(range, "Ada", None, "excluded")
+                .is_err(),
+            "new direct {kind:?} anchor must refuse"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+
+        // Seed an imported pair without relying on our production authoring route.
+        let id = 10 + index;
+        let xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+        let text_offset = xml.find(&format!(">{text}</w:t>")).unwrap();
+        let run_start = xml[..text_offset].rfind("<w:r>").unwrap();
+        let run_end = text_offset + xml[text_offset..].find("</w:r>").unwrap() + "</w:r>".len();
+        let mut imported = xml;
+        imported.insert_str(
+            run_end,
+            &format!(
+                r#"<w:commentRangeEnd w:id="{id}"/><w:r><w:commentReference w:id="{id}"/></w:r>"#
+            ),
+        );
+        imported.insert_str(run_start, &format!(r#"<w:commentRangeStart w:id="{id}"/>"#));
+        package.set_part(&part, imported.into_bytes());
+        definitions.push(format!(r#"<w:comment w:id="{id}" w:author="Imported"><w:p><w:r><w:t>legacy review</w:t></w:r></w:p></w:comment>"#));
+    }
+    let comments =
+        String::from_utf8(package.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
+    let comments = comments.replace(
+        "</w:comments>",
+        &format!("{}</w:comments>", definitions.concat()),
+    );
+    package.set_part("/word/comments.xml", comments.into_bytes());
+    let mut imported = s99_reopen_comment_package(&package);
+    let before = imported.to_bytes().unwrap();
+    assert!(
+        imported
+            .reply_to(10, "Ada", "excluded header reply")
+            .is_err()
+    );
+    assert_eq!(imported.to_bytes().unwrap(), before);
+    assert!(imported.resolve_comment(10, true).unwrap());
+    imported.add_paragraph("Unrelated edit");
+    let saved = imported.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    for (index, (kind, text)) in fixtures.iter().copied().enumerate() {
+        let id = 10 + i32::try_from(index).unwrap();
+        let range = reopened.comment_anchor(id).unwrap().unwrap();
+        assert_eq!(range.start.location.story().kind(), kind);
+        assert_eq!(
+            reopened.comment_anchor_text(id).unwrap().as_deref(),
+            Some(text)
+        );
+    }
+}
+
+#[test]
+fn s99_modern_comment_joins_preserve_legacy_and_opaque_records() {
+    let mut document = Document::new();
+    document.add_paragraph("source");
+    let root = document
+        .add_comment_on_text("source", 0, "Ada & Co", None, "first\nlast", None)
+        .unwrap();
+    let reply = document
+        .reply_to_with_date(root, "Ada & Co", "reply", Some("2026-12-19T10:20:30+02:30"))
+        .unwrap();
+    let second = document
+        .add_story_comment(
+            s99_comment_span(&document, StoryKind::Body),
+            "Ben",
+            None,
+            "another thread",
+        )
+        .unwrap();
+    assert!(document.resolve_comment(root, true).unwrap());
+    assert_eq!(document.comment_person(root).unwrap(), None);
+    let supplied = Some(("provider & owner".to_owned(), "user\t\"id\"".to_owned()));
+    document
+        .set_comment_person(root, "provider & owner", "user\t\"id\"")
+        .unwrap();
+    document
+        .set_comment_person(second, "other provider", "other user")
+        .unwrap();
+    assert_eq!(document.comment_person(reply).unwrap(), supplied);
+    let identity_bytes = document.to_bytes().unwrap();
+    document
+        .set_comment_person(reply, "provider & owner", "user\t\"id\"")
+        .unwrap();
+    assert!(
+        document
+            .set_comment_person(reply, "other", "identity")
+            .is_err()
+    );
+    assert!(document.set_comment_person(second, "", "identity").is_err());
+    assert!(
+        document
+            .set_comment_person(second, "bad\0provider", "identity")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), identity_bytes);
+    let bytes = document.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    for part in [
+        "comments.xml",
+        "commentsExtended.xml",
+        "commentsIds.xml",
+        "commentsExtensible.xml",
+        "people.xml",
+    ] {
+        let path = format!("/word/{part}");
+        assert!(
+            package.get_part(&path).is_some(),
+            "modern package must contain {part}"
+        );
+    }
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let comments = reopened.comments();
+    assert_eq!(
+        comments
+            .iter()
+            .find(|item| item.id() == reply)
+            .unwrap()
+            .parent_id(),
+        Some(root)
+    );
+    assert_eq!(
+        comments
+            .iter()
+            .find(|item| item.id() == root)
+            .unwrap()
+            .resolved(),
+        Some(true)
+    );
+    assert!(comments.iter().any(|item| item.id() == second));
+    assert_eq!(reopened.comment_person(root).unwrap(), supplied);
+    assert_eq!(reopened.comment_person(reply).unwrap(), supplied);
+    assert_eq!(
+        reopened.comment_person(second).unwrap().unwrap().1,
+        "other user"
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), bytes);
+
+    let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+        package.get_part("/word/comments.xml").unwrap(),
+    )
+    .unwrap();
+    let ids =
+        String::from_utf8(package.get_part("/word/commentsIds.xml").unwrap().to_vec()).unwrap();
+    let extensions = String::from_utf8(
+        package
+            .get_part("/word/commentsExtensible.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    for comment in &comments.comments {
+        let para = comment.paragraph_ids.last().unwrap().as_deref().unwrap();
+        let (_, suffix) = ids
+            .split_once(&format!(r#"m:paraId="{para}" m:durableId=""#))
+            .unwrap();
+        let (durable, _) = suffix.split_once('"').unwrap();
+        assert!(extensions.contains(&format!(r#"m:durableId="{durable}""#)));
+        if comment.id == reply {
+            assert!(extensions.contains(&format!(
+                r#"m:durableId="{durable}" m:dateUtc="2026-12-19T07:50:30Z""#
+            )));
+        }
+    }
+
+    let mut package = package;
+    let opaque = r#"<m:extLst><m:ext uri="urn:retained"><x:item xmlns:x="urn:retained" token="exact"/></m:ext></m:extLst>"#;
+    let extended = extensions.replace(
+        "</m:commentsExtensible>",
+        &format!("{opaque}</m:commentsExtensible>"),
+    );
+    package.set_part(
+        "/word/commentsExtensible.xml",
+        extended.clone().into_bytes(),
+    );
+    let mut edited = s99_reopen_comment_package(&package);
+    edited.add_paragraph("Unrelated edit");
+    assert_eq!(
+        edited.part_xml("/word/commentsExtensible.xml").unwrap(),
+        extended
+    );
+    edited
+        .add_comment_on_text("Unrelated edit", 0, "Other", None, "fresh", None)
+        .unwrap();
+    assert!(
+        edited
+            .part_xml("/word/commentsExtensible.xml")
+            .unwrap()
+            .ends_with(&format!("{opaque}</m:commentsExtensible>"))
+    );
+
+    let legacy_parts = [
+        "/word/commentsIds.xml",
+        "/word/commentsExtensible.xml",
+        "/word/people.xml",
+    ];
+    for name in legacy_parts {
+        package.remove_part(name);
+        package.content_types.remove_override(name);
+    }
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .items
+        .retain(|edge| {
+            !legacy_parts
+                .iter()
+                .any(|name| name.ends_with(&format!("/{}", edge.target)))
+        });
+    let mut legacy = s99_reopen_comment_package(&package);
+    assert_eq!(legacy.comment_person(root).unwrap(), None);
+    legacy.add_paragraph("Unrelated legacy edit");
+    let saved = legacy.to_bytes().unwrap();
+    let legacy = Document::from_bytes(&saved).unwrap();
+    assert!(
+        legacy_parts.iter().all(|name| !legacy
+            .part_names()
+            .unwrap()
+            .iter()
+            .any(|part| part == name))
+    );
+    assert_eq!(
+        legacy.comment_anchor_text(reply).unwrap().as_deref(),
+        Some("source")
+    );
+}
+
+#[test]
+fn s99_comment_publication_rejects_ambiguous_owner_or_identity() {
+    let mut document = Document::new();
+    document.add_paragraph("body");
+    document.set_header("header");
+    let root = document
+        .add_comment_on_text("body", 0, "Ada", None, "root", None)
+        .unwrap();
+    let reply = document.reply_to(root, "Ben", "crossing reply").unwrap();
+    assert_eq!(
+        document.comment_anchor_text(reply).unwrap().as_deref(),
+        Some("body")
+    );
+    let before = document.to_bytes().unwrap();
+    assert!(document.reply_to(i32::MAX, "Ben", "missing").is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+    assert!(
+        document
+            .move_comment(root, s99_comment_span(&document, StoryKind::Header))
+            .is_err(),
+        "a new thread anchor in a header must refuse on move"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let mut impossible = s99_comment_span(&document, StoryKind::Body);
+    impossible.end.run_index = usize::MAX;
+    assert!(
+        document
+            .add_story_comment(impossible, "Ada", None, "invalid")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+    let xml = String::from_utf8(package.get_part("/word/people.xml").unwrap().to_vec()).unwrap();
+    let new_row = r#"<other:person xmlns:other="http://schemas.microsoft.com/office/word/2012/wordml" other:author="Ada"/>"#;
+    let ambiguous = xml.replace("</m:people>", &format!("{new_row}</m:people>"));
+    package.set_part("/word/people.xml", ambiguous.into_bytes());
+    let mut imported = s99_reopen_comment_package(&package);
+    let imported_before = imported.to_bytes().unwrap();
+    assert!(imported.comment_person(root).is_err());
+    assert!(
+        imported
+            .set_comment_person(root, "provider", "user")
+            .is_err()
+    );
+    assert!(
+        imported
+            .reply_to(root, "Ben", "ambiguous parent author")
+            .is_err()
+    );
+    assert_eq!(imported.to_bytes().unwrap(), imported_before);
+
+    let next = document.reply_to(root, "Cy", "valid sibling").unwrap();
+    assert_eq!(next, reply + 1);
+}
+
+#[test]
+fn s99_comment_resolution_requires_unique_qualified_thread() {
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::comments_extended::CT_CommentsEx;
+
+    let mut seed = Document::new();
+    seed.add_paragraph("root anchor");
+    seed.add_paragraph("independent anchor");
+    let root = seed
+        .add_comment_on_text("root anchor", 0, "Ada", None, "root", None)
+        .unwrap();
+    let reply = seed.reply_to(root, "Ben", "reply").unwrap();
+    let independent = seed
+        .add_comment_on_text("independent anchor", 0, "Cy", None, "independent", None)
+        .unwrap();
+    let bytes = seed.to_bytes().unwrap();
+    let source = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let definitions_part = "/word/comments.xml";
+    let extension_part = "/word/commentsExtended.xml";
+
+    let mut ordinary = Document::from_bytes(&bytes).unwrap();
+    assert!(!ordinary.resolve_comment(i32::MAX, true).unwrap());
+    assert!(ordinary.resolve_comment(reply, true).unwrap());
+    let reopened = Document::from_bytes(&ordinary.to_bytes().unwrap()).unwrap();
+    let resolved = |document: &Document, id| {
+        document
+            .comments()
+            .iter()
+            .find(|comment| comment.id() == id)
+            .unwrap()
+            .resolved()
+    };
+    assert_eq!(resolved(&reopened, root), Some(true));
+    assert_eq!(resolved(&reopened, reply), Some(false));
+    assert_eq!(resolved(&reopened, independent), Some(false));
+
+    let mut legacy = source.clone();
+    f293_strip_default_companions(&mut legacy);
+    let mut definitions =
+        CT_Comments::from_xml(legacy.get_part(definitions_part).unwrap()).unwrap();
+    let terminal = definitions.comments[2]
+        .paragraph_ids
+        .pop()
+        .unwrap()
+        .unwrap();
+    let mut extensions = CT_CommentsEx::from_xml(legacy.get_part(extension_part).unwrap()).unwrap();
+    extensions
+        .comments
+        .retain(|entry| entry.para_id != terminal);
+    legacy.set_part(extension_part, extensions.to_xml().unwrap());
+    legacy.set_part(definitions_part, definitions.to_xml().unwrap());
+    let mut legacy = s99_reopen_comment_package(&legacy);
+    assert_eq!(resolved(&legacy, independent), None);
+    assert!(legacy.resolve_comment(independent, true).unwrap());
+    assert!(legacy.resolve_comment(reply, true).unwrap());
+    let reopened = Document::from_bytes(&legacy.to_bytes().unwrap()).unwrap();
+    assert_eq!(resolved(&reopened, independent), Some(true));
+    assert_eq!(resolved(&reopened, root), Some(true));
+    assert_eq!(resolved(&reopened, reply), Some(false));
+
+    let mut dangling = source.clone();
+    dangling.remove_part(extension_part);
+    let mut imported = s99_reopen_comment_package(&dangling);
+    let before = imported.to_bytes().unwrap();
+    let mut dangling_accepted = Vec::new();
+    for id in [root, reply] {
+        let mut candidate = Document::from_bytes(&before).unwrap();
+        if candidate.resolve_comment(id, true).is_ok() || candidate.to_bytes().unwrap() != before {
+            dangling_accepted.push(id);
+        }
+    }
+    assert!(
+        dangling_accepted.is_empty(),
+        "resolution published through a dangling imported CommentEx edge for {dangling_accepted:?}"
+    );
+
+    let cases = [
+        ("duplicate extensions relationship", root),
+        ("duplicate target paragraph", root),
+        ("duplicate root extension", root),
+        ("duplicate ancestor extension", reply),
+        ("duplicate reply extension", reply),
+        ("orphan parent", reply),
+        ("cycle", reply),
+    ];
+    let mut accepted = Vec::new();
+    for (case, selected) in cases {
+        let mut package = source.clone();
+        let mut definitions =
+            CT_Comments::from_xml(package.get_part(definitions_part).unwrap()).unwrap();
+        let mut extensions =
+            CT_CommentsEx::from_xml(package.get_part(extension_part).unwrap()).unwrap();
+        match case {
+            "duplicate extensions relationship" => {
+                package.get_or_create_part_rels("/word/document.xml").add(
+                    "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+                    "commentsExtended.xml",
+                );
+            }
+            "duplicate target paragraph" => {
+                definitions.comments[2].paragraph_ids =
+                    definitions.comments[0].paragraph_ids.clone();
+            }
+            "duplicate root extension" | "duplicate ancestor extension" => {
+                let mut row = extensions.comments[0].clone();
+                row.done = Some(true);
+                extensions.comments.push(row);
+            }
+            "duplicate reply extension" => extensions.comments.push(extensions.comments[1].clone()),
+            "orphan parent" => {
+                extensions.comments[1].para_id_parent = Some("0ABB1234".into());
+            }
+            "cycle" => {
+                extensions.comments[0].para_id_parent =
+                    Some(extensions.comments[1].para_id.clone());
+            }
+            _ => unreachable!(),
+        }
+        package.set_part(definitions_part, definitions.to_xml().unwrap());
+        package.set_part(extension_part, extensions.to_xml().unwrap());
+        let mut malformed = s99_reopen_comment_package(&package);
+        let before = malformed.to_bytes().unwrap();
+        if malformed.resolve_comment(selected, true).is_ok()
+            || malformed.to_bytes().unwrap() != before
+        {
+            accepted.push(case);
+        }
+    }
+    assert!(
+        accepted.is_empty(),
+        "resolution failed to refuse atomically: {accepted:?}"
+    );
+}
+
+fn s99_modern_durable_links(document: &mut Document) -> BTreeMap<i32, (String, String)> {
+    let bytes = document.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let definitions = rdocx_oxml::comments::CT_Comments::from_xml(
+        package.get_part("/word/comments.xml").unwrap(),
+    )
+    .unwrap();
+    let relationship = package
+        .get_part_rels("/word/document.xml")
+        .unwrap()
+        .items
+        .iter()
+        .find(|edge| edge.rel_type.ends_with("/commentsIds"))
+        .unwrap();
+    let path = oxml_opc::OpcPackage::resolve_rel_target("/word/document.xml", &relationship.target);
+    let mut reader = quick_xml::NsReader::from_reader(package.get_part(&path).unwrap());
+    let mut rows = BTreeMap::new();
+    loop {
+        match reader.read_event().unwrap() {
+            quick_xml::events::Event::Start(row) | quick_xml::events::Event::Empty(row)
+                if row.local_name().as_ref() == b"commentId" =>
+            {
+                let value = |name: &[u8]| {
+                    row.attributes()
+                        .map(Result::unwrap)
+                        .find(|attr| attr.key.local_name().as_ref() == name)
+                        .map(|attr| String::from_utf8(attr.value.into_owned()).unwrap())
+                        .unwrap()
+                };
+                assert!(rows.insert(value(b"paraId"), value(b"durableId")).is_none());
+            }
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+    }
+    definitions
+        .comments
+        .iter()
+        .filter_map(|comment| {
+            let terminal = comment.paragraph_ids.last()?.as_ref()?;
+            Some((comment.id, (terminal.clone(), rows.get(terminal)?.clone())))
+        })
+        .collect()
+}
+
+#[test]
+fn s99_native_document_copy_preserves_modern_comment_metadata() {
+    let mut source = Document::new();
+    source.add_paragraph("source target");
+    let root = source
+        .add_comment_on_text("source target", 0, "Ada", None, "source root", None)
+        .unwrap();
+    let reply = source
+        .reply_to_with_date(
+            root,
+            "Ben",
+            "source reply",
+            Some("2026-01-01T03:04:05+02:00"),
+        )
+        .unwrap();
+    source.set_comment_person(root, "school", "Ada").unwrap();
+    source.set_comment_person(reply, "school", "Ben").unwrap();
+    source.resolve_comment(root, true).unwrap();
+
+    let mut source_package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+            .unwrap();
+    let people = String::from_utf8(
+        source_package
+            .get_part("/word/people.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let people = people
+        .replace(
+            r#"m:author="Ben""#,
+            r#"m:author="Ben" xmlns:x="urn:f293:person" x:record="retain""#,
+        )
+        .replace(
+            "</m:people>",
+            r#"<m:person m:author="Unselected"/><x:unselected xmlns:x="urn:f293"/></m:people>"#,
+        );
+    source_package.set_part("/word/people.xml", people.into_bytes());
+    let mut source = s99_reopen_comment_package(&source_package);
+    let source_before = source.to_bytes().unwrap();
+    let source_links = s99_modern_durable_links(&mut source);
+    let host = |user: &str| {
+        let mut document = Document::new();
+        document.add_paragraph("destination target");
+        let id = document
+            .add_comment_on_text(
+                "destination target",
+                0,
+                "Ada",
+                None,
+                "destination root",
+                None,
+            )
+            .unwrap();
+        document.set_comment_person(id, "school", user).unwrap();
+        document.add_paragraph("unrelated destination");
+        let unrelated = document
+            .add_comment_on_text(
+                "unrelated destination",
+                0,
+                "Cy",
+                None,
+                "unrelated root",
+                None,
+            )
+            .unwrap();
+        document
+            .set_comment_person(unrelated, "other-school", "Cy")
+            .unwrap();
+        document
+    };
+
+    for operation in Fx374NativeOp::all_three() {
+        let mut destination = host("Ada");
+        let occupied = s99_modern_durable_links(&mut destination);
+        assert_eq!(
+            occupied[&0].1, source_links[&root].1,
+            "must exercise a durable collision"
+        );
+        operation.apply(&mut destination, &source);
+        let bytes = destination.to_bytes().unwrap();
+        let mut destination = Document::from_bytes(&bytes).unwrap();
+        destination.validate_comment_ownership().unwrap();
+        let comments = destination.comments();
+        let imported_root = comments
+            .iter()
+            .find(|item| item.text() == "source root")
+            .unwrap();
+        let imported_reply = comments
+            .iter()
+            .find(|item| item.text() == "source reply")
+            .unwrap();
+        assert_eq!(imported_root.resolved(), Some(true));
+        assert_eq!(imported_reply.parent_id(), Some(imported_root.id()));
+        assert_eq!(
+            imported_reply.anchor_text().unwrap().as_deref(),
+            Some("source target")
+        );
+        let root = imported_root.id();
+        let reply = imported_reply.id();
+        assert_eq!(
+            destination.comment_person(root).unwrap(),
+            Some(("school".into(), "Ada".into()))
+        );
+        assert_eq!(
+            destination.comment_person(0).unwrap(),
+            destination.comment_person(root).unwrap()
+        );
+        assert_eq!(
+            destination.comment_person(reply).unwrap(),
+            Some(("school".into(), "Ben".into()))
+        );
+        let people = destination.part_xml("/word/people.xml").unwrap();
+        assert_eq!(people.matches(r#"m:author="Ada""#).count(), 1);
+        assert!(!people.contains("Unselected"));
+        assert!(people.contains(r#"x:record="retain""#));
+        assert_eq!(
+            destination.comment_person(1).unwrap(),
+            Some(("other-school".into(), "Cy".into()))
+        );
+        assert_eq!(
+            destination
+                .comments()
+                .iter()
+                .find(|item| item.id() == reply)
+                .unwrap()
+                .date(),
+            Some("2026-01-01T03:04:05+02:00")
+        );
+        assert!(
+            destination
+                .part_xml("/word/commentsExtensible.xml")
+                .unwrap()
+                .contains("2026-01-01T01:04:05Z")
+        );
+        let links = s99_modern_durable_links(&mut destination);
+        assert_eq!(links.len(), 4);
+        assert_eq!(links[&0], occupied[&0]);
+        assert_eq!(links[&1], occupied[&1]);
+        assert_eq!(
+            links
+                .values()
+                .map(|row| &row.1)
+                .collect::<HashSet<_>>()
+                .len(),
+            4
+        );
+
+        let mut conflict = host("conflict");
+        let before = conflict.to_bytes().unwrap();
+        let error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            operation.apply(&mut conflict, &source)
+        }))
+        .expect_err("conflicting explicit identities must refuse");
+        assert!(
+            fx374_panic_message(error).contains("people"),
+            "{operation:?}"
+        );
+        assert_eq!(conflict.to_bytes().unwrap(), before);
+        assert_eq!(source.to_bytes().unwrap(), source_before);
+    }
+}
+
+#[test]
+fn s99_comment_story_edits_rebind_modern_paragraph_links() {
+    let mut document = Document::new();
+    document.add_paragraph("body anchor");
+    let root = document
+        .add_comment_on_text("body anchor", 0, "Ada", None, "parent text", None)
+        .unwrap();
+    let reply = document
+        .reply_to_with_date(root, "Ben", "reply text", Some("2026-02-03T10:20:30+01:00"))
+        .unwrap();
+    document.set_comment_person(root, "school", "Ada").unwrap();
+    document.set_comment_person(reply, "school", "Ben").unwrap();
+    document.resolve_comment(root, true).unwrap();
+    let initial = document.to_bytes().unwrap();
+    let links = s99_modern_durable_links(&mut document);
+    let durable_records = document.part_xml("/word/commentsExtensible.xml").unwrap();
+    let people = document.part_xml("/word/people.xml").unwrap();
+    let comment_story = |document: &Document, expected| {
+        document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| {
+                story.kind() == StoryKind::Comment
+                    && document
+                        .story_items(story)
+                        .unwrap()
+                        .iter()
+                        .any(|item| item.text().unwrap().as_deref() == Some(expected))
+            })
+            .unwrap()
+    };
+
+    let mut paragraph = CT_P::new();
+    paragraph.add_run("new comment paragraph");
+    let fragment = ContentFragment::paragraph(paragraph).unwrap();
+    let root_story = comment_story(&document, "parent text");
+    document
+        .insert_content(&ContentLocation::end(root_story), fragment.clone())
+        .unwrap();
+    let first = s99_modern_durable_links(&mut document);
+    assert_ne!(first[&root].0, links[&root].0);
+    assert_eq!(first[&root].1, links[&root].1);
+    assert_eq!(first[&reply], links[&reply]);
+    assert_eq!(document.comments()[1].parent_id(), Some(root));
+
+    let reply_story = comment_story(&document, "reply text");
+    let picture = f_x204_picture_fixture(b"F293 comment drawing");
+    document
+        .add_picture_to_story(
+            &reply_story,
+            &picture,
+            "f293.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        )
+        .unwrap();
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    reopened.validate_comment_ownership().unwrap();
+    let final_links = s99_modern_durable_links(&mut reopened);
+    let story = comment_story(&reopened, "reply text");
+    let published = reopened
+        .story_items(&story)
+        .unwrap()
+        .into_iter()
+        .find_map(|item| {
+            let xml = item.xml().unwrap();
+            let xml = std::str::from_utf8(&xml).unwrap();
+            let (_, value) = xml.split_once("r:embed=\"")?;
+            Some(value.split_once('"')?.0.to_owned())
+        })
+        .unwrap();
+    assert_eq!(
+        reopened.image_data_for_story(&story, &published).unwrap(),
+        picture
+    );
+    assert_eq!(final_links[&root], first[&root]);
+    assert_ne!(final_links[&reply].0, links[&reply].0);
+    assert_eq!(final_links[&reply].1, links[&reply].1);
+    assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+    assert_eq!(reopened.comments()[0].resolved(), Some(true));
+    assert_eq!(
+        reopened.comments()[1].date(),
+        Some("2026-02-03T10:20:30+01:00")
+    );
+    assert_eq!(
+        reopened.part_xml("/word/commentsExtensible.xml").unwrap(),
+        durable_records
+    );
+    assert_eq!(reopened.part_xml("/word/people.xml").unwrap(), people);
+
+    let mut legacy = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&initial)).unwrap();
+    for author in ["Ada", "Ben"] {
+        let mut imported = legacy.clone();
+        let people =
+            String::from_utf8(imported.get_part("/word/people.xml").unwrap().to_vec()).unwrap();
+        let competing = format!(
+            r#"<m:person m:author="{author}"><m:presenceInfo m:providerId="school" m:userId="competing"/></m:person>"#
+        );
+        let people = people.replace("</m:people>", &format!("{competing}</m:people>"));
+        imported.set_part("/word/people.xml", people.clone().into_bytes());
+        let mut imported = s99_reopen_comment_package(&imported);
+        let before = imported.to_bytes().unwrap();
+        let story = comment_story(&imported, "parent text");
+        let mut drawing = Document::from_bytes(&before).unwrap();
+        let drawing_story = comment_story(&drawing, "parent text");
+        let paragraph_result =
+            imported.insert_content(&ContentLocation::end(story.clone()), fragment.clone());
+        let picture_result = drawing.add_picture_to_story(
+            &drawing_story,
+            &picture,
+            "people.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        );
+        if author == "Ada" {
+            assert!(
+                paragraph_result.is_err() && picture_result.is_err(),
+                "the edited author's ambiguous people part must refuse both publications"
+            );
+            assert_eq!(imported.to_bytes().unwrap(), before);
+            assert_eq!(drawing.to_bytes().unwrap(), before);
+        } else {
+            paragraph_result.unwrap();
+            picture_result.unwrap();
+            for mut document in [imported, drawing] {
+                let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                assert_eq!(reopened.part_xml("/word/people.xml").unwrap(), people);
+                assert_eq!(
+                    reopened.comment_person(root).unwrap(),
+                    Some(("school".into(), "Ada".into()))
+                );
+                assert!(reopened.comment_person(reply).is_err());
+                assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+            }
+        }
+    }
+
+    let mut ambiguous = legacy.clone();
+    f293_strip_default_companions(&mut legacy);
+    let mut legacy = s99_reopen_comment_package(&legacy);
+    let root_story = comment_story(&legacy, "parent text");
+    legacy
+        .insert_content(&ContentLocation::end(root_story), fragment.clone())
+        .unwrap();
+    let reply_story = comment_story(&legacy, "reply text");
+    legacy
+        .add_picture_to_story(
+            &reply_story,
+            &picture,
+            "legacy.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        )
+        .unwrap();
+    assert_eq!(legacy.comments()[1].parent_id(), Some(root));
+
+    let ids = String::from_utf8(
+        ambiguous
+            .get_part("/word/commentsIds.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let row = format!(
+        r#"<m:commentId m:paraId="{}" m:durableId="ABCDEF01"/>"#,
+        links[&root].0
+    );
+    let ids = ids.replace("</m:commentsIds>", &format!("{row}</m:commentsIds>"));
+    ambiguous.set_part("/word/commentsIds.xml", ids.into_bytes());
+    let mut ambiguous = s99_reopen_comment_package(&ambiguous);
+    let before = ambiguous.to_bytes().unwrap();
+    let story = comment_story(&ambiguous, "parent text");
+    assert!(
+        ambiguous
+            .insert_content(&ContentLocation::end(story.clone()), fragment)
+            .is_err()
+    );
+    assert!(
+        ambiguous
+            .add_picture_to_story(
+                &story,
+                &picture,
+                "ambiguous.png",
+                Length::pt(1.0),
+                Length::pt(1.0)
+            )
+            .is_err()
+    );
+    assert_eq!(ambiguous.to_bytes().unwrap(), before);
 }

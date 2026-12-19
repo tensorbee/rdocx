@@ -3075,7 +3075,9 @@ defaults and equivalent style reuse. Append retains its mandatory bundle/style
 prefix and destination-wins style graph. Both use distinct numbering instances.
 Native caller admission proves the complete selected ordinary comment graph
 and all physical transported atoms, including supported partial descendants.
-Selected modern comment metadata refuses before the outer public commit.
+F-293 extends this Native proof to qualified selected modern rows and exact
+people joins. Unproved ownership or a conflicting supplied identity refuses
+before the outer public commit.
 General, Python and rich callers retain their separate admission policies. Selected header/footer explicit style and list
 dependencies use the shared importer while implicit styling retains its existing
 consumer policy.
@@ -3087,8 +3089,9 @@ part. Only selected owned rows are copied. Case-equivalent terminal, parent
 and durable keys must have unambiguous physical ownership across selected and
 unselected definitions. Repeated scoped copies consume the current related
 Source frame, with original lineage retained separately. Equal bytes do not
-create Source authority. Native selected-modern refusal remains its distinct
-caller policy.
+create Source authority. Native copy uses the same qualified modern row
+transport after its own marker and cardinality checks. Only Native copy carries
+the selected people records through this importer.
 
 Import closes only dependencies reachable from selected XML and its required
 note and comment companions. Style and numbering references reach a fixpoint
