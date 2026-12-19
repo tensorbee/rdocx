@@ -31,9 +31,13 @@ Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word
 
 Word 16.115.3 build 26112915, compatibility mode 15, wrote the previous empty `w:rPr` and `w:pPr` snapshots when applying bold and center alignment under tracking. The current paragraph properties stored alignment and paragraph-mark run properties before `w:pPrChange`. The current text run stored bold with a previous empty `w:rPr` under `w:rPrChange`. SHA-256 `17c37787aee5bd784cef1b5f957552a72666962aa6a88aa16e8532888482fc13`.
 
+Word Accept All retained bold text and center alignment, and Reject All restored their absence. Both actions preserved the two paragraphs in order and consumed all property changes. Accepted SHA-256 `ad575d11221a7d17af15312223eedb47a9319ea6ac47ef2ea9b029679508f3d1`. Rejected SHA-256 `bc894b0861c0fa11cb56a678995a36eea86627b25b67f42c0173b63ae0643b00`.
+
 Cutting a selected passage and pasting it at another paragraph in the same tracked document emitted two paired move ranges with a shared name and distinct source and destination revision IDs. Word separately tracked the space it introduced at the paste boundary. SHA-256 `2d50bb6dc7e03bd9ee0ffa28a1b38c09952e77562ffeff6866e230898b398bca`. Full authoring and resolution differentials remain due.
 
 Under tracking, applying numbering wrote level 0 and number ID 1 under current `w:numPr`, with the former empty paragraph properties under `w:pPrChange`. SHA-256 `e55997bbc68becd3690e4044d5da628de015b6c4a5935f65e459c496c895357d`. Removing that numbering from an accepted numbered baseline omitted current `w:numPr` and retained prior number ID 1 under `w:pPrChange`. SHA-256 `24361ec029ad6ee564ee8803e30b35513729a51aa9a85286bed7914bd69fc270`. Selecting Narrow margins kept an ordered `w:sectPrChange` with the prior 1440-twip margins, while the current outer margins were 720 twips. SHA-256 `9a6945754c6687319b085d24770564e89ef7fc106a7d0f83aa4d96fa6deb254e`. Library-authored and directly resolved property-family controls remain due.
+
+Changing table alignment to Center, disallowing the first row to break across pages and setting its first cell to Bottom in one Word Table Properties action wrote `w:tblPrChange`, `w:tblGridChange` and four `w:tcPrChange` snapshots. The first row gained `w:cantSplit` and centered alignment in `w:trPr`. This combined action emitted no `w:trPrChange`. SHA-256 `505dc78d48aa3f6d7ec2ec6551241ad5ca766e0d0b8b920f6b7cc11333a39fbf`.
 
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
