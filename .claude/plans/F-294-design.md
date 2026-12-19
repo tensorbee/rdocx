@@ -7,7 +7,7 @@
 
 ## Problem
 
-`comments.rs` reads `StoryRangeKind::Permission` as paired markers, and `Document::set_document_protection` already writes protection settings. Public authoring needs a checked paired range for a named editor or group and verified composition with the existing Word form and protection surface.
+`comments.rs` reads `StoryRangeKind::Permission` as paired markers and already provides `Document::add_story_permission_range`. That writer accepts any nonempty XML-valid group, the reader refuses imported starts that specify both principals, and the move path reconstructs the start from editor and group without retaining optional attributes. `Document::set_document_protection` already writes protection settings. This story adds a schema-checked authoring route, preserves qualified imported markers through their lifecycle and verifies composition with the existing Word form and protection surface.
 
 ## Spec reference
 
@@ -16,7 +16,7 @@
 
 ## Approach
 
-Propose `Document::add_permission_range(&mut self, range: StoryRunRange, editor: Option<&str>, group: Option<&str>) -> Result<i32>`. Python mirrors existing checked range arguments with `editor: str | None = None`, `group: str | None = None`, returning `int`. Exactly one principal is required for new ranges. Reuse the existing checked `story_ranges`, `move_story_range` and `remove_story_range` operations for qualified permission pairs. Leave existing document protection enforcement, credential and verification code untouched. The ranges are Word editing metadata. Word decides the editable-area behavior for the existing supported protection and form settings.
+Propose `Document::add_permission_range(&mut self, range: StoryRunRange, editor: Option<&str>, group: Option<&str>) -> Result<i32>`. Python mirrors existing checked range arguments with `editor: str | None = None`, `group: str | None = None`, returning `int`. Exactly one principal is required for authoring. The added method validates the group against the [WordprocessingML editor group enumeration](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.rangepermissioneditinggroupvalues?view=openxml-3.0.1) before invoking the existing checked staging path. Preserve the established public `add_story_permission_range` signatures and their arbitrary XML-valid group behavior. Reuse the existing checked `story_ranges`, `move_story_range` and `remove_story_range` operations for qualified permission pairs. The ranges are Word editing metadata. The existing protection settings and form methods define the enforcement mode that Word applies.
 
 ## Consumer map
 
@@ -35,7 +35,7 @@ Under forms enforcement, targeting either ordinary text or the `everyone` range 
 
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
-| New versus imported principals | Emit one `w:ed` or one supported canonical `w:edGrp` on `w:permStart`. `w:permEnd` repeats the ID. Word gives `ed` precedence when both attributes exist. Preserve imported both-present data and optional imported column and range metadata on untouched reads. Refuse zero or two supplied principals, bad XML text, unknown new group and unmatched or cross-owner endpoints before mutation. | MS-OI29500 §17.13.7.2 and SDK PermEnd | `s99_permission_ranges_validate_principals_and_pair_owners` |
+| New versus imported principals | Emit one `w:ed` or one supported canonical `w:edGrp` on `w:permStart`. `w:permEnd` repeats the ID. Word gives `ed` precedence when both attributes exist. Read both imported attributes and preserve them and optional column and range metadata during checked moves. Refuse zero or two supplied principals, bad XML text, unknown groups passed to the schema-checked writer and unmatched or cross-owner endpoints before mutation. Retain a compatibility control through the existing writer. | MS-OI29500 §17.13.7.2 and SDK PermEnd | `s99_permission_ranges_validate_principals_and_pair_owners` |
 | Protection composition | Read-preserve existing enforcement and settings on an unrelated range edit, including their original credential-related metadata. Qualify read-only/edit-exception and forms documents separately under pinned Word, with a declared editable region and an adjacent ordinary region. | SDK DocumentProtection and existing form acceptance | `s99_permission_ranges_preserve_protection_and_form_settings` |
 
 ## Dependency readiness
