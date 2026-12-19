@@ -19,7 +19,7 @@ Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://g
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X431 | Reproduce the 2026-12 Word benchmark lanes | M | in-progress | codex |
+| F-X431 | Reproduce the 2026-12 Word benchmark lanes | M | done | - |
 | F-X432 | Resolve Office font discovery and family matching | L | pending | - |
 | F-X433 | Fix remaining conversion failures and clean pagination | L | pending | - |
 | F-X434 | Improve tracked PDF markup fidelity | L | pending | - |
@@ -89,6 +89,15 @@ those eligible pairs contribute zero. Applying this rule reproduces the
 published Windows means, medians and coverage counts from the pinned rows.
 The nominal manifest still has 1,000 pairs. This rollup uses published
 artifacts and leaves both native replay requirements open.
+
+### F-X431 local dependency checkpoint
+
+Reviewed local evidence integrated at `09fefdf5389275b1fbf46f74908d54022eead6c8`. Both Mac binaries
+completed the paired ordinary conversion replay. The released binary
+reproduced exactly the publisher's 200 strict and 956 best-effort written
+redlines. The candidate wrote 205 strict and 956 best-effort redlines
+without losing any released case. F-X432 and F-X435 may start. Full native
+platform checks and full visual scoring remain due at the sprint gate.
 
 ## Definition of done for this sprint
 

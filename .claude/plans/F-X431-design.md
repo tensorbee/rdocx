@@ -179,6 +179,10 @@ and Word controls for F-X432 and F-X435. The dependency prefix may use
 measured local evidence for those items. Full native Word matrices, visual
 ITT replays and independent leaderboard qualification remain final gates.
 
+The reviewed provider was integrated at `09fefdf5389275b1fbf46f74908d54022eead6c8` and the local
+dependency checkpoint has passed for F-X432 and F-X435. Plan status stays
+approved through final visual and native qualification.
+
 ## Acceptance criteria
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
