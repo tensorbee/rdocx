@@ -23,7 +23,7 @@ Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://g
 | F-X432 | Resolve Office font discovery and family matching | L | in-progress | codex |
 | F-X433 | Fix remaining conversion failures and clean pagination | L | pending | - |
 | F-X434 | Improve tracked PDF markup fidelity | L | pending | - |
-| F-X435 | Produce redlines that reopen in Word | L | pending | - |
+| F-X435 | Produce redlines that reopen in Word | L | in-progress | codex |
 | F-X436 | Expand comparison coverage with verified custody | L | pending | - |
 | F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M | pending | - |
 

@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 468 | 450 | 1 | 13 |
-| **Total** | 799 | 738 | 1 | 56 |
+| X, Cross-cutting | 468 | 450 | 2 | 12 |
+| **Total** | 799 | 738 | 2 | 55 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1044,7 +1044,7 @@ HLD14 contract before adopting contributor changes.
 | F-X432 | Resolve Office font discovery and family matching | S99.1 | L | in-progress |
 | F-X433 | Fix remaining conversion failures and clean pagination | S99.1 | L | pending |
 | F-X434 | Improve tracked PDF markup fidelity | S99.1 | L | pending |
-| F-X435 | Produce redlines that reopen in Word | S99.1 | L | pending |
+| F-X435 | Produce redlines that reopen in Word | S99.1 | L | in-progress |
 | F-X436 | Expand comparison coverage with verified custody | S99.1 | L | pending |
 | F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | S99.1 | M | pending |
 | F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | pending |
