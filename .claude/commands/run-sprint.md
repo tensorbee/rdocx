@@ -31,7 +31,10 @@ resumable through `.claude/scratch/SNN-run.json`. Reuse it rather than starting
 over.
 
 Apply the cybersecurity stop rule in `.claude/WORKFLOW.md` before dispatch
-and whenever a tool or worker reports a result. When a result reports
+and whenever a tool or worker reports a result. Exclude identified
+cybersecurity-specific requirements and tests from mixed work before dispatch.
+Record the skipped items in the approved plan and continue the independent
+ordinary implementation and verification. When a result reports
 `possible cybersecurity risk`, stop the affected F-ID and record it as
 `blocked`. Skip it on resume and leave its dependents unstarted. The ordinary
 retry, remediation, review and handoff paths do not apply.

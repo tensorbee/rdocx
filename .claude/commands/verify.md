@@ -69,6 +69,12 @@ beside an uncounted inventory scan is not a structural work-bound control.
 
 ### Selecting applicable checks
 
+Apply the scope and stop rule in `.claude/WORKFLOW.md` before choosing tests.
+For mixed suites, record the identified cybersecurity-specific cases as
+skipped and select commands that run the remaining applicable cases.
+Report the exact selection and skipped cases with the results.
+An actual risk alert stops the affected task under the workflow rule.
+
 For scoped Python checks, select the A-ID tests and their affected controls
 before launching a broad file. Preflight only their required dependencies,
 oracle pins, installed extension identity and environment configuration. Avoid

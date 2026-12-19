@@ -10,6 +10,9 @@ Those describe the product. This describes the process.
 Cybersecurity work is out of scope for this repository's agent workflows.
 Do not start or delegate security audits, vulnerability research, exploit
 development, penetration testing, cryptanalysis or other cybersecurity work.
+Before dispatch, identify cybersecurity-specific requirements and tests in mixed
+work. Follow the user-approved scope, record excluded checks as skipped, and
+continue the independent ordinary implementation and verification.
 
 If any tool, platform or helper reports `possible cybersecurity risk`, stop
 the affected task immediately. Cancel its active work where possible. Skip the
