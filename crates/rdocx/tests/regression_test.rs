@@ -455,6 +455,66 @@ fn f252_section_story(
         .clone()
 }
 
+fn f293_import_legacy_comment(
+    document: &mut Document,
+    owner: &str,
+    first_run: &str,
+    last_run: &str,
+    comment: &str,
+) {
+    let id = document
+        .comments()
+        .iter()
+        .map(|item| item.id())
+        .max()
+        .unwrap_or(-1)
+        + 1;
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let xml = std::str::from_utf8(package.get_part(owner).unwrap()).unwrap();
+    let start = xml.find(first_run).expect("first imported comment run");
+    let end = start
+        + xml[start..]
+            .find(last_run)
+            .expect("last imported comment run")
+        + last_run.len();
+    let scope = if xml.contains(&format!(r#"xmlns:w="{W_NS}""#)) {
+        String::new()
+    } else {
+        format!(r#" xmlns:w="{W_NS}""#)
+    };
+    let mut xml = xml.to_owned();
+    xml.insert_str(end, &format!(
+        r#"<w:commentRangeEnd{scope} w:id="{id}"/><w:r{scope}><w:commentReference w:id="{id}"/></w:r>"#
+    ));
+    xml.insert_str(
+        start,
+        &format!(r#"<w:commentRangeStart{scope} w:id="{id}"/>"#),
+    );
+    package.set_part(owner, xml.into_bytes());
+
+    let part = "/word/comments.xml";
+    let mut comments = if let Some(xml) = package.get_part(part) {
+        std::str::from_utf8(xml).unwrap().to_owned()
+    } else {
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+        package.content_types.add_override(
+            part,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+        );
+        format!(r#"<w:comments xmlns:w="{W_NS}"></w:comments>"#)
+    };
+    let close = comments.rfind("</w:comments>").expect("comment part end");
+    comments.insert_str(close, &format!(
+        r#"<w:comment w:id="{id}" w:author="Ada"><w:p><w:r><w:t>{comment}</w:t></w:r></w:p></w:comment>"#
+    ));
+    package.set_part(part, comments.into_bytes());
+    *document = s99_reopen_comment_package(&package);
+}
+
 #[test]
 fn rich_content_reopens_in_every_header_and_footer_variant() {
     let mut document = Document::new();
@@ -505,31 +565,13 @@ fn rich_content_reopens_in_every_header_and_footer_variant() {
                 )
                 .unwrap();
             let current = f252_section_story(&document, 0, kind, variant);
-            let paragraphs = document
-                .story_items(&current)
-                .unwrap()
-                .into_iter()
-                .filter(|item| item.kind() == StoryItemKind::Paragraph)
-                .take(2)
-                .map(|item| item.location().clone())
-                .collect::<Vec<_>>();
-            document
-                .add_story_comment(
-                    StoryRunRange {
-                        start: StoryRunPosition {
-                            location: paragraphs[0].clone(),
-                            run_index: 0,
-                        },
-                        end: StoryRunPosition {
-                            location: paragraphs[1].clone(),
-                            run_index: 1,
-                        },
-                    },
-                    "Ada",
-                    None,
-                    &marker,
-                )
-                .unwrap();
+            f293_import_legacy_comment(
+                &mut document,
+                current.part_name(),
+                "<w:r><w:t>rich paragraph</w:t></w:r>",
+                "<w:r><w:t>second paragraph</w:t></w:r>",
+                &marker,
+            );
             expected.push((kind, variant, marker, url, image));
         }
     }
@@ -636,23 +678,13 @@ fn header_footer_unmodelled_content_survives_rich_edit() {
             .is_err()
     );
     assert_eq!(document.to_bytes().unwrap(), before_invalid);
-    document
-        .add_story_comment(
-            StoryRunRange {
-                start: StoryRunPosition {
-                    location: paragraph.clone(),
-                    run_index: 0,
-                },
-                end: StoryRunPosition {
-                    location: paragraph,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "review",
-        )
-        .unwrap();
+    f293_import_legacy_comment(
+        &mut document,
+        story.part_name(),
+        "<q:r><q:t>before</q:t></q:r>",
+        "<q:r><q:t>before</q:t></q:r>",
+        "review",
+    );
     let story = f252_section_story(&document, 0, HeaderFooterKind::Header, HdrFtrType::Default);
     document
         .insert_content(&ContentLocation::end(story), f254_paragraph("after"))
@@ -69309,24 +69341,13 @@ fn x188_producer_glossary_note(local: bool) -> Document {
     document.add_paragraph("main retained");
     let note_id = document.add_footnote("MAIN NOTE");
     let story = document.footnote_story(note_id).unwrap().unwrap();
-    let location = f254_item(&document, &story, 0);
-    document
-        .add_story_comment(
-            rdocx::StoryRunRange {
-                start: rdocx::StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 0,
-                },
-                end: rdocx::StoryRunPosition {
-                    location,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "note review",
-        )
-        .unwrap();
+    f293_import_legacy_comment(
+        &mut document,
+        story.part_name(),
+        "<w:r><w:t>MAIN NOTE</w:t></w:r>",
+        "<w:r><w:t>MAIN NOTE</w:t></w:r>",
+        "note review",
+    );
     let entry = document
         .create_building_block(f277_block("producer note", "autoTxt"))
         .unwrap();
@@ -422736,15 +422757,18 @@ LEG F1-footnote-pict | add_footnote 2 | reopens
   PART /word/styles.xml 6619 515db572 redundant=0 [] unresolved=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0
 LEG C1-comment-pict | add_comment ok 1 | reopens
-  PART /[Content_Types].xml 1486 98fe8c80 redundant=0 [] unresolved=[] foreign=0
+  PART /[Content_Types].xml 1910 7c9c6939 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
   PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
-  PART /word/_rels/document.xml.rels 988 33917160 redundant=0 [] unresolved=[] foreign=0
+  PART /word/_rels/document.xml.rels 1379 cf7c9dce redundant=0 [] unresolved=[] foreign=0
   PART /word/comments.xml 981 c931a23f redundant=0 [] unresolved=[] foreign=0
   PART /word/commentsExtended.xml 229 057a3601 redundant=0 [] unresolved=[] foreign=0
+  PART /word/commentsExtensible.xml 202 5f7d55fe redundant=0 [] unresolved=[] foreign=0
+  PART /word/commentsIds.xml 212 b9334db2 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 848 c5f6b3e5 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
+  PART /word/people.xml 132 488db9d8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6685 3d806398 redundant=0 [] unresolved=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0"########

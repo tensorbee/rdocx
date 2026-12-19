@@ -189,11 +189,49 @@ impl CommentCompanion {
         Ok(Some(CommentCompanionFile { name, rows }))
     }
 
-    fn append(self, document: &mut Document, name: Option<&str>, row: &[u8]) -> Result<()> {
+    fn append(
+        self,
+        document: &mut Document,
+        name: Option<&str>,
+        row: &[u8],
+        authored: bool,
+    ) -> Result<()> {
+        let without_declaration = || {
+            let element = format!("<m:{}", self.item);
+            let opening = format!("{element} xmlns:m=\"{}\"", self.namespace);
+            let Some(rest) = row.strip_prefix(opening.as_bytes()) else {
+                return row.to_vec();
+            };
+            [element.as_bytes(), rest].concat()
+        };
         if let Some(name) = name {
             let xml = document.package.get_part(name).expect("checked companion");
             let trailing =
                 comment_part_entries(xml, self.namespace, self.root.as_bytes(), b"extLst")?;
+            let mut inherits_prefix = false;
+            if authored {
+                let mut reader = NsReader::from_reader(xml);
+                loop {
+                    match reader
+                        .read_event()
+                        .map_err(|error| Error::Other(error.to_string()))?
+                    {
+                        Event::Start(_) | Event::Empty(_) => {
+                            inherits_prefix = matches!(
+                                reader.resolver().resolve_attribute(quick_xml::name::QName(b"m:row")).0,
+                                ResolveResult::Bound(Namespace(uri)) if uri == self.namespace.as_bytes()
+                            );
+                            break;
+                        }
+                        Event::Eof => {
+                            return Err(Error::Other("comment companion has no root".into()));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let normalized = inherits_prefix.then(without_declaration);
+            let row = normalized.as_deref().unwrap_or(row);
             let updated = if let Some(extension) = trailing.first() {
                 let mut updated = xml.to_vec();
                 updated.splice(
@@ -207,7 +245,8 @@ impl CommentCompanion {
             return self.replace(document, name, updated);
         }
         let mut xml = format!("<m:{0} xmlns:m=\"{1}\">", self.root, self.namespace).into_bytes();
-        xml.extend_from_slice(row);
+        let normalized = authored.then(without_declaration);
+        xml.extend_from_slice(normalized.as_deref().unwrap_or(row));
         xml.extend_from_slice(format!("</m:{}>", self.root).as_bytes());
         validate_comment_companion(&xml)?;
         let identifiers = Arc::make_mut(&mut document.identifiers);
@@ -290,10 +329,14 @@ fn comment_attribute(value: &str) -> String {
         .replace('\r', "&#13;")
 }
 
-fn person_presence_xml(provider: &str, user: &str) -> Vec<u8> {
+fn person_presence_xml(provider: &str, user: &str, inherits_prefix: bool) -> Vec<u8> {
+    let declaration = if inherits_prefix {
+        String::new()
+    } else {
+        format!(" xmlns:m=\"{}\"", COMMENT_PEOPLE.namespace)
+    };
     format!(
-        "<m:presenceInfo xmlns:m=\"{}\" m:providerId=\"{}\" m:userId=\"{}\"/>",
-        COMMENT_PEOPLE.namespace,
+        "<m:presenceInfo{declaration} m:providerId=\"{}\" m:userId=\"{}\"/>",
         comment_attribute(provider),
         comment_attribute(user),
     )
@@ -1908,14 +1951,14 @@ impl Document {
                 {
                     record = crate::revision::append_children_to_element(
                         &record,
-                        &person_presence_xml(&provider, &user),
+                        &person_presence_xml(&provider, &user, false),
                     )?;
                 }
                 let mut updated = xml.to_vec();
                 updated.splice(existing.span.clone(), record);
                 COMMENT_PEOPLE.replace(self, name, updated)?;
             } else {
-                COMMENT_PEOPLE.append(self, part, &record)?;
+                COMMENT_PEOPLE.append(self, part, &record, false)?;
             }
         }
         Ok(())
@@ -3453,9 +3496,13 @@ impl Document {
                     "comment author already has a different people identity".into(),
                 ));
             }
+            let scope = crate::document::story_namespace_scope_at(xml, person.span.start)?;
+            let inherits_prefix = scope
+                .get("m")
+                .is_some_and(|uri| uri == COMMENT_PEOPLE.namespace);
             let updated_person = crate::revision::append_children_to_element(
                 &xml[person.span.clone()],
-                &person_presence_xml(provider, user),
+                &person_presence_xml(provider, user, inherits_prefix),
             )?;
             let mut updated = xml.to_vec();
             updated.splice(person.span.clone(), updated_person);
@@ -3470,12 +3517,12 @@ impl Document {
         .into_bytes();
         if let Some((provider, user)) = supplied {
             row.push(b'>');
-            row.extend(person_presence_xml(provider, user));
+            row.extend(person_presence_xml(provider, user, true));
             row.extend_from_slice(b"</m:person>");
         } else {
             row.extend_from_slice(b"/>");
         }
-        COMMENT_PEOPLE.append(self, part, &row)?;
+        COMMENT_PEOPLE.append(self, part, &row, true)?;
         Ok(true)
     }
 
@@ -3535,6 +3582,7 @@ impl Document {
                     self,
                     ids.as_ref().map(|file| file.name.as_str()),
                     row.as_bytes(),
+                    true,
                 )?;
                 durable
             }
@@ -3552,6 +3600,7 @@ impl Document {
                 self,
                 extensions.as_ref().map(|file| file.name.as_str()),
                 row.as_bytes(),
+                true,
             )?;
         }
         if let Some(author) = author {
