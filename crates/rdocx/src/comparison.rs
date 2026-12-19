@@ -29966,11 +29966,12 @@ fn table_properties_xml(
         .map(table_property_xml)
         .transpose()?
         .unwrap_or_else(|| "<w:tblPr/>".to_owned());
-    let change = metadata.ids.revision(
+    let change = comparison_property_change_xml(
         "tblPrChange",
-        metadata.author,
-        metadata.timestamp,
         &previous,
+        original.is_none().then_some(RunPropertyState::PriorAbsent),
+        metadata,
+        &[],
     )?;
     let current = table_property_xml(&current)?;
     metadata
@@ -32939,7 +32940,13 @@ fn compared_run_xml_impl(
             }
         }
     }
-    let change = run_property_change_xml(&previous, property_state, metadata, &change_parent)?;
+    let change = comparison_property_change_xml(
+        "rPrChange",
+        &previous,
+        property_state,
+        metadata,
+        &change_parent,
+    )?;
     if unmodeled_run_properties_differ(original, edited) {
         formatting_diagnostic(diagnostics, location.to_owned());
     }
@@ -34626,16 +34633,16 @@ fn run_property_state(
     }
 }
 
-fn run_property_change_xml(
+fn comparison_property_change_xml(
+    element: &str,
     prior_xml: &str,
     property_state: Option<RunPropertyState>,
     metadata: &mut Metadata<'_>,
-    parent: &NamespaceBindings,
+    parent: &[(String, String)],
 ) -> Result<String> {
-    let change =
-        metadata
-            .ids
-            .revision("rPrChange", metadata.author, metadata.timestamp, prior_xml)?;
+    let change = metadata
+        .ids
+        .revision(element, metadata.author, metadata.timestamp, prior_xml)?;
     let Some(property_state) = property_state else {
         return Ok(change);
     };

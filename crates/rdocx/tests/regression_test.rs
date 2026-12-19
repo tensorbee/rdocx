@@ -27121,25 +27121,20 @@ fn comparison_reports_formatting_inside_matched_table_rows() {
     let diagnostics = compared
         .compare(&edited, "Ada", "2026-08-21T09:30:00Z")
         .unwrap();
-    assert_eq!(
-        diagnostics
-            .iter()
-            .map(|diagnostic| diagnostic.location.as_str())
-            .collect::<Vec<_>>(),
-        vec!["body/table[0]/row[0]/cell[0]"]
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
     assert!(!compared.revisions().is_empty());
     let tracked_bytes = compared.to_bytes().unwrap();
     let tracked = comparison_structure_xml(&document_xml(&mut compared));
     assert!(tracked.contains("<w:pPrChange"), "{tracked}");
     assert!(tracked.contains("<w:rPrChange"), "{tracked}");
+    assert!(tracked.contains("<w:tcPrChange"), "{tracked}");
 
     let mut accepted = Document::from_bytes(&tracked_bytes).unwrap();
     accepted.accept_all().unwrap();
     let accepted = comparison_structure_xml(&document_xml(&mut accepted));
     assert!(accepted.contains(r#"<w:jc w:val="right"/>"#), "{accepted}");
     assert!(accepted.contains("<w:i/>"), "{accepted}");
-    assert!(accepted.contains(r#"w:fill="FF0000""#), "{accepted}");
+    assert!(accepted.contains(r#"w:fill="0000FF""#), "{accepted}");
 
     let mut rejected = Document::from_bytes(&tracked_bytes).unwrap();
     rejected.reject_all().unwrap();

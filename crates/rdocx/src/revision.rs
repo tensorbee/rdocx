@@ -7972,19 +7972,27 @@ impl<'a> XmlTree<'a> {
             .parent
             .ok_or_else(|| Error::Other("run-property state has no owner".into()))?;
         let owner_element = &self.elements[owner];
-        let run = owner_element.parent.map(|parent| &self.elements[parent]);
+        let parent = owner_element.parent.map(|parent| &self.elements[parent]);
+        let (property, container) = match element.local.as_str() {
+            "rPrChange" => ("rPr", "r"),
+            "tblPrChange" if value == RunPropertyState::PriorAbsent => ("tblPr", "tbl"),
+            _ => {
+                return Err(Error::Other(
+                    "selected run-property state has an invalid physical envelope".into(),
+                ));
+            }
+        };
         if !element.word
-            || element.local != "rPrChange"
             || !self.semantic_element(change)
             || !owner_element.word
-            || owner_element.local != "rPr"
-            || !run.is_some_and(|run| run.word && run.local == "r")
+            || owner_element.local != property
+            || !parent.is_some_and(|parent| parent.word && parent.local == container)
             || owner_element
                 .children
                 .iter()
                 .filter(|child| {
                     let child = &self.elements[**child];
-                    child.word && child.local == "rPrChange"
+                    child.word && child.local == element.local
                 })
                 .count()
                 != 1
@@ -7997,7 +8005,7 @@ impl<'a> XmlTree<'a> {
         let prior = prior.expect("validated prior operand");
         if element.children.as_slice() != [prior]
             || !self.elements[prior].word
-            || self.elements[prior].local != "rPr"
+            || self.elements[prior].local != property
         {
             return Err(Error::Other(
                 "selected run-property state has no unique prior".into(),
