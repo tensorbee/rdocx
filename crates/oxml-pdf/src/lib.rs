@@ -61,7 +61,7 @@ pub struct PdfFormField {
 pub use image::{ImageDrawClass, classify_image_draw};
 
 pub use conformance::{PdfConformance, PdfError, PdfOptions};
-pub use raster::{RasterError, RasterFormat, RasterOptions, RasterOutput};
+pub use raster::{RasterError, RasterFormat, RasterOptions, RasterOutput, RgbPage};
 
 /// Render a laid-out document to PDF bytes.
 ///
@@ -133,6 +133,14 @@ pub fn render_to_pdf_with_form_fields(
 /// * `dpi` - Resolution (72 = 1:1, 150 = standard, 300 = high quality)
 pub fn render_page_to_png(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
     raster::render_page_to_png(layout, page_index, dpi)
+}
+
+/// Render a single page to packed RGB888 pixels without PNG encoding.
+///
+/// Same pixels as [`render_page_to_png`] decoded to RGB for the same layout,
+/// page and DPI; skips the PNG encoder and decoder.
+pub fn render_page_to_rgb(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<RgbPage> {
+    raster::render_page_to_rgb(layout, page_index, dpi)
 }
 
 /// Render all pages to PNG bytes.

@@ -108,6 +108,54 @@ impl fmt::Display for RasterError {
 
 impl Error for RasterError {}
 
+/// Rendered page pixels without an encoded image container.
+///
+/// `rgb` is packed RGB888 (`width * height * 3`, stride `width * 3`) and matches
+/// [`render_page_to_png`] after decoding to RGB for the same layout, page and DPI.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RgbPage {
+    /// Pixel width.
+    pub width: u32,
+    /// Pixel height.
+    pub height: u32,
+    /// Packed RGB888 pixels, row-major, stride `width * 3`.
+    pub rgb: Vec<u8>,
+}
+
+/// Render a single page to packed RGB888 pixels without PNG encoding.
+///
+/// Same geometry and antialiasing as [`render_page_to_png`], skipping the PNG
+/// encoder, the PNG decoder and the intermediate byte array.
+pub fn render_page_to_rgb(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<RgbPage> {
+    let page = layout.pages.get(page_index)?;
+    let mut images = RasterImageMemo::new();
+    let pixmap =
+        render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false, &mut images)?;
+    let width = pixmap.width();
+    let height = pixmap.height();
+    // Decode-side semantics of `render_page_to_png`: tiny-skia's `encode_png`
+    // demultiplies with `PremultipliedColorU8::demultiply`, exactly what the
+    // caller's PNG decoder sees; a straight-alpha pixel is then flattened over
+    // white (`(c * a + 255 * (255 - a)) / 255`). Reproducing both keeps this
+    // entry point pixel-identical to decoding the PNG.
+    let rgba = pixmap.take_demultiplied();
+    let mut rgb = Vec::with_capacity(width as usize * height as usize * 3);
+    for px in rgba.chunks_exact(4) {
+        let a = px[3] as u32;
+        if a == 255 {
+            rgb.extend_from_slice(&px[..3]);
+        } else if a == 0 {
+            rgb.extend_from_slice(&[255, 255, 255]);
+        } else {
+            let inv = 255 - a;
+            for c in &px[..3] {
+                rgb.push(((*c as u32 * a + 255 * inv) / 255) as u8);
+            }
+        }
+    }
+    Some(RgbPage { width, height, rgb })
+}
+
 /// Render a single page to PNG bytes.
 ///
 /// # Arguments
@@ -2713,6 +2761,81 @@ mod tests {
         };
         assert_eq!(old_page, pages[0]);
         assert_eq!(super::render_all_pages(&layout, 72.0), pages);
+    }
+
+    #[test]
+    fn rgb_entry_matches_png_decoded_rgb() {
+        let layout = layout(vec![
+            page(vec![
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 32.0,
+                        height: 32.0,
+                    },
+                    color: Color::BLACK,
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 4.0,
+                        y: 4.0,
+                        width: 10.0,
+                        height: 6.0,
+                    },
+                    color: Color {
+                        r: 0.9,
+                        g: 0.2,
+                        b: 0.1,
+                        a: 0.37,
+                    },
+                },
+            ]),
+            page(vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 32.0,
+                    height: 32.0,
+                },
+                color: Color::BLACK,
+            }]),
+        ]);
+        for (index, dpi) in [(0usize, 72.0), (1, 150.0)] {
+            let rgb = super::render_page_to_rgb(&layout, index, dpi).expect("rgb renders");
+            let png = super::render_page_to_png(&layout, index, dpi).expect("png renders");
+            let decoded = decode_png_rgb_for_test(&png);
+            assert_eq!((rgb.width, rgb.height), decoded.0);
+            assert_eq!(rgb.rgb, decoded.1, "page {index} at {dpi} dpi");
+            assert_eq!(rgb.rgb.len(), (rgb.width * rgb.height * 3) as usize);
+        }
+    }
+
+    /// Decode PNG the way `docview-format-docx::png_to_rgb_bitmap` does:
+    /// straight RGBA from the decoder, then a pixel is flattened over white.
+    fn decode_png_rgb_for_test(png_bytes: &[u8]) -> ((u32, u32), Vec<u8>) {
+        let decoded = tiny_skia::Pixmap::decode_png(png_bytes).expect("png decodes");
+        let width = decoded.width();
+        let height = decoded.height();
+        let raw = decoded.take_demultiplied();
+        let pixels = width as usize * height as usize;
+        let mut out = Vec::with_capacity(pixels * 3);
+        for px in raw.chunks_exact(4).take(pixels) {
+            let a = px[3] as u32;
+            if a == 255 {
+                out.extend_from_slice(&px[..3]);
+            } else if a == 0 {
+                out.extend_from_slice(&[255, 255, 255]);
+            } else {
+                let inv = 255 - a;
+                out.extend_from_slice(&[
+                    ((px[0] as u32 * a + 255 * inv) / 255) as u8,
+                    ((px[1] as u32 * a + 255 * inv) / 255) as u8,
+                    ((px[2] as u32 * a + 255 * inv) / 255) as u8,
+                ]);
+            }
+        }
+        ((width, height), out)
     }
 
     #[test]
