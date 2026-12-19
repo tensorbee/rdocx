@@ -3207,8 +3207,9 @@ editable ranges and reopen without repair.
 Make comparison emit the complete tracked-revision surface, including property
 changes, moves, tables, controls, fields, notes, drawings, and related stories.
 **Depends on**: F-234, F-235, F-291 through F-293.
-**Test gate**: differential. Pinned document pairs produce the same revision
-semantics and accepted and original views as Word.
+**Test gate**: differential. Pinned document pairs match Word for representable
+revisions and their resolved views. The rdocx resolver independently restores the
+edited comment graph on acceptance and the original comment graph on rejection.
 
 ### F-296, Collaboration identity and deterministic time policy (M)
 Provide one caller-controlled identity and clock policy for comments, revisions,

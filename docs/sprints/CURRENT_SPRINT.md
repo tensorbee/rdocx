@@ -43,7 +43,7 @@ unverified.
 - Authored insertion, deletion, property, and move revisions match pinned Word structure and produce the expected accepted and original views after save, reopen, accept, and reject.
 - Comment threads preserve their anchors, people identities, replies, and resolved state across save and reopen and unrelated story edits.
 - Protected documents reopen in Word without repair and expose only the declared editable ranges under the supported protection and form-filling policies.
-- Pinned document pairs produce Word-equivalent comparison revisions and accepted and original views.
+- Pinned document pairs match Word for representable revisions and their resolved views. rdocx independently restores the edited comment graph on acceptance and the original comment graph on rejection.
 - Repeated deterministic runs with identical explicit identity and time produce byte-identical collaboration packages.
 
 ## GitHub intake
