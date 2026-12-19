@@ -7,7 +7,7 @@
 
 ## Problem
 
-`Document::insert_content`, `remove_content_at` and `replace_story_content` publish ordinary edits. `Document::set_track_revisions` writes a Word setting. `Document::story_revisions`, `accept_all` and `reject_all` project and resolve existing revisions. The authoring path needs explicit tracked equivalents for text, paragraphs, tables, rows and cells in checked story owners.
+`Document::insert_content`, `remove_content_at` and `replace_story_content` publish ordinary edits. `Document::set_track_revisions` writes a Word setting. `Document::story_revisions`, `accept_all` and `reject_all` project and resolve existing revisions. The authoring path needs explicit tracked equivalents for text, paragraphs, tables, rows and cells in checked story owners. The Base recognizes the schema slots for `cellIns` and `cellDel` in `rdocx-oxml/src/table.rs` but retains their children as ordered raw cell-property XML. The existing native revision resolver has no cell insertion and deletion owner handling. A291-2 includes the bounded semantic support required to stage, enumerate, project and resolve those two markers.
 
 ## Spec reference
 
@@ -23,7 +23,7 @@ Propose `Document::insert_tracked_text(&mut self, at: StoryRunPosition, text: &s
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
 |------|--------------------------|-----------------------------------|---------------------------|
 | Tracked publication | New Document operations, Python Document and its stub, and F-295 internal publisher | Checked owner resolution and candidate validation precede ID allocation and publish | Held locations, fresh revision list, saved and reopened package |
-| Resolution | Document::story_revisions, accept_all, reject_all, original and accepted layout | Existing resolver consumes actual WordML marker kind and physical owner | Pending, accepted, rejected, save and reopen |
+| Resolution | Document::story_revisions, accept_all, reject_all, original and accepted layout | Existing resolver consumes the physical owner, extended for the two qualified cell marker variants | Pending, accepted, rejected, save and reopen |
 
 ## Behavior contracts and evidence
 
@@ -32,7 +32,7 @@ Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | Text and paragraph | Run insertion/deletion wrappers stay in the admitted inline owner. Deleted run text uses `w:delText`. Whole paragraph change uses the admitted paragraph mark under its paragraph run properties and marks contents independently of mark existence. Same empty or stale-location checks occur before mutation. | Word SDK revision example | `s99_tracked_text_and_paragraph_marks_resolve_in_both_views` |
-| Table, row and cell | Whole tables are represented through schema-admitted structural row/content revisions. Row markers belong in `w:trPr`. Cell insertion/deletion is recorded under `w:tcPr`. Empty and final-row/cell cases must retain valid table and story structure through both resolutions. Preserve existing grid widths and related part custody. | SDK 3.0.1 cell deletion and pinned Word structural output due | `s99_structural_revisions_keep_table_and_cell_grammar` |
+| Table, row and cell | Whole tables are represented through schema-admitted structural row/content revisions. Row markers belong in `w:trPr`. Cell insertion/deletion is recorded under `w:tcPr`. Empty and final-row/cell cases must retain valid table and story structure through both resolutions. Preserve existing grid widths and related part custody. Classify qualified cell markers under their direct physical cell properties, and project their semantics through the existing insertion and deletion revision kinds. Retain original XML for opaque or unqualified forms and keep unrelated child order. Accepting and rejecting selected cell revisions removes the appropriate owned cell or its surviving marker in one staged publication, with the same table grammar checks used for structural edits. | SDK 3.0.1 cell deletion and pinned Word structural output due | `s99_structural_revisions_keep_table_and_cell_grammar` |
 | Checked scope and IDs | Reserve distinct modeled revision IDs beyond admitted occupied IDs in deterministic traversal. Exhaustion, unrelated owners, protected/invalid layout placement or non-XML input refuse atomically. Use current mutable owner authority for tables, controls, furniture, comments, notes and text boxes. Imported valid revisions and opaque XML survive unrelated edits. | Source references above and existing checked owner policy | `s99_tracked_story_edits_refuse_stale_and_foreign_owners` |
 
 ## Dependency readiness
