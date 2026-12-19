@@ -437398,3 +437398,675 @@ fn s99_tracked_story_edits_refuse_stale_and_foreign_owners() {
     let main = word_part_xml(&package, "/word/document.xml");
     assert!(main.contains("box text") && !main.contains("box edit"));
 }
+
+fn f294_permission_document(body: &str, settings: Option<&[u8]>) -> Document {
+    let mut seed = settings.map_or_else(Document::new, |xml| {
+        document_with_settings(xml, "settings.xml")
+    });
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:k="{W_NS}"><w:body>{body}<w:sectPr/></w:body></w:document>"#).into_bytes());
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    Document::from_bytes(out.get_ref()).unwrap()
+}
+
+fn f294_range(document: &Document, kind: StoryKind, text: &str) -> StoryRunRange {
+    let item = document
+        .story_item_snapshots()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.location().story().kind() == kind && item.text() == Some(text))
+        .unwrap_or_else(|| panic!("no {kind:?} paragraph containing {text}"));
+    let at = |run_index| StoryRunPosition {
+        location: item.location().clone(),
+        run_index,
+    };
+    StoryRunRange {
+        start: at(0),
+        end: at(1),
+    }
+}
+
+#[test]
+fn s99_permission_ranges_validate_principals_and_pair_owners() {
+    use rdocx::StoryRangeKind;
+    let bare = r#"<w:p><w:r><w:t>ordinary</w:t></w:r></w:p><w:p><w:r><w:t>destination</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let mut legacy = f294_permission_document(bare, None);
+    let range = f294_range(&legacy, StoryKind::Body, "ordinary");
+    assert_eq!(
+        legacy
+            .add_story_permission_range(None, Some("custom group"), range)
+            .unwrap(),
+        0
+    );
+    let before = legacy.to_bytes().unwrap();
+    let range = f294_range(&legacy, StoryKind::Body, "destination");
+    assert!(
+        legacy
+            .add_story_permission_range(Some("editor"), Some("everyone"), range.clone())
+            .is_err()
+    );
+    for (editor, group) in [
+        (None, None),
+        (Some("editor"), Some("everyone")),
+        (None, Some("custom group")),
+        (None, Some("Everyone")),
+        (Some(""), None),
+        (Some("x\u{1}"), None),
+    ] {
+        assert!(
+            legacy
+                .add_permission_range(range.clone(), editor, group)
+                .is_err(),
+            "{editor:?} {group:?}"
+        );
+        assert_eq!(legacy.to_bytes().unwrap(), before);
+    }
+    let reversed = StoryRunRange {
+        start: range.end.clone(),
+        end: range.start.clone(),
+    };
+    assert!(
+        legacy
+            .add_permission_range(reversed, Some("Editor"), None)
+            .is_err()
+    );
+    let nested = f294_range(&legacy, StoryKind::TableCell, "nested");
+    let mixed = StoryRunRange {
+        start: range.start,
+        end: nested.end.clone(),
+    };
+    assert!(
+        legacy
+            .add_permission_range(mixed, None, Some("everyone"))
+            .is_err()
+    );
+    assert_eq!(legacy.to_bytes().unwrap(), before);
+
+    let dual = format!(
+        r#"<w:p><k:permStart k:id="0" k:ed="Editor" k:edGrp="everyone"/><w:r><w:t>imported</w:t></w:r><k:permEnd k:id="0"/></w:p>{bare}"#
+    );
+    let mut compatible = f294_permission_document(&dual, None);
+    let range = f294_range(&compatible, StoryKind::Body, "destination");
+    assert_eq!(
+        compatible
+            .add_permission_range(range, Some("Second Editor"), None)
+            .expect("a qualified imported pair occupies id zero and permits unrelated authoring"),
+        1
+    );
+    let nested = f294_range(&compatible, StoryKind::TableCell, "nested");
+    assert_eq!(
+        compatible
+            .add_permission_range(nested, None, Some("editors"))
+            .unwrap(),
+        2
+    );
+    let mut reopened = Document::from_bytes(&compatible.to_bytes().unwrap()).unwrap();
+    let ranges = reopened.story_ranges().unwrap();
+    assert_eq!(ranges.len(), 3);
+    assert!(
+        matches!(ranges[0].kind(),StoryRangeKind::Permission{id:0, editor:Some(editor),group:Some(group)} if editor=="Editor" && group=="everyone")
+    );
+    assert!(
+        matches!(ranges[2].kind(),StoryRangeKind::Permission{id:2,editor:None,group:Some(group)} if group=="editors")
+    );
+    assert_eq!(
+        ranges[2].range().start.location.story().kind(),
+        StoryKind::TableCell
+    );
+    let xml = document_xml(&mut reopened);
+    assert!(xml.contains(r#"<w:permStart w:id="2" w:edGrp="editors"/>"#));
+    assert!(xml.contains(r#"<w:permEnd w:id="2"/>"#));
+    for group in [
+        "none",
+        "everyone",
+        "administrators",
+        "contributors",
+        "editors",
+        "owners",
+        "current",
+    ] {
+        let mut candidate = f294_permission_document(bare, None);
+        let range = f294_range(&candidate, StoryKind::Body, "ordinary");
+        assert_eq!(
+            candidate
+                .add_permission_range(range, None, Some(group))
+                .unwrap(),
+            0
+        );
+    }
+    for bad in [
+        r#"<w:permStart w:id="1" w:ed="a"/><w:permEnd w:id="2"/>"#,
+        r#"<w:permStart w:id="1" w:ed="a"/><w:permStart w:id="2" w:ed="b"/><w:permEnd w:id="1"/><w:permEnd w:id="2"/>"#,
+    ] {
+        let mut document = f294_permission_document(&format!("<w:p>{bad}</w:p>{bare}"), None);
+        let original = document.to_bytes().unwrap();
+        let range = f294_range(&document, StoryKind::Body, "destination");
+        assert!(
+            document
+                .add_permission_range(range, None, Some("everyone"))
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), original);
+    }
+}
+
+#[test]
+fn s99_permission_ranges_preserve_protection_and_form_settings() {
+    use rdocx_oxml::text::{
+        Field, LegacyFormFieldDefinition, LegacyFormFieldOptions, LegacyTextInputType,
+    };
+    for (mode, expected) in [
+        ("readOnly", rdocx::ProtectionMode::ReadOnly),
+        ("forms", rdocx::ProtectionMode::Forms),
+    ] {
+        let settings = format!(
+            r#"<q:settings xmlns:q="{W_NS}" xmlns:x="urn:f294:settings"><x:before/><q:documentProtection q:edit="{mode}" q:enforcement="1" q:cryptAlgorithmSid="14" q:cryptSpinCount="1000" q:hash="U1lOVEhFVElD" q:salt="Q09OVFJPTA=="/><x:after/></q:settings>"#
+        );
+        let body = r#"<w:p><w:r><w:t>ordinary</w:t></w:r></w:p><w:p><w:permStart w:id="21" w:edGrp="everyone"/><w:r><w:t>allowed</w:t></w:r><w:permEnd w:id="21" w:displacedByCustomXml="next"/></w:p><w:p><w:r><w:t>destination</w:t></w:r></w:p><w:p/>"#;
+        let mut document = f294_permission_document(body, Some(settings.as_bytes()));
+        assert_eq!(document.document_protection().unwrap().mode, expected);
+        let before = document.part_xml("word/settings.xml").unwrap();
+        let position = StoryRunPosition {
+            location: document.paragraph_story_location(3).unwrap().unwrap(),
+            run_index: 0,
+        };
+        let field = Field::from_legacy_form(
+            LegacyFormFieldOptions {
+                name: Some("Legacy".into()),
+                ..Default::default()
+            },
+            LegacyFormFieldDefinition::TextInput {
+                input_type: LegacyTextInputType::Regular,
+                default: Some("initial".into()),
+                value: "typed value".into(),
+                max_length: None,
+                format: None,
+            },
+        )
+        .unwrap();
+        document.insert_field(&position, field).unwrap();
+        let selected = document.story_ranges().unwrap().remove(0);
+        let target = f294_range(&document, StoryKind::Body, "destination");
+        document.move_story_range(&selected, target).unwrap();
+        let target = f294_range(&document, StoryKind::Body, "allowed");
+        document
+            .add_permission_range(target, None, Some("everyone"))
+            .unwrap();
+        let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.part_xml("word/settings.xml").unwrap(), before);
+        assert_eq!(reopened.document_protection().unwrap().mode, expected);
+        let xml = document_xml(&mut reopened);
+        assert!(
+            xml.contains(r#"w:displacedByCustomXml="next""#),
+            "{mode} lost selected end metadata: {xml}"
+        );
+        assert_eq!(reopened.story_ranges().unwrap().len(), 2);
+        assert_eq!(
+            reopened.legacy_form_fields().unwrap()[0].value,
+            rdocx::LegacyFormFieldValue::Text("typed value".into())
+        );
+    }
+}
+
+fn f294_extension_marker_values(xml: &str) -> Vec<String> {
+    use quick_xml::events::Event;
+    use quick_xml::name::ResolveResult;
+
+    let mut reader = quick_xml::NsReader::from_str(xml);
+    let mut values = Vec::new();
+    loop {
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        let word =
+            matches!(namespace, ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+        let element = match event {
+            Event::Empty(element) | Event::Start(element)
+                if word && matches!(element.local_name().as_ref(), b"permStart" | b"permEnd") =>
+            {
+                element
+            }
+            Event::Eof => break,
+            _ => continue,
+        };
+        for attribute in element.attributes() {
+            let attribute = attribute.unwrap();
+            let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+            if local.as_ref() == b"range" {
+                assert!(
+                    matches!(namespace, ResolveResult::Bound(uri) if uri.as_ref() == b"urn:f294:marker")
+                );
+                values.push(
+                    attribute
+                        .decoded_and_normalized_value(
+                            quick_xml::XmlVersion::Implicit1_0,
+                            reader.decoder(),
+                        )
+                        .unwrap()
+                        .into_owned(),
+                );
+            }
+        }
+    }
+    values
+}
+
+#[test]
+fn s99_permission_pairs_survive_checked_lifecycle_edits() {
+    use rdocx::StoryRangeKind;
+    let start1 = r#"<w:permStart w:id="1" w:edGrp="everyone"/>"#;
+    let end1 = r#"<w:permEnd w:id="1"/>"#;
+    let start2 = r#"<w:permStart w:id="2" w:ed="Editor"/>"#;
+    let end2 = r#"<w:permEnd w:id="2"/>"#;
+    let left = "<w:r><w:t>left</w:t></w:r>";
+    let right = "<w:r><w:t>right</w:t></w:r>";
+    let middle = "<w:r><w:t>middle</w:t></w:r>";
+    let destination = "<w:p><w:r><w:t>later edit</w:t></w:r></w:p>";
+    for (body, paragraph) in [
+        (
+            format!("<w:p>{start1}{left}{end1}{start2}{right}{end2}</w:p>"),
+            0,
+        ),
+        (
+            format!(
+                "<w:p>{start1}{left}</w:p><w:p>{middle}{end1}{start2}</w:p><w:p>{right}{end2}</w:p>"
+            ),
+            1,
+        ),
+    ] {
+        let mut document = f294_permission_document(&(body + destination), None);
+        let ranges = document.story_ranges().unwrap();
+        assert_eq!(ranges.len(), 2);
+        let later = f294_range(&document, StoryKind::Body, "later edit");
+        let before = document.to_bytes().unwrap();
+        let problem = document
+            .paragraph_mut(paragraph)
+            .unwrap()
+            .set_text("replacement")
+            .unwrap_err();
+        assert!(
+            problem.to_string().contains("reorder permission endpoints"),
+            "{problem}"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert_eq!(document.story_ranges().unwrap(), ranges);
+        assert_eq!(
+            document
+                .add_permission_range(later, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+    }
+
+    for (body, ordered) in [
+        (
+            format!("<w:p>{start1}{left}{start2}{middle}{end2}{right}{end1}</w:p>"),
+            vec![start1, start2, end2, end1],
+        ),
+        (
+            format!(
+                r#"<w:p>{start1}{left}<x:opaque xmlns:x="urn:f294:opaque">{end2}{middle}{start2}</x:opaque>{right}{end1}</w:p>"#
+            ),
+            vec![start1, end1],
+        ),
+    ] {
+        let mut document = f294_permission_document(&(body + destination), None);
+        assert_eq!(document.story_ranges().unwrap().len(), ordered.len() / 2);
+        document
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("replacement")
+            .unwrap();
+        let mut document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let xml = document_xml(&mut document);
+        let mut suffix = xml.as_str();
+        for atom in &ordered {
+            suffix = suffix
+                .split_once(atom)
+                .expect("permission atom remains in order")
+                .1;
+        }
+        assert_eq!(document.story_ranges().unwrap().len(), ordered.len() / 2);
+        let later = f294_range(&document, StoryKind::Body, "later edit");
+        assert_eq!(
+            document
+                .add_permission_range(later, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+    }
+
+    let bookmark_start = r#"<w:bookmarkStart w:id="5" w:name="SafeBookmark"/>"#;
+    let bookmark_end = r#"<w:bookmarkEnd w:id="5"/>"#;
+    let comment_start = r#"<w:commentRangeStart w:id="6"/>"#;
+    let comment_end = r#"<w:commentRangeEnd w:id="6"/>"#;
+    let proof_start = r#"<w:proofErr w:type="spellStart"/>"#;
+    let proof_end = r#"<w:proofErr w:type="spellEnd"/>"#;
+    for (body, paragraph) in [
+        (
+            format!("<w:p>{bookmark_start}{left}{start1}{middle}{end1}{right}{bookmark_end}</w:p>"),
+            0,
+        ),
+        (
+            format!("<w:p>{start1}{left}{bookmark_start}{middle}{bookmark_end}{right}{end1}</w:p>"),
+            0,
+        ),
+        (
+            format!("<w:p>{bookmark_start}{left}{bookmark_end}{start1}{right}{end1}</w:p>"),
+            0,
+        ),
+        (
+            format!("<w:p>{start1}{left}{comment_start}{middle}{comment_end}{right}{end1}</w:p>"),
+            0,
+        ),
+        (
+            format!(
+                "<w:p>{start1}{left}</w:p><w:p>{middle}{end1}{comment_start}</w:p><w:p>{right}{comment_end}</w:p>"
+            ),
+            1,
+        ),
+        (
+            format!(
+                "<w:p>{start1}{left}</w:p><w:p>{middle}{end1}{proof_start}</w:p><w:p>{right}{proof_end}</w:p>"
+            ),
+            1,
+        ),
+    ] {
+        for replacement in ["", "replacement"] {
+            let mut document = f294_permission_document(&(body.clone() + destination), None);
+            let ranges = document.story_ranges().unwrap();
+            assert_eq!(ranges.len(), 2);
+            let later = f294_range(&document, StoryKind::Body, "later edit");
+            let before = document.to_bytes().unwrap();
+            let problem = document
+                .paragraph_mut(paragraph)
+                .unwrap()
+                .set_text(replacement)
+                .unwrap_err();
+            assert!(
+                problem.to_string().contains("reorder permission endpoints"),
+                "{problem}"
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            assert_eq!(document.story_ranges().unwrap(), ranges);
+            assert_eq!(
+                document
+                    .add_permission_range(later, None, Some("everyone"))
+                    .unwrap(),
+                0
+            );
+        }
+    }
+
+    let body = format!(
+        "<w:p>{comment_start}{left}{start1}{middle}{end1}{right}{comment_end}</w:p>{destination}"
+    );
+    for replacement in ["", "replacement"] {
+        let mut document = f294_permission_document(&body, None);
+        document
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text(replacement)
+            .unwrap();
+        let mut document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(document.paragraphs()[0].text(), replacement);
+        assert_eq!(document.story_ranges().unwrap().len(), 2);
+        let later = f294_range(&document, StoryKind::Body, "later edit");
+        assert_eq!(
+            document
+                .add_permission_range(later, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+    }
+
+    for (first, last, compatible) in [
+        (
+            format!("{bookmark_start}{comment_start}"),
+            format!("{comment_end}{bookmark_end}"),
+            false,
+        ),
+        (
+            format!("{comment_start}{bookmark_start}"),
+            format!("{bookmark_end}{comment_end}"),
+            true,
+        ),
+    ] {
+        let body =
+            format!("<w:p>{first}{start1}{left}</w:p><w:p>{right}{end1}{last}</w:p>{destination}");
+        for replacement in ["", "replacement"] {
+            let mut document = f294_permission_document(&body, None);
+            let ranges = document.story_ranges().unwrap();
+            assert_eq!(ranges.len(), 3);
+            let before = document.to_bytes().unwrap();
+            let later = f294_range(&document, StoryKind::Body, "later edit");
+            let result = document.paragraph_mut(0).unwrap().set_text(replacement);
+            let later = if compatible {
+                result.unwrap();
+                assert_eq!(document.paragraphs()[0].text(), replacement);
+                assert_eq!(document.story_ranges().unwrap().len(), 3);
+                f294_range(&document, StoryKind::Body, "later edit")
+            } else {
+                let problem = result.unwrap_err();
+                assert!(
+                    problem.to_string().contains("reorder permission endpoints"),
+                    "{problem}"
+                );
+                assert_eq!(document.to_bytes().unwrap(), before);
+                assert_eq!(document.story_ranges().unwrap(), ranges);
+                later
+            };
+            assert_eq!(
+                document
+                    .add_permission_range(later, None, Some("everyone"))
+                    .unwrap(),
+                0
+            );
+        }
+    }
+
+    let body = r#"<w:p xmlns:x="urn:f294:marker"><k:permStart k:id="007" k:ed="Editor &amp; Reviewer" k:edGrp="everyone" x:range="original"/><w:r><w:t>source</w:t></w:r><k:permEnd k:id="007" k:displacedByCustomXml="prev" x:range="end"/></w:p><w:p xmlns:x="urn:f294:unrelated"><w:r><w:t>destination</w:t></w:r></w:p>"#;
+    let nested = body
+        .replace(
+            r#"<w:p xmlns:x="urn:f294:marker">"#,
+            r#"<w:p xmlns:x="urn:f294:marker"><w:sdt><w:sdtPr/><w:sdtContent>"#,
+        )
+        .replace(
+            r#"x:range="end"/></w:p>"#,
+            r#"x:range="end"/></w:sdtContent></w:sdt></w:p>"#,
+        );
+    let linked = body
+        .replace(
+            r#"<w:p xmlns:x="urn:f294:marker">"#,
+            r#"<w:p xmlns:x="urn:f294:marker"><w:hyperlink w:anchor="local">"#,
+        )
+        .replace(
+            r#"x:range="end"/></w:p>"#,
+            r#"x:range="end"/></w:hyperlink></w:p>"#,
+        );
+    for source in [body, &nested, &linked] {
+        let mut unrelocated = f294_permission_document(source, None);
+        unrelocated
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("changed first")
+            .unwrap();
+        let mut reopened = Document::from_bytes(&unrelocated.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            f294_extension_marker_values(&document_xml(&mut reopened)),
+            ["original", "end"]
+        );
+        assert_eq!(reopened.story_ranges().unwrap().len(), 1);
+    }
+    let mut document = f294_permission_document(body, None);
+    let original = document.story_ranges().unwrap().remove(0);
+    assert!(
+        matches!(original.kind(),StoryRangeKind::Permission{id:7,editor:Some(editor),group:Some(group)} if editor=="Editor & Reviewer" && group=="everyone")
+    );
+    let target = f294_range(&document, StoryKind::Body, "destination");
+    document
+        .move_story_range(&original, target.clone())
+        .unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let moved = reopened.story_ranges().unwrap().remove(0);
+    let before = reopened.to_bytes().unwrap();
+    assert!(reopened.move_story_range(&moved, target).is_err());
+    assert!(!reopened.remove_story_range(&original).unwrap());
+    assert_eq!(reopened.to_bytes().unwrap(), before);
+    let xml = document_xml(&mut reopened);
+    assert_eq!(f294_extension_marker_values(&xml), ["original", "end"]);
+    assert!(
+        xml.contains(r#"k:id="007""#)
+            && xml.contains(r#"x:range="original""#)
+            && xml.contains(r#"x:range="end""#)
+            && xml.contains(r#"displacedByCustomXml="prev""#)
+            && xml.contains(r#"xmlns:x="urn:f294:marker""#),
+        "moved pair metadata missing: {xml}"
+    );
+    reopened
+        .paragraph_mut(1)
+        .unwrap()
+        .set_text("replacement")
+        .unwrap();
+    let kept = reopened.story_ranges().unwrap().remove(0);
+    assert_eq!(kept.kind(), moved.kind());
+    assert!(document_xml(&mut reopened).contains(r#"x:range="end""#));
+    assert!(reopened.remove_story_range(&kept).unwrap());
+    assert!(reopened.story_ranges().unwrap().is_empty());
+    assert!(!document_xml(&mut reopened).contains("permStart"));
+    assert!(!document_xml(&mut reopened).contains("permEnd"));
+
+    let body = r#"<w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><k:permStart k:id="9" k:edGrp="everyone" k:colFirst="0" k:colLast="1"/><w:r><w:t>source cell</w:t></w:r><k:permEnd k:id="9"/></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">same </w:t></w:r><w:r><w:t>grid</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:tbl><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>narrow grid</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>outside table</w:t></w:r></w:p>"#;
+    let mut document = f294_permission_document(body, None);
+    let original = document.story_ranges().unwrap().remove(0);
+    let before = document.to_bytes().unwrap();
+    for (kind, text) in [
+        (StoryKind::TableCell, "narrow grid"),
+        (StoryKind::Body, "outside table"),
+    ] {
+        let target = f294_range(&document, kind, text);
+        let problem = document.move_story_range(&original, target).unwrap_err();
+        assert!(
+            problem.to_string().contains("destination table row"),
+            "{problem}"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    let mut target = f294_range(&document, StoryKind::TableCell, "same grid");
+    let problem = document
+        .move_story_range(&original, target.clone())
+        .unwrap_err();
+    assert!(
+        problem.to_string().contains("destination table row"),
+        "{problem}"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    target.end.run_index = 2;
+    document.move_story_range(&original, target).unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let xml = document_xml(&mut reopened);
+    assert!(xml.contains(r#"k:colFirst="0" k:colLast="1""#), "{xml}");
+    let moved = reopened.story_ranges().unwrap().remove(0);
+    let mut expected = f294_range(&reopened, StoryKind::TableCell, "same grid");
+    expected.end.run_index = 2;
+    assert_eq!(moved.range(), &expected);
+
+    let body = r#"<w:p><w:permStart w:id="7" w:ed="Editor"/><w:r><w:t>source</w:t></w:r><w:permEnd w:id="7"/></w:p>"#;
+    let header = Some(r#"<w:p><w:r><w:t>header destination</w:t></w:r></w:p>"#);
+    let mut cross_part = hyperlink_story_document(body, header);
+    let original = cross_part.story_ranges().unwrap().remove(0);
+    let destination = f294_range(&cross_part, StoryKind::Header, "header destination");
+    cross_part.move_story_range(&original, destination).unwrap();
+    let relocated = cross_part.story_ranges().unwrap().remove(0);
+    assert_eq!(
+        relocated.range().start.location.story().kind(),
+        StoryKind::Header
+    );
+    assert!(!document_xml(&mut cross_part).contains("permStart"));
+
+    let bound = body.replace("w:ed=", r#"r:id="rIdOwn" w:ed="#);
+    let mut cross_part = hyperlink_story_document(&bound, header);
+    let original = cross_part.story_ranges().unwrap().remove(0);
+    let destination = f294_range(&cross_part, StoryKind::Header, "header destination");
+    let before = cross_part.to_bytes().unwrap();
+    let error = cross_part
+        .move_story_range(&original, destination)
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("relationships must remain in their source part")
+    );
+    assert_eq!(cross_part.to_bytes().unwrap(), before);
+
+    // Opaque Word-looking atoms share the real marker ID but never its authority.
+    let start = r#"<w:permStart w:id="0" w:ed="Owner" w:edGrp="everyone"/>"#;
+    let end = r#"<w:permEnd w:id="0"/>"#;
+    let hidden_run = "<w:r><w:t>hidden</w:t></w:r>";
+    for retained in [
+        format!(r#"<x:opaque xmlns:x="urn:f294:opaque">{start}{hidden_run}{end}</x:opaque>"#),
+        format!(r#"<x:opaque xmlns:x="urn:f294:opaque"><w:p>{start}{hidden_run}</w:p></x:opaque>"#),
+        format!(r#"<w:ins w:id="19">{start}{end}</w:ins>"#),
+    ] {
+        let body = format!(
+            "<w:p>{retained}<w:r><w:t>destination</w:t></w:r></w:p><w:p><w:r><w:t>other</w:t></w:r></w:p>"
+        );
+        let mut opaque = f294_permission_document(&body, None);
+        assert!(opaque.story_ranges().unwrap().is_empty());
+        let target = f294_range(&opaque, StoryKind::Body, "destination");
+        assert_eq!(
+            opaque
+                .add_permission_range(target, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+        let admitted = opaque.story_ranges().unwrap().remove(0);
+        let target = f294_range(&opaque, StoryKind::Body, "destination");
+        assert_eq!(admitted.range(), &target);
+        assert!(document_xml(&mut opaque).contains(&retained));
+        let target = f294_range(&opaque, StoryKind::Body, "other");
+        opaque.move_story_range(&admitted, target).unwrap();
+        let moved = opaque.story_ranges().unwrap().remove(0);
+        assert!(opaque.remove_story_range(&moved).unwrap());
+        assert!(opaque.story_ranges().unwrap().is_empty());
+        assert!(document_xml(&mut opaque).contains(&retained));
+
+        opaque
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("replacement")
+            .unwrap();
+        let mut reopened = Document::from_bytes(&opaque.to_bytes().unwrap()).unwrap();
+        assert!(reopened.story_ranges().unwrap().is_empty());
+        assert!(!document_xml(&mut reopened).contains("permStart"));
+        assert!(!document_xml(&mut reopened).contains("permEnd"));
+    }
+    let unprojected_run = format!(
+        r#"<w:p><w:ins w:id="19">{start}{hidden_run}{end}</w:ins><w:r><w:t>destination</w:t></w:r></w:p>"#
+    );
+    let mut unprojected = f294_permission_document(&unprojected_run, None);
+    let requested = f294_range(&unprojected, StoryKind::Body, "destination");
+    let before = unprojected.to_bytes().unwrap();
+    let error = unprojected
+        .add_permission_range(requested, None, Some("everyone"))
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("checked story run bounds"),
+        "{error}"
+    );
+    assert_eq!(unprojected.to_bytes().unwrap(), before);
+    assert!(unprojected.story_ranges().unwrap().is_empty());
+
+    let active = format!(
+        r#"<w:p><w:ins w:id="19" w:author="Author">{start}{hidden_run}{end}</w:ins></w:p><w:p><w:r><w:t>ordinary destination</w:t></w:r></w:p>"#
+    );
+    let mut authored = f294_permission_document(&active, None);
+    assert_eq!(authored.story_ranges().unwrap().len(), 1);
+    let target = f294_range(&authored, StoryKind::Body, "ordinary destination");
+    assert_eq!(
+        authored
+            .add_permission_range(target, None, Some("everyone"))
+            .unwrap(),
+        1
+    );
+}

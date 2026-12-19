@@ -826,13 +826,14 @@ paragraph keeps its properties and the attributes of `w:p`, while its runs,
 hyperlinks, fields, pictures, content controls, tracked changes and other
 inline children give way to one run without direct formatting. A tab becomes
 `w:tab`, and a line feed or a carriage return becomes `w:br`. Empty text or
-`None` leaves no run, as `add_paragraph("")` does. Unlike python-docx, comment
-ranges, bookmarks and permission ranges found anywhere in the paragraph are
-kept. Their starts move before the new run, their ends after it, and each
-comment reference follows in its own run, so a range over part of the old text
-covers the new text and no anchor loses its partner. Bookmarks are rebuilt from
-their ID and name, and permission markers keep their source XML. Assignment to
-a body paragraph, direct or one level inside a block content control, refuses a
+`None` leaves no run, as `add_paragraph("")` does. Assignment keeps comment
+ranges and bookmarks, and retains permission endpoints in admitted inline
+owners. Their starts move before the new run, their ends after it, and each
+comment reference follows in its own run. Bookmarks are rebuilt from their ID
+and name, and permission markers keep their source XML. When a permission
+endpoint participates, assignment requires the staged replacement to preserve
+the paragraph's checked endpoint sequence before publication. Assignment to a
+body paragraph, direct or one level inside a block content control, refuses a
 character XML 1.0 cannot carry with `XmlError` before the edit, as
 `add_paragraph` does. That refusal precedes the unbalanced field and lone range
 refusals below and leaves the document unchanged. Two kinds of paragraph are
@@ -2997,11 +2998,15 @@ The additive native pre-1.0 story range API exposes `StoryRangeKind`,
 `StoryRunRange` endpoints. `add_story_bookmark`,
 `add_story_permission_range`, `add_story_proofing_range`,
 `move_story_range` and `remove_story_range` validate one physical owner,
-accepted run boundaries and pair order before committing. Permission starts
-retain an editor or group, while proofing pairs use `spell` or `gram` and no
-numeric id. Removing a comment pair retains its reference and definition as
-a point comment. Moving the pair relocates the reference with it. Existing
-Python, WASM and CLI APIs remain source compatible and preserve these markers.
+accepted run boundaries and pair order before committing. Rust
+`Document::add_permission_range(range, editor, group)` and Python
+`Document.add_permission_range(range, *, editor=None, group=None)` require
+one editor or canonical Word editing group. The established
+`add_story_permission_range` continues to admit arbitrary nonempty XML-valid
+groups. Read projections retain both principals when both exist in an
+imported start. Proofing uses `spell` or `gram` without a numeric id. Removing
+a comment pair retains its reference and definition as a point comment.
+Moving the pair relocates the reference with it.
 
 Native Word callers author captions with `CaptionOptions` and `CaptionTarget`,
 sequence fields with `SequenceOptions`, and REF fields with

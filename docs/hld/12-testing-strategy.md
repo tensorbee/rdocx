@@ -3209,6 +3209,14 @@ same-boundary ordering, nested pairs, crossing-invalid pairs and atomic
 failed moves are regression cases. The hash harness remains unchanged because
 these marker edits do not change the existing rendered corpus.
 
+Permission-range regressions distinguish schema group authoring from the
+compatibility entry point. Native Rust cases check imported dual principals,
+metadata at each end, aliased namespaces, invalid destinations and existing
+settings bytes in read-only and forms documents. The installed Python witness
+uses the public method and a text replacement round trip. The Word comparison
+opens protected authoring controls and checks the ordinary text, declared
+exception, and form field independently for each protection mode.
+
 The Issue 158 acceptance gate fetches the original report attachment by its
 SHA-256 digest `d05f9c753c00eb804c6e345126ef7a1f7a4fc635d2c9b653b829922030cd875e`.
 The source-built identity matrix has 18 rows, including the no-attribute

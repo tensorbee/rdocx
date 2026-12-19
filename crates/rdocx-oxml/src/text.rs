@@ -31924,6 +31924,14 @@ impl CT_P {
                         );
                         comment_sources
                             .push((comment_ranges.last().expect("captured marker").clone(), raw));
+                    } else if is_word_element(name.as_ref(), b"permStart", &prefixes)
+                        || is_word_element(name.as_ref(), b"permEnd", &prefixes)
+                    {
+                        let raw = capture_element(reader, e)?;
+                        extra_xml.push((
+                            runs.len(),
+                            close_permission_marker_bindings(&raw, &prefixes, capture)?,
+                        ));
                     } else if is_word_element(name.as_ref(), b"bookmarkStart", &prefixes)
                         || is_word_element(name.as_ref(), b"bookmarkEnd", &prefixes)
                     {
@@ -32037,6 +32045,14 @@ impl CT_P {
                         comment_sources.push((
                             comment_ranges.last().expect("captured marker").clone(),
                             capture_empty_element(e)?,
+                        ));
+                    } else if is_word_element(name.as_ref(), b"permStart", &prefixes)
+                        || is_word_element(name.as_ref(), b"permEnd", &prefixes)
+                    {
+                        let raw = capture_empty_element(e)?;
+                        extra_xml.push((
+                            runs.len(),
+                            close_permission_marker_bindings(&raw, &prefixes, capture)?,
                         ));
                     } else if is_word_element(name.as_ref(), b"bookmarkStart", &prefixes)
                         || is_word_element(name.as_ref(), b"bookmarkEnd", &prefixes)
@@ -41702,6 +41718,12 @@ fn parse_hyperlink_children(
                     }
                     run_sources.push(Some(raw));
                     revisions_at_boundary = 0;
+                } else if is_word_element(element.name().as_ref(), b"permStart", &prefixes)
+                    || is_word_element(element.name().as_ref(), b"permEnd", &prefixes)
+                {
+                    let raw = capture_element(&mut reader, &element)?;
+                    let raw = close_permission_marker_bindings(&raw, &prefixes, capture)?;
+                    extra_xml.push((runs.len(), revisions_at_boundary, raw));
                 } else if is_content_revision_element(element.name().as_ref(), &prefixes) {
                     let raw = capture_element(&mut reader, &element)?;
                     if let Some(revision) = CT_Revision::from_raw_with_input(
@@ -41763,7 +41785,12 @@ fn parse_hyperlink_children(
             Event::Empty(element) => {
                 let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 let raw = capture_empty_element(&element)?;
-                if is_content_revision_element(element.name().as_ref(), &prefixes) {
+                if is_word_element(element.name().as_ref(), b"permStart", &prefixes)
+                    || is_word_element(element.name().as_ref(), b"permEnd", &prefixes)
+                {
+                    let raw = close_permission_marker_bindings(&raw, &prefixes, capture)?;
+                    extra_xml.push((runs.len(), revisions_at_boundary, raw));
+                } else if is_content_revision_element(element.name().as_ref(), &prefixes) {
                     if let Some(revision) = CT_Revision::from_raw_with_input(
                         raw.clone(),
                         &prefixes,
@@ -44763,6 +44790,19 @@ pub(crate) fn materialize_empty_property_retention(
     output.extend_from_slice(b"/>");
     debug_assert_eq!(output.len(), plan.bytes);
     output
+}
+
+// Raw permission atoms may leave their paragraph or control frame during an
+// ordinary source projection, text replacement, or checked move. Qualify the
+// bindings their payload actually uses before that frame can be reconstructed.
+pub(crate) fn close_permission_marker_bindings(
+    raw: &[u8],
+    prefixes: &[String],
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<Vec<u8>> {
+    let mut bindings = namespace_bindings(prefixes);
+    bindings.retain(|(prefix, uri)| prefix != "w" || uri != crate::namespace::W_NS);
+    Ok(raw_with_external_bindings_and_map(raw, &bindings, None, None, capture)?.0)
 }
 
 pub(crate) fn raw_with_external_bindings(

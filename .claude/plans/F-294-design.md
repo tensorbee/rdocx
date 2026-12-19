@@ -27,13 +27,15 @@ Propose `Document::add_permission_range(&mut self, range: StoryRunRange, editor:
 
 ## Behavior contracts and evidence
 
-Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
+Draft source checkpoint `3e95ea98b`. Claim Base `6cd12e4ab2c95d7915ecb86d7cc6cfa984cc55ab`. The reviewed worker source and HLD diff is SHA-256 `ebf0a3c25a2ccea64c098b2cebc1d0c9d689ca1ceb04b6404f869fd28b6fc9e0`.
 
 Word 16.115.3 build 26112915 opened both synthetic enforcement controls without repair. Under read-only enforcement, Word blocked typing in the ordinary paragraph and allowed typing inside the `everyone` range. Its saved package retains the range pair and enforcement setting, with text `LockedSample` and `RangexSample`. SHA-256 `6fd2839f01183b8a5f568900c8b95e708211f327482013728aeff20e424849fe`.
 
 Under forms enforcement, targeting either ordinary text or the `everyone` range left both unchanged and directed typing into the legacy form text field. Targeting the field directly also edited it. Word retained both permission markers and the forms enforcement setting. SHA-256 `05b0f0b20b8f42ef256ed2c9034bc9fdf05a3da35a238a4fa85a12c92f59b72d`. Word regenerated the paired IDs on both saves.
 
-Word opened three library-authored packages without repair. The read-only `everyone` control blocked its ordinary paragraph, accepted a keystroke in the range and preserved the legacy field. Word output SHA-256 `fe853fc353e3c6c916a79a7f33affbf98a4f0358c83b76b33d9bb8df0a95ef53`. The forms control directed attempts on both ordinary and range text into the legacy field and allowed direct field editing. Word output SHA-256 `af2a9eaa1cb9e9385004345adc3268e1df638127692bacb34246cccd582b1a16`. Word denied range editing by the nonmatching named principal without changing the package. Input and output SHA-256 `c74f16faa2cd91b1a01be7fbb5300331b7093bb9daa8f987df236336818c9ad3`. A separate synthetic start with both the nonmatching editor and `everyone` remained locked, in agreement with the documented named-editor precedence. Input SHA-256 `c7d8f7eee4cd524fc28fde7326aa25bccb5ccda99c5d3ba7cd816217a5033d1f`. The applicable protection settings, pairs and form field survived each test. Rebind the observed inputs to the final reviewed build.
+Word opened three library-authored packages without repair. The read-only `everyone` control blocked its ordinary paragraph, accepted a keystroke in the range and preserved the legacy field. Word output SHA-256 `fe853fc353e3c6c916a79a7f33affbf98a4f0358c83b76b33d9bb8df0a95ef53`. The forms control directed attempts on both ordinary and range text into the legacy field and allowed direct field editing. Word output SHA-256 `af2a9eaa1cb9e9385004345adc3268e1df638127692bacb34246cccd582b1a16`. Word denied range editing by the nonmatching named principal without changing the package. Input and output SHA-256 `c74f16faa2cd91b1a01be7fbb5300331b7093bb9daa8f987df236336818c9ad3`. A separate synthetic start with both the nonmatching editor and `everyone` remained locked, in agreement with the documented named-editor precedence. Input SHA-256 `c7d8f7eee4cd524fc28fde7326aa25bccb5ccda99c5d3ba7cd816217a5033d1f`. The applicable protection settings, pairs and form field survived each test. The reviewed worker source regenerated each of the three library-authored Word input packages byte for byte. Their SHA-256 values are `9f8c7b3d21324d73778d4ec09bc714344515a1a449fd1f00223be045ba0c7697` for read-only everyone, `459a6484afe3f875233e40da7db9d8a00aaae393ec8a4859e26b0efa8bdcc252` for forms everyone and `c74f16faa2cd91b1a01be7fbb5300331b7093bb9daa8f987df236336818c9ad3` for read-only named. Open XML SDK 3.0.1 reported zero errors for these exact inputs against Office 2019 and 2021.
+
+The paragraph replacement gate compares the emitted checked endpoints with the source before publishing a paragraph containing a qualified permission marker. It retains compatible nesting and rejects changes to the complete checked endpoint sequence. Exact cases cover two permissions, mixed bookmarks or comments, peer endpoints with far ends in another paragraph, and empty and nonempty replacements. The source-bound installed and native controls and the final integration gate are recorded separately.
 
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
@@ -42,7 +44,7 @@ Word opened three library-authored packages without repair. The read-only `every
 
 ## Dependency readiness
 
-F-275 and F-289 are done. This story has no in-sprint provider. Word differential remains pending until editable-area behavior is observed on pinned sources.
+F-275 and F-289 are done. This story has no in-sprint provider. Bounded native Word editable-area behavior was observed on the pinned inputs above. Integrated acceptance remains due.
 
 ## Acceptance criteria
 
@@ -73,7 +75,7 @@ A broad replacement of the checked story model would lose proven owner boundarie
 | Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_permission_pairs_survive_checked_lifecycle_edits --exact` | Read and preserve original principal payload, no orphan starts or ends |
 | Final sprint | differential | Applicable acceptance rows above, installed Python coverage and integrated workspace verification | Exact named outcomes and no unexplained deterministic output delta |
 
-Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. These captures are pending. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
+Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. The bounded native captures are retained above. The integrated workspace and oracle union remains due. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
 
 ## HLD impact
 
@@ -93,11 +95,11 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 
 ## Implementation checklist
 
-- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
-- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
-- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [x] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [x] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [x] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
 - [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
 
 ## Open questions
 
-No material product decision is open. Word evidence remains pending.
+No material product decision is open. The integrator owns the HLD02 capability row and final workspace qualification.

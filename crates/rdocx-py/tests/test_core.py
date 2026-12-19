@@ -29058,3 +29058,74 @@ def test_s99_explicit_tracked_text_and_owned_row_handles():
     assert cells.delete_tracked_cell(at, 0, 0, 'Owner', stamp) == [0]
     assert cells.accept_all() == 1
     assert [cell.text for cell in cells.tables[0].rows[0].cells] == ['payload']
+
+
+
+def test_s99_schema_permission_ranges_keep_legacy_groups_and_checked_owners():
+    import inspect
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    word = "{" + ns + "}"
+    doc = rdocx.Document()
+    doc.add_paragraph("Legacy exception")
+    doc.add_paragraph("Schema exception")
+
+    def span(document, text):
+        item = next(item for item in document.story_items if item.text == text)
+        return rdocx.StoryRunRange(
+            start=rdocx.StoryRunPosition(item=item, run_index=0),
+            end=rdocx.StoryRunPosition(item=item, run_index=1),
+        )
+
+    parameters = inspect.signature(doc.add_permission_range).parameters
+    assert list(parameters) == ["range", "editor", "group"]
+    assert parameters["editor"].kind == inspect.Parameter.KEYWORD_ONLY
+    assert parameters["editor"].default is None and parameters["group"].default is None
+    assert doc.add_story_permission_range(span(doc, "Legacy exception"), group="Legacy Custom") == 0
+    before = doc.to_bytes()
+    target = span(doc, "Schema exception")
+    for args in ({}, {"group": "Legacy Custom"}, {"group": "Everyone"}, {"editor": "x", "group": "everyone"}):
+        with pytest.raises(rdocx.RdocxError):
+            doc.add_permission_range(target, **args)
+        assert doc.to_bytes() == before
+    foreign = rdocx.Document()
+    foreign.add_paragraph("Schema exception")
+    with pytest.raises(ValueError, match="belongs to a different document"):
+        doc.add_permission_range(span(foreign, "Schema exception"), group="everyone")
+    assert doc.to_bytes() == before
+    assert doc.add_permission_range(target, group="everyone") == 1
+    doc.paragraphs[1].text = "Edited text"
+    reopened = rdocx.Document.from_bytes(doc.to_bytes())
+    with zipfile.ZipFile(io.BytesIO(reopened.to_bytes())) as archive:
+        root = ET.fromstring(archive.read("word/document.xml"))
+    paragraphs = root.findall(f"{word}body/{word}p")
+    assert [(p.find(f"{word}permStart").get(f"{word}edGrp"), p.find(f"{word}permEnd").get(f"{word}id")) for p in paragraphs] == [
+        ("Legacy Custom", "0"), ("everyone", "1")
+    ]
+    assert reopened.paragraphs[1].text == "Edited text"
+
+    disjoint = rdocx.Document()
+    paragraph = disjoint.add_paragraph("First")
+    paragraph.add_run("Second")
+    disjoint.add_paragraph("Later")
+
+    def range_in_paragraph(first, last):
+        current = disjoint.paragraphs[0]
+        return rdocx.StoryRunRange(
+            start=rdocx.StoryRunPosition(paragraph=current, run_index=first),
+            end=rdocx.StoryRunPosition(paragraph=current, run_index=last),
+        )
+
+    assert disjoint.add_permission_range(range_in_paragraph(0, 1), group="everyone") == 0
+    assert disjoint.add_permission_range(range_in_paragraph(1, 2), editor="Editor") == 1
+    paragraph = disjoint.paragraphs[0]
+    later = span(disjoint, "Later")
+    before = disjoint.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="reorder permission endpoints"):
+        paragraph.text = "Replacement"
+    assert paragraph.text == "FirstSecond"
+    assert disjoint.to_bytes() == before
+    assert disjoint.add_permission_range(later, group="everyone") == 2

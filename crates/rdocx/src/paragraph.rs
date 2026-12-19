@@ -1066,21 +1066,25 @@ impl<'a> Paragraph<'a> {
     /// becomes `w:br`, as in python-docx. Empty text leaves no run, like
     /// [`crate::Document::add_paragraph`] with empty text.
     ///
-    /// Comment ranges, bookmarks and permission ranges are kept, wherever they
-    /// sit in the paragraph. Their starts move before the new run, their ends
-    /// after it, and each comment reference follows in its own run. A range
-    /// inside the paragraph then covers the new text, and one that crosses the
-    /// paragraph edge keeps its far end, so no anchor loses its partner.
+    /// The paragraph keeps comment ranges and bookmarks, and retains
+    /// permission ranges in admitted inline owners. Their starts move before
+    /// the new run, their ends after it, and each comment reference follows
+    /// in its own run. A range inside the paragraph then covers the new text,
+    /// and one that crosses the paragraph edge keeps its far end. When a
+    /// permission endpoint participates, the replacement must preserve the
+    /// paragraph's checked endpoint sequence.
     ///
-    /// Two cases are rejected, because dropping part of them would leave the
-    /// rest of the document unbalanced. One is a paragraph whose field
+    /// The edit also rejects a paragraph whose field
     /// characters and field code do not balance within it, such as one
-    /// paragraph of a table of contents. The other is a paragraph holding only
-    /// one end of a tracked move range or of a custom XML revision range. When
+    /// paragraph of a table of contents, or a paragraph holding only one end
+    /// of a tracked move range or a custom XML revision range. When
     /// both ends of such a range are in the paragraph, both go with the
     /// tracked change they mark. On error the paragraph is unchanged.
     pub fn set_text(&mut self, text: &str) -> crate::Result<()> {
-        let anchors = RangeAnchors::scan(&self.inner)?;
+        let mut source_xml = Vec::new();
+        self.inner
+            .to_xml(&mut quick_xml::Writer::new(&mut source_xml))?;
+        let anchors = RangeAnchors::scan(&source_xml)?;
         let mut paragraph = CT_P::new();
         paragraph.properties = self.inner.properties.clone();
         paragraph.extra_xml = self
@@ -1165,6 +1169,11 @@ impl<'a> Paragraph<'a> {
                 raw_before: 0,
             }];
             paragraph.runs.push(reference);
+        }
+        if !anchors.permission_starts.is_empty() || !anchors.permission_ends.is_empty() {
+            let mut replacement_xml = Vec::new();
+            paragraph.to_xml(&mut quick_xml::Writer::new(&mut replacement_xml))?;
+            crate::comments::require_same_checked_endpoint_order(&source_xml, &replacement_xml)?;
         }
         if let ParagraphStorage::Observed(owner) = &mut self.inner {
             owner.replace_content_preserving_properties(paragraph);
@@ -3192,8 +3201,8 @@ impl<'a> Paragraph<'a> {
     }
 }
 
-/// The comment, bookmark and permission boundaries anywhere in one
-/// paragraph, which [`Paragraph::set_text`] carries over.
+/// The comment and bookmark boundaries and the qualified permission endpoints
+/// that [`Paragraph::set_text`] carries over from one paragraph.
 ///
 /// Each list keeps source order without repeats, since a text box written
 /// once as an `mc:AlternateContent` choice and once as its fallback holds its
@@ -3228,15 +3237,19 @@ impl RangeAnchors {
     /// Elements are matched on their local name and their attributes on the
     /// element's own prefix, because a preserved subtree does not always carry
     /// the binding that named its prefix.
-    fn scan(paragraph: &CT_P) -> crate::Result<Self> {
+    fn scan(xml: &[u8]) -> crate::Result<Self> {
         let spans_paragraphs = || {
             crate::Error::Other(
                 "the paragraph holds part of a field that spans several paragraphs".to_owned(),
             )
         };
-        let mut xml = Vec::new();
-        paragraph.to_xml(&mut quick_xml::Writer::new(&mut xml))?;
-        let mut reader = quick_xml::Reader::from_reader(xml.as_slice());
+        let mut reader = quick_xml::NsReader::from_reader(xml);
+        let mut writer_scope = quick_xml::events::BytesStart::new("paragraph-writer");
+        writer_scope.push_attribute(("xmlns:w", rdocx_oxml::namespace::W_NS));
+        reader.resolver_mut().push(&writer_scope).map_err(|error| {
+            crate::Error::Other(format!("invalid paragraph marker namespace frame: {error}"))
+        })?;
+        let mut permission_path = Vec::<(Vec<u8>, bool)>::new();
         let mut anchors = Self::default();
         // One entry per open field, true once its separator has been seen.
         let mut fields: Vec<bool> = Vec::new();
@@ -3245,10 +3258,23 @@ impl RangeAnchors {
         let mut skipped = Vec::new();
         loop {
             let before = reader.buffer_position() as usize;
-            let (element, empty) = match reader.read_event_into(&mut buffer) {
-                Ok(quick_xml::events::Event::Start(element)) => (element, false),
-                Ok(quick_xml::events::Event::Empty(element)) => (element, true),
-                Ok(quick_xml::events::Event::Eof) => break,
+            let (element, empty, word) = match reader.read_resolved_event_into(&mut buffer) {
+                Ok((namespace, quick_xml::events::Event::Start(element))) => (
+                    element,
+                    false,
+                    matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == rdocx_oxml::namespace::W_NS.as_bytes()),
+                ),
+                Ok((namespace, quick_xml::events::Event::Empty(element))) => (
+                    element,
+                    true,
+                    matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == rdocx_oxml::namespace::W_NS.as_bytes()),
+                ),
+                Ok((_, quick_xml::events::Event::End(_))) => {
+                    permission_path.pop();
+                    buffer.clear();
+                    continue;
+                }
+                Ok((_, quick_xml::events::Event::Eof)) => break,
                 Ok(_) => {
                     buffer.clear();
                     continue;
@@ -3285,6 +3311,22 @@ impl RangeAnchors {
                 }
             };
             let local = element.local_name().as_ref().to_vec();
+            let word_for_permission =
+                crate::comments::permission_inline_word(&reader, &element, word)?;
+            let permission_owned = permission_path.last().map_or(
+                word_for_permission && local == b"p",
+                |(parent, owned)| {
+                    *owned
+                        && crate::comments::permission_inline_child(
+                            parent,
+                            &local,
+                            word_for_permission,
+                        )
+                },
+            );
+            if !empty && !matches!(local.as_slice(), b"permStart" | b"permEnd") {
+                permission_path.push((local.clone(), permission_owned));
+            }
             match local.as_slice() {
                 b"commentRangeStart" => push(&mut anchors.comment_starts),
                 b"commentRangeEnd" => push(&mut anchors.comment_ends),
@@ -3311,14 +3353,16 @@ impl RangeAnchors {
                             })?;
                         skipped.clear();
                     }
-                    let raw = xml[before..reader.buffer_position() as usize].to_vec();
-                    let list = if local == b"permStart" {
-                        &mut anchors.permission_starts
-                    } else {
-                        &mut anchors.permission_ends
-                    };
-                    if !list.contains(&raw) {
-                        list.push(raw);
+                    if permission_owned {
+                        let raw = xml[before..reader.buffer_position() as usize].to_vec();
+                        let list = if local == b"permStart" {
+                            &mut anchors.permission_starts
+                        } else {
+                            &mut anchors.permission_ends
+                        };
+                        if !list.contains(&raw) {
+                            list.push(raw);
+                        }
                     }
                 }
                 b"fldChar" => match attribute(b"fldCharType").as_deref() {

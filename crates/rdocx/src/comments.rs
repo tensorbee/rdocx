@@ -190,6 +190,11 @@ struct StoryMarker {
     start: bool,
     run_index: usize,
     span: Range<usize>,
+}
+
+#[derive(Debug, Clone)]
+struct LocatedStoryMarker {
+    marker: StoryMarker,
     location: ContentLocation,
     ordinal: usize,
 }
@@ -216,12 +221,91 @@ fn word_marker_attribute(
     Ok(None)
 }
 
-fn scan_story_markers(xml: &[u8], location: &ContentLocation) -> Result<Vec<StoryMarker>> {
-    let mut reader = NsReader::from_reader(xml);
+// Permission endpoints are owned by a qualified story paragraph and its
+// admitted inline containers. Opaque descendants never inherit that authority.
+pub(crate) fn permission_inline_child(parent: &[u8], local: &[u8], word: bool) -> bool {
+    word && matches!(
+        (parent, local),
+        (b"sdt", b"sdtContent")
+            | (b"p" | b"sdtContent", b"sdt")
+            | (b"p" | b"ins" | b"moveTo", b"hyperlink")
+            | (
+                b"p" | b"hyperlink" | b"sdtContent" | b"ins" | b"moveTo",
+                b"permStart" | b"permEnd" | b"r" | b"ins" | b"moveTo"
+            )
+    )
+}
+
+pub(crate) fn permission_inline_header(
+    element: &BytesStart<'_>,
+    mut word_attribute: impl FnMut(quick_xml::name::QName<'_>) -> bool,
+) -> Result<bool> {
+    if !matches!(element.local_name().as_ref(), b"ins" | b"moveTo") {
+        return Ok(true);
+    }
+    let mut id = false;
+    let mut author = false;
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        if !word_attribute(attribute.key) {
+            continue;
+        }
+        match attribute.key.local_name().as_ref() {
+            b"id" => {
+                id = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                    .map_err(|error| Error::Other(error.to_string()))?
+                    .parse::<i32>()
+                    .is_ok();
+            }
+            b"author" => author = true,
+            _ => {}
+        }
+    }
+    Ok(id && author)
+}
+
+pub(crate) fn permission_inline_word(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    word: bool,
+) -> Result<bool> {
+    if !word {
+        return Ok(false);
+    }
+    permission_inline_header(element, |attribute| {
+        matches!(reader.resolver().resolve_attribute(attribute).0,
+                 ResolveResult::Bound(uri) if uri.as_ref() == rdocx_oxml::namespace::W_NS.as_bytes())
+    })
+}
+
+pub(crate) fn permission_marker_in_modeled_paragraph(
+    tree: &crate::revision::XmlTree<'_>,
+    mut index: usize,
+) -> bool {
+    while let Some(parent) = tree.elements[index].parent {
+        let child = &tree.elements[index];
+        let owner = &tree.elements[parent];
+        if !owner.word
+            || (matches!(owner.local.as_str(), "ins" | "moveTo") && owner.revision.is_none())
+            || !permission_inline_child(owner.local.as_bytes(), child.local.as_bytes(), child.word)
+        {
+            return false;
+        }
+        if owner.local == "p" {
+            return owner.modeled;
+        }
+        index = parent;
+    }
+    false
+}
+
+fn scan_story_markers(reader: &mut NsReader<&[u8]>) -> Result<Vec<StoryMarker>> {
     reader.config_mut().trim_text(false);
-    let mut stack: Vec<(Vec<u8>, bool, Option<usize>)> = Vec::new();
+    let mut stack: Vec<(Vec<u8>, bool, Option<usize>, bool)> = Vec::new();
     let mut markers = Vec::<StoryMarker>::new();
     let mut run_index = 0usize;
+    let mut permission_run_index = 0usize;
     let mut buffer = Vec::new();
     loop {
         let before = reader.buffer_position() as usize;
@@ -234,7 +318,17 @@ fn scan_story_markers(xml: &[u8], location: &ContentLocation) -> Result<Vec<Stor
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let local = element.local_name().as_ref().to_vec();
-                let hidden = stack.iter().any(|(name, word, _)| {
+                let word_for_permission = permission_inline_word(reader, element, is_word)?;
+                let permission_owned = stack.last().map_or(
+                    word_for_permission && local == b"p",
+                    |(parent, _, _, owned)| {
+                        *owned && permission_inline_child(parent, &local, word_for_permission)
+                    },
+                );
+                if permission_owned && local == b"r" {
+                    permission_run_index += 1;
+                }
+                let hidden = stack.iter().any(|(name, word, _, _)| {
                     *word
                         && matches!(
                             name.as_slice(),
@@ -250,13 +344,13 @@ fn scan_story_markers(xml: &[u8], location: &ContentLocation) -> Result<Vec<Stor
                     run_index += 1;
                 }
                 let marker = if is_word && !hidden {
-                    let id = word_marker_attribute(&reader, element, b"id")?;
+                    let id = word_marker_attribute(reader, element, b"id")?;
                     match local.as_slice() {
                         b"bookmarkStart" | b"bookmarkEnd" => {
                             let id = id.and_then(|id| id.parse().ok()).ok_or_else(|| {
                                 Error::Other("bookmark marker has no valid id".to_owned())
                             })?;
-                            let name = word_marker_attribute(&reader, element, b"name")?
+                            let name = word_marker_attribute(reader, element, b"name")?
                                 .unwrap_or_default();
                             Some((
                                 StoryRangeKind::Bookmark { id, name },
@@ -272,19 +366,19 @@ fn scan_story_markers(xml: &[u8], location: &ContentLocation) -> Result<Vec<Stor
                                 local == b"commentRangeStart",
                             ))
                         }
-                        b"permStart" | b"permEnd" => {
+                        b"permStart" | b"permEnd" if permission_owned => {
                             let id = id.and_then(|id| id.parse().ok()).ok_or_else(|| {
                                 Error::Other("permission marker has no valid id".to_owned())
                             })?;
-                            let editor = word_marker_attribute(&reader, element, b"ed")?;
-                            let group = word_marker_attribute(&reader, element, b"edGrp")?;
+                            let editor = word_marker_attribute(reader, element, b"ed")?;
+                            let group = word_marker_attribute(reader, element, b"edGrp")?;
                             Some((
                                 StoryRangeKind::Permission { id, editor, group },
                                 local == b"permStart",
                             ))
                         }
                         b"proofErr" => {
-                            let kind = word_marker_attribute(&reader, element, b"type")?;
+                            let kind = word_marker_attribute(reader, element, b"type")?;
                             match kind.as_deref() {
                                 Some("spellStart") => Some((
                                     StoryRangeKind::Proofing {
@@ -319,22 +413,25 @@ fn scan_story_markers(xml: &[u8], location: &ContentLocation) -> Result<Vec<Stor
                     None
                 };
                 let marker_index = marker.map(|(kind, start)| {
+                    let index = if matches!(kind, StoryRangeKind::Permission { .. }) {
+                        permission_run_index
+                    } else {
+                        run_index
+                    };
                     markers.push(StoryMarker {
                         kind,
                         start,
-                        run_index,
+                        run_index: index,
                         span: before..after,
-                        location: location.clone(),
-                        ordinal: 0,
                     });
                     markers.len() - 1
                 });
                 if matches!(event, Event::Start(_)) {
-                    stack.push((local, is_word, marker_index));
+                    stack.push((local, is_word, marker_index, permission_owned));
                 }
             }
             Event::End(_) => {
-                if let Some((_, _, Some(index))) = stack.pop() {
+                if let Some((_, _, Some(index), _)) = stack.pop() {
                     markers[index].span.end = after;
                 }
             }
@@ -361,6 +458,26 @@ fn same_marker_identity(start: &StoryRangeKind, end: &StoryRangeKind) -> bool {
     }
 }
 
+fn require_permission_placement(placed: &StoryRunRange, requested: &StoryRunRange) -> Result<()> {
+    let matches = |actual: &StoryRunPosition, expected: &StoryRunPosition| {
+        let actual_story = actual.location.story();
+        let expected_story = expected.location.story();
+        actual.run_index == expected.run_index
+            && actual.location.item_kind() == expected.location.item_kind()
+            && actual.location.index_path() == expected.location.index_path()
+            && actual_story.kind() == expected_story.kind()
+            && actual_story.part_name() == expected_story.part_name()
+            && actual_story.owner_index() == expected_story.owner_index()
+    };
+    if matches(&placed.start, &requested.start) && matches(&placed.end, &requested.end) {
+        Ok(())
+    } else {
+        Err(Error::Other(
+            "permission placement differs from the checked story run bounds".into(),
+        ))
+    }
+}
+
 fn marker_identity_key(kind: &StoryRangeKind) -> Option<(u8, i32)> {
     match kind {
         StoryRangeKind::Bookmark { id, .. } => Some((0, *id)),
@@ -368,6 +485,35 @@ fn marker_identity_key(kind: &StoryRangeKind) -> Option<(u8, i32)> {
         StoryRangeKind::Permission { id, .. } => Some((2, *id)),
         StoryRangeKind::Proofing { .. } => None,
     }
+}
+
+/// Preserve the checked endpoint sequence in a paragraph with permission markers.
+pub(crate) fn require_same_checked_endpoint_order(source: &[u8], replacement: &[u8]) -> Result<()> {
+    let scan = |xml: &[u8]| {
+        let mut reader = NsReader::from_reader(xml);
+        let mut paragraph_scope = BytesStart::new("paragraph-writer");
+        paragraph_scope.push_attribute(("xmlns:w", rdocx_oxml::namespace::W_NS));
+        reader
+            .resolver_mut()
+            .push(&paragraph_scope)
+            .map_err(|error| {
+                Error::Other(format!("invalid paragraph marker namespace frame: {error}"))
+            })?;
+        scan_story_markers(&mut reader)
+    };
+    let source = scan(source)?;
+    let replacement = scan(replacement)?;
+    if source.len() != replacement.len()
+        || !source.iter().zip(&replacement).all(|(before, after)| {
+            before.start == after.start && same_marker_identity(&before.kind, &after.kind)
+        })
+    {
+        return Err(Error::Other(
+            "paragraph text replacement would reorder permission endpoints or change their checked peers"
+                .to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 /// Namespace closure inserts only into the root opening tag. A marker offset in
@@ -427,7 +573,7 @@ fn bookmark_start_name_counts(
 fn located_story_markers(
     paragraphs: &[(usize, usize, Range<usize>, ContentLocation, Vec<u8>)],
 ) -> Result<(
-    Vec<(usize, usize, usize, StoryMarker)>,
+    Vec<(usize, usize, usize, LocatedStoryMarker)>,
     HashMap<(u8, i32), (usize, usize)>,
 )> {
     let mut located = Vec::new();
@@ -436,14 +582,12 @@ fn located_story_markers(
     let mut marker_ordinal = 0usize;
     let mut enumeration = 0usize;
     for (source_index, _, raw_span, location, xml) in paragraphs {
-        let markers = scan_story_markers(xml, location)?;
+        let markers = scan_story_markers(&mut NsReader::from_reader(xml.as_slice()))?;
         if story.as_ref() != Some(location.story()) {
             story = Some(location.story().clone());
             marker_ordinal = 0;
         }
-        for mut marker in markers {
-            marker.ordinal = marker_ordinal;
-            marker_ordinal += 1;
+        for marker in markers {
             let physical = story_marker_source_position(raw_span, xml.len(), marker.span.start)?;
             if let Some(key) = marker_identity_key(&marker.kind) {
                 let counts = identity_counts.entry(key).or_default();
@@ -453,7 +597,17 @@ fn located_story_markers(
                     counts.1 += 1;
                 }
             }
-            located.push((*source_index, physical, enumeration, marker));
+            located.push((
+                *source_index,
+                physical,
+                enumeration,
+                LocatedStoryMarker {
+                    marker,
+                    location: location.clone(),
+                    ordinal: marker_ordinal,
+                },
+            ));
+            marker_ordinal += 1;
             enumeration += 1;
         }
     }
@@ -461,7 +615,7 @@ fn located_story_markers(
 }
 
 fn pair_located_story_markers(
-    located: &[(usize, usize, usize, StoryMarker)],
+    located: &[(usize, usize, usize, LocatedStoryMarker)],
     identity_counts: &HashMap<(u8, i32), (usize, usize)>,
 ) -> Result<(Vec<StoryRangeRef>, Vec<StoryRangeKind>)> {
     let mut order: Vec<usize> = (0..located.len()).collect();
@@ -485,9 +639,9 @@ fn pair_located_story_markers(
             StoryRangeKind::Bookmark { id, .. } => bookmark_ids.insert(*id),
             StoryRangeKind::Comment { id } => comment_ids.insert(*id),
             StoryRangeKind::Permission { id, editor, group } => {
-                if editor.is_some() == group.is_some() {
+                if editor.is_none() && group.is_none() {
                     return Err(Error::Other(
-                        "permission start needs one editor or group".to_owned(),
+                        "permission start needs an editor or group".to_owned(),
                     ));
                 }
                 permission_ids.insert(*id)
@@ -508,7 +662,7 @@ fn pair_located_story_markers(
     for index in order {
         let source_index = located[index].0;
         let part_name = located[index].3.location.story().part_name().to_owned();
-        let is_start = located[index].3.start;
+        let is_start = located[index].3.marker.start;
         let next_source = (source_index, part_name);
         if current_source.as_ref() != Some(&next_source) {
             if !open.is_empty() {
@@ -527,19 +681,19 @@ fn pair_located_story_markers(
             .ok_or_else(|| Error::Other("paired marker has an unmatched end".to_owned()))?;
         let start = &located[start_index].3;
         let end = &located[index].3;
-        if !same_marker_identity(&start.kind, &end.kind) {
+        if !same_marker_identity(&start.marker.kind, &end.marker.kind) {
             return Err(Error::Other(
                 "paired markers cross or use different identities".to_owned(),
             ));
         }
         let same_owner = start.location.story() == end.location.story();
         let same_part = start.location.story().part_name() == end.location.story().part_name();
-        let start_kind = start.kind.clone();
+        let start_kind = start.marker.kind.clone();
         let start_location = start.location.clone();
-        let start_run_index = start.run_index;
+        let start_run_index = start.marker.run_index;
         let start_ordinal = start.ordinal;
         let end_location = end.location.clone();
-        let end_run_index = end.run_index;
+        let end_run_index = end.marker.run_index;
         let end_ordinal = end.ordinal;
         let end_enumeration = located[index].2;
         if same_owner {
@@ -608,7 +762,7 @@ fn qualify_crossing_comment_ranges(document: &Document, id: i32) -> Result<()> {
     let (located, identity_counts) = located_story_markers(&paragraphs)?;
     let noncomments = located
         .iter()
-        .filter(|(_, _, _, marker)| !matches!(marker.kind, StoryRangeKind::Comment { .. }))
+        .filter(|(_, _, _, marker)| !matches!(marker.marker.kind, StoryRangeKind::Comment { .. }))
         .cloned()
         .collect::<Vec<_>>();
     pair_located_story_markers(&noncomments, &identity_counts)?;
@@ -625,11 +779,11 @@ fn qualify_crossing_comment_ranges(document: &Document, id: i32) -> Result<()> {
             current_source = Some(source);
         }
         let frame = frames.last().copied().unwrap_or(0);
-        if let StoryRangeKind::Comment { id } = marker.kind {
+        if let StoryRangeKind::Comment { id } = marker.marker.kind {
             if identity_counts.get(&(1, id)).copied() != Some((1, 1)) {
                 return Err(Error::Other("paired marker identity is duplicated".into()));
             }
-            if marker.start {
+            if marker.marker.start {
                 if comments.insert(id, (source, frame)).is_some() {
                     return Err(Error::Other("paired marker identity is duplicated".into()));
                 }
@@ -638,7 +792,7 @@ fn qualify_crossing_comment_ranges(document: &Document, id: i32) -> Result<()> {
                     "comment crosses an unrelated paired marker".into(),
                 ));
             }
-        } else if marker.start {
+        } else if marker.marker.start {
             // The token names this physical frame, not merely its
             // depth. Popping restores the exact enclosing token.
             frames.push(index + 1);
@@ -799,12 +953,47 @@ impl Document {
         Ok(id)
     }
 
+    /// Add one checked Word permission range for an editor or a schema editing group.
+    /// These markers describe an editing exception in Word's protection settings.
+    pub fn add_permission_range(
+        &mut self,
+        range: StoryRunRange,
+        editor: Option<&str>,
+        group: Option<&str>,
+    ) -> Result<i32> {
+        if group.is_some_and(|group| {
+            !matches!(
+                group,
+                "none"
+                    | "everyone"
+                    | "administrators"
+                    | "contributors"
+                    | "editors"
+                    | "owners"
+                    | "current"
+            )
+        }) {
+            return Err(Error::Other("unknown Word permission editing group".into()));
+        }
+        self.publish_permission_range(editor, group, range, true)
+    }
+
     /// Add a permission range with exactly one editor or editor group.
     pub fn add_story_permission_range(
         &mut self,
         editor: Option<&str>,
         group: Option<&str>,
         range: StoryRunRange,
+    ) -> Result<i32> {
+        self.publish_permission_range(editor, group, range, false)
+    }
+
+    fn publish_permission_range(
+        &mut self,
+        editor: Option<&str>,
+        group: Option<&str>,
+        range: StoryRunRange,
+        check_placement: bool,
     ) -> Result<i32> {
         if editor.is_some() == group.is_some()
             || editor.is_some_and(str::is_empty)
@@ -837,7 +1026,12 @@ impl Document {
             false,
             None,
         )?;
-        candidate.story_ranges()?;
+        let staged = candidate.story_ranges()?;
+        if check_placement {
+            let placed = staged.iter().find(|entry| matches!(entry.kind(), StoryRangeKind::Permission { id: found, .. } if *found == id))
+                .ok_or_else(|| Error::Other("authored permission has no checked pair".into()))?;
+            require_permission_placement(placed.range(), &range)?;
+        }
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
         Ok(id)
@@ -1069,7 +1263,7 @@ impl Document {
         let paragraphs = proof.story_range_located_paragraphs()?;
         let (mut located, identity_counts) = located_story_markers(&paragraphs)?;
         located.retain(|(_, _, _, marker)| {
-            matches!(marker.kind, StoryRangeKind::Comment { id: found } if found == id)
+            matches!(marker.marker.kind, StoryRangeKind::Comment { id: found } if found == id)
         });
         let (ranges, across) = pair_located_story_markers(&located, &identity_counts)?;
         if !across.is_empty() {
@@ -1105,7 +1299,12 @@ impl Document {
             return Err(Error::Other("selected story range is stale".to_owned()));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.remove_story_range_markers(selected, true)?;
+        let permission_markup = if matches!(selected.kind(), StoryRangeKind::Permission { .. }) {
+            Some(candidate.take_permission_range_markers(selected, &range)?)
+        } else {
+            candidate.remove_story_range_markers(selected, true)?;
+            None
+        };
         let anchor = match selected.kind() {
             StoryRangeKind::Bookmark { id, name } => RangeAnchor::Bookmark { id: *id, name },
             StoryRangeKind::Comment { id } => RangeAnchor::Comment(*id),
@@ -1145,7 +1344,23 @@ impl Document {
             end: rebase(&range.end)?,
         };
         candidate.anchor_story_range(&range, anchor, "story", false, None)?;
-        candidate.story_ranges()?;
+        let ranges = candidate.story_ranges()?;
+        if let Some(markup) = permission_markup {
+            let moved = ranges
+                .iter()
+                .find(|entry| entry.kind() == selected.kind())
+                .ok_or_else(|| Error::Other("moved permission has no checked pair".into()))?;
+            require_permission_placement(moved.range(), &range)?;
+            candidate.restore_permission_range_markers(moved, markup)?;
+            let restored = candidate.story_ranges()?;
+            let restored = restored
+                .iter()
+                .find(|entry| entry.kind() == selected.kind())
+                .ok_or_else(|| {
+                    Error::Other("moved permission source has no checked pair".into())
+                })?;
+            require_permission_placement(restored.range(), &range)?;
+        }
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
         Ok(())

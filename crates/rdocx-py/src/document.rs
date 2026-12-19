@@ -15977,6 +15977,28 @@ impl PyDocument {
         Ok(ids)
     }
 
+    fn publish_permission_range(
+        &mut self,
+        py: Python<'_>,
+        range: &Bound<'_, PyAny>,
+        operation: &'static str,
+        add: impl FnOnce(&mut rdocx::Document, rdocx::StoryRunRange) -> rdocx::Result<i32>,
+    ) -> PyResult<Py<PyInt>> {
+        let range = range
+            .cast::<PyStoryRunRange>()
+            .map_err(|_| PyTypeError::new_err("range must be a StoryRunRange"))?;
+        let range = range.borrow();
+        let start = self.native_tracked_run_position(py, &range.start)?;
+        let end = self.native_tracked_run_position(py, &range.end)?;
+        drop(range);
+        let mut candidate = self.inner.clone_for_staging();
+        let id = add(&mut candidate, rdocx::StoryRunRange { start, end })
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let id = id.into_pyobject(py)?.unbind();
+        self.publish_api_candidate(py, candidate, operation)?;
+        Ok(id)
+    }
+
     fn native_location(
         &self,
         py: Python<'_>,
@@ -17097,30 +17119,35 @@ impl PyDocument {
         editor: Option<String>,
         group: Option<String>,
     ) -> PyResult<Py<PyInt>> {
-        let range = range
-            .cast::<PyStoryRunRange>()
-            .map_err(|_| PyTypeError::new_err("range must be a StoryRunRange"))?;
-        let range = range.borrow();
-        let start = rdocx::StoryRunPosition {
-            location: self.native_location(py, &range.start.item)?,
-            run_index: range.start.run_index,
-        };
-        let end = rdocx::StoryRunPosition {
-            location: self.native_location(py, &range.end.item)?,
-            run_index: range.end.run_index,
-        };
-        drop(range);
-        let mut candidate = self.inner.clone_for_staging();
-        let id = candidate
-            .add_story_permission_range(
-                editor.as_deref(),
-                group.as_deref(),
-                rdocx::StoryRunRange { start, end },
-            )
-            .map_err(|error| rdocx_to_pyerr(py, error))?;
-        let id = id.into_pyobject(py)?.unbind();
-        self.publish_api_candidate(py, candidate, "Document.add_story_permission_range")?;
-        Ok(id)
+        self.publish_permission_range(
+            py,
+            range,
+            "Document.add_story_permission_range",
+            |document, range| {
+                document.add_story_permission_range(editor.as_deref(), group.as_deref(), range)
+            },
+        )
+    }
+
+    #[pyo3(
+        signature = (range, *, editor=None, group=None),
+        text_signature = "($self, range, *, editor=None, group=None)"
+    )]
+    fn add_permission_range(
+        &mut self,
+        py: Python<'_>,
+        range: &Bound<'_, PyAny>,
+        editor: Option<String>,
+        group: Option<String>,
+    ) -> PyResult<Py<PyInt>> {
+        self.publish_permission_range(
+            py,
+            range,
+            "Document.add_permission_range",
+            |document, range| {
+                document.add_permission_range(range, editor.as_deref(), group.as_deref())
+            },
+        )
     }
 
     fn bind_content_controls(

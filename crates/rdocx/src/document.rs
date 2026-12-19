@@ -4752,6 +4752,7 @@ struct LogicalOwnerSnapshot {
 struct NamespaceMarker {
     raw: Vec<u8>,
     namespace_facts: Vec<(String, Option<String>)>,
+    permission_bindings: Option<Vec<(String, String)>>,
 }
 
 fn modeled_owner_name(local_name: &[u8]) -> Option<&'static str> {
@@ -6235,6 +6236,7 @@ fn namespace_marker_without_owner_declarations(
                             return Ok(NamespaceMarker {
                                 raw: strip_marker_root_namespace_declarations(raw, &removable)?,
                                 namespace_facts: closure_facts,
+                                permission_bindings: None,
                             });
                         }
                     }
@@ -6333,11 +6335,13 @@ fn namespace_marker_without_owner_declarations(
         return Ok(NamespaceMarker {
             raw: normalized,
             namespace_facts: closure_facts,
+            permission_bindings: None,
         });
     }
     Ok(NamespaceMarker {
         raw: strip_marker_root_namespace_declarations(raw, declarations)?,
         namespace_facts: Vec::new(),
+        permission_bindings: None,
     })
 }
 
@@ -6426,6 +6430,36 @@ fn strip_marker_root_namespace_declarations(
     Ok(normalized)
 }
 
+fn permission_scope_bindings(
+    element: &BytesStart<'_>,
+    scope: &[(String, String)],
+) -> Option<Vec<(String, String)>> {
+    if !matches!(element.local_name().as_ref(), b"permStart" | b"permEnd") {
+        return None;
+    }
+    let name = element.name();
+    let name = std::str::from_utf8(name.as_ref()).ok()?;
+    let word_prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+    if inherited_namespace(scope, word_prefix) != Some(WORD_NAMESPACE) {
+        return None;
+    }
+    let mut bindings = vec![(word_prefix.to_owned(), WORD_NAMESPACE.to_owned())];
+    for attribute in element.attributes() {
+        let attribute = attribute.ok()?;
+        let key = std::str::from_utf8(attribute.key.as_ref()).ok()?;
+        if let Some((prefix, _)) = key.split_once(':')
+            && prefix != "xmlns"
+            && !bindings.iter().any(|(existing, _)| existing == prefix)
+        {
+            bindings.push((
+                prefix.to_owned(),
+                inherited_namespace(scope, prefix)?.to_owned(),
+            ));
+        }
+    }
+    Some(bindings)
+}
+
 fn namespace_owner_markers(
     owner_xml: &[u8],
     declarations: &[(String, String)],
@@ -6448,7 +6482,7 @@ fn namespace_owner_markers(
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut stack = Vec::new();
-    let mut element_stack: Vec<(Vec<u8>, String, bool)> = Vec::new();
+    let mut element_stack: Vec<(Vec<u8>, String, bool, bool)> = Vec::new();
     let mut empty_markers = Vec::new();
     let mut expanded_markers = Vec::new();
     // Candidate owners are inspected before their retained declarations have
@@ -6469,7 +6503,7 @@ fn namespace_owner_markers(
         let direct_drawing_child =
             element_stack
                 .last()
-                .is_some_and(|(local, prefix, closure_qualified)| {
+                .is_some_and(|(local, prefix, closure_qualified, _)| {
                     *closure_qualified
                         && local == b"drawing"
                         && inherited_namespace(
@@ -6477,6 +6511,31 @@ fn namespace_owner_markers(
                             prefix,
                         ) == Some(WORD_NAMESPACE)
                 });
+        let permission_owned = |element: &BytesStart<'_>,
+                                bindings: &[(String, String)]|
+         -> Result<bool> {
+            let name = element.name();
+            let Ok(name) = std::str::from_utf8(name.as_ref()) else {
+                return Ok(false);
+            };
+            let prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+            let word = inherited_namespace(bindings, prefix) == Some(WORD_NAMESPACE)
+                && crate::comments::permission_inline_header(element, |name| {
+                    std::str::from_utf8(name.as_ref())
+                        .ok()
+                        .and_then(|name| name.split_once(':'))
+                        .is_some_and(|(prefix, _)| {
+                            inherited_namespace(bindings, prefix) == Some(WORD_NAMESPACE)
+                        })
+                })?;
+            let local = element.local_name();
+            Ok(element_stack.last().map_or(
+                word && local.as_ref() == b"p",
+                |(parent, _, _, owns)| {
+                    *owns && crate::comments::permission_inline_child(parent, local.as_ref(), word)
+                },
+            ))
+        };
         match event {
             Event::Start(element) => {
                 let mut bindings = scope_stack.last().cloned().unwrap_or_default();
@@ -6514,11 +6573,15 @@ fn namespace_owner_markers(
                         (prefix, namespace)
                     })
                     .collect::<Vec<_>>();
+                let owns_permission = permission_owned(&element, &bindings)?;
                 stack.push((
                     start,
                     facts,
                     scope_stack.last().cloned().unwrap_or_default(),
                     direct_drawing_child,
+                    owns_permission
+                        .then(|| permission_scope_bindings(&element, &bindings))
+                        .flatten(),
                 ));
                 let name = element.name();
                 let name = std::str::from_utf8(name.as_ref()).map_err(|error| {
@@ -6547,6 +6610,7 @@ fn namespace_owner_markers(
                     element.local_name().as_ref().to_vec(),
                     prefix.to_owned(),
                     closure_qualified,
+                    owns_permission,
                 ));
                 scope_stack.push(bindings);
                 shadow_stack.push(shadowed);
@@ -6604,6 +6668,9 @@ fn namespace_owner_markers(
                         empty_markers.push(NamespaceMarker {
                             raw: marker.raw,
                             namespace_facts,
+                            permission_bindings: permission_owned(&element, &bindings)?
+                                .then(|| permission_scope_bindings(&element, &bindings))
+                                .flatten(),
                         });
                     }
                 }
@@ -6618,6 +6685,7 @@ fn namespace_owner_markers(
                     mut namespace_facts,
                     inherited_bindings,
                     direct_drawing_child,
+                    permission_bindings,
                 )) = stack.pop()
                     && !namespace_facts.is_empty()
                 {
@@ -6635,6 +6703,7 @@ fn namespace_owner_markers(
                         expanded_markers.push(NamespaceMarker {
                             raw: marker.raw,
                             namespace_facts,
+                            permission_bindings,
                         });
                     }
                 }
@@ -7177,6 +7246,68 @@ impl std::io::Write for NamespaceReplayOutput {
     }
 }
 
+// A modeled permission atom carries its own source bindings through paragraph
+// replacement. Retire only the matching evidence for that atom. Any other
+// namespace-dependent child still requires the original owner replay.
+fn replay_permissions_are_self_contained(xml: &[u8], markers: &[NamespaceMarker]) -> Result<bool> {
+    if markers.is_empty()
+        || markers
+            .iter()
+            .any(|marker| marker.permission_bindings.is_none())
+    {
+        return Ok(false);
+    }
+    let opening = |raw: &[u8]| -> Result<Vec<(String, String)>> {
+        let mut reader = quick_xml::Reader::from_reader(raw);
+        match reader.read_event().map_err(rdocx_oxml::OxmlError::from)? {
+            Event::Start(element) | Event::Empty(element) => namespace_declarations(&element),
+            _ => Ok(Vec::new()),
+        }
+    };
+    let tree = crate::revision::XmlTree::parse(xml)?;
+    let mut consumed = HashSet::new();
+    for marker in markers {
+        let original_declarations = opening(&marker.raw)?;
+        let mut matches = Vec::new();
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word
+                || !matches!(element.local.as_str(), "permStart" | "permEnd")
+                || !crate::comments::permission_marker_in_modeled_paragraph(&tree, index)
+            {
+                continue;
+            }
+            let local = &element.namespace_declarations;
+            if !marker.namespace_facts.iter().all(|(prefix, uri)| {
+                uri.as_ref()
+                    .is_some_and(|uri| local.contains(&(prefix.clone(), uri.clone())))
+            }) {
+                continue;
+            }
+            let current_scope = tree.source_scope(index);
+            if !marker.permission_bindings.as_ref().is_some_and(|bindings| {
+                bindings
+                    .iter()
+                    .all(|binding| binding.0 == "xml" || current_scope.contains(binding))
+            }) {
+                continue;
+            }
+            let raw = &xml[element.start..element.end];
+            let mut additions = opening(raw)?;
+            additions.retain(|declaration| !original_declarations.contains(declaration));
+            if strip_marker_root_namespace_declarations(raw, &additions)? == marker.raw {
+                matches.push(index);
+            }
+        }
+        let [index] = matches.as_slice() else {
+            return Ok(false);
+        };
+        if !consumed.insert(*index) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn prepare_nested_namespace_replay(
     xml: &[u8],
     owners: &[NestedNamespaceOwner],
@@ -7325,6 +7456,9 @@ fn prepare_nested_namespace_replay(
         let target = match strict_target {
             Ok(target) => target,
             Err(original_error) => {
+                if replay_permissions_are_self_contained(xml, &owner.markers)? {
+                    continue;
+                }
                 #[cfg(test)]
                 if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
                     eprintln!(
@@ -54436,7 +54570,7 @@ impl Document {
         reader.config_mut().trim_text(false);
         let mut ranges = Vec::new();
         let mut ordinal = 0usize;
-        let mut stack = Vec::<(bool, Vec<u8>, usize)>::new();
+        let mut stack = Vec::<(bool, Vec<u8>, usize, bool)>::new();
         let mut buffer = Vec::new();
         loop {
             let before = source_displacement + reader.buffer_position() as usize;
@@ -54463,7 +54597,7 @@ impl Document {
                     #[cfg(test)]
                     a9_lookup_candidate("story_range_marker_spans.hidden_owner");
                 })
-                .any(|(word, name, start)| {
+                .any(|(word, name, start, _)| {
                     *word
                         && matches!(
                             name.as_slice(),
@@ -54474,8 +54608,40 @@ impl Document {
             if let Event::End(_) = &event {
                 stack.pop();
             }
+            let permission_owned = match &event {
+                Event::Start(element) | Event::Empty(element) => {
+                    let word_for_permission =
+                        crate::comments::permission_inline_word(&reader, element, is_word)?;
+                    let local = element.local_name();
+                    let local = local.as_ref();
+                    if word_for_permission && local == b"p" {
+                        if ordered {
+                            paragraphs
+                                .binary_search_by_key(&before, |paragraph| paragraph.start)
+                                .is_ok()
+                        } else {
+                            paragraphs.iter().any(|paragraph| paragraph.start == before)
+                        }
+                    } else {
+                        stack.last().is_some_and(|(_, parent, _, owned)| {
+                            *owned
+                                && crate::comments::permission_inline_child(
+                                    parent,
+                                    local,
+                                    word_for_permission,
+                                )
+                        })
+                    }
+                }
+                _ => false,
+            };
             if let Event::Start(element) = &event {
-                stack.push((is_word, element.local_name().as_ref().to_vec(), before));
+                stack.push((
+                    is_word,
+                    element.local_name().as_ref().to_vec(),
+                    before,
+                    permission_owned,
+                ));
             }
             let element = match &event {
                 Event::Start(element) | Event::Empty(element)
@@ -54492,6 +54658,10 @@ impl Document {
                                 | b"proofErr"
                                 | b"commentReference"
                         )
+                        && (!matches!(
+                            element.local_name().as_ref(),
+                            b"permStart" | b"permEnd"
+                        ) || permission_owned)
                         && paragraph_contains(before) =>
                 {
                     element
@@ -54553,6 +54723,8 @@ impl Document {
                     && if matches!(entry.kind(), StoryRangeKind::Proofing { .. }) {
                         type_value.as_deref() == Some(format!("{identity}Start").as_str())
                             || type_value.as_deref() == Some(format!("{identity}End").as_str())
+                    } else if let StoryRangeKind::Permission { id, .. } = entry.kind() {
+                        id_value.as_deref().and_then(|value| value.parse().ok()) == Some(*id)
                     } else {
                         id_value.as_deref() == Some(identity.as_str())
                     }
@@ -54581,6 +54753,206 @@ impl Document {
             )));
         }
         Ok((part_name, xml.to_vec(), ranges))
+    }
+
+    pub(crate) fn take_permission_range_markers(
+        &mut self,
+        entry: &crate::comments::StoryRangeRef,
+        destination: &crate::StoryRunRange,
+    ) -> Result<[Vec<u8>; 2]> {
+        let (part, mut xml, ranges) = self.story_range_marker_spans(entry, false)?;
+        let [start, end] = ranges.as_slice() else {
+            return Err(Error::Other(
+                "permission range has no checked marker pair".into(),
+            ));
+        };
+        let close = |span: &Range<usize>| -> Result<Vec<u8>> {
+            let scope = story_namespace_scope_at(&xml, span.start)?;
+            let closed = close_content_fragment_namespaces(&xml[span.clone()], &scope)?;
+            let mut reader = NsReader::from_reader(closed.as_slice());
+            loop {
+                let (namespace, event) = reader.read_resolved_event().map_err(|error| {
+                    Error::Other(format!("invalid retained permission marker XML: {error}"))
+                })?;
+                if matches!(namespace, ResolveResult::Unknown(_)) {
+                    return Err(Error::Other(
+                        "permission marker has an unbound source prefix".into(),
+                    ));
+                }
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        for attribute in element.attributes() {
+                            let attribute =
+                                attribute.map_err(|error| Error::Other(error.to_string()))?;
+                            if !crate::is_xmlns_attribute(attribute.key.as_ref())
+                                && matches!(
+                                    reader.resolver().resolve_attribute(attribute.key).0,
+                                    ResolveResult::Unknown(_)
+                                )
+                            {
+                                return Err(Error::Other(
+                                    "permission marker has an unbound source attribute prefix"
+                                        .into(),
+                                ));
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            Ok(closed)
+        };
+        let markup = [close(start)?, close(end)?];
+        if part != destination.start.location.story().part_name() {
+            for marker in &markup {
+                if !xml_relationship_ids_in_order_with_bindings(marker, &[])?.is_empty() {
+                    return Err(Error::Other(
+                        "permission marker relationships must remain in their source part".into(),
+                    ));
+                }
+            }
+        }
+        self.check_permission_column_destination(&markup[0], destination)?;
+        xml.splice(end.clone(), []);
+        xml.splice(start.clone(), []);
+        set_story_source_xml(self, &part, xml)?;
+        Ok(markup)
+    }
+
+    fn check_permission_column_destination(
+        &self,
+        start: &[u8],
+        destination: &crate::StoryRunRange,
+    ) -> Result<()> {
+        let marker = crate::revision::XmlTree::parse(start)?;
+        let first = marker.word_attribute(marker.root, "colFirst")?;
+        let last = marker.word_attribute(marker.root, "colLast")?;
+        if first.is_none() && last.is_none() {
+            return Ok(());
+        }
+        let incompatible = || {
+            Error::Other(
+                "permission column bounds do not fit the checked destination table row".into(),
+            )
+        };
+        let column = |raw: Option<String>| raw.and_then(|value| value.trim().parse::<usize>().ok());
+        let (first, last) = (
+            column(first).ok_or_else(incompatible)?,
+            column(last).ok_or_else(incompatible)?,
+        );
+        let start = destination.start.location.story();
+        if first > last
+            || start != destination.end.location.story()
+            || start.kind() != StoryKind::TableCell
+        {
+            return Err(incompatible());
+        }
+        let (source, owner) = self.story_source_and_owner(start)?;
+        let tree = crate::revision::XmlTree::parse(source.xml.as_ref())?;
+        let cell = tree
+            .elements
+            .iter()
+            .find(|element| {
+                element.start == owner.full.start
+                    && element.end == owner.full.end
+                    && element.word
+                    && element.local == "tc"
+            })
+            .ok_or_else(incompatible)?;
+        let row = cell
+            .parent
+            .map(|index| &tree.elements[index])
+            .filter(|element| element.word && element.local == "tr")
+            .ok_or_else(incompatible)?;
+        let table = row
+            .parent
+            .map(|index| &tree.elements[index])
+            .filter(|element| element.word && element.local == "tbl")
+            .ok_or_else(incompatible)?;
+        let grids = tracked_word_children(&tree, table, "tblGrid");
+        let [grid] = grids.as_slice() else {
+            return Err(incompatible());
+        };
+        let grid_count = tracked_word_children(&tree, grid, "gridCol").len();
+        if last >= grid_count {
+            return Err(incompatible());
+        }
+        // A single checked cell owner must reach both logical edges of the row.
+        // A row with other cells needs a row-level endpoint, which this API has no selector for.
+        if row.children.iter().any(|&index| {
+            let child = &tree.elements[index];
+            child.start != cell.start
+                && (!child.word || !matches!(child.local.as_str(), "trPr" | "tblPrEx"))
+        }) {
+            return Err(incompatible());
+        }
+        let rows = tracked_word_children(&tree, table, "tr");
+        let row_index = rows
+            .iter()
+            .position(|candidate| candidate.start == row.start)
+            .ok_or_else(incompatible)?;
+        let scope = tree.source_scope(table.parent.unwrap_or(tree.root));
+        let namespace = scope.into_iter().collect();
+        let closed =
+            close_content_fragment_namespaces(&source.xml[table.start..table.end], &namespace)?;
+        let geometry = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(&closed)?;
+        if geometry.rows.len() != rows.len() {
+            return Err(incompatible());
+        }
+        let modeled_row = &geometry.rows[row_index];
+        let [modeled_cell] = modeled_row.cells.as_slice() else {
+            return Err(incompatible());
+        };
+        let span = modeled_cell
+            .properties
+            .as_ref()
+            .and_then(|props| props.grid_span)
+            .unwrap_or(1);
+        if usize::try_from(span).ok() != Some(grid_count)
+            || modeled_row.properties.as_ref().is_some_and(|props| {
+                props.grid_before.unwrap_or(0) != 0 || props.grid_after.unwrap_or(0) != 0
+            })
+        {
+            return Err(incompatible());
+        }
+        let mut content = cell
+            .children
+            .iter()
+            .map(|&index| &tree.elements[index])
+            .filter(|element| !element.word || element.local != "tcPr");
+        let first = content.next().ok_or_else(incompatible)?;
+        let last = content.next_back().unwrap_or(first);
+        let (_, start_item) = self.story_range_paragraph_source(&destination.start.location)?;
+        let (_, end_item) = self.story_range_paragraph_source(&destination.end.location)?;
+        if start_item.full.start != first.start
+            || end_item.full.end != last.end
+            || destination.start.run_index != 0
+        {
+            return Err(incompatible());
+        }
+        let namespace = story_namespace_scope_at(&source.xml, last.start)?;
+        let xml = close_content_fragment_namespaces(&source.xml[end_item.full], &namespace)?;
+        if destination.end.run_index != CT_P::from_xml_fragment(&xml)?.accepted_run_paths().len() {
+            return Err(incompatible());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn restore_permission_range_markers(
+        &mut self,
+        entry: &crate::comments::StoryRangeRef,
+        [start_xml, end_xml]: [Vec<u8>; 2],
+    ) -> Result<()> {
+        let (part, mut xml, ranges) = self.story_range_marker_spans(entry, false)?;
+        let [start, end] = ranges.as_slice() else {
+            return Err(Error::Other(
+                "permission destination has no checked marker pair".into(),
+            ));
+        };
+        xml.splice(end.clone(), end_xml);
+        xml.splice(start.clone(), start_xml);
+        set_story_source_xml(self, &part, xml)
     }
 
     pub(crate) fn remove_story_range_markers(

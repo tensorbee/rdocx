@@ -1193,6 +1193,16 @@ unsupported markers. Invalid owner paths, crossing or unmatched pairs, stale
 snapshots, duplicate names and exhausted identifiers reject the staged edit
 without changing the live package.
 
+A permission endpoint belongs to a modeled story paragraph or an admitted
+inline container in that paragraph. Word-named markers inside opaque XML
+retain their source bytes during unrelated edits and do not reserve IDs or
+become editable ranges. A checked move keeps the qualified payload of each
+endpoint, including imported editor and group attributes and optional range
+metadata. The destination is checked before either endpoint is published.
+Column-qualified payloads require compatible geometry in the destination row.
+A raw marker that carries a relationship reference stays in its source part.
+Editing an exception preserves the owning settings XML and form fields.
+
 The Word facade resolves an existing settings part through the main document's
 `SETTINGS` relationship and retains the normalized target instead of assuming
 `/word/settings.xml`. `rdocx-oxml` projects valid document protection metadata
