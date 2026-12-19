@@ -19607,6 +19607,26 @@ per-document changes and deterministic harness results. An independent rerun
 must confirm any claimed published rank. Record the proposed upstream rerun
 settings for the maintainer and revisit the badge after published results.
 
+### S100 native preview raster output
+
+#### F-X438, Qualify direct RGB page rendering for native previews (M)
+
+Review the additive `oxml-pdf` RGB888 page API proposed in
+[PR 462](https://github.com/tensorbee/rdocx/pull/462). Preserve the existing
+PNG and raster contracts. Specify dimensions, packed row order, white
+background, and behavior for invalid page indexes, DPI and resource bounds.
+Reuse the shared raster pipeline.
+
+**Depends on**: none.
+
+**Test gate**: cross-check decoded PNG pixels through an independent decoder
+against the new output at matched page, DPI and deterministic font settings.
+Cover text, images, antialiasing and alpha-blended drawing on white, and the
+invalid-input boundary. Run the two previously unqualified Poppler-dependent
+tests with the pinned tool. Compare time and allocation against PNG rendering
+plus decode on the same layout, keeping layout time outside that measurement.
+Treat the reported Android improvement as an observation until replicated.
+
 ### S113 original-file qualification carried from S98
 
 #### F-X429, Qualify the original PowerPoint shadow sources (S)

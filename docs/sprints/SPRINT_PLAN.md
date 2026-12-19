@@ -4055,10 +4055,12 @@ execution.
 | F-301 | SmartArt and diagram authoring in Word | L |
 | F-302 | Embedded objects, icons, and alternative-format parts | M |
 | F-303 | Drawing and embedded-content layout completion | L |
+| F-X438 | Qualify direct RGB page rendering for native previews | M |
 
 F-297 through F-302 build independent object families on the shared
 relationship model. F-303 is their integrated deterministic layout and render
-gate.
+gate. F-X438 separately qualifies the additive raster output in
+[PR 462](https://github.com/tensorbee/rdocx/pull/462) on existing laid-out pages.
 
 #### Sprint S101, Package extensibility and modern DOCX end gate
 

@@ -41,3 +41,18 @@ before sprint closure.
 - Protected documents reopen in Word without repair and expose only the declared editable ranges under the supported protection and form-filling policies.
 - Pinned document pairs produce Word-equivalent comparison revisions and accepted and original views.
 - Repeated deterministic runs with identical explicit identity and time produce byte-identical collaboration packages.
+
+## GitHub intake
+
+The December 19 refresh found no new issues or newly assigned S99 items.
+[PR 462](https://github.com/tensorbee/rdocx/pull/462) is open at
+`b4945d7df8361e9aa155a05aeb6f3608e0a3a2e6`. The submitted body SHA-256 is
+`90d3193d6d9d81f3c35ab7d5cea8582bf804d20ee2aa733d2a15d443277aaca8`.
+The additive RGB page rendering API goes to F-X438 in S100. It requires
+independent pixel parity, boundary and performance qualification. The S99
+verification remains scoped to collaboration authoring.
+
+The latest [PR 460 comment](https://github.com/tensorbee/rdocx/pull/460#issuecomment-7858456892)
+and [PR 461 comment](https://github.com/tensorbee/rdocx/pull/461#issuecomment-7858457907)
+are the S98 maintainer responses. Both describe bundled-font verification
+and how to compare with system fonts or an explicit font directory.
