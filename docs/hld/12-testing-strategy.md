@@ -3209,6 +3209,14 @@ same-boundary ordering, nested pairs, crossing-invalid pairs and atomic
 failed moves are regression cases. The hash harness remains unchanged because
 these marker edits do not change the existing rendered corpus.
 
+Permission-range regressions distinguish schema group authoring from the
+compatibility entry point. Native Rust cases check imported dual principals,
+metadata at each end, aliased namespaces, invalid destinations and existing
+settings bytes in read-only and forms documents. The installed Python witness
+uses the public method and a text replacement round trip. The Word comparison
+opens protected authoring controls and checks the ordinary text, declared
+exception, and form field independently for each protection mode.
+
 The Issue 158 acceptance gate fetches the original report attachment by its
 SHA-256 digest `d05f9c753c00eb804c6e345126ef7a1f7a4fc635d2c9b653b829922030cd875e`.
 The source-built identity matrix has 18 rows, including the no-attribute
@@ -5267,6 +5275,28 @@ Stated plainly, because they are why two shipped defects went unnoticed:
 - **PDF and PNG output is only checked for non-emptiness**, so layout
   regressions are invisible. The hash harness closes this.
 
+### Explicit collaboration identity and time
+
+The F-296 native and installed Python regressions compare published metadata
+after reopen across comment roots, replies, tracked text, comparison and core
+properties. Equivalent UTC and offset instants, including a date rollover,
+must yield the same stored identity and canonical timestamp through the
+context. Existing explicit publishers retain the supplied lexical date and
+undated comments omit it. Invalid context values and refused publications
+leave package bytes unchanged.
+
+The deterministic context regression compares actual date-field output and
+whole package bytes for equivalent instants, checks a different instant
+changes the result, and verifies that the clock adapter retains the other
+explicit field inputs. Core metadata controls cover absent creator and creation
+date, existing imported creator and creation date, and unrelated properties.
+Fraction spellings such as `0.1234` and `0.123400` produce identical packages.
+The installed binding checks both exact core XML and the existing date getter.
+Related regressions retain raw imported comments and foreign same-name nodes
+while resolving only qualified direct fields. They compare context-authored
+root, checked story and reply DateUtc spelling with the existing explicit-date
+writer after reopen.
+
 ### Checked Word comment anchor projections
 
 The existing native regression entrypoint exercises exact accepted-view comment
@@ -5293,8 +5323,49 @@ text. These source-built API checks are local discriminators. They do not claim
 native Word render parity, and they are not the final installed typing, hash,
 Word, or full verify gate. Issue 289 is covered by block-control paragraph endpoints with accepted text and nonempty XML, exact two-segment paths and containing body indices before and after reopen.
 
+F-291 uses the existing regression entrypoint to distinguish scalar text
+replacement, paragraph marks, row and cell resolution, and checked owner
+refusal. Tests compare the pending revision inventory against accept and
+reject on independently reopened candidates. The terminal-body native
+control retains the required end mark while deleting its text. Record native
+table geometry separately from marker semantics, and keep broader native
+and installed binding qualification pending until the final gates.
+The full-grid control compares the pending accepted grid with the accepted
+package and checks the original widths and spans after rejection. It
+covers middle insertion at an explicit width, both edge insertions at the
+default split, each member's selected resolutions and preservation of an
+unrelated pending revision. The installed Python control exercises the
+same-document source cell handle and grouped selection in both directions.
+
+F-292 uses the existing regression entrypoint (`s99_property_changes_restore_each_physical_owner`,
+`s99_move_pairs_resolve_atomically_and_preserve_unrelated_story`, and
+`s99_revision_moves_reject_stale_or_invalid_owner_pairs`) to verify all seven
+property families, numbering set, explicit off, and clear transitions,
+independent paragraph-mark and section preservation, forward and backward
+inline and whole-paragraph moves, escaped XML move names, atomic paired
+selection, opaque sibling retention, and refusal of stale, foreign, competing
+full-grid, intersecting, duplicate-endpoint, and half-pair inputs. Installed
+Python tests cover all seven `property_kind` routes, keyword-argument checks,
+and checked move handles. Broader native Word differentials and full integrated
+verification remain pending until the final sprint gates.
+
 `self_closing_story_paragraph_fields_evaluate` keeps the original twelve shape and story controls. The original `add_footnote` seed stays unreferenced. A fresh copy of that seed appends the same note id with `paragraph_mut(0).add_footnote_ref`, adding three referenced footnote shapes and fifteen observations in all. One `PAGE` row has cached result `9` and defers pagination. A visible ordinary update returns `1`, keeps cached `9`, and may change bytes. It is not a byte no-op. Pure evaluation and layout reads preserve bytes. The unreferenced footnote has no placement, layout-backed `page_fields` `0`, cached `9`, and the unplaced-source diagnostic. Header, footer, referenced footnote, and endnote place physical page 1 and displayed page 1 on direct child paths `[2]`, `[3]`, and `[2]`. Header and footer layout-backed update keeps `page_fields` `0` and cached `9`, with the dynamic header and footer retention diagnostic. A placed footnote or endnote writes `page_fields` `1` and cached `1`. Save and reopen check the cache and either the placement or the deliberate non-placement. Dirty state is the model flag, not an XML spelling. The endnote `PAGE` hash corpus stays final and unrun. This check claims no native Word result.
 
+
+F-293 adds scoped native and installed Python witnesses for authored body
+and body table-cell threads, imported related anchors and refusal of new
+anchors in text boxes, headers, footers and footnotes. The modern graph
+witness distinguishes legacy IDs, terminal paragraph IDs, durable IDs and
+shared display-author identities. It checks UTC projection, conflicting
+assignment refusal and exact opaque companion XML after unrelated edits.
+The resolution refusal witness exercises duplicate companion relationships,
+paragraph identifiers and extension rows, missing parents and cycles beside
+ordinary and legacy resolution. Native composition witnesses all three copy
+entry points with overlapping identities and exact-author conflicts, and
+paragraph and picture edits that retain durable IDs while updating qualified
+links. An installed Python content insertion checks the same terminal rebind.
+Native Word reopening remains a separate comparison, including resolved
+thread state after save.
 
 ### Checked Word comment moves
 
@@ -6877,6 +6948,27 @@ is dominated by bundled substitute glyph-outline `color_sim` differences rather
 than deterministic layout placement. Deterministic bundled font mode remains
 mandatory for all workspace hash and golden PNG baselines, and every temporary
 benchmark PDF or rasterized PNG is deleted immediately on scope exit.
+
+## Ordinary Word comparison revision and graph controls
+
+F-295 exercises qualified row and cell property history, a linked paragraph
+move and a structural table row insertion. It opens the pending package and
+resolves the same source into independent accepted and rejected views, which
+must match their corresponding input semantics. Ignore formatting retains
+the original properties and equal-topology grid widths. A genuine topology
+change still produces structural revisions. Strict width-only changes use
+paired table replacement and resolve to the respective original and edited
+widths. Explicit default row offsets and cell spans still qualify ordinary
+property edits. Ignored related stories retain original bytes.
+
+Related graph cases follow body field instructions, nested controls, headers,
+footers, notes, drawings and comment owners. Modern root and reply coverage
+checks exact UTC rows and people identities at their physical relationship
+targets. A conventional-path decoy remains untouched. Inbound edges with
+case-equivalent target spelling retain their physical part. A conflicting
+descendant on reject leaves the pending document byte-identical. Ignoring comments and
+refused options retain the original graph and immutable source inputs. These
+local controls support the integrated comparison against pinned Word output.
 
 ## External Word redline and hostile comparison qualification
 

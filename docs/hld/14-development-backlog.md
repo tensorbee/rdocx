@@ -3185,12 +3185,16 @@ plus paired move-from and move-to ranges in every valid story.
 result and resolve atomically in both directions.
 
 ### F-293, Complete comments and modern comment metadata (L)
-Create comments, replies, people identities, resolved state, anchors, and modern
-comment extension metadata across body, tables, notes, headers, footers, and
-text boxes.
-**Depends on**: F-275, F-291.
+Author comment threads and modern comment metadata for supported body and
+ordinary table-cell anchors and retain existing endnote behavior. Refuse new
+anchors in headers, footers, footnotes and text boxes. Preserve imported anchors,
+threads and metadata through read, save and unrelated edits.
+**Depends on**: F-275, F-291 and the completed F-X374 and F-X381 providers.
 **Test gate**: round-trip. Every comment thread retains its range, identity,
-reply graph, and resolved state after unrelated story edits.
+reply graph, and resolved state after unrelated story edits. F-293 also
+admits qualified selected modern comments and people through Native document
+copy and preserves durable identities when supported comment content edits
+change a thread member's final paragraph.
 
 ### F-294, Permission ranges and protection integration (M)
 Author editable ranges for users and groups, validate paired markers, and
@@ -3203,13 +3207,14 @@ editable ranges and reopen without repair.
 Make comparison emit the complete tracked-revision surface, including property
 changes, moves, tables, controls, fields, notes, drawings, and related stories.
 **Depends on**: F-234, F-235, F-291 through F-293.
-**Test gate**: differential. Pinned document pairs produce the same revision
-semantics and accepted and original views as Word.
+**Test gate**: differential. Pinned document pairs match Word for representable
+revisions and their resolved views. The rdocx resolver independently restores the
+edited comment graph on acceptance and the original comment graph on rejection.
 
 ### F-296, Collaboration identity and deterministic time policy (M)
 Provide one caller-controlled identity and clock policy for comments, revisions,
-properties, signatures, fields, and generated package metadata. Deterministic
-mode never reads ambient user or wall-clock state.
+properties, fields, and generated package metadata. Deterministic mode uses
+the supplied identity and time for these operations.
 **Depends on**: F-244, F-249, F-291, F-293.
 **Test gate**: regression. Identical explicit identity and time input produces
 byte-identical collaboration packages across repeated runs.
@@ -10243,7 +10248,7 @@ Native `insert_document`, `append` and `append_with_break` route through the sha
 
 `insert_document` preserves source-effective body defaults, style renaming, clamped indexing, distinct list instances and empty-source no-op behavior. `append` and `append_with_break` retain their mandatory dependency-bundle and style-graph validation prefix ahead of companion work, destination-wins same-ID style merging across initial, appended-owner and suffix planners, distinct list instances, unused-numbering pruning on nonempty sources and existing empty-source behavior (including adding the section break on empty `append_with_break`). All three infallible methods retain their existing staged panic boundaries and atomic rollback with no leaked break or partial mutation.
 
-Both Native caller modes admit accepted imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`, `[1,1,1]`) after proving the complete selected physical source union against `validate_native_document_fragment_comments`, and intentionally refuse selected modern comment companions (`commentsIds`, `commentsExtensible`) or opaque comment root payload before publication. General `import_fragment`, Python `Document.insert_document` and rich merge keep their separate strict cardinality and F-X381 modern-comment policies. Imported normal and extended comment entries inherit missing namespace declarations and resolved `mc:Ignorable` grants from their source roots without altering destination roots.
+Both Native caller modes admit accepted imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`, `[1,1,1]`) after proving the complete selected physical source union against `validate_native_document_fragment_comments`. F-X374 originally refused selected modern comment companions. F-293 supersedes that restriction for qualified Native selected rows and compatible people records. Opaque comment root payload still refuses before publication. General `import_fragment`, Python `Document.insert_document` and rich merge keep their separate strict cardinality and F-X381 modern-comment policies. Imported normal and extended comment entries inherit missing namespace declarations and resolved `mc:Ignorable` grants from their source roots without altering destination roots.
 
 Local regression coverage (`fx374_*` in `crates/rdocx/tests/regression_test.rs` and `crates/rdocx/src/comments.rs`) verifies all three Native entry points across comments, multi-level replies, footnotes, endnotes, pictures, hyperlinks, selected headers/footers, imported cardinalities, atomic refusals, style/numbering/empty/priority contracts, save/reopen and `Document::validate()`. Final integrated schema, Word, Python binding, hash harness and CI riders remain sprint-level gates.
 
@@ -10456,7 +10461,9 @@ relationships from the physical main owner. Preserve source row order,
 selected opaque payload and unrelated owners. Use deterministic durable maps,
 prove selected/unselected identity uniqueness and retained envelope context,
 and refuse unsupported demanded linkage atomically without changing earlier
-mandatory errors. Native selected-modern refusal remains its separate policy.
+mandatory errors. F-X381 originally left Native selected modern companions
+outside scope. F-293 reuses this transport in Native copy after its separate
+physical proof and adds selected people transport only for those Native paths.
 
 F378 is the sole formal provider. Its integrated LOCAL checkpoint is required
 before implementation. Repeated scoped copies use the actual current related
@@ -19488,6 +19495,138 @@ Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29
 **Depends on**: F-247.
 
 **Test gate**: regression. Use exact glyph sequences and positioned markers, including nested/overridden levels, an unsupported-format control, and matching heading/navigation values. Run independent Word marker and boundary comparisons in the final qualification.
+
+### S99.1 Issue 456 Word benchmark leaderboard
+
+#### F-X431, Reproduce the 2026-12 Word benchmark lanes (M)
+
+Pin the edition revision, the `convert_1000` and `redline_1000` manifests
+documented in the [edition run notes](https://github.com/jandira-tech/neurotic_docx_bench/blob/main/results/edition_2612/RUN.md),
+Word builds and PDFs, the scorer and backend, native CLI versions and flags,
+and per-platform font inventories. Reconcile the [latest Issue 456 comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
+with the edition and Windows reports. Replay 0.18.0 and the start-of-sprint
+candidate in accepted and tracked views and in strict and best-effort compare.
+Record per-input outcomes, page counts, font substitutions, ITT mean and
+median, and Word-rendered, Accept All and Reject All outcomes. Track the clean,
+tracked-without-comments and comment cohorts separately. Keep public corpus
+copies outside the repository and reserve validation inputs before fixing.
+
+**Depends on**: F-X413a, F-X413e.
+
+**Test gate**: reproduce the published denominators and controls, with any
+score discrepancy attributed to a recorded input, setting or scorer difference.
+Pair bundled and system font runs on the same executable. Keep ordinary
+conversion and redline inputs in scope under the workflow stop rule.
+
+#### F-X432, Resolve Office font discovery and family matching (L)
+
+Separate installed-face discovery from selection and glyph-level fallback.
+Verify discovery of Office-supplied Calibri and Cambria on Mac. Trace available
+Arial, Times New Roman and Symbol requests to the actual embedded PDF faces on
+both systems. Match an installed requested face when it covers the text and
+preserve fallback for genuinely missing families or glyphs. Use locally
+available licensed fonts in the system-font runs.
+
+**Depends on**: F-X431.
+
+**Test gate**: prove the reported mis-selections on controlled ordinary inputs,
+then verify expected families and fallback across both platforms. Improve
+published per-platform family match rates with a full-corpus comparison and
+report layout changes separately. Keep deterministic bundled-font hashes.
+
+#### F-X433, Fix remaining conversion failures and clean pagination (L)
+
+Identify the distinct ordinary documents missing PDFs in either 0.18.0 lane.
+After font qualification, group the remaining clean page-count errors by the
+first differing break. Reduce and fix the largest measured independent
+layout causes. Include unchanged-page-count controls for each fix.
+
+**Depends on**: F-X432.
+
+**Test gate**: aim for 1,000 valid PDFs in each lane on both platforms and
+report every residual separately. Reduce clean page-count mismatches below
+92 on Mac and 109 on Windows and improve clean ITT above 62.95 and 61.57.
+Require a corresponding held-out or independent Word differential gain.
+
+#### F-X434, Improve tracked PDF markup fidelity (L)
+
+Measure the remaining mismatch on tracked inputs after font fixes. Isolate
+revision presentation, line width, balloon placement and pagination where
+each independently affects Word PDF output. Fix the largest measured causes
+with revisions-only, comments and accepted-view control documents.
+
+**Depends on**: F-X432.
+
+**Test gate**: beat the tracked-without-comments ITT of 60.22 on Mac and
+58.88 on Windows using the same cohort. Improve full tracked-view ITT with
+separate evidence for comments and markup without comments. Preserve accepted
+and rejected projections and deterministic output in unaffected cases.
+
+#### F-X435, Produce redlines that reopen in Word (L)
+
+Partition the published strict and best-effort output-open failures by shared
+input and output cause. Use ordinary document reductions and check OOXML
+placement and relationship custody through Word interoperability controls.
+Use publisher evidence or safe reduced controls for reported non-opening
+outputs. Treat Word reopening and emitting a comparable PDF as separate gates.
+
+**Depends on**: F-X431.
+
+**Test gate**: improve the Word-scored counts of 176 strict on both platforms
+and 923 Mac and 927 Windows best effort while retaining valid outputs. Verify
+successful Word open, render and repair-free save/reopen on new controls.
+Accept All and Reject All must recover the intended changed and original stories.
+
+#### F-X436, Expand comparison coverage with verified custody (L)
+
+Start with the reported strict refusal classes involving differing related
+story shells, acceptance mismatch and ordinary OOXML parse failures. Count
+distinct pairs before ranking causes. Extend only proven supported cases.
+Measure visual quality separately from the count of files written in both modes.
+
+**Depends on**: F-X435.
+
+**Test gate**: increase strict's 200 written and 176 scored redlines on each
+platform, with a positive ITT change and verified forward and reverse
+semantics. Raise best-effort visual ITT above 40.77 and 40.96 without loss of
+logical story content. Preserve checked refusal for unsupported strict inputs.
+Any case requiring a separate unfinished S99 provider waits for that provider.
+
+#### F-X437, Qualify the integrated benchmark candidate and leaderboard rank (M)
+
+Run all four lanes on the frozen corpus and retain cross-platform receipts at
+the integrated candidate SHA. Compare the best published eligible conversion
+lane on each platform using ITT and the identical platform oracle. Report
+redline rank separately, with scored coverage, visual ITT and Accept All and
+Reject All results. Rank remaining causes for another measured wave as needed.
+
+**Depends on**: F-X433, F-X434, F-X436.
+
+**Test gate**: the conversion objective requires an ITT mean above 80 and
+first place on both comparable leaderboards. Report any shortfall and retain
+per-document changes and deterministic harness results. An independent rerun
+must confirm any claimed published rank. Record the proposed upstream rerun
+settings for the maintainer and revisit the badge after published results.
+
+### S100 native preview raster output
+
+#### F-X438, Qualify direct RGB page rendering for native previews (M)
+
+Review the additive `oxml-pdf` RGB888 page API proposed in
+[PR 462](https://github.com/tensorbee/rdocx/pull/462). Preserve the existing
+PNG and raster contracts. Specify dimensions, packed row order, white
+background, and behavior for invalid page indexes, DPI and resource bounds.
+Reuse the shared raster pipeline.
+
+**Depends on**: none.
+
+**Test gate**: cross-check decoded PNG pixels through an independent decoder
+against the new output at matched page, DPI and deterministic font settings.
+Cover text, images, antialiasing and alpha-blended drawing on white, and the
+invalid-input boundary. Run the two previously unqualified Poppler-dependent
+tests with the pinned tool. Compare time and allocation against PNG rendering
+plus decode on the same layout, keeping layout time outside that measurement.
+Treat the reported Android improvement as an observation until replicated.
 
 ### S113 original-file qualification carried from S98
 

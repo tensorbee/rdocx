@@ -40,6 +40,11 @@ a gate and not a warning.
 
 ## Non-negotiable rules
 
+- Cybersecurity work is out of scope. If a tool or helper reports
+  `possible cybersecurity risk`, stop and skip the affected task. Do not retry
+  it or pass it to another agent. Apply the stop rule in `.claude/WORKFLOW.md`.
+  In mixed work, record and skip identified cybersecurity-specific cases.
+  Continue the independent ordinary implementation and tests.
 - **The hash harness gates every PR in M1 through M6.** An unexplained output
   delta blocks the merge. Every intentional behavioural change is its own
   labelled commit with the expected delta stated and reviewed. Never fold a

@@ -1,11 +1,12 @@
 //! Native tracked-revision inspection and atomic resolution.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 pub use rdocx_oxml::RevisionKind;
+use rdocx_oxml::properties::structural_shell_property_is_modeled;
 use rdocx_oxml::text::CT_P;
 use rdocx_oxml::{CT_Document, CT_Revision};
 use sha2::{Digest, Sha256};
@@ -13,6 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::{Document, Error, ParagraphRef, Result, StoryId};
 
 const WORD_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+pub(crate) const TRACKED_MOVE_NAME_PREFIX: &str = "rdocx-move-";
 
 type NamespaceScope = HashMap<String, String>;
 type NamespaceDeclarations = Vec<(String, String)>;
@@ -2066,6 +2068,1493 @@ pub(crate) struct XmlTree<'a> {
     note_admission: Option<Vec<bool>>,
     drawing_debt: Vec<(usize, std::result::Result<String, String>)>,
     drawing_debt_allocation_failed: bool,
+    full_grid_groups: Vec<Vec<i32>>,
+    full_grid_copy_rows: HashSet<usize>,
+    full_grid_snapshots: HashMap<usize, (usize, usize)>,
+}
+
+fn full_grid_xml_whitespace(bytes: &[u8]) -> bool {
+    bytes
+        .iter()
+        .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+}
+
+fn full_grid_revision_local(local: &str) -> bool {
+    is_revision_local(local)
+        || matches!(
+            local,
+            "cellMerge" | "tblGridChange" | "tcPrChange" | "trPrChange"
+        )
+}
+
+struct FullGridRowPair {
+    rows: Vec<usize>,
+    row: usize,
+    column: usize,
+    marks: [usize; 3],
+}
+
+struct FullGridRevision {
+    members: Vec<usize>,
+    copied_rows: [usize; 2],
+    snapshots: Vec<(usize, usize, usize)>,
+}
+
+impl XmlTree<'_> {
+    fn grid_fragment(&self, index: usize) -> Result<Vec<u8>> {
+        let node = &self.elements[index];
+        crate::document::close_content_fragment_namespaces(
+            &self.source[node.start..node.end],
+            &self.source_scope(index).into_iter().collect(),
+        )
+    }
+
+    pub(crate) fn require_full_grid_copy(&self, offset: usize) -> Result<()> {
+        let row = self
+            .elements
+            .binary_search_by_key(&offset, |node| node.start)
+            .map_err(|_| Error::Other("full-grid row has no physical owner".into()))?;
+        if !self.full_grid_copy_safe(row, &[])? {
+            return Err(Error::Other(
+                "full-grid row copy cannot duplicate annotations, drawings or other owned payload"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn full_grid_copy_safe(&self, root: usize, omit: &[usize]) -> Result<bool> {
+        let mut todo = vec![root];
+        let mut omitted = Vec::new();
+        while let Some(index) = todo.pop() {
+            let node = &self.elements[index];
+            if omit.contains(&index) {
+                omitted.push(node.start..node.end);
+                continue;
+            }
+            if !node.word
+                || full_grid_revision_local(&node.local)
+                || matches!(
+                    node.local.as_str(),
+                    "sdt"
+                        | "hyperlink"
+                        | "customXml"
+                        | "smartTag"
+                        | "fldSimple"
+                        | "fldChar"
+                        | "bookmarkStart"
+                        | "bookmarkEnd"
+                        | "permStart"
+                        | "permEnd"
+                        | "proofErr"
+                        | "commentRangeStart"
+                        | "commentRangeEnd"
+                        | "commentReference"
+                        | "footnoteReference"
+                        | "endnoteReference"
+                        | "footnoteRef"
+                        | "endnoteRef"
+                        | "drawing"
+                        | "pict"
+                        | "object"
+                        | "sectPr"
+                )
+            {
+                return Ok(false);
+            }
+            let Some(attributes) = self.ordinary_note_attributes(index)? else {
+                return Ok(false);
+            };
+            if attributes.iter().any(|(ns, local, _)| {
+                (ns != WORD_NS
+                    && !(ns == "http://www.w3.org/XML/1998/namespace" && local == "space"))
+                    || matches!(local.as_str(), "id" | "paraId" | "textId")
+            }) {
+                return Ok(false);
+            }
+            // Formatting whitespace is immaterial to admission, but the writer
+            // still copies it from the original row. Text inside a run stays exact.
+            if node.local != "t" {
+                let mut cursor = node.open_end;
+                for &child in &node.children {
+                    let child = &self.elements[child];
+                    if cursor < child.start
+                        && full_grid_xml_whitespace(&self.source[cursor..child.start])
+                    {
+                        omitted.push(cursor..child.start);
+                    }
+                    cursor = child.end;
+                }
+                if cursor < node.close_start
+                    && full_grid_xml_whitespace(&self.source[cursor..node.close_start])
+                {
+                    omitted.push(cursor..node.close_start);
+                }
+            }
+            todo.extend(node.children.iter().copied());
+        }
+        omitted.sort_unstable_by_key(|range| range.start);
+        let row = &self.elements[root];
+        let mut proof = Vec::new();
+        let mut cursor = row.start;
+        for range in omitted {
+            proof.extend_from_slice(&self.source[cursor..range.start]);
+            cursor = range.end;
+        }
+        proof.extend_from_slice(&self.source[cursor..row.end]);
+        Ok(
+            rdocx_oxml::properties::protected_source_residual(&proof, &self.source_scope(root))?
+                .is_empty(),
+        )
+    }
+
+    pub(crate) fn full_grid_payload_has_revisions(
+        &self,
+        root: usize,
+        allowed: Option<usize>,
+    ) -> bool {
+        self.elements[root..]
+            .iter()
+            .enumerate()
+            .take_while(|(_, node)| node.start < self.elements[root].end)
+            .any(|(relative, node)| {
+                Some(root + relative) != allowed
+                    && node.word
+                    && full_grid_revision_local(&node.local)
+            })
+    }
+
+    fn grid_cells(&self, row: usize) -> Option<Vec<usize>> {
+        let mut cells = Vec::new();
+        for index in self.elements[row].children.iter().copied() {
+            let child = &self.elements[index];
+            match (child.word, child.local.as_str()) {
+                (true, "tc") => cells.push(index),
+                (true, "trPr" | "tblPrEx") => (),
+                _ => return None,
+            }
+        }
+        (!cells.is_empty()).then_some(cells)
+    }
+
+    pub(crate) fn full_grid_structure_uncontested(&self, table: usize, allowed: &[usize]) -> bool {
+        let allowed: HashSet<_> = allowed.iter().copied().collect();
+        let marked = |owner: usize, property: &str| {
+            self.elements[owner].children.iter().any(|&index| {
+                let node = &self.elements[index];
+                node.word
+                    && node.local == property
+                    && node.children.iter().any(|&child| {
+                        let marker = &self.elements[child];
+                        marker.word
+                            && full_grid_revision_local(&marker.local)
+                            && !allowed.contains(&child)
+                    })
+            })
+        };
+        !marked(table, "tblPr")
+            && self.elements[table].children.iter().all(|&row| {
+                let node = &self.elements[row];
+                if !node.word || node.local != "tr" {
+                    return true;
+                }
+                !marked(row, "trPr")
+                    && self
+                        .grid_cells(row)
+                        .is_some_and(|cells| cells.into_iter().all(|cell| !marked(cell, "tcPr")))
+            })
+    }
+
+    pub(crate) fn is_pending_full_grid_copy_row(&self, index: usize) -> bool {
+        self.full_grid_copy_rows.contains(&index)
+    }
+
+    pub(crate) fn has_full_grid_group_at(&self, offset: usize) -> bool {
+        self.elements
+            .binary_search_by_key(&offset, |element| element.start)
+            .ok()
+            .and_then(|table| self.direct_word_child(table, "tblGrid").ok())
+            .is_some_and(|grid| self.full_grid_snapshots.contains_key(&grid))
+    }
+
+    pub(crate) fn has_table_grid_change_at(&self, offset: usize) -> bool {
+        self.elements
+            .binary_search_by_key(&offset, |element| element.start)
+            .ok()
+            .and_then(|table| self.direct_word_child(table, "tblGrid").ok())
+            .is_some_and(|grid| self.direct_word_child(grid, "tblGridChange").is_ok())
+    }
+
+    // The element tree does not record processing instructions, comments or
+    // other source events. Account for the raw gaps before retiring an owner.
+    fn full_grid_child_gaps_clear(&self, index: usize) -> bool {
+        let node = &self.elements[index];
+        let mut cursor = node.open_end;
+        for &child in &node.children {
+            let child = &self.elements[child];
+            if !full_grid_xml_whitespace(&self.source[cursor..child.start]) {
+                return false;
+            }
+            cursor = child.end;
+        }
+        full_grid_xml_whitespace(&self.source[cursor..node.close_start])
+    }
+
+    pub(crate) fn require_full_grid_source(&self, offset: usize) -> Result<()> {
+        let index = self
+            .elements
+            .binary_search_by_key(&offset, |node| node.start)
+            .map_err(|_| Error::Other("full-grid history has no physical source grid".into()))?;
+        if self.checked_grid_widths(index, None).is_none() {
+            return Err(Error::Other(
+                "full-grid source has unmodeled grid content".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn full_grid_plain_mark(&self, index: usize) -> bool {
+        let node = &self.elements[index];
+        node.revision.is_some()
+            && node.children.is_empty()
+            && self.full_grid_child_gaps_clear(index)
+            && self
+                .ordinary_note_attributes(index)
+                .ok()
+                .flatten()
+                .is_some_and(|attrs| {
+                    attrs.iter().all(|(ns, name, _)| {
+                        ns == WORD_NS && matches!(name.as_str(), "id" | "author" | "date")
+                    })
+                })
+    }
+
+    fn checked_grid_widths(&self, grid: usize, except: Option<usize>) -> Option<Vec<i32>> {
+        let mut widths = Vec::new();
+        if !self.full_grid_child_gaps_clear(grid)
+            || !self.ordinary_note_attributes(grid).ok()??.is_empty()
+        {
+            return None;
+        }
+        for index in self.elements[grid]
+            .children
+            .iter()
+            .copied()
+            .filter(|&child| Some(child) != except)
+        {
+            let node = &self.elements[index];
+            if !node.word
+                || node.local != "gridCol"
+                || !node.children.is_empty()
+                || !self.full_grid_child_gaps_clear(index)
+            {
+                return None;
+            }
+            let attrs = self.ordinary_note_attributes(index).ok()??;
+            let [(ns, name, value)] = attrs.as_slice() else {
+                return None;
+            };
+            let width = value.parse().ok()?;
+            if ns != WORD_NS || name != "w" || width <= 0 {
+                return None;
+            }
+            widths.push(width);
+        }
+        (!widths.is_empty()).then_some(widths)
+    }
+
+    fn full_grid_history(
+        &self,
+        parent: usize,
+        marker: usize,
+        local: &str,
+    ) -> Option<(usize, usize, usize)> {
+        let &[prior] = self.elements[marker].children.as_slice() else {
+            return None;
+        };
+        let prior_node = &self.elements[prior];
+        (self.elements[parent].children.last() == Some(&marker)
+            && self.full_grid_child_gaps_clear(marker)
+            && prior_node.word
+            && prior_node.local == local)
+            .then_some((parent, marker, prior))
+    }
+
+    fn full_grid_pair(&self, table: usize) -> Option<FullGridRowPair> {
+        let rows = self.elements[table]
+            .children
+            .iter()
+            .copied()
+            .filter(|&index| self.elements[index].word && self.elements[index].local == "tr")
+            .collect::<Vec<_>>();
+        let mark = |row, local: &str| {
+            let props = self.direct_word_child(row, "trPr").ok()?;
+            let index = self.direct_word_child(props, local).ok()?;
+            self.full_grid_plain_mark(index).then_some(index)
+        };
+        let mut pairs = rows.windows(2).enumerate().filter_map(|(row, pair)| {
+            let deletion = mark(pair[0], "del")?;
+            let insertion = mark(pair[1], "ins")?;
+            if !full_grid_xml_whitespace(
+                &self.source[self.elements[pair[0]].end..self.elements[pair[1]].start],
+            ) {
+                return None;
+            }
+            let cells = self.grid_cells(pair[1])?;
+            let mut inserted = cells.iter().enumerate().filter_map(|(column, &cell)| {
+                let props = self.direct_word_child(cell, "tcPr").ok()?;
+                let index = self.direct_word_child(props, "cellIns").ok()?;
+                self.full_grid_plain_mark(index).then_some((column, index))
+            });
+            let (column, cell) = inserted.next()?;
+            inserted
+                .next()
+                .is_none()
+                .then_some((row, column, deletion, insertion, cell))
+        });
+        let (row, column, deletion, insertion, cell) = pairs.next()?;
+        pairs.next().is_none().then_some(FullGridRowPair {
+            rows,
+            row,
+            column,
+            marks: [deletion, insertion, cell],
+        })
+    }
+
+    fn full_grid_table_projection(
+        &self,
+        table: usize,
+        discarded: usize,
+        row_marks: &[usize],
+        snapshots: &[(usize, usize, usize)],
+        reject: bool,
+    ) -> Result<rdocx_oxml::table::CT_Tbl> {
+        let span = |index: usize| self.elements[index].start..self.elements[index].end;
+        let mut edits = vec![(span(discarded), Vec::new())];
+        edits.extend(row_marks.iter().map(|&index| (span(index), Vec::new())));
+        for &(owner, mark, before) in snapshots {
+            edits.push(if reject {
+                (span(owner), self.grid_fragment(before)?)
+            } else {
+                (span(mark), Vec::new())
+            });
+        }
+        edits.sort_by_key(|(range, _)| (range.start, std::cmp::Reverse(range.end)));
+        let mut bytes = Vec::new();
+        let mut cursor = self.elements[table].start;
+        for (range, replacement) in edits {
+            if range.end <= cursor {
+                continue;
+            }
+            if range.start < cursor {
+                return Err(Error::Other("full-grid snapshots overlap".into()));
+            }
+            bytes.extend_from_slice(&self.source[cursor..range.start]);
+            bytes.extend_from_slice(&replacement);
+            cursor = range.end;
+        }
+        bytes.extend_from_slice(&self.source[cursor..self.elements[table].end]);
+        let closed = crate::document::close_content_fragment_namespaces(
+            &bytes,
+            &self.source_scope(table).into_iter().collect(),
+        )?;
+        Ok(rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+            &closed,
+        )?)
+    }
+
+    fn qualify_full_grid(&self, grid_marker: usize) -> Option<FullGridRevision> {
+        let grid = self.elements[grid_marker].parent?;
+        let table = self.elements[grid].parent?;
+        if !self.elements[grid].word
+            || self.elements[grid].local != "tblGrid"
+            || !self.elements[table].word
+            || self.elements[table].local != "tbl"
+            || !self.elements[table].modeled
+            || self.direct_word_child(table, "tblGrid").ok()? != grid
+        {
+            return None;
+        }
+        let attrs = self.ordinary_note_attributes(grid_marker).ok()??;
+        let [(ns, name, value)] = attrs.as_slice() else {
+            return None;
+        };
+        if ns != WORD_NS || name != "id" || value.parse::<i32>().ok()? < 0 {
+            return None;
+        }
+        let grid_history = self.full_grid_history(grid, grid_marker, "tblGrid")?;
+        let before = self.checked_grid_widths(grid_history.2, None)?;
+        let after = self.checked_grid_widths(grid, Some(grid_marker))?;
+        if after.len() != before.len() + 1 {
+            return None;
+        }
+        let FullGridRowPair {
+            rows,
+            row,
+            column,
+            marks: [deletion, insertion, cell_mark],
+        } = self.full_grid_pair(table)?;
+        let metadata = self.elements[deletion].revision.as_ref()?;
+        let same_author = |index: usize| {
+            let item = self.elements[index].revision.as_ref()?;
+            (item.author == metadata.author && item.timestamp == metadata.timestamp).then_some(())
+        };
+        same_author(insertion)?;
+        same_author(cell_mark)?;
+        let old_row = rows[row];
+        let new_row = rows[row + 1];
+        let new_cells = self.grid_cells(new_row)?;
+        if self.full_grid_payload_has_revisions(new_cells[column], Some(cell_mark)) {
+            return None;
+        }
+        let mut snapshots = vec![grid_history];
+        let mut copied_snapshot = None;
+        for &old in rows.iter().filter(|&&index| index != new_row) {
+            let mut histories = Vec::new();
+            for owner in self.grid_cells(old)? {
+                let Ok(props) = self.direct_word_child(owner, "tcPr") else {
+                    continue;
+                };
+                if let Ok(marker) = self.direct_word_child(props, "tcPrChange") {
+                    let history = self.full_grid_history(props, marker, "tcPr")?;
+                    if !self.full_grid_copy_safe(props, &[marker]).ok()?
+                        || !self.full_grid_copy_safe(history.2, &[]).ok()?
+                    {
+                        return None;
+                    }
+                    if self
+                        .ordinary_note_attributes(marker)
+                        .ok()??
+                        .iter()
+                        .any(|(ns, name, _)| {
+                            ns != WORD_NS || !matches!(name.as_str(), "id" | "author" | "date")
+                        })
+                        || self.word_attribute(marker, "author").ok()?? != metadata.author
+                        || self.word_attribute(marker, "date").ok()? != metadata.timestamp
+                    {
+                        return None;
+                    }
+                    if old == old_row {
+                        copied_snapshot = Some(marker);
+                    }
+                    histories.push(history);
+                }
+            }
+            if histories.len() != 1 {
+                return None;
+            }
+            snapshots.extend(histories);
+        }
+        let copy_marks = [deletion, insertion, new_cells[column], copied_snapshot?];
+        if !self.full_grid_copy_safe(old_row, &copy_marks).ok()?
+            || !self.full_grid_copy_safe(new_row, &copy_marks).ok()?
+        {
+            return None;
+        }
+        let mut members = vec![deletion, insertion, cell_mark];
+        members.extend(snapshots.iter().map(|(_, mark, _)| *mark));
+        if !self.full_grid_structure_uncontested(table, &members) {
+            return None;
+        }
+        let a = self
+            .full_grid_table_projection(
+                table,
+                old_row,
+                &[deletion, insertion, cell_mark],
+                &snapshots,
+                false,
+            )
+            .ok()?;
+        let b = self
+            .full_grid_table_projection(
+                table,
+                new_row,
+                &[deletion, insertion, cell_mark],
+                &snapshots,
+                true,
+            )
+            .ok()?;
+        full_grid_geometry_matches(a, b, row, column, &before, &after).then_some(FullGridRevision {
+            members,
+            copied_rows: [old_row, new_row],
+            snapshots,
+        })
+    }
+
+    fn add_full_grid_revisions(&mut self) {
+        let candidates = self
+            .elements
+            .iter()
+            .enumerate()
+            .filter_map(|(index, node)| {
+                (node.word && node.local == "tblGridChange").then_some(index)
+            })
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
+            return;
+        }
+        let mut counts = HashMap::new();
+        for (index, node) in self.elements.iter().enumerate() {
+            if node.word
+                && (is_revision_local(&node.local)
+                    || matches!(node.local.as_str(), "tcPrChange" | "tblGridChange"))
+                && let Ok(Some(id)) = self.word_attribute(index, "id")
+                && let Ok(id) = id.parse::<i32>()
+            {
+                *counts.entry(id).or_insert(0) += 1;
+            }
+        }
+        for candidate in candidates {
+            let Some(group) = self.qualify_full_grid(candidate) else {
+                continue;
+            };
+            let Some(ids) = group
+                .members
+                .iter()
+                .map(|&index| {
+                    let id = self.word_attribute(index, "id").ok()??.parse().ok()?;
+                    (id >= 0 && counts.get(&id) == Some(&1)).then_some(id)
+                })
+                .collect::<Option<Vec<i32>>>()
+            else {
+                continue;
+            };
+            let Some(metadata) = self.elements[group.members[0]].revision.clone() else {
+                continue;
+            };
+            for (&(owner, marker, prior), &id) in group.snapshots.iter().zip(&ids[3..]) {
+                self.elements[marker].modeled = true;
+                self.elements[marker].revision = Some(RevisionMetadata {
+                    kind: RevisionKind::TablePropertyChange,
+                    id,
+                    author: metadata.author.clone(),
+                    timestamp: metadata.timestamp.clone(),
+                });
+                self.full_grid_snapshots.insert(owner, (marker, prior));
+            }
+            self.full_grid_copy_rows.extend(group.copied_rows);
+            self.full_grid_groups.push(ids);
+        }
+    }
+
+    fn mask_unqualified_grid_cell_changes(&mut self) {
+        let mut opaque_tables = HashSet::new();
+        for node in &self.elements {
+            if node.word
+                && node.local == "tblGridChange"
+                && node.revision.is_none()
+                && let Some(grid) = node.parent
+                && self.elements[grid].word
+                && self.elements[grid].local == "tblGrid"
+                && let Some(table) = self.elements[grid].parent
+                && self.elements[table].word
+                && self.elements[table].local == "tbl"
+            {
+                opaque_tables.insert(table);
+            }
+        }
+        if opaque_tables.is_empty() {
+            return;
+        }
+        for index in 0..self.elements.len() {
+            let node = &self.elements[index];
+            if !node.word || node.local != "tcPrChange" || node.revision.is_none() {
+                continue;
+            }
+            if node
+                .parent
+                .is_some_and(|parent| self.full_grid_snapshots.contains_key(&parent))
+            {
+                continue;
+            }
+            let mut ancestor = node.parent;
+            while let Some(current) = ancestor {
+                let el = &self.elements[current];
+                if el.word && el.local == "tbl" {
+                    if opaque_tables.contains(&current) {
+                        self.elements[index].revision = None;
+                    }
+                    break;
+                }
+                ancestor = el.parent;
+            }
+        }
+    }
+
+    pub(crate) fn highest_tracked_annotation_id(&self) -> Option<i32> {
+        self.elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && matches!(
+                        node.local.as_str(),
+                        "moveFromRangeStart"
+                            | "moveFromRangeEnd"
+                            | "moveToRangeStart"
+                            | "moveToRangeEnd"
+                            | "bookmarkStart"
+                            | "bookmarkEnd"
+                            | "tblGridChange"
+                            | "tcPrChange"
+                            | "trPrChange"
+                    )
+            })
+            .filter_map(|(index, _)| {
+                self.word_attribute(index, "id")
+                    .ok()?
+                    .and_then(|id| id.parse::<i32>().ok())
+            })
+            .max()
+    }
+
+    pub(crate) fn used_move_range_names(&self) -> Result<HashSet<String>> {
+        let mut names = HashSet::new();
+        for (index, node) in self.elements.iter().enumerate() {
+            if node.word
+                && matches!(
+                    node.local.as_str(),
+                    "moveFromRangeStart" | "moveToRangeStart"
+                )
+                && let Some(name) = self.word_attribute(index, "name")?
+            {
+                names.insert(name);
+            }
+        }
+        Ok(names)
+    }
+
+    pub(crate) fn has_move_range_overlap(
+        &self,
+        owner_start: usize,
+        span: Range<usize>,
+    ) -> Result<bool> {
+        let owner = self
+            .elements
+            .binary_search_by_key(&owner_start, |node| node.start)
+            .map_err(|_| Error::Other("tracked move lost its physical story owner".into()))?;
+        let Some(story) = self.owning_story_root(owner) else {
+            return Ok(false);
+        };
+        let story_start = self.elements[story].start;
+        let story_end = self.elements[story].end;
+        let mut stories = vec![None; self.elements.len()];
+        let mut starts = HashMap::<(bool, i32), Vec<usize>>::new();
+        let mut ends = HashMap::<(bool, i32), Vec<usize>>::new();
+        let mut endpoints = Vec::new();
+        for (index, element) in self.elements.iter().enumerate() {
+            stories[index] = element.parent.and_then(|parent| stories[parent]);
+            if element.word
+                && element.modeled
+                && matches!(
+                    element.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                stories[index] = Some(index);
+            }
+            if element.start < story_start || element.end > story_end {
+                continue;
+            }
+            if stories[index] != Some(story)
+                || !element.word
+                || !matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+            {
+                continue;
+            }
+            endpoints.push(index);
+            let from = element.local.starts_with("moveFrom");
+            let is_start = element.local.ends_with("Start");
+            if let Some(id) = self
+                .word_attribute(index, "id")?
+                .and_then(|v| v.parse::<i32>().ok())
+            {
+                if is_start {
+                    starts.entry((from, id)).or_default().push(index);
+                } else {
+                    ends.entry((from, id)).or_default().push(index);
+                }
+            }
+        }
+        for &ep in &endpoints {
+            let el = &self.elements[ep];
+            if span.start < el.end && el.start < span.end {
+                return Ok(true);
+            }
+            if span.start == span.end && el.start < span.start && span.start < el.end {
+                return Ok(true);
+            }
+        }
+        for ((from, id), start_list) in &starts {
+            let Some(end_list) = ends.get(&(*from, *id)) else {
+                continue;
+            };
+            for &s in start_list {
+                for &e in end_list {
+                    if e > s {
+                        let range_start = self.elements[s].start;
+                        let range_end = self.elements[e].end;
+                        if span.start < range_end && range_start < span.end {
+                            return Ok(true);
+                        }
+                        if span.start == span.end
+                            && range_start < span.start
+                            && span.start < range_end
+                        {
+                            return Ok(true);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    pub(crate) fn highest_opaque_grid_id(&self) -> Option<i32> {
+        self.elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.revision.is_none()
+                    && matches!(node.local.as_str(), "tblGridChange" | "tcPrChange")
+            })
+            .filter_map(|(index, _)| {
+                self.word_attribute(index, "id")
+                    .ok()?
+                    .and_then(|id| id.parse::<i32>().ok())
+            })
+            .max()
+    }
+
+    fn expand_grid_selection(&self, scope: &RevisionScope<'_>) -> Option<HashSet<i32>> {
+        if self.full_grid_groups.is_empty() {
+            return None;
+        }
+        let mut ids = match scope {
+            RevisionScope::Id(id) => HashSet::from([*id]),
+            RevisionScope::Ids(ids) => (*ids).clone(),
+            _ => return None,
+        };
+        for group in &self.full_grid_groups {
+            if group.iter().any(|id| ids.contains(id)) {
+                ids.extend(group);
+            }
+        }
+        Some(ids)
+    }
+
+    fn expand_tracked_selection(
+        &self,
+        scope: &RevisionScope<'_>,
+        pairs: &[TrackedMovePair],
+    ) -> Option<HashSet<i32>> {
+        if pairs.is_empty() {
+            return self.expand_grid_selection(scope);
+        }
+        let mut ids = match scope {
+            RevisionScope::All => return None,
+            RevisionScope::Id(id) => HashSet::from([*id]),
+            RevisionScope::Ids(ids) => (*ids).clone(),
+            RevisionScope::Author(_) | RevisionScope::DateRange { .. } => {
+                let any_partial = pairs.iter().any(|pair| {
+                    let matched = pair
+                        .member_nodes
+                        .iter()
+                        .filter(|&&node| {
+                            self.elements[node]
+                                .revision
+                                .as_ref()
+                                .is_some_and(|meta| scope.matches(meta))
+                        })
+                        .count();
+                    matched > 0 && matched < pair.member_nodes.len()
+                });
+                if !any_partial {
+                    return None;
+                }
+                self.elements
+                    .iter()
+                    .filter_map(|el| el.revision.as_ref())
+                    .filter(|meta| scope.matches(meta))
+                    .map(|meta| meta.id)
+                    .collect()
+            }
+        };
+        loop {
+            let before = ids.len();
+            for group in &self.full_grid_groups {
+                if group.iter().any(|id| ids.contains(id)) {
+                    ids.extend(group);
+                }
+            }
+            for pair in pairs {
+                if pair.member_ids.iter().any(|id| ids.contains(id)) {
+                    ids.extend(&pair.member_ids);
+                }
+            }
+            if ids.len() == before {
+                break;
+            }
+        }
+        Some(ids)
+    }
+
+    fn owning_story_root(&self, index: usize) -> Option<usize> {
+        let mut current = Some(index);
+        while let Some(node) = current {
+            let el = &self.elements[node];
+            if el.word
+                && el.modeled
+                && matches!(
+                    el.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                return Some(node);
+            }
+            current = el.parent;
+        }
+        None
+    }
+
+    fn is_inline_or_tracked_move_endpoint(&self, endpoint: usize) -> bool {
+        if self
+            .word_attribute(endpoint, "name")
+            .ok()
+            .flatten()
+            .is_some_and(|name| name.starts_with(TRACKED_MOVE_NAME_PREFIX))
+        {
+            return true;
+        }
+        let Some(parent) = self.elements[endpoint].parent else {
+            return false;
+        };
+        let parent_el = &self.elements[parent];
+        if !parent_el.word || parent_el.local != "p" {
+            return false;
+        }
+        // A paragraph with a moveFrom/moveTo paragraph-mark revision belongs to a block-level
+        // paragraph move; an endpoint inside a paragraph without such a mark is an inline move.
+        let has_paragraph_move_mark = parent_el
+            .children
+            .first()
+            .copied()
+            .filter(|&c| self.elements[c].word && self.elements[c].local == "pPr")
+            .and_then(|ppr| {
+                self.elements[ppr]
+                    .children
+                    .iter()
+                    .copied()
+                    .find(|&c| self.elements[c].word && self.elements[c].local == "rPr")
+            })
+            .is_some_and(|rpr| {
+                self.elements[rpr].children.iter().any(|&c| {
+                    self.elements[c].revision.as_ref().is_some_and(|m| {
+                        matches!(m.kind, RevisionKind::MoveFrom | RevisionKind::MoveTo)
+                    })
+                })
+            });
+        !has_paragraph_move_mark
+    }
+
+    fn collect_move_revisions_in(&self, root: usize, target: &mut HashSet<usize>) {
+        let end = self.elements[root].end;
+        let mut current = root;
+        while current < self.elements.len() && self.elements[current].start < end {
+            if self.elements[current].revision.is_some() {
+                target.insert(current);
+            }
+            current += 1;
+        }
+    }
+
+    fn populate_move_state(
+        &self,
+        resolution: Resolution,
+        tracked_pairs: &[TrackedMovePair],
+        all_move_endpoints: &[(usize, usize)],
+        state: &mut RenderState<'_>,
+    ) {
+        let mut owned_move_endpoints = HashSet::new();
+        for pair in tracked_pairs {
+            owned_move_endpoints.extend(pair.ranges);
+            if pair.all_selected(self, &state.scope) {
+                state.completed_move_ranges.extend(pair.ranges);
+                state.qualified_move_revisions.extend(&pair.member_nodes);
+                if let Some((source_para, dest_para)) = pair.paragraph_move {
+                    let (removed, retained) = if matches!(resolution, Resolution::Accept) {
+                        (source_para, dest_para)
+                    } else {
+                        (dest_para, source_para)
+                    };
+                    state.paragraph_moves.insert(
+                        removed,
+                        ParagraphMove {
+                            removed,
+                            retained,
+                            ranges: pair.ranges,
+                            revision_count: pair.member_nodes.len(),
+                        },
+                    );
+                }
+            }
+        }
+        for movement in self.qualified_paragraph_moves(resolution, &state.scope) {
+            debug_assert_ne!(movement.removed, movement.retained);
+            debug_assert!(movement.revision_count >= 4);
+            owned_move_endpoints.extend(movement.ranges);
+            if state.paragraph_moves.contains_key(&movement.removed) {
+                continue;
+            }
+            state.completed_move_ranges.extend(movement.ranges);
+            self.collect_move_revisions_in(movement.removed, &mut state.qualified_move_revisions);
+            self.collect_move_revisions_in(movement.retained, &mut state.qualified_move_revisions);
+            state.paragraph_moves.insert(movement.removed, movement);
+        }
+        for &(story, endpoint) in all_move_endpoints {
+            if !owned_move_endpoints.contains(&endpoint)
+                && self.is_inline_or_tracked_move_endpoint(endpoint)
+            {
+                state.malformed_move_stories.insert(story);
+            }
+        }
+    }
+
+    fn qualified_tracked_move_pairs(&self) -> (Vec<TrackedMovePair>, Vec<(usize, usize)>) {
+        let is_endpoint = |element: &XmlElement| {
+            element.word
+                && matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+        };
+        if !self.elements.iter().any(is_endpoint) {
+            return (Vec::new(), Vec::new());
+        }
+        const W16DU: &str = "http://schemas.microsoft.com/office/word/2023/wordml/word16du";
+        let mut stories = vec![None; self.elements.len()];
+        let mut child_slots = vec![0usize; self.elements.len()];
+        let mut boundaries = vec![0usize; self.elements.len() + 1];
+        let mut all_endpoints = Vec::new();
+        let mut all_starts_by_id = HashMap::<(usize, bool, i32), Vec<usize>>::new();
+        let mut all_ends_by_id = HashMap::<(usize, bool, i32), Vec<usize>>::new();
+        let mut all_starts_by_name = HashMap::<(usize, bool, String), Vec<usize>>::new();
+        let mut headers = HashMap::<usize, (usize, bool, i32, Option<String>, bool)>::new();
+        let mut start_order = Vec::new();
+
+        for (index, element) in self.elements.iter().enumerate() {
+            stories[index] = element.parent.and_then(|parent| stories[parent]);
+            if element.word
+                && element.modeled
+                && matches!(
+                    element.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                stories[index] = Some(index);
+            }
+            for (slot, &child) in element.children.iter().enumerate() {
+                child_slots[child] = slot;
+            }
+            let endpoint = is_endpoint(element);
+            boundaries[index + 1] = boundaries[index] + usize::from(endpoint);
+            if !endpoint {
+                continue;
+            }
+            let Some(story) = stories[index] else {
+                continue;
+            };
+            all_endpoints.push((story, index));
+            let from = element.local.starts_with("moveFrom");
+            let is_start = element.local.ends_with("Start");
+            // Count every endpoint's decoded id/name even if malformed so duplicates always disqualify.
+            if let Ok(Some(raw_id)) = self.word_attribute(index, "id")
+                && let Ok(parsed_id) = raw_id.parse::<i32>()
+            {
+                if is_start {
+                    all_starts_by_id
+                        .entry((story, from, parsed_id))
+                        .or_default()
+                        .push(index);
+                } else {
+                    all_ends_by_id
+                        .entry((story, from, parsed_id))
+                        .or_default()
+                        .push(index);
+                }
+            }
+            if is_start && let Ok(Some(decoded_name)) = self.word_attribute(index, "name") {
+                all_starts_by_name
+                    .entry((story, from, decoded_name))
+                    .or_default()
+                    .push(index);
+            }
+            let Some(attributes) = self.ordinary_note_attributes(index).ok().flatten() else {
+                continue;
+            };
+            let id = attributes
+                .iter()
+                .find(|(ns, key, _)| ns == WORD_NS && key == "id")
+                .and_then(|(_, _, value)| value.parse::<i32>().ok());
+            let name = attributes
+                .iter()
+                .find(|(ns, key, _)| ns == WORD_NS && key == "name")
+                .map(|(_, _, value)| value.clone());
+            let Some(id) = id else {
+                continue;
+            };
+            let valid = attributes.iter().all(|(ns, key, value)| {
+                (ns == WORD_NS
+                    && (matches!(key.as_str(), "id" | "author")
+                        || is_start && key == "name"
+                        || key == "date" && Instant::parse(value).is_ok()))
+                    || (ns == W16DU && key == "dateUtc" && Instant::parse(value).is_ok())
+            }) && element.children.is_empty()
+                && (element.empty
+                    || self.source[element.open_end..element.close_start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace));
+            headers.insert(index, (story, from, id, name, valid));
+            if is_start {
+                start_order.push(index);
+            }
+        }
+
+        // Sweep-line overlap detection per story across all valid matched start/end ranges.
+        let mut components = HashMap::<usize, (usize, Vec<usize>)>::new();
+        let mut overlapping = HashSet::new();
+        for &start in &start_order {
+            let (story, from, id, _, _) = &headers[&start];
+            let key = (*story, *from, *id);
+            let Some(end) = all_ends_by_id
+                .get(&key)
+                .filter(|items| items.len() == 1)
+                .and_then(|items| items.first())
+                .copied()
+            else {
+                continue;
+            };
+            if all_starts_by_id.get(&key).is_none_or(|v| v.len() != 1) || end <= start {
+                continue;
+            }
+            let entry = components.entry(*story).or_insert((0, Vec::new()));
+            if self.elements[start].start >= entry.0 {
+                if entry.1.len() > 1 {
+                    overlapping.extend(entry.1.iter().copied());
+                }
+                entry.1.clear();
+            }
+            entry.0 = entry.0.max(self.elements[end].end);
+            entry.1.push(start);
+        }
+        for (_, members) in components.values() {
+            if members.len() > 1 {
+                overlapping.extend(members.iter().copied());
+            }
+        }
+
+        let whitespace = |from: usize, to: usize| {
+            self.source
+                .get(from..to)
+                .is_some_and(|bytes| bytes.iter().all(u8::is_ascii_whitespace))
+        };
+
+        let inline_side =
+            |start: usize, end: usize, from: bool| -> Option<(Vec<usize>, Vec<i32>)> {
+                if end <= start || boundaries[end + 1] - boundaries[start] != 2 {
+                    return None;
+                }
+                let parent = self.elements[start].parent?;
+                if self.elements[end].parent != Some(parent) {
+                    return None;
+                }
+                let parent_el = &self.elements[parent];
+                if !parent_el.word
+                    || !parent_el.modeled
+                    || parent_el.local != "p"
+                    || !self.semantic_element(parent)
+                {
+                    return None;
+                }
+                let s_slot = child_slots[start];
+                let e_slot = child_slots[end];
+                if e_slot <= s_slot + 1 {
+                    return None;
+                }
+                let expected_kind = if from {
+                    RevisionKind::MoveFrom
+                } else {
+                    RevisionKind::MoveTo
+                };
+                let mut nodes = Vec::new();
+                let mut ids = Vec::new();
+                let mut cursor = self.elements[start].end;
+                for &child in &parent_el.children[s_slot + 1..e_slot] {
+                    let child_el = &self.elements[child];
+                    if !whitespace(cursor, child_el.start) || !self.semantic_element(child) {
+                        return None;
+                    }
+                    let meta = child_el.revision.as_ref()?;
+                    if meta.kind != expected_kind {
+                        return None;
+                    }
+                    nodes.push(child);
+                    ids.push(meta.id);
+                    cursor = child_el.end;
+                }
+                if !whitespace(cursor, self.elements[end].start) || nodes.is_empty() {
+                    return None;
+                }
+                Some((nodes, ids))
+            };
+
+        let paragraph_side = |start: usize,
+                              end: usize,
+                              from: bool|
+         -> Option<(usize, usize, Vec<usize>, Vec<i32>)> {
+            if end <= start || boundaries[end + 1] - boundaries[start] != 2 {
+                return None;
+            }
+            let start_parent = self.elements[start].parent?;
+            let paragraph =
+                if self.elements[start_parent].word && self.elements[start_parent].local == "p" {
+                    start_parent
+                } else {
+                    *self.elements[start_parent]
+                        .children
+                        .get(child_slots[start] + 1)?
+                };
+            let p_el = &self.elements[paragraph];
+            if !p_el.word || !p_el.modeled || p_el.local != "p" || !self.semantic_element(paragraph)
+            {
+                return None;
+            }
+            let container = p_el.parent?;
+            if self.elements[end].parent != Some(container)
+                || self.elements[container]
+                    .children
+                    .get(child_slots[paragraph] + 1)
+                    != Some(&end)
+                || !whitespace(p_el.end, self.elements[end].start)
+            {
+                return None;
+            }
+            if start_parent != paragraph
+                && (start_parent != container || !whitespace(self.elements[start].end, p_el.start))
+            {
+                return None;
+            }
+            // Check block container chain.
+            let mut block = container;
+            loop {
+                let owner = &self.elements[block];
+                if !owner.word || !owner.modeled || !self.semantic_element(block) {
+                    return None;
+                }
+                match owner.local.as_str() {
+                    "sdtContent" => {
+                        let sdt = owner.parent?;
+                        if !self.elements[sdt].word
+                            || !self.elements[sdt].modeled
+                            || self.elements[sdt].local != "sdt"
+                        {
+                            return None;
+                        }
+                        block = self.elements[sdt].parent?;
+                    }
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                    | "tc" => break,
+                    _ => return None,
+                }
+            }
+            let ppr = *p_el.children.first()?;
+            if !self.elements[ppr].word || self.elements[ppr].local != "pPr" {
+                return None;
+            }
+            if start_parent == paragraph && child_slots[start] != 1 {
+                return None;
+            }
+            // Disallow sectPr or pPrChange inside moved paragraph pPr.
+            let mut mark_node = None;
+            let expected_kind = if from {
+                RevisionKind::MoveFrom
+            } else {
+                RevisionKind::MoveTo
+            };
+            for &prop_child in &self.elements[ppr].children {
+                let prop = &self.elements[prop_child];
+                if prop.word && matches!(prop.local.as_str(), "sectPr" | "pPrChange") {
+                    return None;
+                }
+                if prop.word && prop.local == "rPr" {
+                    for &rpr_child in &prop.children {
+                        let item = &self.elements[rpr_child];
+                        if let Some(meta) = &item.revision
+                            && (meta.kind != expected_kind
+                                || mark_node.replace(rpr_child).is_some())
+                        {
+                            return None;
+                        }
+                    }
+                }
+            }
+            let mark_node = mark_node?;
+            let mut nodes = vec![mark_node];
+            let mut ids = vec![self.elements[mark_node].revision.as_ref()?.id];
+            for &child in &p_el.children {
+                if child == ppr || child == start {
+                    continue;
+                }
+                let el = &self.elements[child];
+                let meta = el.revision.as_ref()?;
+                if meta.kind != expected_kind || !self.semantic_element(child) {
+                    return None;
+                }
+                nodes.push(child);
+                ids.push(meta.id);
+            }
+            // Check no unexpected nested revisions inside P.
+            let mut cursor = paragraph;
+            let expected_set: HashSet<usize> = nodes.iter().copied().collect();
+            while cursor < self.elements.len() && self.elements[cursor].start < p_el.end {
+                if self.elements[cursor].revision.is_some() && !expected_set.contains(&cursor) {
+                    return None;
+                }
+                cursor += 1;
+            }
+            Some((paragraph, container, nodes, ids))
+        };
+
+        let mut pairs = Vec::new();
+        for start in start_order {
+            let (story, from, id, name, valid) = &headers[&start];
+            if !from || !valid || overlapping.contains(&start) {
+                continue;
+            }
+            let Some(name) = name.as_ref().filter(|n| !n.is_empty()) else {
+                continue;
+            };
+            if all_starts_by_name
+                .get(&(*story, true, name.clone()))
+                .is_none_or(|v| v.len() != 1)
+            {
+                continue;
+            }
+            let Some(opposite) = all_starts_by_name
+                .get(&(*story, false, name.clone()))
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.first())
+                .copied()
+            else {
+                continue;
+            };
+            let Some((_, _, other_id, _, other_valid)) = headers.get(&opposite) else {
+                continue;
+            };
+            if !other_valid || overlapping.contains(&opposite) {
+                continue;
+            }
+            let key = (*story, true, *id);
+            let other_key = (*story, false, *other_id);
+            if all_starts_by_id.get(&key).is_none_or(|v| v.len() != 1)
+                || all_starts_by_id
+                    .get(&other_key)
+                    .is_none_or(|v| v.len() != 1)
+            {
+                continue;
+            }
+            let Some(end) = all_ends_by_id
+                .get(&key)
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.first())
+                .copied()
+            else {
+                continue;
+            };
+            let Some(other_end) = all_ends_by_id
+                .get(&other_key)
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.first())
+                .copied()
+            else {
+                continue;
+            };
+            if !headers.get(&end).is_some_and(|h| h.4)
+                || !headers.get(&other_end).is_some_and(|h| h.4)
+            {
+                continue;
+            }
+            if let (Some((from_nodes, from_ids)), Some((to_nodes, to_ids))) = (
+                inline_side(start, end, true),
+                inline_side(opposite, other_end, false),
+            ) {
+                let mut member_nodes = from_nodes;
+                member_nodes.extend(to_nodes);
+                let mut member_ids = from_ids;
+                member_ids.extend(to_ids);
+                pairs.push(TrackedMovePair {
+                    ranges: [start, end, opposite, other_end],
+                    member_nodes,
+                    member_ids,
+                    paragraph_move: None,
+                });
+                continue;
+            }
+            if name.starts_with(TRACKED_MOVE_NAME_PREFIX)
+                && let (
+                    Some((from_para, from_container, from_nodes, from_ids)),
+                    Some((to_para, to_container, to_nodes, to_ids)),
+                ) = (
+                    paragraph_side(start, end, true),
+                    paragraph_side(opposite, other_end, false),
+                )
+                && from_para != to_para
+                && from_container == to_container
+            {
+                let mut member_nodes = from_nodes;
+                member_nodes.extend(to_nodes);
+                let mut member_ids = from_ids;
+                member_ids.extend(to_ids);
+                pairs.push(TrackedMovePair {
+                    ranges: [start, end, opposite, other_end],
+                    member_nodes,
+                    member_ids,
+                    paragraph_move: Some((from_para, to_para)),
+                });
+            }
+        }
+        (pairs, all_endpoints)
+    }
+}
+
+struct TrackedMovePair {
+    ranges: [usize; 4],
+    member_nodes: Vec<usize>,
+    member_ids: Vec<i32>,
+    paragraph_move: Option<(usize, usize)>,
+}
+
+impl TrackedMovePair {
+    fn all_selected(&self, tree: &XmlTree<'_>, scope: &RevisionScope<'_>) -> bool {
+        !self.member_nodes.is_empty()
+            && self.member_nodes.iter().all(|&node| {
+                tree.elements[node]
+                    .revision
+                    .as_ref()
+                    .is_some_and(|meta| scope.matches(meta))
+            })
+    }
+}
+
+fn full_grid_geometry_matches(
+    mut accepted: rdocx_oxml::table::CT_Tbl,
+    mut original: rdocx_oxml::table::CT_Tbl,
+    row: usize,
+    cell: usize,
+    before: &[i32],
+    after: &[i32],
+) -> bool {
+    if crate::table::validate_table_topology(&accepted).is_err()
+        || crate::table::validate_table_topology(&original).is_err()
+        || !accepted.content_controls.is_empty()
+        || !original.content_controls.is_empty()
+        || accepted.rows.len() != original.rows.len()
+        || accepted.rows.get(row).is_none_or(|r| cell >= r.cells.len())
+    {
+        return false;
+    }
+    let Ok(positions) = crate::table::row_cell_ranges(&accepted.rows[row], after.len()) else {
+        return false;
+    };
+    let (left, right) = positions[cell];
+    if right - left != 1 {
+        return false;
+    }
+    let split = if cell == 0 {
+        left
+    } else {
+        left.saturating_sub(1)
+    };
+    if split >= before.len()
+        || before[split] != after[split].checked_add(after[split + 1]).unwrap_or(0)
+        || before[..split] != after[..split]
+        || before[split + 1..] != after[split + 2..]
+    {
+        return false;
+    }
+    let donor = cell.saturating_sub(1);
+    let inserted = accepted.rows[row].cells.remove(cell);
+    let Some(inserted_width) = inserted.properties.as_ref().and_then(|p| p.width.as_ref()) else {
+        return false;
+    };
+    if inserted_width.width_type != "dxa" || inserted_width.w != after[left] {
+        return false;
+    }
+    for (index, (active, prior)) in accepted.rows.iter_mut().zip(&mut original.rows).enumerate() {
+        let Ok(ranges) = crate::table::row_cell_ranges(prior, before.len()) else {
+            return false;
+        };
+        let Some((affected, &(left, right))) = ranges
+            .iter()
+            .enumerate()
+            .find(|(_, (left, right))| *left <= split && split < *right)
+        else {
+            return false;
+        };
+        if active.cells.len() != prior.cells.len() {
+            return false;
+        }
+        let Some(props) = active.cells[affected].properties.as_mut() else {
+            return false;
+        };
+        let prior_props = prior.cells[affected].properties.as_ref();
+        if index == row {
+            let width = if cell == 0 {
+                after[split + 1]
+            } else {
+                after[split]
+            };
+            if affected != donor
+                || right - left != 1
+                || props.grid_span.unwrap_or(1) != 1
+                || props
+                    .width
+                    .as_ref()
+                    .is_none_or(|p| p.width_type != "dxa" || p.w != width)
+            {
+                return false;
+            }
+            props.width = prior_props.and_then(|p| p.width.clone());
+        } else if props.grid_span.map(|span| span as usize) != Some(right - left + 1) {
+            return false;
+        }
+        props.grid_span = prior_props.and_then(|p| p.grid_span);
+        if prior_props.is_none() && *props == rdocx_oxml::table::CT_TcPr::default() {
+            active.cells[affected].properties = None;
+        }
+        if index == row {
+            // The physical pair and its property snapshots establish the
+            // transition. Ordinary edits may change either copy's safe content.
+            for (active, prior) in active.cells.iter_mut().zip(&mut prior.cells) {
+                active.content.clear();
+                prior.content.clear();
+            }
+        }
+        if active != prior {
+            return false;
+        }
+    }
+    true
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2399,12 +3888,25 @@ struct RenderState<'a> {
     accepted_run_property_states: HashMap<usize, RunPropertyState>,
     paragraph_moves: HashMap<usize, ParagraphMove>,
     completed_move_ranges: HashSet<usize>,
+    qualified_move_revisions: HashSet<usize>,
+    malformed_move_stories: HashSet<usize>,
     /// True for elements that hold or enclose any revision, move, retiring
     /// field, or observed comparison leaf. Inactive subtrees copy verbatim.
     subtree_active: Vec<bool>,
+    /// Source offsets preserve physical cells even inside nested row controls.
+    cell_grid_changes: BTreeMap<usize, (u32, Option<u32>)>,
 }
 
 impl RenderState<'_> {
+    fn has_cell_grid_edit(&self, element: &XmlElement) -> bool {
+        !self.cell_grid_changes.is_empty()
+            && self
+                .cell_grid_changes
+                .range(element.start..element.end)
+                .next()
+                .is_some()
+    }
+
     /// Validate one freshly rendered append before changing its coordinate frame.
     fn shift_observed_leaves(&mut self, from: usize, offset: usize, length: usize) -> Result<()> {
         for &index in self
@@ -2756,9 +4258,14 @@ impl Document {
             && tree.has_complete_author_selection(&scope);
         let move_drawing_elements =
             drawing_debt.prepared_move_elements(&candidate.doc_part_name, &drawing_runs);
+        let (tracked_pairs, all_move_endpoints) = tree.qualified_tracked_move_pairs();
+        let expanded_scope = tree.expand_tracked_selection(&scope, &tracked_pairs);
+        let main_scope = expanded_scope
+            .as_ref()
+            .map_or_else(|| scope.clone(), RevisionScope::Ids);
         let mut state = RenderState {
             resolution,
-            scope: scope.clone(),
+            scope: main_scope,
             resolved: HashSet::new(),
             discarded: false,
             leaf_elements: drawing_runs,
@@ -2770,15 +4277,13 @@ impl Document {
             accepted_run_property_states: HashMap::new(),
             paragraph_moves: HashMap::new(),
             completed_move_ranges: HashSet::new(),
+            qualified_move_revisions: HashSet::new(),
+            malformed_move_stories: HashSet::new(),
             subtree_active: Vec::new(),
+            cell_grid_changes: BTreeMap::new(),
         };
         state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
-        for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
-            debug_assert_ne!(movement.removed, movement.retained);
-            debug_assert!(movement.revision_count >= 4);
-            state.completed_move_ranges.extend(movement.ranges);
-            state.paragraph_moves.insert(movement.removed, movement);
-        }
+        tree.populate_move_state(resolution, &tracked_pairs, &all_move_endpoints, &mut state);
         state.subtree_active = tree.compute_subtree_activity(&state);
         let mut output = Vec::with_capacity(source.len());
         output.extend_from_slice(&source[..tree.elements[tree.root].start]);
@@ -2901,6 +4406,7 @@ impl Document {
                     record.get("original").ok_or_else(|| {
                         Error::Other("missing original comment snapshot".to_owned())
                     })?,
+                    record.get("version").and_then(serde_json::Value::as_u64) == Some(2),
                 )?;
             }
             candidate
@@ -3312,6 +4818,9 @@ fn render_with_source_ranges(
     selected: Vec<usize>,
     move_drawing_elements: HashSet<usize>,
 ) -> Result<ResolvedStoryLeaves> {
+    let (tracked_pairs, all_move_endpoints) = tree.qualified_tracked_move_pairs();
+    let expanded_scope = tree.expand_tracked_selection(&scope, &tracked_pairs);
+    let scope = expanded_scope.as_ref().map_or(scope, RevisionScope::Ids);
     let mut state = RenderState {
         resolution,
         scope,
@@ -3326,15 +4835,13 @@ fn render_with_source_ranges(
         accepted_run_property_states: HashMap::new(),
         paragraph_moves: HashMap::new(),
         completed_move_ranges: HashSet::new(),
+        qualified_move_revisions: HashSet::new(),
+        malformed_move_stories: HashSet::new(),
         subtree_active: Vec::new(),
+        cell_grid_changes: BTreeMap::new(),
     };
     state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
-    for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
-        debug_assert_ne!(movement.removed, movement.retained);
-        debug_assert!(movement.revision_count >= 4);
-        state.completed_move_ranges.extend(movement.ranges);
-        state.paragraph_moves.insert(movement.removed, movement);
-    }
+    tree.populate_move_state(resolution, &tracked_pairs, &all_move_endpoints, &mut state);
     state.subtree_active = tree.compute_subtree_activity(&state);
     let mut output = Vec::with_capacity(tree.source.len());
     output.extend_from_slice(&tree.source[..tree.elements[tree.root].start]);
@@ -6024,6 +7531,16 @@ impl<'a> XmlTree<'a> {
                         scopes.pop();
                         elements[index].close_start = before;
                         elements[index].end = after;
+                        let element = &mut elements[index];
+                        if matches!(element.local.as_str(), "cellIns" | "cellDel")
+                            && element.revision.is_some()
+                            && !source[element.open_end..before]
+                                .iter()
+                                .all(u8::is_ascii_whitespace)
+                        {
+                            element.modeled = false;
+                            element.revision = None;
+                        }
                     }
                     Event::Text(ref text) => {
                         if let Some(index) = stack.last().copied()
@@ -6205,14 +7722,20 @@ impl<'a> XmlTree<'a> {
         crate::revision::f392_observe!(w, stage, {
             crate::revision::f392_add(&mut w.parse_ok[stage], 1, &mut w.invalid);
         });
-        Ok(Self {
+        let mut tree = Self {
             source,
             elements,
             root,
             note_admission: None,
             drawing_debt,
             drawing_debt_allocation_failed,
-        })
+            full_grid_groups: Vec::new(),
+            full_grid_copy_rows: HashSet::new(),
+            full_grid_snapshots: HashMap::new(),
+        };
+        tree.add_full_grid_revisions();
+        tree.mask_unqualified_grid_cell_changes();
+        Ok(tree)
     }
 
     /// Read a selected custody attribute in this tree's actual ancestor scope.
@@ -6449,19 +7972,27 @@ impl<'a> XmlTree<'a> {
             .parent
             .ok_or_else(|| Error::Other("run-property state has no owner".into()))?;
         let owner_element = &self.elements[owner];
-        let run = owner_element.parent.map(|parent| &self.elements[parent]);
+        let parent = owner_element.parent.map(|parent| &self.elements[parent]);
+        let (property, container) = match element.local.as_str() {
+            "rPrChange" => ("rPr", "r"),
+            "tblPrChange" if value == RunPropertyState::PriorAbsent => ("tblPr", "tbl"),
+            _ => {
+                return Err(Error::Other(
+                    "selected run-property state has an invalid physical envelope".into(),
+                ));
+            }
+        };
         if !element.word
-            || element.local != "rPrChange"
             || !self.semantic_element(change)
             || !owner_element.word
-            || owner_element.local != "rPr"
-            || !run.is_some_and(|run| run.word && run.local == "r")
+            || owner_element.local != property
+            || !parent.is_some_and(|parent| parent.word && parent.local == container)
             || owner_element
                 .children
                 .iter()
                 .filter(|child| {
                     let child = &self.elements[**child];
-                    child.word && child.local == "rPrChange"
+                    child.word && child.local == element.local
                 })
                 .count()
                 != 1
@@ -6474,7 +8005,7 @@ impl<'a> XmlTree<'a> {
         let prior = prior.expect("validated prior operand");
         if element.children.as_slice() != [prior]
             || !self.elements[prior].word
-            || self.elements[prior].local != "rPr"
+            || self.elements[prior].local != property
         {
             return Err(Error::Other(
                 "selected run-property state has no unique prior".into(),
@@ -6597,6 +8128,17 @@ impl<'a> XmlTree<'a> {
             self.validate_selected_descendants(index, state)?;
             return Ok(Vec::new());
         }
+        if semantic
+            && matches!(state.resolution, Resolution::Reject)
+            && let Some(&(marker, prior)) = self.full_grid_snapshots.get(&index)
+            && self.elements[marker]
+                .revision
+                .as_ref()
+                .is_some_and(|metadata| state.scope.matches(metadata))
+        {
+            state.resolved.insert(marker);
+            return self.render_with_namespaces(prior, state, false, destination);
+        }
         if let Some(metadata) = &element.revision
             && semantic
             && state.scope.matches(metadata)
@@ -6653,6 +8195,18 @@ impl<'a> XmlTree<'a> {
             return Ok(Vec::new());
         }
 
+        if semantic
+            && element.word
+            && element.local == "tr"
+            && self.owned_cells_all_remove(index, state)
+        {
+            if !state.discarded {
+                self.check_cell_cascade_custody(index, state)?;
+            }
+            self.validate_selected_descendants(index, state)?;
+            return Ok(Vec::new());
+        }
+
         self.render_ordinary(index, state, convert_deleted_text, destination)
     }
 
@@ -6663,6 +8217,21 @@ impl<'a> XmlTree<'a> {
         state: &mut RenderState<'_>,
         destination: &[(String, String)],
     ) -> Result<Vec<u8>> {
+        if self.elements[index].local == "tblGridChange" {
+            return Ok(Vec::new());
+        }
+        if matches!(kind, RevisionKind::MoveFrom | RevisionKind::MoveTo)
+            && !state.discarded
+            && !state.qualified_move_revisions.contains(&index)
+            && !state.malformed_move_stories.is_empty()
+            && self
+                .owning_story_root(index)
+                .is_some_and(|story| state.malformed_move_stories.contains(&story))
+        {
+            return Err(Error::Other(
+                "unmatched or malformed move range cannot be resolved".into(),
+            ));
+        }
         if is_property_change(kind) {
             let prior = self.prior_property(index, kind)?;
             if matches!(state.resolution, Resolution::Accept) {
@@ -6719,6 +8288,7 @@ impl<'a> XmlTree<'a> {
         let declarations = self.relocation_namespaces(index, destination);
         if !convert_deleted_text
             && declarations.is_empty()
+            && !state.has_cell_grid_edit(element)
             && !state.subtree_active.get(index).copied().unwrap_or(true)
         {
             return Ok(self.source[element.start..element.end].to_vec());
@@ -6755,14 +8325,17 @@ impl<'a> XmlTree<'a> {
             return Ok(output);
         }
 
-        let resolves_paragraph_property_change = semantic
+        let resolves_property_change = semantic
             && element.word
-            && element.local == "pPr"
+            && matches!(element.local.as_str(), "pPr" | "trPr" | "tcPr")
             && !self.selected_property_changes(index, state)?.is_empty();
         let removes_empty_property_shell = semantic
             && element.word
-            && matches!(element.local.as_str(), "pPr" | "rPr" | "trPr" | "numPr")
-            && (resolves_paragraph_property_change
+            && matches!(
+                element.local.as_str(),
+                "pPr" | "rPr" | "trPr" | "tcPr" | "numPr"
+            )
+            && (resolves_property_change
                 || self.subtree_contains_selected_contextual_marker(index, state));
         let inner =
             self.render_inner_with_namespaces(index, state, convert_deleted_text, &current_scope)?;
@@ -6813,6 +8386,26 @@ impl<'a> XmlTree<'a> {
             && element.local == "tbl"
             && self.owned_rows_all_remove(index, state)
         {
+            if !state.discarded
+                && self
+                    .owned_structural_members(index, "tr")
+                    .into_iter()
+                    .any(|row| self.owned_cells_all_remove(row, state))
+            {
+                self.check_cell_cascade_custody(index, state)?;
+                if let Some(body) = element.parent.map(|parent| &self.elements[parent])
+                    && body.word
+                    && body.local == "body"
+                    && body.children.iter().all(|&child| {
+                        let sibling = &self.elements[child];
+                        child == index || sibling.word && sibling.local == "sectPr"
+                    })
+                {
+                    // Word leaves an empty body paragraph when the only table retires.
+                    let prefix = &body.name[..body.name.len() - body.local.len()];
+                    return Ok(format!("<{prefix}p/>").into_bytes());
+                }
+            }
             return Ok(Vec::new());
         }
         if semantic
@@ -7871,6 +9464,10 @@ impl<'a> XmlTree<'a> {
         destination: &[(String, String)],
     ) -> Result<Vec<u8>> {
         let element = &self.elements[index];
+        if element.word && element.local == "tr" && !state.discarded {
+            let changes = self.selected_cell_grid_changes(index, state)?;
+            state.cell_grid_changes.extend(changes);
+        }
         let mut output = Vec::with_capacity(element.close_start.saturating_sub(element.open_end));
         let mut cursor = element.open_end;
         let mut child_index = 0;
@@ -7879,6 +9476,7 @@ impl<'a> XmlTree<'a> {
             let child_element = &self.elements[child];
             output.extend_from_slice(&self.source[cursor..child_element.start]);
             if !convert_deleted_text
+                && !state.has_cell_grid_edit(child_element)
                 && !state.subtree_active.get(child).copied().unwrap_or(true)
                 && self.relocation_namespaces(child, destination).is_empty()
             {
@@ -8004,8 +9602,17 @@ impl<'a> XmlTree<'a> {
                 continue;
             }
             let leaf_mark = state.leaf_updates.len();
-            let rendered =
+            let mut rendered =
                 self.render_with_namespaces(child, state, convert_deleted_text, destination)?;
+            if let Some((span, width)) = state.cell_grid_changes.remove(&child_element.start) {
+                if state.leaf_updates.len() != leaf_mark {
+                    return Err(Error::Other(
+                        "comparison leaf transport does not admit cell-grid changes".into(),
+                    ));
+                }
+                let scope = destination.iter().cloned().collect();
+                rendered = resize_tracked_cell_grid(&rendered, &scope, span, width)?;
+            }
             state.shift_leaves(leaf_mark, output.len());
             output.extend_from_slice(&rendered);
             cursor = child_element.end;
@@ -8021,22 +9628,29 @@ impl<'a> XmlTree<'a> {
         state: &RenderState<'_>,
     ) -> Result<Vec<(usize, usize)>> {
         let element = &self.elements[index];
-        let expected = match element.local.as_str() {
-            "rPr" => RevisionKind::RunPropertyChange,
-            "pPr" => RevisionKind::ParagraphPropertyChange,
-            "tblPr" => RevisionKind::TablePropertyChange,
-            "sectPr" => RevisionKind::SectionPropertyChange,
+        let (expected_kind, expected_local) = match element.local.as_str() {
+            "rPr" => (RevisionKind::RunPropertyChange, "rPrChange"),
+            "pPr" => (RevisionKind::ParagraphPropertyChange, "pPrChange"),
+            "tblPr" => (RevisionKind::TablePropertyChange, "tblPrChange"),
+            "trPr" => (RevisionKind::TablePropertyChange, "trPrChange"),
+            "tcPr" => (RevisionKind::TablePropertyChange, "tcPrChange"),
+            "sectPr" => (RevisionKind::SectionPropertyChange, "sectPrChange"),
             _ => return Ok(Vec::new()),
         };
         element
             .children
             .iter()
             .filter_map(|child| {
-                let metadata = self.elements[*child].revision.as_ref()?;
-                (metadata.kind == expected && state.scope.matches(metadata)).then_some(*child)
+                let child_el = &self.elements[*child];
+                let metadata = child_el.revision.as_ref()?;
+                (child_el.word
+                    && child_el.local == expected_local
+                    && metadata.kind == expected_kind
+                    && state.scope.matches(metadata))
+                .then_some(*child)
             })
             .map(|change| {
-                self.prior_property(change, expected)
+                self.prior_property(change, expected_kind)
                     .map(|prior| (change, prior))
             })
             .collect()
@@ -8133,7 +9747,7 @@ impl<'a> XmlTree<'a> {
         }
         let prior_element = &self.elements[prior];
         if prior_element.word
-            && matches!(prior_element.local.as_str(), "pPr" | "tblPr")
+            && matches!(prior_element.local.as_str(), "pPr" | "trPr" | "tcPr")
             && retained.is_empty()
             && !self.element_has_attributes(prior)?
             && (prior_element.empty
@@ -8455,24 +10069,280 @@ impl<'a> XmlTree<'a> {
         })
     }
 
-    fn owned_rows_all_remove(&self, index: usize, state: &RenderState<'_>) -> bool {
-        let mut rows = Vec::new();
-        for child in &self.elements[index].children {
-            self.collect_owned_rows(*child, &mut rows);
+    fn cell_removes(&self, cell: usize, state: &RenderState<'_>) -> bool {
+        self.selected_owner_markers(cell, state)
+            .iter()
+            .any(|&marker| {
+                self.elements[marker]
+                    .revision
+                    .as_ref()
+                    .is_some_and(|revision| removes_content(state.resolution, revision.kind))
+            })
+    }
+
+    fn owned_structural_members(&self, owner: usize, member: &str) -> Vec<usize> {
+        let mut pending = self.elements[owner]
+            .children
+            .iter()
+            .rev()
+            .copied()
+            .collect::<Vec<_>>();
+        let mut members = Vec::new();
+        while let Some(index) = pending.pop() {
+            let element = &self.elements[index];
+            if !element.modeled || !element.word {
+                continue;
+            }
+            match element.local.as_str() {
+                local if local == member => members.push(index),
+                "sdt" => {
+                    if let Ok(content) = self.direct_word_child(index, "sdtContent") {
+                        pending.extend(self.elements[content].children.iter().rev().copied());
+                    }
+                }
+                _ => {}
+            }
         }
-        !rows.is_empty()
-            && rows.iter().all(|row| {
-                self.selected_owner_markers(*row, state)
+        members
+    }
+
+    fn owned_cells_all_remove(&self, row: usize, state: &RenderState<'_>) -> bool {
+        let cells = self.owned_structural_members(row, "tc");
+        !cells.is_empty() && cells.into_iter().all(|cell| self.cell_removes(cell, state))
+    }
+
+    fn selected_cell_grid_changes(
+        &self,
+        row: usize,
+        state: &RenderState<'_>,
+    ) -> Result<BTreeMap<usize, (u32, Option<u32>)>> {
+        let cells = self.owned_structural_members(row, "tc");
+        let removed = cells
+            .iter()
+            .map(|&cell| self.cell_removes(cell, state))
+            .collect::<Vec<_>>();
+        if !removed.iter().any(|removed| *removed) {
+            return Ok(BTreeMap::new());
+        }
+        let word_number = |owner, property, local| -> Result<Option<u32>> {
+            self.direct_word_child(owner, property)
+                .ok()
+                .map(|child| self.word_attribute(child, local))
+                .transpose()?
+                .flatten()
+                .map(|value| {
+                    value.parse().map_err(|_| {
+                        Error::Other("tracked cell geometry is outside its integer range".into())
+                    })
+                })
+                .transpose()
+        };
+        let mut geometry = Vec::with_capacity(cells.len());
+        for (&cell, removed) in cells.iter().zip(removed) {
+            let span = self
+                .direct_word_child(cell, "tcPr")
+                .ok()
+                .map(|properties| word_number(properties, "gridSpan", "val"))
+                .transpose()?
+                .flatten()
+                .unwrap_or(1);
+            geometry.push((span, removed));
+        }
+        let projected = rdocx_oxml::table::project_tracked_cell_spans(&geometry)
+            .ok_or_else(|| Error::Other("tracked cell grid spans cannot be projected".into()))?;
+        let mut column = self
+            .direct_word_child(row, "trPr")
+            .ok()
+            .map(|properties| word_number(properties, "gridBefore", "val"))
+            .transpose()?
+            .flatten()
+            .unwrap_or(0) as usize;
+        let mut parent = self.elements[row].parent;
+        let grid = loop {
+            let Some(index) = parent else { break None };
+            let element = &self.elements[index];
+            if element.word && element.local == "tbl" {
+                break self.direct_word_child(index, "tblGrid").ok();
+            }
+            parent = element.parent;
+        };
+        let columns = if let Some(grid) = grid {
+            self.elements[grid]
+                .children
+                .iter()
+                .copied()
+                .filter(|&child| {
+                    self.elements[child].word && self.elements[child].local == "gridCol"
+                })
+                .map(|child| {
+                    self.word_attribute(child, "w")?
+                        .map(|value| {
+                            value.parse::<u32>().map_err(|_| {
+                                Error::Other(
+                                    "tracked table grid width is outside its integer range".into(),
+                                )
+                            })
+                        })
+                        .transpose()
+                        .map(|width| width.unwrap_or(0))
+                })
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            Vec::new()
+        };
+        let mut changes = BTreeMap::new();
+        for ((cell, (prior, _)), projected) in cells.into_iter().zip(geometry).zip(projected) {
+            let Some(span) = projected else { continue };
+            let end = column
+                .checked_add(span as usize)
+                .ok_or_else(|| Error::Other("tracked cell grid boundary overflow".into()))?;
+            if prior != span {
+                let width = columns
+                    .get(column..end)
+                    .filter(|widths| widths.iter().all(|width| *width != 0))
+                    .and_then(|widths| {
+                        widths
+                            .iter()
+                            .try_fold(0_u32, |sum, width| sum.checked_add(*width))
+                    });
+                changes.insert(self.elements[cell].start, (span, width));
+            }
+            column = end;
+        }
+        Ok(changes)
+    }
+
+    fn owned_rows_all_remove(&self, index: usize, state: &RenderState<'_>) -> bool {
+        let row_marker_removes = |row| {
+            self.selected_owner_markers(row, state)
+                .iter()
+                .any(|marker| {
+                    self.elements[*marker]
+                        .revision
+                        .as_ref()
+                        .is_some_and(|revision| removes_content(state.resolution, revision.kind))
+                })
+        };
+        let admitted = self.owned_structural_members(index, "tr");
+        if admitted
+            .iter()
+            .any(|&row| self.owned_cells_all_remove(row, state))
+        {
+            return admitted
+                .into_iter()
+                .all(|row| self.owned_cells_all_remove(row, state) || row_marker_removes(row));
+        }
+        let mut legacy = Vec::new();
+        for child in &self.elements[index].children {
+            self.collect_owned_rows(*child, &mut legacy);
+        }
+        !legacy.is_empty() && legacy.into_iter().all(row_marker_removes)
+    }
+
+    fn check_cell_cascade_custody(&self, root: usize, state: &RenderState<'_>) -> Result<()> {
+        let opaque = || {
+            Error::Other("tracked cell resolution cannot remove its last structural member while preserving an opaque sibling".into())
+        };
+        let mut pending = vec![(root, "", "tr")];
+        while let Some((index, parent, member)) = pending.pop() {
+            let owner = &self.elements[index];
+            let explicit_row_removal = owner.local == "tr"
+                && self
+                    .selected_owner_markers(index, state)
                     .iter()
-                    .any(|marker| {
-                        let kind = self.elements[*marker]
+                    .any(|&mark| {
+                        self.elements[mark]
                             .revision
                             .as_ref()
-                            .expect("row marker is a revision")
-                            .kind;
-                        removes_content(state.resolution, kind)
-                    })
-            })
+                            .is_some_and(|revision| {
+                                removes_content(state.resolution, revision.kind)
+                            })
+                    });
+            if explicit_row_removal || owner.local == "tc" && self.cell_removes(index, state) {
+                // This physical payload has its own selected removal marker.
+                continue;
+            }
+            if !self.cell_cascade_attributes_are_owned(index, parent)? {
+                return Err(opaque());
+            }
+            let member = if owner.local == "tr" { "tc" } else { member };
+            let mut cursor = owner.open_end;
+            let mut singleton_slots = HashSet::new();
+            for &child in &owner.children {
+                let element = &self.elements[child];
+                if !self.source[cursor..element.start]
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                    || !element.word
+                    || !cell_cascade_allows_child(&owner.local, &element.local, member)
+                {
+                    return Err(opaque());
+                }
+                if let Some(slot) = cell_cascade_singleton_slot(&owner.local, &element.local)
+                    && !singleton_slots.insert(slot)
+                {
+                    return Err(opaque());
+                }
+                pending.push((child, owner.local.as_str(), member));
+                cursor = element.end;
+            }
+            if !self.source[cursor..owner.close_start]
+                .iter()
+                .all(u8::is_ascii_whitespace)
+            {
+                return Err(opaque());
+            }
+        }
+        Ok(())
+    }
+
+    fn cell_cascade_attributes_are_owned(&self, index: usize, parent: &str) -> Result<bool> {
+        let element = &self.elements[index];
+        let scope = self.source_scope(index);
+        let mut reader = Reader::from_reader(&self.source[element.start..element.open_end]);
+        let (Event::Start(start) | Event::Empty(start)) = reader.read_event().map_err(xml_error)?
+        else {
+            return Ok(false);
+        };
+        for attribute in start.attributes() {
+            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+            let key = attribute.key.as_ref();
+            if crate::is_xmlns_attribute(key) {
+                continue;
+            }
+            let qualified =
+                std::str::from_utf8(key).map_err(|error| Error::Other(error.to_string()))?;
+            let Some((prefix, local)) = qualified.split_once(':') else {
+                return Ok(false);
+            };
+            let namespace = scope
+                .iter()
+                .find(|(name, _)| name == prefix)
+                .map(|(_, namespace)| namespace.as_str());
+            let owned = match namespace {
+                Some(WORD_NS) if element.local == "tr" => {
+                    matches!(local, "rsidR" | "rsidRPr" | "rsidDel" | "rsidTr")
+                }
+                Some(WORD_NS) => {
+                    let value = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                        .map_err(xml_error)?;
+                    structural_shell_property_is_modeled(
+                        parent.as_bytes(),
+                        element.local.as_bytes(),
+                        Some((local.as_bytes(), &value)),
+                    )
+                }
+                Some("http://schemas.microsoft.com/office/word/2010/wordml") => {
+                    element.local == "tr" && matches!(local, "paraId" | "textId")
+                }
+                _ => false,
+            };
+            if !owned {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Whether the resolution removes every child of a hyperlink, each a
@@ -8508,11 +10378,13 @@ impl<'a> XmlTree<'a> {
     }
 
     fn prior_property(&self, change: usize, kind: RevisionKind) -> Result<usize> {
-        let expected = match kind {
-            RevisionKind::RunPropertyChange => "rPr",
-            RevisionKind::ParagraphPropertyChange => "pPr",
-            RevisionKind::TablePropertyChange => "tblPr",
-            RevisionKind::SectionPropertyChange => "sectPr",
+        let expected = match (kind, self.elements[change].local.as_str()) {
+            (RevisionKind::RunPropertyChange, "rPrChange") => "rPr",
+            (RevisionKind::ParagraphPropertyChange, "pPrChange") => "pPr",
+            (RevisionKind::TablePropertyChange, "tblPrChange") => "tblPr",
+            (RevisionKind::TablePropertyChange, "trPrChange") => "trPr",
+            (RevisionKind::TablePropertyChange, "tcPrChange") => "tcPr",
+            (RevisionKind::SectionPropertyChange, "sectPrChange") => "sectPr",
             _ => {
                 return Err(Error::Other(
                     "selected revision is not a property change".to_owned(),
@@ -8541,6 +10413,7 @@ impl<'a> XmlTree<'a> {
         let property_local = match owner.local.as_str() {
             "r" => "rPr",
             "tr" => "trPr",
+            "tc" => "tcPr",
             "numPr" => "numPr",
             _ => return Vec::new(),
         };
@@ -8575,7 +10448,7 @@ impl<'a> XmlTree<'a> {
         self.elements[index].parent.is_some_and(|parent| {
             matches!(
                 self.elements[parent].local.as_str(),
-                "rPr" | "trPr" | "numPr"
+                "rPr" | "trPr" | "tcPr" | "numPr"
             )
         })
     }
@@ -9138,6 +11011,34 @@ fn inline_field_control_owner(elements: &[XmlElement], mut index: usize) -> bool
     }
 }
 
+// Controls only own members from the table or row whose content they wrap.
+fn cell_cascade_allows_child(owner: &str, child: &str, member: &str) -> bool {
+    match (owner, child) {
+        ("tbl", "tblPr" | "tblGrid" | "tr" | "sdt")
+        | ("tr", "trPr" | "tc" | "sdt")
+        | ("sdt", "sdtPr" | "sdtContent") => true,
+        ("sdtContent", _) => child == "sdt" || child == member,
+        _ => structural_shell_property_is_modeled(owner.as_bytes(), child.as_bytes(), None),
+    }
+}
+
+// These collections can contain repeated structural members. Property slots are
+// single assignments, including alternate spellings for the same side or type.
+fn cell_cascade_singleton_slot<'a>(owner: &str, child: &'a str) -> Option<&'a str> {
+    match (owner, child) {
+        ("tbl", "tr" | "sdt")
+        | ("tr", "tc" | "sdt")
+        | ("sdtContent", _)
+        | ("tblGrid", "gridCol") => None,
+        ("tblBorders" | "tblCellMar", "start") => Some("left"),
+        ("tblBorders" | "tblCellMar", "end") => Some("right"),
+        ("sdtPr", leaf) if !matches!(leaf, "alias" | "tag" | "id" | "dataBinding") => {
+            Some("control type")
+        }
+        _ => Some(child),
+    }
+}
+
 fn modeled_child(parent: &XmlElement, word: bool, local: &str) -> bool {
     if !parent.modeled || !word {
         return false;
@@ -9166,8 +11067,9 @@ fn modeled_child(parent: &XmlElement, word: bool, local: &str) -> bool {
         "tbl" => matches!(local, "tblPr" | "tblGrid" | "tr" | "sdt"),
         "tblPr" => local == "tblPrChange",
         "tr" => matches!(local, "trPr" | "tc" | "sdt"),
-        "trPr" => matches!(local, "ins" | "del" | "moveFrom" | "moveTo"),
+        "trPr" => matches!(local, "ins" | "del" | "moveFrom" | "moveTo" | "trPrChange"),
         "tc" => matches!(local, "tcPr" | "p" | "tbl" | "sdt"),
+        "tcPr" => matches!(local, "cellIns" | "cellDel" | "tcPrChange"),
         "sdt" => matches!(local, "sdtPr" | "sdtContent"),
         "sdtContent" => matches!(
             local,
@@ -9191,7 +11093,8 @@ fn modeled_child(parent: &XmlElement, word: bool, local: &str) -> bool {
             local,
             "r" | "hyperlink" | "ins" | "del" | "moveFrom" | "moveTo"
         ),
-        "rPrChange" | "pPrChange" | "tblPrChange" | "sectPrChange" => false,
+        "rPrChange" | "pPrChange" | "tblPrChange" | "trPrChange" | "tcPrChange"
+        | "sectPrChange" => false,
         _ => false,
     }
 }
@@ -9266,7 +11169,141 @@ fn insert_first_children(
     Ok(output)
 }
 
-fn append_children_to_element(element_xml: &[u8], children: &[u8]) -> Result<Vec<u8>> {
+/// Change only the qualified width and span of a surviving tracked cell.
+pub(crate) fn resize_tracked_cell_grid(
+    source: &[u8],
+    scope: &HashMap<String, String>,
+    span: u32,
+    width: Option<u32>,
+) -> Result<Vec<u8>> {
+    let tree = XmlTree::parse_in_scope(source, scope)?;
+    let cell = &tree.elements[tree.root];
+    if !cell.word || cell.local != "tc" || span == 0 {
+        return Err(Error::Other(
+            "tracked cell resize needs a positive span and physical cell".into(),
+        ));
+    }
+    let generated = |name: &str, attr: &str, value: u32, other: &str| {
+        format!(r#"<w:{name} xmlns:w="{WORD_NS}" w:{attr}="{value}"{other}/>"#).into_bytes()
+    };
+    let mut payload = Vec::new();
+    let Ok(props) = tree.direct_word_child(tree.root, "tcPr") else {
+        if let Some(width) = width {
+            payload.extend(generated("tcW", "w", width, r#" w:type="dxa""#));
+        }
+        if span > 1 {
+            payload.extend(generated("gridSpan", "val", span, ""));
+        }
+        let mut output = source.to_vec();
+        let properties = [
+            format!(r#"<w:tcPr xmlns:w="{WORD_NS}">"#).as_bytes(),
+            &payload,
+            b"</w:tcPr>",
+        ]
+        .concat();
+        output.splice(cell.open_end..cell.open_end, properties);
+        return Ok(output);
+    };
+    let prop = &tree.elements[props];
+    let width_node = tree.direct_word_child(props, "tcW").ok();
+    let span_node = tree.direct_word_child(props, "gridSpan").ok();
+    let property_start = tree
+        .direct_word_child(props, "cnfStyle")
+        .ok()
+        .map_or(prop.open_end, |index| tree.elements[index].end);
+    let mut edits = Vec::new();
+    let mut add = Vec::new();
+    if let Some(width) = width {
+        if let Some(node) = width_node {
+            let kind = tracked_grid_attribute(&tree, scope, node, "type")?;
+            if kind.as_ref().is_some_and(|(_, value)| value == "dxa") {
+                let (range, _) =
+                    tracked_grid_attribute(&tree, scope, node, "w")?.ok_or_else(|| {
+                        Error::Other("tracked cell width has no qualified value".into())
+                    })?;
+                edits.push((range, width.to_string().into_bytes()));
+            }
+        } else {
+            add.extend(generated("tcW", "w", width, r#" w:type="dxa""#));
+        }
+    }
+    if let Some(node) = span_node {
+        if span == 1 {
+            let node = &tree.elements[node];
+            edits.push((node.start..node.end, Vec::new()));
+        } else {
+            let (range, _) = tracked_grid_attribute(&tree, scope, node, "val")?
+                .ok_or_else(|| Error::Other("tracked cell span has no qualified value".into()))?;
+            edits.push((range, span.to_string().into_bytes()));
+        }
+    } else if span > 1 {
+        let new_span = generated("gridSpan", "val", span, "");
+        if let Some(node) = width_node {
+            let after = tree.elements[node].end;
+            edits.push((after..after, new_span));
+        } else {
+            add.extend(new_span);
+        }
+    }
+    let mut updated = source.to_vec();
+    if prop.empty {
+        let expanded = append_children_to_element(&source[prop.start..prop.end], &add)?;
+        updated.splice(prop.start..prop.end, expanded);
+    } else {
+        if !add.is_empty() {
+            edits.push((property_start..property_start, add));
+        }
+        edits.sort_by_key(|(span, _)| span.start);
+        for (span, replacement) in edits.into_iter().rev() {
+            updated.splice(span, replacement);
+        }
+    }
+    Ok(updated)
+}
+
+fn tracked_grid_attribute(
+    tree: &XmlTree<'_>,
+    inherited: &HashMap<String, String>,
+    node: usize,
+    local: &str,
+) -> Result<Option<(Range<usize>, String)>> {
+    let element = &tree.elements[node];
+    let raw = &tree.source[element.start..element.open_end];
+    let mut scope = inherited.clone();
+    scope.extend(tree.source_scope(node));
+    let mut reader = Reader::from_reader(raw);
+    let (Event::Start(start) | Event::Empty(start)) = reader.read_event().map_err(xml_error)?
+    else {
+        return Err(Error::Other(
+            "tracked cell geometry has no start element".into(),
+        ));
+    };
+    for attribute in start.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let key = std::str::from_utf8(attribute.key.as_ref())
+            .map_err(|error| Error::Other(error.to_string()))?;
+        if key.split_once(':').is_some_and(|(prefix, name)| {
+            name == local
+                && scope
+                    .get(prefix)
+                    .is_some_and(|namespace| namespace == WORD_NS)
+        }) {
+            let (start, end) =
+                crate::document::story_attribute_value_span(raw, attribute.key.as_ref())
+                    .ok_or_else(|| {
+                        Error::Other("tracked cell geometry has no attribute value".into())
+                    })?;
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                .map_err(xml_error)?
+                .into_owned();
+            return Ok(Some((element.start + start..element.start + end, value)));
+        }
+    }
+    Ok(None)
+}
+
+pub(crate) fn append_children_to_element(element_xml: &[u8], children: &[u8]) -> Result<Vec<u8>> {
     if children.is_empty() {
         return Ok(element_xml.to_vec());
     }
@@ -9275,14 +11312,15 @@ fn append_children_to_element(element_xml: &[u8], children: &[u8]) -> Result<Vec
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
+    let displacement = crate::document::story_xml_source_displacement(element_xml);
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = displacement + reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer).map_err(xml_error)? {
             Event::Start(_) => {
                 depth += 1;
             }
             Event::Empty(element) if depth == 0 => {
-                let end = reader.buffer_position() as usize;
+                let end = displacement + reader.buffer_position() as usize;
                 let slash = element_xml[..end]
                     .iter()
                     .rposition(|byte| *byte == b'/')
@@ -9324,6 +11362,8 @@ fn retained_revision_local(owner: &str, child: &str) -> bool {
         "pPr" => child == "pPrChange",
         "rPr" => matches!(child, "rPrChange" | "ins" | "del"),
         "tblPr" => child == "tblPrChange",
+        "trPr" => matches!(child, "trPrChange" | "ins" | "del" | "moveFrom" | "moveTo"),
+        "tcPr" => matches!(child, "tcPrChange" | "cellIns" | "cellDel"),
         "sectPr" => child == "sectPrChange",
         "numPr" => child == "ins",
         _ => false,
@@ -9396,13 +11436,13 @@ fn revision_metadata(
     scope: &NamespaceScope,
 ) -> Result<Option<RevisionMetadata>> {
     let kind = match local {
-        "ins" => RevisionKind::Insertion,
-        "del" => RevisionKind::Deletion,
+        "ins" | "cellIns" => RevisionKind::Insertion,
+        "del" | "cellDel" => RevisionKind::Deletion,
         "moveFrom" => RevisionKind::MoveFrom,
         "moveTo" => RevisionKind::MoveTo,
         "rPrChange" => RevisionKind::RunPropertyChange,
         "pPrChange" => RevisionKind::ParagraphPropertyChange,
-        "tblPrChange" => RevisionKind::TablePropertyChange,
+        "tblPrChange" | "trPrChange" | "tcPrChange" => RevisionKind::TablePropertyChange,
         "sectPrChange" => RevisionKind::SectionPropertyChange,
         _ => return Ok(None),
     };
@@ -9461,7 +11501,11 @@ fn is_revision_local(local: &str) -> bool {
             | "rPrChange"
             | "pPrChange"
             | "tblPrChange"
+            | "trPrChange"
+            | "tcPrChange"
             | "sectPrChange"
+            | "cellIns"
+            | "cellDel"
     )
 }
 
@@ -9518,6 +11562,58 @@ impl Instant {
     fn parse(value: &str) -> Result<Self> {
         parse_rfc3339(value)
             .ok_or_else(|| Error::Other(format!("invalid RFC 3339 revision timestamp: {value}")))
+    }
+
+    pub(crate) fn collaboration_utc_value(mut self) -> Result<(String, crate::FieldDateTime)> {
+        let digits = self.fraction.len();
+        // Keep whole seconds, milliseconds and microseconds readable by the
+        // established core property date readers. Retain finer precision.
+        let width = match digits {
+            1..=3 => 3,
+            4..=6 => 6,
+            _ => digits,
+        };
+        self.fraction
+            .extend(std::iter::repeat_n('0', width - digits));
+        self.utc_xml_value()
+    }
+
+    pub(crate) fn utc_xml_value(&self) -> Result<(String, crate::FieldDateTime)> {
+        // Invert days_from_civil on the UTC day, independent of the local offset.
+        let days = self.seconds.div_euclid(86_400) + 719_468;
+        let era = days.div_euclid(146_097);
+        let day_of_era = days.rem_euclid(146_097);
+        let year_of_era =
+            (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+        let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+        let month_from_march = (5 * day_of_year + 2) / 153;
+        let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+        let month = (month_from_march + 2) % 12 + 1;
+        let year = year_of_era + 400 * era + i64::from(month <= 2);
+        if !(1..=9999).contains(&year) {
+            return Err(Error::Other(
+                "comment UTC date falls outside the Word date range".into(),
+            ));
+        }
+        let clock = self.seconds.rem_euclid(86_400);
+        let hour = clock / 3600;
+        let minute = clock / 60 % 60;
+        let second = clock % 60;
+        let mut utc = format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
+        if !self.fraction.is_empty() {
+            utc.push('.');
+            utc.push_str(&self.fraction);
+        }
+        utc.push('Z');
+        let civil = crate::FieldDateTime {
+            year: year as i32,
+            month: month as u8,
+            day: day as u8,
+            hour: hour as u8,
+            minute: minute as u8,
+            second: second as u8,
+        };
+        Ok((utc, civil))
     }
 }
 

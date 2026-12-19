@@ -39,9 +39,9 @@ regenerated, never hand-edited.
 | M21, Presentation depth | 15 | 15 | 0 | 0 |
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
-| M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 460 | 449 | 0 | 7 |
-| **Total** | 791 | 731 | 0 | 56 |
+| M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
+| X, Cross-cutting | 468 | 449 | 0 | 15 |
+| **Total** | 799 | 737 | 0 | 58 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -521,12 +521,12 @@ regenerated, never hand-edited.
 | F-288 | Legacy form field creation | S95.4 | M | done |
 | F-289 | Modern Word form authoring | S95.4 | L | done |
 | F-290 | Mail-merge package and data-source authoring | S95.4 | M | done |
-| F-291 | Tracked insertion and deletion authoring | S99 | L | pending |
-| F-292 | Property revisions and move ranges | S99 | L | pending |
-| F-293 | Complete comments and modern comment metadata | S99 | L | pending |
-| F-294 | Permission ranges and protection integration | S99 | M | pending |
-| F-295 | Comparison output as complete revisions | S99 | L | pending |
-| F-296 | Collaboration identity and deterministic time policy | S99 | M | pending |
+| F-291 | Tracked insertion and deletion authoring | S99 | L | done |
+| F-292 | Property revisions and move ranges | S99 | L | done |
+| F-293 | Complete comments and modern comment metadata | S99 | L | done |
+| F-294 | Permission ranges and protection integration | S99 | M | done |
+| F-295 | Comparison output as complete revisions | S99 | L | done |
+| F-296 | Collaboration identity and deterministic time policy | S99 | M | done |
 | F-297 | Complete Word drawing anchor and effect authoring | S100 | L | pending |
 | F-298 | Shapes, text boxes, groups, and connectors in Word | S100 | L | pending |
 | F-299 | AlternateContent, VML, and SVG compatibility authoring | S100 | L | pending |
@@ -1040,12 +1040,20 @@ HLD14 contract before adopting contributor changes.
 | F-X428 | Render Chinese counting numbering formats | S98 | M | done |
 | F-X429 | Qualify the original PowerPoint shadow sources | S113 | S | pending |
 | F-X430 | Qualify the original Word furniture frame sources | S113 | M | pending |
+| F-X431 | Reproduce the 2026-12 Word benchmark lanes | S99.1 | M | pending |
+| F-X432 | Resolve Office font discovery and family matching | S99.1 | L | pending |
+| F-X433 | Fix remaining conversion failures and clean pagination | S99.1 | L | pending |
+| F-X434 | Improve tracked PDF markup fidelity | S99.1 | L | pending |
+| F-X435 | Produce redlines that reopen in Word | S99.1 | L | pending |
+| F-X436 | Expand comparison coverage with verified custody | S99.1 | L | pending |
+| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | S99.1 | M | pending |
+| F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X422 registers should-fix finding S2 from `.claude/reviews/S96.2-sprint-review-pass-1.md` on 2026-12-15: consolidate the five duplicated chart option, font, marker, series-style and trendline Python parsers across `crates/rdocx-py/src/document.rs:304-544` and `crates/rpptx-py/src/shape.rs:202-442` into `oxml-py-support`. Pending, undesigned and unclaimed.
 
-The user approved carrying four benchmark observations on 2026-12-15. They are the overall conversion ITT target above 80 (F-X413 A1 and F-X413d A3), clean-document page-count mismatch total (F-X413c A2), tracked-without-comments score (F-X413d A2) and Word-rendered redline visual score (F-X413e A1). After Word 0.18.0 is published, ask the benchmark maintainer in [#456](https://github.com/tensorbee/rdocx/issues/456) to remeasure both conversion lanes using `--system-fonts` with the document fonts installed and any substitutions recorded, and to run the separate Word-rendered redline evaluation. Verify the results against the pinned corpus before claiming the target or revisiting the badge under Q-S962-10. This acceptance evidence is pending publication and the upstream rerun.
+The user approved carrying four benchmark observations on 2026-12-15. The [0.18.0 upstream rerun](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111) now supplies the published baselines for all four. S99.1 owns reproduction and successor qualification. F-X437 measures overall conversion ITT against the above-80 target (F-X413 A1 and F-X413d A3). F-X433 owns clean-document page counts (F-X413c A2), F-X434 owns tracked documents without comments (F-X413d A2), and F-X435 through F-X437 own Word-rendered redline visuals (F-X413e A1). Candidate qualification and any badge decision under Q-S962-10 remain pending.
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
 

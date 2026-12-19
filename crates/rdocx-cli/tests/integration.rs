@@ -5251,6 +5251,49 @@ fn comment_list_json_reports_typed_anchor_locations() {
     assert_eq!(root["anchor"]["end"]["run_index"], 1);
 }
 
+fn import_header_comment_anchors(document: &mut Document, part: &str, anchor: &str) {
+    let ids: Vec<_> = document
+        .comments()
+        .iter()
+        .map(|comment| comment.id())
+        .collect();
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+    let main = "/word/document.xml";
+    let mut body = std::str::from_utf8(package.get_part(main).unwrap())
+        .unwrap()
+        .to_owned();
+    let mut starts = String::new();
+    let mut ends = String::new();
+    for id in ids {
+        let start = format!(r#"<w:commentRangeStart w:id="{id}"/>"#);
+        let end = format!(r#"<w:commentRangeEnd w:id="{id}"/>"#);
+        let reference = format!(r#"<w:commentReference w:id="{id}"/>"#);
+        assert_eq!(body.matches(&start).count(), 1);
+        assert_eq!(body.matches(&end).count(), 1);
+        let at = body.find(&reference).unwrap();
+        let run_start = body[..at]
+            .rfind("<w:r>")
+            .max(body[..at].rfind("<w:r "))
+            .unwrap();
+        let run_end = at + body[at..].find("</w:r>").unwrap() + "</w:r>".len();
+        ends.push_str(&end);
+        ends.push_str(&body[run_start..run_end]);
+        body.replace_range(run_start..run_end, "");
+        body = body.replacen(&start, "", 1).replacen(&end, "", 1);
+        starts.push_str(&start);
+    }
+    package.set_part(main, body.into_bytes());
+    let header = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+    let run = format!("<w:r><w:t>{anchor}</w:t></w:r>");
+    assert_eq!(header.matches(&run).count(), 1);
+    let header = header.replacen(&run, &format!("{starts}{run}{ends}"), 1);
+    package.set_part(part, header.into_bytes());
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    *document = Document::from_bytes(bytes.get_ref()).unwrap();
+}
+
 #[test]
 fn comment_list_json_keeps_related_locations_and_point_orphan_states() {
     let workspace = TempWorkspace::new("comment-anchor-related-states");
@@ -5272,22 +5315,9 @@ fn comment_list_json_keeps_related_locations_and_point_orphan_states() {
         .location()
         .clone();
     document
-        .add_story_comment(
-            rdocx::StoryRunRange {
-                start: rdocx::StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 0,
-                },
-                end: rdocx::StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "header note",
-        )
+        .add_comment_on_text("body", 0, "Ada", None, "header note", None)
         .unwrap();
+    import_header_comment_anchors(&mut document, story.part_name(), "header anchor");
     let path = workspace.path.join("header.docx");
     document.save(&path).unwrap();
     let output = cli(&["comment", "list", path_text(&path), "--json"]);
@@ -5561,26 +5591,12 @@ fn whole_story_outputs_validate_without_comment_orphans() {
         .into_iter()
         .find(|s| s.kind() == rdocx::StoryKind::Header)
         .unwrap();
-    let location = document.story_items(&story).unwrap()[0].location().clone();
     let root = document
-        .add_story_comment(
-            rdocx::StoryRunRange {
-                start: rdocx::StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 0,
-                },
-                end: rdocx::StoryRunPosition {
-                    location,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "root",
-        )
+        .add_comment_on_text("main retained", 0, "Ada", None, "root", None)
         .unwrap();
     let reply = document.reply_to(root, "Ben", "reply").unwrap();
     document.reply_to(reply, "Cyd", "grandchild").unwrap();
+    import_header_comment_anchors(&mut document, story.part_name(), "old header");
     let before = document.to_bytes().unwrap();
     document.try_set_header("new header").unwrap();
     let valid = workspace.path.join("valid.docx");

@@ -2233,6 +2233,36 @@ validated, so tracked content can add pages. Unknown view names fail before
 output is created. HTML and Markdown conversion do not accept the tracked
 rendering selector.
 
+Explicit tracked editing writes independent run and paragraph-mark revisions.
+The accepted view omits deleted text. Rejection restores it from the original
+run content. When deleting the final body paragraph's contents, the required
+end mark remains. Structural revisions use row properties for a row or all
+the rows of a table. Qualified cell markers belong to the direct cell
+properties. The accepted view and resolved package retain the authored table
+grid and transfer the removed cell's span to the preceding surviving cell, or
+to the following one for a leading removal. A row with all its cells removed
+contributes no geometry. A table with all rows removed leaves its surrounding
+story content in place. When last-cell resolution removes the sole body table,
+it supplies one empty paragraph before the section properties. Implicit row
+or table removal refuses atomically if it would discard unrelated opaque
+source from the row, table, or their containing controls.
+
+Explicit tracked property authoring records `w:pPrChange`, `w:rPrChange`,
+`w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, and `w:sectPrChange` at each
+matching physical owner with one prior-state snapshot in schema child order.
+Paragraph and numbering revisions own only base paragraph properties, keeping
+current paragraph-mark run properties and section properties in place and out
+of the prior snapshot. Standalone row and cell property changes resolve cleanly
+when their table carries no unqualified `w:tblGridChange`, while tables with
+pending grid geometry retain existing full-grid custody. Paired inline and
+whole-paragraph moves emit distinct source and destination revision IDs,
+ordinary `w:t` text inside `w:moveFrom`, matched range endpoints, and one
+deterministic move name. Whole-paragraph moves place each range start inside
+its paragraph after `w:pPr` and each range end immediately after the closing
+paragraph tag. Accepting or rejecting any selected member of a qualified pair
+consumes both sides and all four endpoints atomically, while unmatched,
+duplicate, or intersecting move ranges refuse before publication.
+
 Checked Engine entry points prepare deferred revision Fields on a layout-only
 clone before source registration and REF or SEQ planning. Existing borrowed
 resource admission precedes recursive work, and preparation errors propagate.
@@ -2311,7 +2341,10 @@ The tracked view retains both paragraphs. Accepted table layout leaves out
 deleted or moved-away rows, including nested rows and rows inside controls,
 and leaves out a table whose rows are all removed. Remaining row source paths
 keep their model indices. Warm layout does not reuse a table cache when a row
-is removed from its accepted projection.
+is removed from its accepted projection. A qualified full-grid cell insertion
+uses the active split grid and inserted row in the pending accepted view.
+Rejecting the complete group restores the previous grid and corresponding
+row and cell spans. The tracked view continues to show the revision rows.
 
 A compared picture replacement holds deleted and inserted drawings in the
 tracked view. The accepted view shows the edited media and the rejected

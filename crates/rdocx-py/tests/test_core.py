@@ -5063,6 +5063,12 @@ def test_comment_anchor_typed_related_ranges_are_owned_and_reusable(kind):
     span = rdocx.StoryRunRange(
         start=rdocx.StoryRunPosition(item=item, run_index=0),
         end=rdocx.StoryRunPosition(item=item, run_index=1))
+    if kind in {"header", "footer"}:
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError, match="physical story"):
+            document.add_comment(span, author="Ada", text="Review")
+        assert document.to_bytes() == before
+        return
     document.add_comment(span, author="Ada", text="Review")
     before = document.to_bytes()
     comment = document.comments[0]
@@ -5169,8 +5175,9 @@ def test_comment_anchor_header_block_control_preserves_nonbody_identity():
     assert comment.anchor.start.item.story.part_name == header.part_name
     assert comment.anchor.start.item.direct_body_index is None
     assert document.to_bytes() == before
-    document.add_comment(comment.anchor, author="Ben", text="Same header")
-    assert document.comments[-1].anchor_text == "HEADER"
+    with pytest.raises(rdocx.RdocxError, match="physical story"):
+        document.add_comment(comment.anchor, author="Ben", text="Same header")
+    assert document.to_bytes() == before
 
 
 def test_comment_moves_refuse_unknown_reply_and_invalid_ranges_atomically():
@@ -5309,6 +5316,13 @@ def test_fx292_range_destinations_keep_held_publication(kind):
         end=rdocx.StoryRunPosition(item=item, run_index=1))
     metadata = document.comments
     held = document.paragraphs[0]
+    if kind in {"header", "footer"}:
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError, match="physical story"):
+            document.move_comment(root, bounds)
+        assert document.to_bytes() == before
+        assert held.text == "SOURCE"
+        return
     document.move_comment(root, bounds)
     with pytest.raises(rdocx.StaleElementError):
         _ = held.text
@@ -5568,27 +5582,28 @@ def test_whole_story_comment_refusals_preserve_bytes_and_revision(kind):
         document = rdocx.Document()
         document.add_paragraph("main retained")
         getattr(document, f"set_{kind}")("old story")
-        item = next(item for item in document.story_items
-                    if item.kind == "paragraph" and item.story.kind == kind)
-        root = document.add_comment(rdocx.StoryRunRange(
-            start=rdocx.StoryRunPosition(item=item, run_index=0),
-            end=rdocx.StoryRunPosition(item=item, run_index=1)),
-            author="Ada", text="root")
+        document.add_paragraph("old story")
+        root = document.add_comment_on_text("old story", author="Ada", text="root")
         reply = document.reply_to(root, author="Ben", text="reply")
         document.reply_to(reply, author="Cyd", text="grandchild")
-        if not partial and not malformed:
-            return rdocx.Document.from_bytes(document.to_bytes())
         output = io.BytesIO()
         with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source:
+            main = source.read("word/document.xml")
+            paragraph = next(value for value in re.findall(rb'<w:p>.*?</w:p>', main)
+                             if b'<w:t>old story</w:t>' in value)
+            marker = f'<w:commentRangeStart w:id="{root}"/>'.encode()
+            header_payload = paragraph.replace(marker, b"") if partial else paragraph
             with zipfile.ZipFile(output, "w") as target:
                 for info in source.infolist():
                     data = source.read(info.filename)
-                    if partial:
-                        marker = f'<w:commentRangeStart w:id="{root}"/>'.encode()
-                        if info.filename.startswith(f"word/{kind}") and info.filename.endswith(".xml"):
-                            data = data.replace(marker, b"")
-                        if info.filename == "word/document.xml":
+                    if info.filename == "word/document.xml":
+                        data = data.replace(paragraph, b"", 1)
+                        if partial:
                             data = data.replace(b"<w:p>", b"<w:p>" + marker, 1)
+                    if info.filename.startswith(f"word/{kind}") and info.filename.endswith(".xml"):
+                        data, changed = re.subn(rb'<w:p>.*?</w:p>', lambda _: header_payload,
+                                                data, count=1)
+                        assert changed == 1
                     if malformed and info.filename == "word/commentsExtended.xml":
                         data = re.sub(rb'(w15:paraId=")[^"]+', rb'\g<1>DEADBEEF', data, count=1)
                     target.writestr(info, data)
@@ -16516,7 +16531,14 @@ def test_word_attribute_values_round_trip_markup_and_whitespace_on_every_writer(
         seed.add_style("SeedStyle", "paragraph", style_id="SeedStyleId")
         seed.add_paragraph("held text")
         seed.add_comment_on_text("held", author="SeedAuthor", text="c")
-        opened = _fx314_rewritten(seed, [(b'"SeedStyle"', b'"a&#1;b"'), (b'"SeedAuthor"', b'"a&#1;b"')])
+        styled = _fx314_rewritten(seed, [(b'"SeedStyle"', b'"a&#1;b"')])
+        # SeedAuthor also appears in the modern people part. Keep that part
+        # valid so this control reaches the historical comments.xml save check.
+        opened = _fx261_replace_part(
+            styled,
+            "word/comments.xml",
+            lambda data: data.replace(b'"SeedAuthor"', b'"a&#1;b"'),
+        )
         assert next(s for s in opened.styles if s.style_id == "SeedStyleId").name == "a\x01b"
         unchanged = opened.to_bytes()
         assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
@@ -19852,7 +19874,7 @@ def test_issue434_python_authored_comment_markup_and_untouched_import():
         comments_bytes = package.read("word/comments.xml")
         comments = ET.fromstring(comments_bytes)
         assert comments.get(f"{{{mc}}}Ignorable").split() == ["w14"]
-        assert "word/commentsIds.xml" not in package.namelist()
+        assert {"word/commentsIds.xml", "word/commentsExtensible.xml", "word/people.xml"} <= set(package.namelist())
         for comment in comments.findall("w:comment", ns):
             paragraphs = comment.findall("w:p", ns)
             assert len(paragraphs) == 2
@@ -20221,10 +20243,29 @@ def test_issue434_python_insert_preserves_companions_nested_image_and_destinatio
              b'<c:chart/><c:spPr><a:blipFill><a:blip r:embed="rIdImage"/></a:blipFill></c:spPr></c:chartSpace>')
     rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
     ct_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+    # This control transports a legacy thread and preserves an unrelated,
+    # imported empty commentsIds container already in the destination.
+    companion_names = {"word/commentsIds.xml", "word/commentsExtensible.xml", "word/people.xml"}
+    companion_targets = {name.removeprefix("word/") for name in companion_names}
+
+    def legacy_parts(package):
+        for entry in package.infolist():
+            name = entry.filename
+            if name in companion_names:
+                continue
+            data = package.read(entry)
+            if name in ("[Content_Types].xml", "word/_rels/document.xml.rels"):
+                root = ET.fromstring(data)
+                for row in list(root):
+                    target = row.get("PartName", "").removeprefix("/")
+                    if target in companion_names or row.get("Target") in companion_targets:
+                        root.remove(row)
+                data = ET.tostring(root)
+            yield entry, data
+
     output = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(source.to_bytes())) as old, zipfile.ZipFile(output, "w") as new:
-        for entry in old.infolist():
-            data = old.read(entry.filename)
+        for entry, data in legacy_parts(old):
             if entry.filename == "word/comments.xml":
                 data = data.replace(b"</w:p>", drawing.encode() + b"</w:p>", 1)
             if entry.filename == "[Content_Types].xml":
@@ -20254,8 +20295,7 @@ def test_issue434_python_insert_preserves_companions_nested_image_and_destinatio
     ids = b'<w16cid:commentsIds xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid"/>'
     output = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(destination.to_bytes())) as old, zipfile.ZipFile(output, "w") as new:
-        for entry in old.infolist():
-            data = old.read(entry.filename)
+        for entry, data in legacy_parts(old):
             if entry.filename == "[Content_Types].xml":
                 root = ET.fromstring(data)
                 ET.SubElement(root, f"{{{ct_ns}}}Override", PartName="/word/commentsIds.xml", ContentType="application/vnd.ms-word.commentsIds+xml")
@@ -29004,3 +29044,1124 @@ def test_fillable_pdf_signature_admission_tracks_rendered_stories(story):
         assert deleted.to_pdf(fillable=True) == deleted.to_pdf()
         with pytest.raises(rdocx.RdocxError, match="rdocx:signature:footnote-picture"):
             deleted.to_pdf(fillable=True, revision_view="tracked")
+
+
+def test_s99_explicit_tracked_text_and_owned_row_handles():
+    from rdocx import ContentLocation, Document, RdocxError, StoryRunPosition
+
+    stamp = '2026-12-19T01:02:03Z'
+    document = Document()
+    paragraph = document.add_paragraph('Aé界D')
+    document.settings.track_revisions = True
+    paragraph.add_run(' ordinary')
+    position = StoryRunPosition(paragraph=paragraph, run_index=0)
+    assert document.insert_tracked_text(position, '', 'Owner', stamp) == []
+    assert paragraph.text == 'Aé界D ordinary'
+    assert document.replace_tracked_run_text(position, 1, 3, 'Ω', 'Owner', stamp) == [0, 1]
+    original = Document.from_bytes(document.to_bytes())
+    assert original.reject_all() == 2
+    assert original.paragraphs[0].text == 'Aé界D ordinary'
+    assert document.accept_all() == 2
+    assert document.paragraphs[0].text == 'AΩD ordinary'
+
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = 'copy'
+    foreign = Document().add_table(rows=1, cols=1)
+    owner = next(story for story in document.stories if story.kind == 'body')
+    table_at = ContentLocation(owner, 'table', [1])
+    before = document.to_bytes()
+    with pytest.raises(ValueError, match='different document'):
+        document.insert_tracked_row(table_at, 1, foreign.rows[0], 'Owner', stamp)
+    assert document.to_bytes() == before
+    assert document.insert_tracked_row(table_at, 1, table.rows[0], 'Owner', stamp) == [0]
+    original = Document.from_bytes(document.to_bytes())
+    assert original.reject_all() == 1
+    assert len(original.tables[0].rows) == 1
+    assert document.accept_all() == 1
+    assert [row.cells[0].text for row in document.tables[0].rows] == ['copy', 'copy']
+
+
+    cells = Document()
+    grid = cells.add_table(rows=2, cols=2)
+    grid.cell(0, 0).text = 'donor'
+    grid.cell(0, 0).merge(grid.cell(0, 1))
+    grid.cell(1, 0).text = 'payload'
+    story = next(story for story in cells.stories if story.kind == 'body')
+    at = ContentLocation(story, 'table', [0])
+    assert cells.insert_tracked_cell(at, 0, 1, grid.rows[1].cells[0], 'Owner', stamp) == [0]
+    rejected = Document.from_bytes(cells.to_bytes())
+    assert rejected.reject_all() == 1
+    assert len(rejected.tables[0].rows[0].cells) == 1
+    assert cells.accept_all() == 1
+    story = next(story for story in cells.stories if story.kind == 'body')
+    at = ContentLocation(story, 'table', [0])
+    assert cells.delete_tracked_cell(at, 0, 0, 'Owner', stamp) == [0]
+    assert cells.accept_all() == 1
+    assert [cell.text for cell in cells.tables[0].rows[0].cells] == ['payload']
+
+    full = Document()
+    grid = full.add_table(rows=2, cols=2)
+    grid.cell(0, 0).text = 'left'
+    grid.cell(0, 1).text = 'right'
+    grid.cell(1, 0).text = 'neighbor'
+    payload = full.add_table(rows=1, cols=1).cell(0, 0)
+    payload.width = 254000
+    payload.text = 'added'
+    story = next(story for story in full.stories if story.kind == 'body')
+    at = ContentLocation(story, 'table', [0])
+    foreign_cell = Document().add_table(rows=1, cols=1).cell(0, 0)
+    before = full.to_bytes()
+    with pytest.raises(ValueError, match='different document'):
+        full.insert_tracked_cell(at, 0, 1, foreign_cell, 'Owner', stamp)
+    assert full.to_bytes() == before
+    ids = full.insert_tracked_cell(at, 0, 1, payload, 'Owner', stamp)
+    assert len(ids) == 6
+    assert [revision.id for revision in full.revisions] == ids
+    pending = full.to_bytes()
+    for member in ids:
+        accepted = Document.from_bytes(pending)
+        rejected = Document.from_bytes(pending)
+        assert accepted.accept_revision_id(member) == rejected.reject_revision_id(member) == 6
+        assert [cell.text for cell in accepted.tables[0].rows[0].cells] == ['left', 'added', 'right']
+        assert [cell.text for cell in rejected.tables[0].rows[0].cells] == ['left', 'right']
+        assert not accepted.revisions and not rejected.revisions
+
+    edited = Document.from_bytes(pending)
+    prior = edited.tables[0].rows[0].cells[0].paragraphs[0]
+    prior.text = 'ordinary prior edit'
+    current = edited.tables[0].rows[1].cells[0].paragraphs[0]
+    current.text = 'ordinary current edit'
+    assert [revision.id for revision in edited.revisions] == ids
+    changed = edited.to_bytes()
+    for label in ('ordinary prior edit', 'ordinary current edit'):
+        item = next(item for item in edited.story_items if item.text == label)
+        with pytest.raises(RdocxError, match='unresolved full-grid row copy'):
+            edited.insert_tracked_text(StoryRunPosition(item=item, run_index=0), 'blocked', 'Owner', stamp)
+        assert edited.to_bytes() == changed
+    original = Document.from_bytes(changed)
+    assert edited.accept_revision_id(ids[0]) == original.reject_revision_id(ids[0]) == 6
+    assert edited.tables[0].rows[0].cells[0].text == 'ordinary current edit'
+    assert original.tables[0].rows[0].cells[0].text == 'ordinary prior edit'
+
+
+
+def test_s99_schema_permission_ranges_keep_legacy_groups_and_checked_owners():
+    import inspect
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    word = "{" + ns + "}"
+    doc = rdocx.Document()
+    doc.add_paragraph("Legacy exception")
+    doc.add_paragraph("Schema exception")
+
+    def span(document, text):
+        item = next(item for item in document.story_items if item.text == text)
+        return rdocx.StoryRunRange(
+            start=rdocx.StoryRunPosition(item=item, run_index=0),
+            end=rdocx.StoryRunPosition(item=item, run_index=1),
+        )
+
+    parameters = inspect.signature(doc.add_permission_range).parameters
+    assert list(parameters) == ["range", "editor", "group"]
+    assert parameters["editor"].kind == inspect.Parameter.KEYWORD_ONLY
+    assert parameters["editor"].default is None and parameters["group"].default is None
+    assert doc.add_story_permission_range(span(doc, "Legacy exception"), group="Legacy Custom") == 0
+    before = doc.to_bytes()
+    target = span(doc, "Schema exception")
+    for args in ({}, {"group": "Legacy Custom"}, {"group": "Everyone"}, {"editor": "x", "group": "everyone"}):
+        with pytest.raises(rdocx.RdocxError):
+            doc.add_permission_range(target, **args)
+        assert doc.to_bytes() == before
+    foreign = rdocx.Document()
+    foreign.add_paragraph("Schema exception")
+    with pytest.raises(ValueError, match="belongs to a different document"):
+        doc.add_permission_range(span(foreign, "Schema exception"), group="everyone")
+    assert doc.to_bytes() == before
+    assert doc.add_permission_range(target, group="everyone") == 1
+    doc.paragraphs[1].text = "Edited text"
+    reopened = rdocx.Document.from_bytes(doc.to_bytes())
+    with zipfile.ZipFile(io.BytesIO(reopened.to_bytes())) as archive:
+        root = ET.fromstring(archive.read("word/document.xml"))
+    paragraphs = root.findall(f"{word}body/{word}p")
+    assert [(p.find(f"{word}permStart").get(f"{word}edGrp"), p.find(f"{word}permEnd").get(f"{word}id")) for p in paragraphs] == [
+        ("Legacy Custom", "0"), ("everyone", "1")
+    ]
+    assert reopened.paragraphs[1].text == "Edited text"
+
+    disjoint = rdocx.Document()
+    paragraph = disjoint.add_paragraph("First")
+    paragraph.add_run("Second")
+    disjoint.add_paragraph("Later")
+
+    def range_in_paragraph(first, last):
+        current = disjoint.paragraphs[0]
+        return rdocx.StoryRunRange(
+            start=rdocx.StoryRunPosition(paragraph=current, run_index=first),
+            end=rdocx.StoryRunPosition(paragraph=current, run_index=last),
+        )
+
+    assert disjoint.add_permission_range(range_in_paragraph(0, 1), group="everyone") == 0
+    assert disjoint.add_permission_range(range_in_paragraph(1, 2), editor="Editor") == 1
+    paragraph = disjoint.paragraphs[0]
+    later = span(disjoint, "Later")
+    before = disjoint.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="reorder permission endpoints"):
+        paragraph.text = "Replacement"
+    assert paragraph.text == "FirstSecond"
+    assert disjoint.to_bytes() == before
+    assert disjoint.add_permission_range(later, group="everyone") == 2
+
+
+def test_s99_comment_publication_uses_modern_graph_and_checked_owners():
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body")
+    document.set_header("header")
+    root = document.add_comment_on_text("body", author="Ada", text="root")
+    reply = document.reply_to(root, author="Ada", text="reply", date="2026-01-01T00:30:00.125+01:00")
+    assert document.comment_person(root) is None
+    document.set_comment_person(root, "provider & company", 'user "identity"')
+    assert document.comment_person(reply) == ("provider & company", 'user "identity"')
+    before = document.to_bytes()
+    item = next(item for item in document.story_items
+                if item.story.kind == "header" and item.kind == "paragraph")
+    span = rdocx.StoryRunRange(
+        start=rdocx.StoryRunPosition(item=item, run_index=0),
+        end=rdocx.StoryRunPosition(item=item, run_index=1),
+    )
+    with pytest.raises(rdocx.RdocxError, match="physical story"):
+        document.add_comment(span, author="Ben", text="unsupported")
+    with pytest.raises(rdocx.RdocxError, match="different people identity"):
+        document.set_comment_person(reply, "other", "user")
+    document.set_comment_person(reply, "provider & company", 'user "identity"')
+    assert document.to_bytes() == before
+
+    with zipfile.ZipFile(io.BytesIO(before)) as package:
+        parts = set(package.namelist())
+        extensions = ET.fromstring(package.read("word/commentsExtensible.xml"))
+        namespace = "{http://schemas.microsoft.com/office/word/2018/wordml/cex}"
+        assert [item.get(namespace + "dateUtc") for item in extensions] == [
+            None, "2025-12-31T23:30:00.125Z",
+        ]
+    assert {"word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml",
+            "word/commentsExtensible.xml", "word/people.xml"} <= parts
+    reopened = rdocx.Document.from_bytes(before)
+    assert [(item.id, item.parent_id) for item in reopened.comments] == [(root, None), (reply, root)]
+    assert reopened.comment_person(root) == reopened.comment_person(reply) == (
+        "provider & company", 'user "identity"',
+    )
+
+
+def test_s99_comment_resolution_refuses_ambiguous_modern_owners():
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("root anchor")
+    seed.add_paragraph("other anchor")
+    root = seed.add_comment_on_text("root anchor", author="Ada", text="root")
+    reply = seed.reply_to(root, author="Ben", text="reply")
+    seed.add_comment_on_text("other anchor", author="Cy", text="other")
+    ordinary = rdocx.Document.from_bytes(seed.to_bytes())
+    assert ordinary.resolve_comment(reply)
+    assert [comment.resolved for comment in ordinary.comments] == [True, False, False]
+
+    def duplicate_root_extension(raw):
+        first = re.search(rb"<w15:commentEx\s[^>]*/>", raw)
+        assert first is not None
+        return raw[:first.end()] + first[0] + raw[first.end():]
+
+    def duplicate_terminal_paragraph(raw):
+        paragraphs = list(re.finditer(rb'(?<=w14:paraId=")[0-9A-Fa-f]{8}(?=")', raw))
+        assert len(paragraphs) == 3
+        return raw[:paragraphs[-1].start()] + paragraphs[0][0] + raw[paragraphs[-1].end():]
+
+    accepted = []
+    for part, edit in [
+        ("word/commentsExtended.xml", duplicate_root_extension),
+        ("word/comments.xml", duplicate_terminal_paragraph),
+    ]:
+        imported = _fx261_replace_part(seed, part, edit)
+        before = imported.to_bytes()
+        held = imported.paragraphs[0]
+        try:
+            imported.resolve_comment(root)
+        except rdocx.RdocxError:
+            assert imported.to_bytes() == before
+            assert held.text == "root anchor"
+        else:
+            accepted.append(part)
+    assert not accepted, f"resolution accepted an ambiguous owner in {accepted}"
+
+
+def test_s99_comment_story_edits_keep_modern_identity_after_reopen():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body target")
+    root = document.add_comment_on_text("body target", author="Ada", text="Root")
+    reply = document.reply_to(root, author="Ben", text="Reply", date="2026-02-03T10:20:30+01:00")
+    document.set_comment_person(root, "Fixture", "Ada")
+    assert document.resolve_comment(root)
+    document.add_paragraph("Additional comment paragraph")
+    fragment = document.pop_content(1)
+    story = next(item.story for item in document.story_items
+                 if item.story.kind == "comment" and item.text == "Root")
+    before = document.to_bytes()
+
+    def retained(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as package:
+            return (package.read("word/commentsExtensible.xml"), package.read("word/people.xml"))
+
+    document.insert_content(story, fragment)
+    saved = document.to_bytes()
+    assert retained(saved) == retained(before)
+    reopened = rdocx.Document.from_bytes(saved)
+    assert reopened.comment_person(root) == ("Fixture", "Ada")
+    root_item, reply_item = reopened.comments
+    assert root_item.text == "Root\nAdditional comment paragraph"
+    assert root_item.resolved is True
+    assert reply_item.id == reply and reply_item.parent_id == root
+    assert reply_item.anchor_text == "body target"
+
+
+def test_s99_comment_resolution_refuses_imported_missing_extension():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body")
+    root = document.add_comment_on_text("body", author="Ada", text="Root")
+    reply = document.reply_to(root, author="Ben", text="Reply")
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as original, zipfile.ZipFile(output, "w") as edited:
+        for part in original.infolist():
+            if part.filename != "word/commentsExtended.xml":
+                edited.writestr(part, original.read(part))
+    accepted = []
+    for selected in (root, reply):
+        imported = rdocx.Document.from_bytes(output.getvalue())
+        before = imported.to_bytes()
+        try:
+            imported.resolve_comment(selected)
+        except rdocx.RdocxError:
+            assert imported.to_bytes() == before
+        else:
+            accepted.append(selected)
+    assert not accepted, f"dangling imported CommentEx relationship accepted for {accepted}"
+
+
+@pytest.mark.parametrize("affected", [True, False])
+def test_s99_comment_terminal_edit_checks_only_affected_people(affected):
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("body")
+    root = seed.add_comment_on_text("body", author="Ada", text="Root")
+    reply = seed.reply_to(root, author="Ben", text="Reply")
+    seed.set_comment_person(root, "school", "Ada")
+    seed.set_comment_person(reply, "school", "Ben")
+    author = "Ada" if affected else "Ben"
+
+    def duplicate(raw):
+        row = (f'<m:person m:author="{author}"><m:presenceInfo m:providerId="school" '
+               'm:userId="competing"/></m:person>').encode()
+        return raw.replace(b"</m:people>", row + b"</m:people>")
+
+    document = _fx261_replace_part(seed, "word/people.xml", duplicate)
+    donor = document.add_paragraph("extra paragraph")
+    fragment = document.pop_content(document.find_content_index(donor))
+    story = next(item.story for item in document.story_items
+                 if item.story.kind == "comment" and item.text == "Root")
+    before = document.to_bytes()
+
+    if affected:
+        with pytest.raises(rdocx.RdocxError, match="author is ambiguous"):
+            document.insert_content(story, fragment)
+        assert document.to_bytes() == before
+    else:
+        document.insert_content(story, fragment)
+        after = document.to_bytes()
+        with zipfile.ZipFile(io.BytesIO(before)) as original, zipfile.ZipFile(io.BytesIO(after)) as edited:
+            assert edited.read("word/people.xml") == original.read("word/people.xml")
+        reopened = rdocx.Document.from_bytes(after)
+        assert reopened.comment_person(root) == ("school", "Ada")
+        assert reopened.comments[1].parent_id == root
+        with pytest.raises(rdocx.RdocxError, match="author is ambiguous"):
+            reopened.comment_person(reply)
+
+
+def test_s99_collaboration_context_unifies_explicit_metadata():
+    from rdocx import (CollaborationContext, Document, RdocxError, RunPosition, RunRange,
+                       StoryRunPosition, StoryRunRange)
+
+    offset = "2026-01-01T00:30:00.1250+01:00"
+    utc = "2025-12-31T23:30:00.125Z"
+    context = CollaborationContext("Ada & Co", offset, initials="AC")
+    assert (context.author, context.initials, context.timestamp) == ("Ada & Co", "AC", utc)
+    with pytest.raises(AttributeError):
+        context.author = "other"
+    document = Document()
+    document.add_paragraph("first")
+    document.add_paragraph("second")
+    document.add_paragraph("third")
+    span = RunRange(start=RunPosition(body_index=0, run_index=0),
+                    end=RunPosition(body_index=0, run_index=1))
+    root = document.add_comment_with_context(span, "root", context)
+    document.reply_to_with_context(root, "reply", context)
+    second = document.paragraphs[1]
+    story = StoryRunRange(start=StoryRunPosition(paragraph=second, run_index=0),
+                          end=StoryRunPosition(paragraph=second, run_index=1))
+    without_initials = CollaborationContext("Ada & Co", utc)
+    document.add_story_comment_with_context(story, "story", without_initials)
+    legacy = RunRange(start=RunPosition(body_index=2, run_index=0),
+                      end=RunPosition(body_index=2, run_index=1))
+    document.add_comment(legacy, author="Legacy", text="undated")
+    before = document.to_bytes()
+    comments = Document.from_bytes(before).comments
+    assert [(item.author, item.initials, item.parent_id, item.date) for item in comments] == [
+        ("Ada & Co", "AC", None, utc), ("Ada & Co", "AC", root, utc),
+        ("Ada & Co", None, None, utc), ("Legacy", None, None, None),
+    ]
+    for author, stamp in [("", offset), ("bad\0author", offset),
+                          ("Ada & Co", "2025-02-29T00:00:00Z"),
+                          ("Ada & Co", "0001-01-01T00:00:00+01:00")]:
+        with pytest.raises(RdocxError):
+            CollaborationContext(author, stamp)
+    with pytest.raises(RdocxError):
+        document.add_comment_with_context(legacy, "bad\0comment", context)
+    assert document.to_bytes() == before
+    edited = Document()
+    edited.add_paragraph("new text")
+    original = Document()
+    original.add_paragraph("old text")
+    explicit = Document.from_bytes(original.to_bytes())
+    explicit.compare(edited, "Ada & Co", offset, granularity="character")
+    assert explicit.revisions and all(item.timestamp == offset for item in explicit.revisions)
+    assert original.compare_with_context(
+        edited, context, granularity="character", ignored_stories=["footer"],
+    ) == ()
+    revisions = Document.from_bytes(original.to_bytes()).revisions
+    assert revisions and all(item.author == "Ada & Co" for item in revisions)
+    assert all(item.timestamp == utc for item in revisions)
+
+    tracked = Document()
+    paragraph = tracked.add_paragraph("text")
+    at = StoryRunPosition(paragraph=paragraph, run_index=0)
+    assert tracked.insert_tracked_text(at, "prefix ", context.author, context.timestamp)
+    revisions = Document.from_bytes(tracked.to_bytes()).revisions
+    assert revisions and all((item.author, item.timestamp) == (context.author, utc)
+                             for item in revisions)
+
+
+def test_s99_collaboration_context_deterministic_field_bytes():
+    from datetime import datetime, timezone
+    from rdocx import CollaborationContext, Document
+
+    def generate(timestamp):
+        context = CollaborationContext("Editor", timestamp)
+        document = Document()
+        properties = document.core_properties
+        properties.author = "Original"
+        properties.created = datetime(2000, 1, 2, tzinfo=timezone.utc)
+        properties.title = "Retained"
+        document.set_collaboration_metadata(context)
+        assert properties.last_modified_by == "Editor"
+        assert f">{context.timestamp}</dcterms:modified>" in _package_part(document, "docProps/core.xml")
+        run = document.add_paragraph("").add_run("")
+        run.add_field('DATE \\@ "yyyy-MM-dd"', "stored")
+        assert document.update_fields(now=context.field_now()) == 1
+        packet = document.to_bytes()
+        reopened = Document.from_bytes(packet)
+        properties = reopened.core_properties
+        assert (properties.author, properties.created, properties.title, properties.last_modified_by) == (
+            "Original", datetime(2000, 1, 2, tzinfo=timezone.utc), "Retained", "Editor",
+        )
+        assert properties.modified == context.field_now().replace(microsecond=0)
+        return reopened.paragraphs[0].text, packet
+
+    canonical = generate("2025-12-31T23:30:00.125Z")
+    assert canonical[0] == "2025-12-31"
+    assert generate("2026-01-01T00:30:00.1250+01:00") == canonical
+    assert generate("2026-01-01T00:30:00Z") != canonical
+    assert generate("2025-12-31T23:30:00.1234Z") == generate("2025-12-31T23:30:00.123400Z")
+    microseconds = CollaborationContext("Editor", "2025-12-31T23:30:00.1234Z")
+    assert microseconds.timestamp == "2025-12-31T23:30:00.123400Z"
+    assert microseconds.field_now().microsecond == 123400
+    fractional = CollaborationContext("Editor", "2026-01-01T00:30:00.1252349+01:00")
+    assert fractional.field_now() == datetime(2025, 12, 31, 23, 30, microsecond=125234,
+                                              tzinfo=timezone.utc)
+    assert fractional.timestamp == "2025-12-31T23:30:00.1252349Z"
+    assert CollaborationContext("Editor", "2025-12-31T23:30:00.1Z").field_now().microsecond == 100000
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_s99_collaboration_metadata_preserves_imported_core_xml(existing):
+    from datetime import datetime, timezone
+    from rdocx import CollaborationContext, Document
+
+    context = CollaborationContext("Ada & Co", "2026-01-01T00:30:00.1234+01:00")
+    opaque = (
+        "<c:contentType>Opaque &amp; exact</c:contentType>",
+        "<!-- comment with original spacing -->",
+        "<alias:creator>Foreign author</alias:creator>",
+        "<alias:created>Foreign clock</alias:created>",
+        "<alias:wrapper><d:creator>Nested author</d:creator></alias:wrapper>",
+    )
+    creator = '<d:creator>Established</d:creator><dt:created>2000-01-02T01:02:03Z</dt:created>' if existing else ""
+    xml = ('<c:coreProperties xmlns:c="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+           'xmlns:d="http://purl.org/dc/elements/1.1/" xmlns:dt="http://purl.org/dc/terms/" '
+           'xmlns:alias="urn:foreign" xmlns:dc="urn:shadow">'
+           + creator + '\n'.join(opaque) + '</c:coreProperties>')
+    document = _rewrite_package(Document(), lambda name, data: xml.encode() if name == "docProps/core.xml" else data)
+    assert _package_part(document, "docProps/core.xml") == xml
+    document.set_collaboration_metadata(context)
+    result = _package_part(document, "docProps/core.xml")
+    assert all(part in result for part in opaque)
+    assert 'xmlns:dc="urn:shadow"' in result
+    reopened = Document.from_bytes(document.to_bytes())
+    assert reopened.core_properties.author == ("Established" if existing else context.author)
+    assert reopened.core_properties.created == (
+        datetime(2000, 1, 2, 1, 2, 3, tzinfo=timezone.utc) if existing
+        else context.field_now().replace(microsecond=0)
+    )
+    assert reopened.core_properties.modified == context.field_now().replace(microsecond=0)
+    assert reopened.core_properties.last_modified_by == context.author
+
+
+def test_s99_collaboration_comment_dateutc_keeps_context_spelling():
+    from rdocx import CollaborationContext, Document, RunPosition, RunRange
+
+    context = CollaborationContext("Editor", "2026-01-01T00:30:00.1234+01:00")
+    document = Document()
+    document.add_paragraph("first")
+    document.add_paragraph("second")
+    def span(index):
+        return RunRange(start=RunPosition(body_index=index, run_index=0),
+                        end=RunPosition(body_index=index, run_index=1))
+    root = document.add_comment_with_context(span(0), "context root", context)
+    document.reply_to_with_context(root, "context reply", context)
+    document.add_comment(span(1), author="Explicit", text="legacy date",
+                         date="2026-01-01T00:30:00.123400+01:00")
+    rendered = _package_part(Document.from_bytes(document.to_bytes()), "word/commentsExtensible.xml")
+    assert rendered.count(f'dateUtc="{context.timestamp}"') == 2
+    assert rendered.count('dateUtc="2025-12-31T23:30:00.1234Z"') == 1
+
+
+@pytest.mark.parametrize("author", [
+    "Ada\rBéta & Co",
+    "Ada\r\nBéta & Co",
+    "Ada\nBéta & Co",
+    "Ada\tBéta & Co",
+    "Ada 🙂 & Béta",
+])
+def test_s99_collaboration_context_preserves_author_across_xml_nodes(author):
+    import xml.etree.ElementTree as ET
+    from rdocx import CollaborationContext, Document, RunPosition, RunRange
+
+    context = CollaborationContext(author, "2025-12-31T23:30:00Z")
+    document = Document()
+    document.add_paragraph("anchor")
+    span = RunRange(start=RunPosition(body_index=0, run_index=0),
+                    end=RunPosition(body_index=0, run_index=1))
+    root = document.add_comment_with_context(span, "root", context)
+    document.reply_to_with_context(root, "reply", context)
+    document.set_collaboration_metadata(context)
+    document = Document.from_bytes(document.to_bytes())
+    document.set_collaboration_metadata(context)
+
+    core = ET.fromstring(_package_part(document, "docProps/core.xml"))
+    comments = ET.fromstring(_package_part(document, "word/comments.xml"))
+    creator = core.findtext("{http://purl.org/dc/elements/1.1/}creator")
+    last_modifier = core.findtext(
+        "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}lastModifiedBy"
+    )
+    comment_authors = [entry.attrib[
+        "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}author"
+    ] for entry in comments]
+    assert comment_authors == [author, author]
+    assert (creator, last_modifier) == (author, author)
+
+
+def test_s99_property_revisions_cover_all_seven_families_and_arg_validation():
+    import inspect
+    from rdocx import (
+        ContentLocation,
+        Document,
+        Inches,
+        Pt,
+        WD_ALIGN_PARAGRAPH,
+        WD_CELL_VERTICAL_ALIGNMENT,
+        WD_TABLE_ALIGNMENT,
+    )
+
+    stamp = "2026-12-19T05:06:07Z"
+    sig = inspect.signature(Document.revise_story_properties)
+    for kw in (
+        "run_index",
+        "row_index",
+        "cell_index",
+        "source_row_index",
+        "source_cell_index",
+    ):
+        assert sig.parameters[kw].default is None
+        assert sig.parameters[kw].kind == inspect.Parameter.KEYWORD_ONLY
+
+    doc = Document()
+    p_dest = doc.add_paragraph("alpha ")
+    p_dest.add_run("beta")
+    p_src = doc.add_paragraph("src")
+    p_src.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_src.runs[0].bold = True
+    p_src.numbering = (1, 0)
+
+    tbl_dest = doc.add_table(rows=2, cols=2)
+    tbl_dest.cell(0, 0).text = "d00"
+    tbl_dest.cell(0, 1).text = "d01"
+    tbl_src = doc.add_table(rows=1, cols=2)
+    tbl_src.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl_src.rows[0].cant_split = True
+    tbl_src.rows[0].height = Pt(63.8)
+    tbl_src.cell(0, 1).vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+
+    def body_loc(kind: str, idx: int) -> ContentLocation:
+        story = next(s for s in doc.stories if s.kind == "body")
+        return ContentLocation(story, kind, [idx])
+
+    # Argument validation: missing and extraneous kwargs on every kind and wrong handle kinds refuse atomically.
+    before = doc.to_bytes()
+    with pytest.raises(ValueError, match="requires run_index"):
+        doc.revise_story_properties(body_loc("paragraph", 0), body_loc("paragraph", 1), "run", "Ada", stamp)
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "paragraph", "Ada", stamp, run_index=0
+        )
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "numbering", "Ada", stamp, row_index=0
+        )
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            body_loc("table", 2), body_loc("table", 3), "table", "Ada", stamp, cell_index=0
+        )
+    with pytest.raises(ValueError, match="accepts only run_index"):
+        doc.revise_story_properties(
+            body_loc("paragraph", 0),
+            body_loc("paragraph", 1),
+            "run",
+            "Ada",
+            stamp,
+            run_index=0,
+            row_index=0,
+        )
+    with pytest.raises(ValueError, match="requires row_index and source_row_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2), body_loc("table", 3), "row", "Ada", stamp, row_index=0
+        )
+    with pytest.raises(ValueError, match="accepts only row_index and source_row_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2),
+            body_loc("table", 3),
+            "row",
+            "Ada",
+            stamp,
+            row_index=0,
+            source_row_index=0,
+            cell_index=0,
+        )
+    with pytest.raises(ValueError, match="requires row_index, cell_index, source_row_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2), body_loc("table", 3), "cell", "Ada", stamp, row_index=0, cell_index=0
+        )
+    with pytest.raises(ValueError, match="does not accept run_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2),
+            body_loc("table", 3),
+            "cell",
+            "Ada",
+            stamp,
+            row_index=0,
+            cell_index=0,
+            source_row_index=0,
+            source_cell_index=0,
+            run_index=0,
+        )
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            doc.section(0), doc.section(0), "section", "Ada", stamp, run_index=0
+        )
+    with pytest.raises(TypeError, match="SectionHandle"):
+        doc.revise_story_properties(body_loc("paragraph", 0), body_loc("paragraph", 1), "section", "Ada", stamp)
+    with pytest.raises(ValueError, match="unsupported property_kind"):
+        doc.revise_story_properties(body_loc("paragraph", 0), body_loc("paragraph", 1), "bogus", "Ada", stamp)
+    assert doc.to_bytes() == before
+
+    # Paragraph base copy + stale handle refusal + no-op.
+    from rdocx import RdocxError, StaleElementError
+
+    stale_p0 = body_loc("paragraph", 0)
+    stale_p1 = body_loc("paragraph", 1)
+    p_rev = doc.revise_story_properties(stale_p0, stale_p1, "paragraph", "Ada", stamp)
+    assert isinstance(p_rev, int)
+    with pytest.raises((ValueError, RdocxError)):
+        doc.revise_story_properties(stale_p0, stale_p1, "paragraph", "Ada", stamp)
+    assert (
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "paragraph", "Ada", stamp
+        )
+        is None
+    )
+
+    # Run property copy targeting run_index=1 (from single-run source paragraph) + no-op.
+    r_rev = doc.revise_story_properties(
+        body_loc("paragraph", 0), body_loc("paragraph", 1), "run", "Ada", stamp, run_index=1
+    )
+    assert isinstance(r_rev, int)
+    assert (
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "run", "Ada", stamp, run_index=1
+        )
+        is None
+    )
+
+    # Table, row, cell property copies.
+    t_rev = doc.revise_story_properties(
+        body_loc("table", 2), body_loc("table", 3), "table", "Ada", stamp
+    )
+    row_rev = doc.revise_story_properties(
+        body_loc("table", 2),
+        body_loc("table", 3),
+        "row",
+        "Ada",
+        stamp,
+        row_index=0,
+        source_row_index=0,
+    )
+    cell_rev = doc.revise_story_properties(
+        body_loc("table", 2),
+        body_loc("table", 3),
+        "cell",
+        "Ada",
+        stamp,
+        row_index=0,
+        cell_index=1,
+        source_row_index=0,
+        source_cell_index=1,
+    )
+    assert all(isinstance(v, int) for v in (t_rev, row_rev, cell_rev))
+
+    pending = doc.to_bytes()
+    accepted = Document.from_bytes(pending)
+    assert accepted.accept_all() == 5
+    assert accepted.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+    assert accepted.paragraphs[0].runs[0].bold is None
+    assert accepted.paragraphs[0].runs[1].bold is True
+    assert accepted.tables[0].alignment == WD_TABLE_ALIGNMENT.CENTER
+    assert accepted.tables[0].rows[0].cant_split is True
+    assert accepted.tables[0].cell(0, 1).vertical_alignment == WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+
+    rejected = Document.from_bytes(pending)
+    assert rejected.reject_all() == 5
+    assert rejected.paragraphs[0].alignment is None
+    assert rejected.paragraphs[0].runs[1].bold is None
+    assert rejected.tables[0].alignment is None
+    assert rejected.tables[0].rows[0].cant_split is None
+    assert rejected.tables[0].cell(0, 1).vertical_alignment is None
+
+    # Numbering copy and clear via same-document paragraph sources.
+    num_doc = Document()
+    num_doc.add_paragraph("target")
+    numbered_src = num_doc.add_paragraph("numbered")
+    numbered_src.numbering = (1, 0)
+    plain_src = num_doc.add_paragraph("plain")
+    story = next(s for s in num_doc.stories if s.kind == "body")
+    n_rev = num_doc.revise_story_properties(
+        ContentLocation(story, "paragraph", [0]),
+        ContentLocation(story, "paragraph", [1]),
+        "numbering",
+        "Ada",
+        stamp,
+    )
+    assert isinstance(n_rev, int)
+    assert num_doc.paragraphs[0].numbering == (1, 0)
+    num_doc.accept_all()
+    story = next(s for s in num_doc.stories if s.kind == "body")
+    c_rev = num_doc.revise_story_properties(
+        ContentLocation(story, "paragraph", [0]),
+        ContentLocation(story, "paragraph", [2]),
+        "numbering",
+        "Ada",
+        stamp,
+    )
+    assert isinstance(c_rev, int)
+    rej_num = Document.from_bytes(num_doc.to_bytes())
+    assert rej_num.reject_all() == 1
+    assert rej_num.paragraphs[0].numbering == (1, 0)
+    assert num_doc.accept_all() == 1
+    assert num_doc.paragraphs[0].numbering is None
+
+    # Python paragraph copy preserves destination paragraph-mark w:rPr and w:sectPr (S2).
+    custody_doc = _replace_document_body(
+        Document(),
+        (
+            '<w:p><w:pPr><w:rPr><w:i/></w:rPr>'
+            '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
+            '</w:pPr><w:r><w:t>dest</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:b/></w:rPr></w:pPr>'
+            '<w:r><w:t>src</w:t></w:r></w:p>'
+            '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
+        ),
+    )
+    cstory = next(s for s in custody_doc.stories if s.kind == "body")
+    cust_rev = custody_doc.revise_story_properties(
+        ContentLocation(cstory, "paragraph", [0]),
+        ContentLocation(cstory, "paragraph", [1]),
+        "paragraph",
+        "Ada",
+        stamp,
+    )
+    assert isinstance(cust_rev, int)
+    cust_bytes = custody_doc.to_bytes()
+    cust_acc = Document.from_bytes(cust_bytes)
+    assert cust_acc.accept_all() == 1
+    assert cust_acc.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+    acc_xml = _document_xml(cust_acc).decode()
+    assert "><w:i/></w:rPr>" in acc_xml
+    assert '<w:pgSz w:w="12240" w:h="15840"/></w:sectPr>' in acc_xml
+    assert len(cust_acc.sections) == 2
+    cust_rej = Document.from_bytes(cust_bytes)
+    assert cust_rej.reject_all() == 1
+    assert cust_rej.paragraphs[0].alignment is None
+    rej_xml = _document_xml(cust_rej).decode()
+    assert "><w:i/></w:rPr>" in rej_xml
+    assert '<w:pgSz w:w="12240" w:h="15840"/></w:sectPr>' in rej_xml
+    assert len(cust_rej.sections) == 2
+
+    # Section property revision via checked SectionHandle pairs + foreign and stale handle refusal.
+    sec_doc = Document()
+    sec_doc.add_paragraph("first")
+    sec_doc.insert_section(1)
+    sec_doc.add_paragraph("second")
+    sec_doc.section(0).left_margin = Inches(1.0)
+    sec_doc.section(1).left_margin = Inches(0.5)
+    foreign_sec = Document().section(0)
+    before_sec = sec_doc.to_bytes()
+    with pytest.raises(ValueError, match="different document"):
+        sec_doc.revise_story_properties(sec_doc.section(0), foreign_sec, "section", "Ada", stamp)
+    assert sec_doc.to_bytes() == before_sec
+    stale_sec0 = sec_doc.section(0)
+    stale_sec1 = sec_doc.section(1)
+    s_rev = sec_doc.revise_story_properties(stale_sec0, stale_sec1, "section", "Ada", stamp)
+    assert isinstance(s_rev, int)
+    with pytest.raises(StaleElementError):
+        sec_doc.revise_story_properties(stale_sec0, stale_sec1, "section", "Ada", stamp)
+    assert (
+        sec_doc.revise_story_properties(
+            sec_doc.section(0), sec_doc.section(1), "section", "Ada", stamp
+        )
+        is None
+    )
+    sec_rej = Document.from_bytes(sec_doc.to_bytes())
+    assert sec_rej.reject_all() == 1
+    assert sec_rej.section(0).left_margin == Inches(1.0)
+    assert sec_doc.accept_all() == 1
+    assert sec_doc.section(0).left_margin == Inches(0.5)
+
+
+def test_s99_tracked_moves_resolve_atomically_and_reject_invalid_handles():
+    from rdocx import ContentLocation, Document, RdocxError, StoryRunPosition, StoryRunRange
+
+    stamp = "2026-12-19T06:07:08Z"
+    doc = Document()
+    p0 = doc.add_paragraph("A")
+    p0.add_run("B")
+    p0.add_run("C")
+    p1 = doc.add_paragraph("D")
+    other = Document()
+    other_p = other.add_paragraph("X")
+
+    before_inline = doc.to_bytes()
+    with pytest.raises((ValueError, RdocxError)):
+        doc.move_tracked_runs(
+            StoryRunRange(
+                start=StoryRunPosition(paragraph=p0, run_index=1),
+                end=StoryRunPosition(paragraph=p0, run_index=2),
+            ),
+            StoryRunPosition(paragraph=other_p, run_index=0),
+            "Ada",
+            stamp,
+        )
+    assert doc.to_bytes() == before_inline
+
+    # Inline move across paragraphs.
+    ids = doc.move_tracked_runs(
+        StoryRunRange(
+            start=StoryRunPosition(paragraph=p0, run_index=1),
+            end=StoryRunPosition(paragraph=p0, run_index=2),
+        ),
+        StoryRunPosition(paragraph=p1, run_index=1),
+        "Ada",
+        stamp,
+    )
+    assert len(ids) == 2
+    pending = doc.to_bytes()
+    acc = Document.from_bytes(pending)
+    assert acc.accept_revision_id(ids[0]) == 2
+    assert [p.text for p in acc.paragraphs] == ["AC", "DB"]
+    rej = Document.from_bytes(pending)
+    assert rej.reject_revision_id(ids[1]) == 2
+    assert [p.text for p in rej.paragraphs] == ["ABC", "D"]
+
+    # Whole-paragraph move forward and atomic resolution.
+    pdoc = Document()
+    pdoc.add_paragraph("one")
+    pdoc.add_paragraph("two")
+    pdoc.add_paragraph("three")
+    pstory = next(s for s in pdoc.stories if s.kind == "body")
+    src = ContentLocation(pstory, "paragraph", [0])
+    dst = ContentLocation.end(pstory)
+    before = pdoc.to_bytes()
+    with pytest.raises(RdocxError):
+        pdoc.move_tracked_content(src, src, "Ada", stamp)
+    assert pdoc.to_bytes() == before
+    pids = pdoc.move_tracked_content(src, dst, "Ada", stamp)
+    assert len(pids) == 4
+    ppending = pdoc.to_bytes()
+    pacc = Document.from_bytes(ppending)
+    assert pacc.accept_revision_id(pids[0]) == 4
+    assert [p.text for p in pacc.paragraphs] == ["two", "three", "one"]
+    prej = Document.from_bytes(ppending)
+    assert prej.reject_revision_id(pids[-1]) == 4
+    assert [p.text for p in prej.paragraphs] == ["one", "two", "three"]
+
+
+
+@pytest.mark.parametrize("explicit_default", [None, "row", "cell", "both"])
+def test_s99_comparison_row_and_cell_property_revisions(explicit_default):
+    import xml.etree.ElementTree as ET
+    from rdocx import Document
+
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+    def table_document(changed):
+        row, cell = "", ""
+        if changed:
+            leading = '<w:gridBefore w:val="0"/>' if explicit_default in ("row", "both") else ""
+            trailing = '<w:gridAfter w:val="0"/>' if explicit_default == "both" else ""
+            span = '<w:gridSpan w:val="1"/>' if explicit_default in ("cell", "both") else ""
+            row = f"<w:trPr>{leading}{trailing}<w:cantSplit/></w:trPr>"
+            cell = f'<w:tcPr>{span}<w:vAlign w:val="bottom"/></w:tcPr>'
+        xml = (
+            f'<w:document xmlns:w="{ns[1:-1]}"><w:body><w:tbl>'
+            '<w:tblPr><w:tblW w:w="3000" w:type="dxa"/></w:tblPr>'
+            '<w:tblGrid><w:gridCol w:w="3000"/></w:tblGrid>'
+            f'<w:tr>{row}<w:tc>{cell}<w:p><w:r><w:t>Same cell</w:t></w:r></w:p>'
+            '</w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>'
+        )
+        return _rewrite_package(Document(), lambda name, data: xml.encode() if name == "word/document.xml" else data)
+
+    original, edited = table_document(False), table_document(True)
+    original_bytes, edited_bytes = original.to_bytes(), edited.to_bytes()
+    diagnostics = original.compare(edited, "F295", "2026-12-19T00:00:00Z")
+    xml = ET.fromstring(_package_part(original, "word/document.xml"))
+    assert len(list(xml.iter(ns + "trPrChange"))) == 1, tuple(d.message for d in diagnostics)
+    assert len(list(xml.iter(ns + "tcPrChange"))) == 1, tuple(d.message for d in diagnostics)
+    assert not diagnostics
+    pending = original.to_bytes()
+    for accept in (True, False):
+        view = Document.from_bytes(pending)
+        (view.accept_all if accept else view.reject_all)()
+        xml = ET.fromstring(_package_part(view, "word/document.xml"))
+        assert (next(xml.iter(ns + "cantSplit"), None) is not None) == accept
+        assert (next(xml.iter(ns + "vAlign"), None) is not None) == accept
+        assert view.tables[0].cell(0, 0).text == "Same cell"
+        assert not view.revisions
+    assert edited.to_bytes() == edited_bytes
+    ignored = Document.from_bytes(original_bytes)
+    assert not ignored.compare(edited, "F295", "2026-12-19T00:00:00Z", ignore_formatting=True)
+    ignored_xml = ET.fromstring(_package_part(ignored, "word/document.xml"))
+    assert next(ignored_xml.iter(ns + "cantSplit"), None) is None
+    assert next(ignored_xml.iter(ns + "vAlign"), None) is None
+    assert ignored.tables[0].cell(0, 0).text == "Same cell"
+    assert not ignored.revisions
+
+
+@pytest.mark.parametrize("date_changes", [False, True])
+def test_s99_comparison_restores_selected_modern_comment_companions(date_changes):
+    from rdocx import Document
+
+    def build(person, day):
+        document = Document()
+        document.add_paragraph("Common comment anchor")
+        stamp = f"2026-12-{day}T00:00:00Z"
+        root = document.add_comment_on_text("Common comment anchor", author="Writer", text="root", date=stamp)
+        document.reply_to(root, author="Reviewer", text="reply", date=stamp)
+        document.set_comment_person(root, "provider", person)
+        return document
+
+    original = build("Original", 18)
+    edited = build("Edited", 19 if date_changes else 18)
+    original_bytes, edited_bytes = original.to_bytes(), edited.to_bytes()
+    parts = ("word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml",
+             "word/commentsExtensible.xml", "word/people.xml")
+
+    assert not original.compare(edited, "F295", "2026-12-20T00:00:00Z")
+    pending = original.to_bytes()
+    for accept, expected_bytes, person in [(True, edited_bytes, "Edited"), (False, original_bytes, "Original")]:
+        view = Document.from_bytes(pending)
+        (view.accept_all if accept else view.reject_all)()
+        reopened = Document.from_bytes(view.to_bytes())
+        expected = Document.from_bytes(expected_bytes)
+        assert reopened.comment_person(0) == ("provider", person)
+        assert [(entry.parent_id, entry.date) for entry in reopened.comments] == [
+            (entry.parent_id, entry.date) for entry in expected.comments
+        ]
+        assert [_package_part(reopened, part) for part in parts[2:]] == [
+            _package_part(expected, part) for part in parts[2:]
+        ]
+
+    ignored = Document.from_bytes(original_bytes)
+    assert not ignored.compare(edited, "F295", "2026-12-20T00:00:00Z", ignore_comments=True)
+    assert ignored.to_bytes() == original_bytes
+    assert edited.to_bytes() == edited_bytes
+
+
+@pytest.mark.parametrize("collision", ["exact", "case", None])
+@pytest.mark.parametrize("phase", ["compare", "compare-child", "reject"])
+def test_s99_comparison_preserves_unrelated_comment_part_owners(collision, phase):
+    from rdocx import Document, RdocxError
+
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    main_rels = "word/_rels/document.xml.rels"
+    child_name = "word/annotation-profile.xml"
+    late_profile = b"<profile>Independent owner</profile>"
+    original_profile = b"<profile>Original author profile</profile>"
+    selected = "annotations/people-base.xml" if phase == "compare" else "people.xml"
+    edited_target = "annotations/people-edited.xml" if phase == "compare" else "people.xml"
+
+    def relationships(*entries):
+        items = "".join(
+            f'<Relationship Id="{rid}" Type="urn:f295:annotation-profile" Target="{target}"/>'
+            for rid, target in entries
+        )
+        return f'<Relationships xmlns="{rel_ns}">{items}</Relationships>'.encode()
+
+    def overlay(document, replacements, extra_parts):
+        output = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source, zipfile.ZipFile(output, "w") as dest:
+            for name in source.namelist():
+                target, contents = replacements(name, source.read(name))
+                dest.writestr(target, contents)
+            for name, contents in extra_parts.items():
+                dest.writestr(name, contents)
+        return Document.from_bytes(output.getvalue())
+
+    def build(person, target, *, with_profile=False, unrelated=None):
+        document = Document()
+        document.add_paragraph("Comment anchor")
+        comment = document.add_comment_on_text(
+            "Comment anchor", author="Writer", text="Note", date="2026-12-18T00:00:00Z"
+        )
+        document.set_comment_person(comment, "provider", person)
+
+        def replace(name, data):
+            if name == main_rels:
+                data = data.replace(b'Target="people.xml"', f'Target="{target}"'.encode())
+                if unrelated:
+                    edge = (f'<Relationship Id="rId800" Type="urn:f295:retained-owner" '
+                            f'Target="{unrelated}"/>').encode()
+                    data = data.replace(b"</Relationships>", edge + b"</Relationships>")
+            if name == "[Content_Types].xml":
+                data = data.replace(b'/word/people.xml"', f'/word/{target}"'.encode())
+            if name == "word/people.xml":
+                name = f"word/{target}"
+            return name, data
+
+        extras = {}
+        if with_profile:
+            extras = {
+                "word/_rels/people.xml.rels": relationships(("rId1", "annotation-profile.xml")),
+                child_name: original_profile,
+            }
+        return overlay(document, replace, extras)
+
+    child_alias = {"exact": "annotation-profile.xml", "case": "Annotation-Profile.xml", None: None}[collision]
+    root_alias = {"exact": selected, "case": "annotations/People-Base.xml", None: None}[collision]
+    unrelated = root_alias if phase == "compare" else child_alias if phase == "compare-child" else None
+    original = build("Original", selected, with_profile=phase != "compare", unrelated=unrelated)
+    edited = build("Edited", edited_target)
+    original_bytes, edited_bytes = original.to_bytes(), edited.to_bytes()
+    args = ("F295", "2026-12-19T00:00:00Z")
+    if phase == "compare" and collision:
+        with pytest.raises(RdocxError, match="another relationship owner"):
+            original.compare(edited, *args)
+        assert original.to_bytes() == original_bytes
+    else:
+        assert not original.compare(edited, *args)
+        pending = original.to_bytes()
+        accepted = Document.from_bytes(pending)
+        assert accepted.accept_all() == 1
+        assert accepted.comment_person(0) == ("provider", "Edited")
+        if phase == "compare-child" and collision:
+            assert _package_part(Document.from_bytes(pending), child_name).encode() == original_profile
+            assert _package_part(accepted, child_name).encode() == original_profile
+            assert f'Target="{child_alias}"' in _package_part(accepted, main_rels)
+        rejected = Document.from_bytes(pending)
+        if phase == "reject" and collision:
+            edge = (f'<Relationship Id="rId800" Type="urn:f295:retained-owner" '
+                    f'Target="{child_alias}"/>').encode()
+
+            def retain_late_owner(name, data):
+                if name == main_rels:
+                    data = data.replace(b"</Relationships>", edge + b"</Relationships>")
+                return name, data
+
+            rejected = overlay(rejected, retain_late_owner, {child_name: late_profile})
+            preserved = rejected.to_bytes()
+            with pytest.raises(RdocxError, match="collides with an unrelated package owner"):
+                rejected.reject_all()
+            assert rejected.to_bytes() == preserved
+            assert rejected.comment_person(0) == ("provider", "Edited")
+            assert len(rejected.revisions) == 1
+        else:
+            assert rejected.reject_all() == 1
+            assert rejected.comment_person(0) == ("provider", "Original")
+            if phase != "compare":
+                assert _package_part(rejected, child_name).encode() == original_profile
+    assert edited.to_bytes() == edited_bytes
+
+
+def test_s99_comparison_ignores_equal_topology_grid_width_only():
+    from rdocx import Document
+
+    def build(widths):
+        grid = "".join(f'<w:gridCol w:w="{width}"/>' for width in widths)
+        cells = "".join(f"<w:tc><w:p><w:r><w:t>Cell {i}</w:t></w:r></w:p></w:tc>"
+                        for i, _ in enumerate(widths))
+        xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+               '<w:body><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr>'
+               f'<w:tblGrid>{grid}</w:tblGrid><w:tr>{cells}</w:tr></w:tbl><w:sectPr/></w:body></w:document>')
+        return _rewrite_package(Document(), lambda name, data: xml.encode()
+                                if name == "word/document.xml" else data)
+
+    left, right = build([1800]), build([2000])
+    before = left.to_bytes()
+    date = "2026-12-19T00:00:00Z"
+    assert not left.compare(right, "F295", date)
+    pending = left.to_bytes()
+    for accept, width in [(True, 2000), (False, 1800)]:
+        view = Document.from_bytes(pending)
+        (view.accept_all if accept else view.reject_all)()
+        assert len(view.tables) == 1
+        assert f'<w:gridCol w:w="{width}"/>' in _package_part(view, "word/document.xml")
+    ignored = Document.from_bytes(before)
+    assert not ignored.compare(right, "F295", date, ignore_formatting=True)
+    assert ignored.to_bytes() == before
+    ignored.compare(build([1800, 2000]), "F295", date, ignore_formatting=True)
+    assert any(item.kind == "insertion" for item in ignored.revisions)

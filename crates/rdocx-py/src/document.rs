@@ -917,6 +917,58 @@ impl PyPicture {
     }
 }
 
+/// Caller-owned identity and clock for explicit collaboration operations.
+#[pyclass(name = "CollaborationContext", frozen, skip_from_py_object)]
+pub(crate) struct PyCollaborationContext {
+    inner: rdocx::CollaborationContext,
+}
+
+#[pymethods]
+impl PyCollaborationContext {
+    #[new]
+    #[pyo3(signature = (author, timestamp, *, initials = None))]
+    fn new(
+        author: &str,
+        timestamp: &str,
+        initials: Option<&str>,
+        py: Python<'_>,
+    ) -> PyResult<Self> {
+        let inner = rdocx::CollaborationContext::new(author, initials, timestamp)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        Ok(Self { inner })
+    }
+
+    #[getter]
+    fn author(&self) -> &str {
+        self.inner.author()
+    }
+
+    #[getter]
+    fn initials(&self) -> Option<&str> {
+        self.inner.initials()
+    }
+
+    #[getter]
+    fn timestamp(&self) -> &str {
+        self.inner.timestamp()
+    }
+
+    /// Return the supplied instant as a timezone-aware UTC datetime.
+    fn field_now(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let datetime = py.import("datetime")?.getattr("datetime")?;
+        let timestamp = self.inner.timestamp();
+        // Older supported Python versions require an explicit offset and
+        // accept only fixed-width fractional seconds.
+        let utc = timestamp.trim_end_matches('Z');
+        let (clock, fraction) = utc.split_once('.').unwrap_or((utc, ""));
+        let fraction = &fraction[..fraction.len().min(6)];
+        let iso = format!("{clock}.{fraction:0<6}+00:00");
+        datetime
+            .call_method1("fromisoformat", (iso,))
+            .map(Bound::unbind)
+    }
+}
+
 #[pyclass(name = "RunPosition", frozen, get_all, eq, skip_from_py_object)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PyRunPosition {
@@ -15952,6 +16004,53 @@ impl PyDocument {
             })
     }
 
+    fn native_tracked_run_position(
+        &self,
+        py: Python<'_>,
+        at: &PyStoryRunPosition,
+    ) -> PyResult<rdocx::StoryRunPosition> {
+        Ok(rdocx::StoryRunPosition {
+            location: self.native_location(py, &at.item)?,
+            run_index: at.run_index,
+        })
+    }
+
+    fn publish_tracked_edit(
+        &mut self,
+        py: Python<'_>,
+        operation: &'static str,
+        edit: impl FnOnce(&mut rdocx::Document) -> rdocx::Result<Vec<i32>>,
+    ) -> PyResult<Vec<i32>> {
+        let mut candidate = self.inner.clone_for_staging();
+        let ids = edit(&mut candidate).map_err(|error| rdocx_to_pyerr(py, error))?;
+        if !ids.is_empty() {
+            self.publish_api_candidate(py, candidate, operation)?;
+        }
+        Ok(ids)
+    }
+
+    fn publish_permission_range(
+        &mut self,
+        py: Python<'_>,
+        range: &Bound<'_, PyAny>,
+        operation: &'static str,
+        add: impl FnOnce(&mut rdocx::Document, rdocx::StoryRunRange) -> rdocx::Result<i32>,
+    ) -> PyResult<Py<PyInt>> {
+        let range = range
+            .cast::<PyStoryRunRange>()
+            .map_err(|_| PyTypeError::new_err("range must be a StoryRunRange"))?;
+        let range = range.borrow();
+        let start = self.native_tracked_run_position(py, &range.start)?;
+        let end = self.native_tracked_run_position(py, &range.end)?;
+        drop(range);
+        let mut candidate = self.inner.clone_for_staging();
+        let id = add(&mut candidate, rdocx::StoryRunRange { start, end })
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let id = id.into_pyobject(py)?.unbind();
+        self.publish_api_candidate(py, candidate, operation)?;
+        Ok(id)
+    }
+
     fn native_location(
         &self,
         py: Python<'_>,
@@ -16517,6 +16616,70 @@ fn style_snapshot(style: rdocx::style::Style<'_>) -> PyStyle {
     }
 }
 
+impl PyDocument {
+    fn add_comment_for_range(
+        &mut self,
+        range: &Bound<'_, PyAny>,
+        py: Python<'_>,
+        add_body: impl FnOnce(&mut rdocx::Document, rdocx::RunRange) -> rdocx::Result<i32>,
+        add_story: impl FnOnce(&mut rdocx::Document, rdocx::StoryRunRange) -> rdocx::Result<i32>,
+    ) -> PyResult<i32> {
+        let mut candidate = self.inner.clone_for_staging();
+        let id = if let Ok(range) = range.cast::<PyRunRange>() {
+            add_body(&mut candidate, (*range.borrow()).into())
+        } else if let Ok(range) = range.cast::<PyStoryRunRange>() {
+            let range = range.borrow();
+            let start = rdocx::StoryRunPosition {
+                location: self.native_location(py, &range.start.item)?,
+                run_index: range.start.run_index,
+            };
+            let end = rdocx::StoryRunPosition {
+                location: self.native_location(py, &range.end.item)?,
+                run_index: range.end.run_index,
+            };
+            add_story(&mut candidate, rdocx::StoryRunRange { start, end })
+        } else {
+            return Err(PyTypeError::new_err(
+                "range must be a RunRange or StoryRunRange",
+            ));
+        }
+        .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if self.snapshot_scope.is_none() {
+            candidate
+                .validate_open_document_stories()
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            self.commit_dormant_replacement(candidate, "Document.add_comment")?;
+            return Ok(id);
+        }
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.add_comment",
+            crate::document::WordPublication::Conservative,
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(id)
+    }
+
+    fn publish_comment_reply(
+        &mut self,
+        candidate: rdocx::Document,
+        id: i32,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.reply_to",
+            crate::document::WordPublication::Conservative,
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(id)
+    }
+}
+
 #[pymethods]
 impl PyDocument {
     #[getter]
@@ -17072,30 +17235,35 @@ impl PyDocument {
         editor: Option<String>,
         group: Option<String>,
     ) -> PyResult<Py<PyInt>> {
-        let range = range
-            .cast::<PyStoryRunRange>()
-            .map_err(|_| PyTypeError::new_err("range must be a StoryRunRange"))?;
-        let range = range.borrow();
-        let start = rdocx::StoryRunPosition {
-            location: self.native_location(py, &range.start.item)?,
-            run_index: range.start.run_index,
-        };
-        let end = rdocx::StoryRunPosition {
-            location: self.native_location(py, &range.end.item)?,
-            run_index: range.end.run_index,
-        };
-        drop(range);
-        let mut candidate = self.inner.clone_for_staging();
-        let id = candidate
-            .add_story_permission_range(
-                editor.as_deref(),
-                group.as_deref(),
-                rdocx::StoryRunRange { start, end },
-            )
-            .map_err(|error| rdocx_to_pyerr(py, error))?;
-        let id = id.into_pyobject(py)?.unbind();
-        self.publish_api_candidate(py, candidate, "Document.add_story_permission_range")?;
-        Ok(id)
+        self.publish_permission_range(
+            py,
+            range,
+            "Document.add_story_permission_range",
+            |document, range| {
+                document.add_story_permission_range(editor.as_deref(), group.as_deref(), range)
+            },
+        )
+    }
+
+    #[pyo3(
+        signature = (range, *, editor=None, group=None),
+        text_signature = "($self, range, *, editor=None, group=None)"
+    )]
+    fn add_permission_range(
+        &mut self,
+        py: Python<'_>,
+        range: &Bound<'_, PyAny>,
+        editor: Option<String>,
+        group: Option<String>,
+    ) -> PyResult<Py<PyInt>> {
+        self.publish_permission_range(
+            py,
+            range,
+            "Document.add_permission_range",
+            |document, range| {
+                document.add_permission_range(range, editor.as_deref(), group.as_deref())
+            },
+        )
     }
 
     fn bind_content_controls(
@@ -17606,6 +17774,16 @@ impl PyDocument {
     #[getter]
     fn core_properties(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PyCoreProperties>> {
         Py::new(py, PyCoreProperties { document: slf })
+    }
+
+    fn set_collaboration_metadata(
+        &mut self,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<()> {
+        self.inner
+            .set_collaboration_metadata(&context.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))
     }
 
     #[getter]
@@ -18447,6 +18625,44 @@ impl PyDocument {
             self.install_inner(candidate);
         }
         Ok(result)
+    }
+
+    #[pyo3(signature = (
+        edited,
+        context,
+        *,
+        granularity = "run",
+        ignore_formatting = false,
+        ignore_whitespace = false,
+        ignore_fields = false,
+        ignore_comments = false,
+        ignored_stories = None,
+    ))]
+    #[allow(clippy::too_many_arguments)]
+    fn compare_with_context<'py>(
+        &mut self,
+        edited: &PyDocument,
+        context: &PyCollaborationContext,
+        py: Python<'py>,
+        granularity: &str,
+        ignore_formatting: bool,
+        ignore_whitespace: bool,
+        ignore_fields: bool,
+        ignore_comments: bool,
+        ignored_stories: Option<Vec<String>>,
+    ) -> PyResult<Bound<'py, PyTuple>> {
+        self.compare(
+            edited,
+            context.author(),
+            context.timestamp(),
+            py,
+            granularity,
+            ignore_formatting,
+            ignore_whitespace,
+            ignore_fields,
+            ignore_comments,
+            ignored_stories,
+        )
     }
 
     #[getter]
@@ -20092,48 +20308,41 @@ impl PyDocument {
         date: Option<&str>,
         py: Python<'_>,
     ) -> PyResult<i32> {
-        let mut candidate = self.inner.clone_for_staging();
-        let id = if let Ok(range) = range.cast::<PyRunRange>() {
-            candidate.add_comment_with_date((*range.borrow()).into(), author, initials, text, date)
-        } else if let Ok(range) = range.cast::<PyStoryRunRange>() {
-            let range = range.borrow();
-            let start = rdocx::StoryRunPosition {
-                location: self.native_location(py, &range.start.item)?,
-                run_index: range.start.run_index,
-            };
-            let end = rdocx::StoryRunPosition {
-                location: self.native_location(py, &range.end.item)?,
-                run_index: range.end.run_index,
-            };
-            candidate.add_story_comment_with_date(
-                rdocx::StoryRunRange { start, end },
-                author,
-                initials,
-                text,
-                date,
-            )
-        } else {
-            return Err(PyTypeError::new_err(
-                "range must be a RunRange or StoryRunRange",
-            ));
-        }
-        .map_err(|error| rdocx_to_pyerr(py, error))?;
-        if self.snapshot_scope.is_none() {
-            candidate
-                .validate_open_document_stories()
-                .map_err(|error| rdocx_to_pyerr(py, error))?;
-            self.commit_dormant_replacement(candidate, "Document.add_comment")?;
-            return Ok(id);
-        }
-        let prepared = self.prepare_word_revision(
+        self.add_comment_for_range(
+            range,
             py,
-            &candidate,
-            "Document.add_comment",
-            crate::document::WordPublication::Conservative,
-        )?;
-        self.commit_word_revision(prepared)?;
-        self.install_inner(candidate);
-        Ok(id)
+            |candidate, range| candidate.add_comment_with_date(range, author, initials, text, date),
+            |candidate, range| {
+                candidate.add_story_comment_with_date(range, author, initials, text, date)
+            },
+        )
+    }
+
+    fn add_comment_with_context(
+        &mut self,
+        range: &Bound<'_, PyAny>,
+        text: &str,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        self.add_comment_for_range(
+            range,
+            py,
+            |candidate, range| candidate.add_comment_with_context(range, text, &context.inner),
+            |candidate, range| {
+                candidate.add_story_comment_with_context(range, text, &context.inner)
+            },
+        )
+    }
+
+    fn add_story_comment_with_context(
+        &mut self,
+        range: &Bound<'_, PyStoryRunRange>,
+        text: &str,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        self.add_comment_with_context(range.as_any(), text, context, py)
     }
 
     /// Comment on the `occurrence`-th match of `anchor`, counted from zero,
@@ -20240,15 +20449,41 @@ impl PyDocument {
             .inner
             .staged_reply_with_initials(parent_id, author, initials, text, date)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
-        let prepared = self.prepare_word_revision(
-            py,
-            &candidate,
-            "Document.reply_to",
-            crate::document::WordPublication::Conservative,
-        )?;
-        self.commit_word_revision(prepared)?;
-        self.install_inner(candidate);
-        Ok(id)
+        self.publish_comment_reply(candidate, id, py)
+    }
+
+    fn reply_to_with_context(
+        &mut self,
+        parent_id: i32,
+        text: &str,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        let (candidate, id) = self
+            .inner
+            .staged_reply_with_context(parent_id, text, &context.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_comment_reply(candidate, id, py)
+    }
+
+    /// Return the provider and user identity associated with the comment's author.
+    fn comment_person(&self, id: i32, py: Python<'_>) -> PyResult<Option<(String, String)>> {
+        self.inner
+            .comment_person(id)
+            .map_err(|error| rdocx_to_pyerr(py, error))
+    }
+
+    /// Assign a provider and user identity to the author's shared people record.
+    fn set_comment_person(
+        &mut self,
+        id: i32,
+        provider_id: &str,
+        user_id: &str,
+        py: Python<'_>,
+    ) -> PyResult<()> {
+        self.inner
+            .set_comment_person(id, provider_id, user_id)
+            .map_err(|error| rdocx_to_pyerr(py, error))
     }
 
     #[pyo3(signature = (id, *, resolved = true))]
@@ -21381,6 +21616,414 @@ impl PyDocument {
         document.commit_word_revision(prepared)?;
         document.install_inner(candidate);
         Ok(result)
+    }
+
+    /// Insert explicitly tracked text at the selected run boundary.
+    fn insert_tracked_text(
+        &mut self,
+        py: Python<'_>,
+        at: PyRef<'_, PyStoryRunPosition>,
+        text: &str,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let at = self.native_tracked_run_position(py, &at)?;
+        self.publish_tracked_edit(py, "Document.insert_tracked_text", |document| {
+            document.insert_tracked_text(at, text, author, timestamp)
+        })
+    }
+
+    /// Mark the selected half-open run range for deletion.
+    fn delete_tracked_text(
+        &mut self,
+        py: Python<'_>,
+        range: PyRef<'_, PyStoryRunRange>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let start = self.native_tracked_run_position(py, &range.start)?;
+        let end = self.native_tracked_run_position(py, &range.end)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_text", |document| {
+            document.delete_tracked_text(rdocx::StoryRunRange { start, end }, author, timestamp)
+        })
+    }
+
+    /// Replace a half-open range of Unicode scalar values in an ordinary run.
+    #[allow(clippy::too_many_arguments)]
+    fn replace_tracked_run_text(
+        &mut self,
+        py: Python<'_>,
+        run: PyRef<'_, PyStoryRunPosition>,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let run = self.native_tracked_run_position(py, &run)?;
+        self.publish_tracked_edit(py, "Document.replace_tracked_run_text", |document| {
+            document.replace_tracked_run_text(run, start, end, replacement, author, timestamp)
+        })
+    }
+
+    /// Insert a paragraph or table with explicit revision metadata.
+    fn insert_tracked_content(
+        &mut self,
+        py: Python<'_>,
+        at: PyRef<'_, PyContentLocation>,
+        content: PyRef<'_, PyContentFragment>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let at = at.native(py, self)?;
+        let content = content.inner.clone();
+        self.publish_tracked_edit(py, "Document.insert_tracked_content", |document| {
+            document.insert_tracked_content(&at, content, author, timestamp)
+        })
+    }
+
+    /// Mark the checked paragraph or table for deletion.
+    fn delete_tracked_content(
+        &mut self,
+        py: Python<'_>,
+        at: PyRef<'_, PyContentLocation>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let at = at.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_content", |document| {
+            document.delete_tracked_content(&at, author, timestamp)
+        })
+    }
+
+    /// Insert a tracked copy of an existing row from this document.
+    fn insert_tracked_row(
+        slf: Py<Self>,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        index: usize,
+        row: PyRef<'_, crate::table::PyRow>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, &*slf.try_borrow(py)?)?;
+        let (source, row) = row.tracked_payload_location(py, &slf)?;
+        slf.try_borrow_mut(py)?.publish_tracked_edit(
+            py,
+            "Document.insert_tracked_row",
+            |document| {
+                document.insert_tracked_row_from(&table, index, &source, row, author, timestamp)
+            },
+        )
+    }
+
+    /// Mark a checked physical row for deletion.
+    fn delete_tracked_row(
+        &mut self,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        index: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_row", |document| {
+            document.delete_tracked_row(&table, index, author, timestamp)
+        })
+    }
+
+    /// Insert a tracked copy of a cell by splitting an adjacent grid span.
+    #[allow(clippy::too_many_arguments)]
+    fn insert_tracked_cell(
+        slf: Py<Self>,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        row_index: usize,
+        index: usize,
+        cell: PyRef<'_, crate::table::PyCell>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, &*slf.try_borrow(py)?)?;
+        let (source, cell) = cell.tracked_payload_location(py, &slf)?;
+        slf.try_borrow_mut(py)?.publish_tracked_edit(
+            py,
+            "Document.insert_tracked_cell",
+            |document| {
+                document.insert_tracked_cell_from(
+                    &table, row_index, index, &source, cell, author, timestamp,
+                )
+            },
+        )
+    }
+
+    /// Mark a checked physical cell for deletion without changing the grid.
+    fn delete_tracked_cell(
+        &mut self,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        row_index: usize,
+        index: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_cell", |document| {
+            document.delete_tracked_cell(&table, row_index, index, author, timestamp)
+        })
+    }
+
+    /// Revise typed properties at a checked physical owner from a same-document source.
+    #[pyo3(signature = (at, source, property_kind, author, timestamp, *, run_index=None, row_index=None, cell_index=None, source_row_index=None, source_cell_index=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn revise_story_properties(
+        slf: Py<Self>,
+        py: Python<'_>,
+        at: &Bound<'_, PyAny>,
+        source: &Bound<'_, PyAny>,
+        property_kind: &str,
+        author: &str,
+        timestamp: &str,
+        run_index: Option<usize>,
+        row_index: Option<usize>,
+        cell_index: Option<usize>,
+        source_row_index: Option<usize>,
+        source_cell_index: Option<usize>,
+    ) -> PyResult<Option<i32>> {
+        let (at_loc, source_loc) = {
+            let doc = slf.try_borrow(py)?;
+            match property_kind {
+                "paragraph" | "numbering" | "table" => {
+                    if run_index.is_some()
+                        || row_index.is_some()
+                        || cell_index.is_some()
+                        || source_row_index.is_some()
+                        || source_cell_index.is_some()
+                    {
+                        return Err(PyValueError::new_err(format!(
+                            "property_kind {property_kind:?} does not accept index keyword arguments"
+                        )));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::Item(at),
+                        rdocx::StoryPropertyLocation::Item(src),
+                    )
+                }
+                "run" => {
+                    if run_index.is_none() {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'run' requires run_index",
+                        ));
+                    }
+                    if row_index.is_some()
+                        || cell_index.is_some()
+                        || source_row_index.is_some()
+                        || source_cell_index.is_some()
+                    {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'run' accepts only run_index",
+                        ));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::Item(at),
+                        rdocx::StoryPropertyLocation::Item(src),
+                    )
+                }
+                "row" => {
+                    let (Some(row), Some(src_row)) = (row_index, source_row_index) else {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'row' requires row_index and source_row_index",
+                        ));
+                    };
+                    if run_index.is_some() || cell_index.is_some() || source_cell_index.is_some() {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'row' accepts only row_index and source_row_index",
+                        ));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::TableRow { table: at, row },
+                        rdocx::StoryPropertyLocation::TableRow {
+                            table: src,
+                            row: src_row,
+                        },
+                    )
+                }
+                "cell" => {
+                    let (Some(row), Some(cell), Some(src_row), Some(src_cell)) =
+                        (row_index, cell_index, source_row_index, source_cell_index)
+                    else {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'cell' requires row_index, cell_index, source_row_index, and source_cell_index",
+                        ));
+                    };
+                    if run_index.is_some() {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'cell' does not accept run_index",
+                        ));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::TableCell {
+                            table: at,
+                            row,
+                            cell,
+                        },
+                        rdocx::StoryPropertyLocation::TableCell {
+                            table: src,
+                            row: src_row,
+                            cell: src_cell,
+                        },
+                    )
+                }
+                "section" => {
+                    if run_index.is_some()
+                        || row_index.is_some()
+                        || cell_index.is_some()
+                        || source_row_index.is_some()
+                        || source_cell_index.is_some()
+                    {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'section' does not accept index keyword arguments",
+                        ));
+                    }
+                    let at_handle = at
+                        .cast::<PySectionHandle>()
+                        .map_err(|_| PyTypeError::new_err("at must be a SectionHandle"))?
+                        .borrow();
+                    let src_handle = source
+                        .cast::<PySectionHandle>()
+                        .map_err(|_| PyTypeError::new_err("source must be a SectionHandle"))?
+                        .borrow();
+                    if at_handle.document.as_ptr() != slf.as_ptr()
+                        || src_handle.document.as_ptr() != slf.as_ptr()
+                    {
+                        return Err(PyValueError::new_err(
+                            "section handle belongs to a different document",
+                        ));
+                    }
+                    at_handle.validate(py)?;
+                    src_handle.validate(py)?;
+                    let body = doc
+                        .inner
+                        .stories()
+                        .map_err(|error| rdocx_to_pyerr(py, error))?
+                        .into_iter()
+                        .find(|story| story.kind() == rdocx::StoryKind::Body)
+                        .ok_or_else(|| {
+                            PyValueError::new_err("document has no body story for section")
+                        })?;
+                    (
+                        rdocx::StoryPropertyLocation::MainSection {
+                            body: body.clone(),
+                            index: at_handle.index,
+                        },
+                        rdocx::StoryPropertyLocation::MainSection {
+                            body,
+                            index: src_handle.index,
+                        },
+                    )
+                }
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "unsupported property_kind {property_kind:?}"
+                    )));
+                }
+            }
+        };
+        let mut doc = slf.try_borrow_mut(py)?;
+        let Some((candidate, id)) = doc
+            .inner
+            .revise_story_properties_from_staged(
+                &at_loc,
+                &source_loc,
+                property_kind,
+                run_index,
+                author,
+                timestamp,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?
+        else {
+            return Ok(None);
+        };
+        doc.publish_api_candidate(py, candidate, "Document.revise_story_properties")?;
+        Ok(Some(id))
+    }
+
+    /// Author a paired inline move within one checked physical story.
+    fn move_tracked_runs(
+        &mut self,
+        py: Python<'_>,
+        source: PyRef<'_, PyStoryRunRange>,
+        destination: PyRef<'_, PyStoryRunPosition>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let start = self.native_tracked_run_position(py, &source.start)?;
+        let end = self.native_tracked_run_position(py, &source.end)?;
+        let destination = self.native_tracked_run_position(py, &destination)?;
+        self.publish_tracked_edit(py, "Document.move_tracked_runs", |document| {
+            document.move_tracked_runs(
+                rdocx::StoryRunRange { start, end },
+                destination,
+                author,
+                timestamp,
+            )
+        })
+    }
+
+    /// Author a paired whole-paragraph move within one checked physical story.
+    fn move_tracked_content(
+        &mut self,
+        py: Python<'_>,
+        source: PyRef<'_, PyContentLocation>,
+        destination: PyRef<'_, PyContentLocation>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let source = source.native(py, self)?;
+        let destination = destination.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.move_tracked_content", |document| {
+            document.move_tracked_content(&source, &destination, author, timestamp)
+        })
     }
 
     fn insert_content(

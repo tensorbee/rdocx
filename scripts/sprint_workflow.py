@@ -4293,7 +4293,96 @@ def cmd_mark_feature(args: argparse.Namespace) -> int:
         die(f"{args.fid} is not in {args.sprint}")
     old = f["state"]
     allowed = FEATURE_TRANSITIONS[old]
-    if args.state != old and args.state not in allowed:
+    checkpoint = getattr(args, "reopen_local_provider", None)
+    if checkpoint:
+        plan_path = f".claude/plans/{args.fid}-design.md"
+        plan = REPO / plan_path
+        consumers = {
+            consumer
+            for wave in data.get("wave_plan", [])
+            if args.fid in wave.get("features", [])
+            for consumer in wave.get("prefix_for", [])
+        }
+        integration_commit = f.get("integration_commit") or ""
+        prior_branch = f.get("branch") or ""
+        if (
+            old != "completed"
+            or args.state != "approved"
+            or data["phase"] != "implementation"
+            or data.get("reviews")
+            or any(v.get("scope") == "full" for v in data.get("verifications", []))
+            or f.get("handoff") != "consumed"
+            or not consumers
+            or not re.fullmatch(r"[0-9a-f]{40}", checkpoint)
+            or not re.fullmatch(r"[0-9a-f]{40}", integration_commit)
+            or not re.fullmatch(r"[0-9a-f]{40}", f.get("head") or "")
+            or not re.fullmatch(r"[0-9a-f]{40}", f.get("base") or "")
+            or not re.fullmatch(rf"work/{args.fid.lower()}-[a-z0-9-]+", prior_branch)
+            or not plan.is_file()
+            or "**Status**: approved" not in plan.read_text(encoding="utf-8").splitlines()
+        ):
+            die(f"{args.fid}: reopening requires a recorded local provider checkpoint and an approved plan")
+        if args.owner or any(getattr(args, field, None) is not None for field in WORKER_FIELDS):
+            die(f"{args.fid}: reopening cannot specify active worker facts")
+        fields = [field for field in WORKER_FIELDS if field != "wave"]
+        for consumer in consumers:
+            dependent = data["features"].get(consumer)
+            if (
+                not dependent
+                or dependent["state"] in {"running", "reviewed", "completed"}
+                or dependent.get("owner")
+                or any(dependent.get(field) for field in fields)
+            ):
+                die(f"{args.fid}: downstream work has started or cannot be determined for {consumer}")
+        def git(*command: str) -> str:
+            return subprocess.run(
+                ["git", *command], cwd=REPO, check=True, capture_output=True, text=True
+            ).stdout
+
+        try:
+            git("merge-base", "--is-ancestor", integration_commit, checkpoint)
+            git("merge-base", "--is-ancestor", checkpoint, "HEAD")
+            paths = set(git("diff-tree", "--no-commit-id", "--name-only", "-r", checkpoint).splitlines())
+            metadata_reviews = sorted(
+                path for path in paths
+                if re.fullmatch(rf"[.]claude/reviews/{args.fid}-metadata-pass-[0-9]+[.]md", path)
+            )
+            expected_paths = {plan_path, "docs/sprints/CURRENT_SPRINT.md", "docs/sprints/BACKLOG.md"}
+            if not metadata_reviews or not expected_paths <= paths:
+                die(f"{args.fid}: the supplied commit did not record this provider checkpoint")
+            prior_plan = git("show", f"{checkpoint}:{plan_path}")
+            prior_sprint = git("show", f"{checkpoint}:docs/sprints/CURRENT_SPRINT.md")
+            prior_backlog = git("show", f"{checkpoint}:docs/sprints/BACKLOG.md")
+            prior_handoff = git("show", f"{prior_branch}:.claude/handoffs/{args.fid}-ready.md")
+            metadata_review = git("show", f"{checkpoint}:{metadata_reviews[-1]}")
+        except subprocess.CalledProcessError:
+            die(f"{args.fid}: the previous local checkpoint cannot be verified on this branch")
+        handoff_fields = {
+            f"**F-ID**: {args.fid}",
+            f"**Base**: {f['base']}",
+            f"**Head**: {f['head']}",
+            f"**Branch**: {prior_branch}",
+            "**Checkpoint**: sprint-final-acceptance",
+        }
+        sprint_done = any(
+            row[0] == args.fid and row[3:] == ("done", "-") for row in WAVE_ROW_RE.findall(prior_sprint)
+        )
+        backlog_done = any(
+            row[0] == args.fid and row[2] == "done" for row in BACKLOG_ROW_RE.findall(prior_backlog)
+        )
+        if (
+            "**Status**: approved" not in prior_plan.splitlines()
+            or integration_commit not in prior_plan
+            or not handoff_fields <= set(prior_handoff.splitlines())
+            or not all(fact in metadata_review for fact in (integration_commit, f["head"], "0 defects, 0 smells"))
+            or not sprint_done
+            or not backlog_done
+        ):
+            die(f"{args.fid}: the previous checkpoint must establish local provider completion")
+        prior = {field: f.pop(field, None) for field in fields}
+        f.setdefault("prior_local_providers", []).append({**prior, "checkpoint_commit": checkpoint})
+        f["owner"] = None
+    elif args.state != old and args.state not in allowed:
         die(
             f"{args.fid}: {old} -> {args.state} is not a legal transition. "
             f"From {old} you may go to: {', '.join(sorted(allowed)) or '(nothing)'}"
@@ -5391,7 +5480,13 @@ def main() -> int:
     p = sub.add_parser("init"); p.add_argument("sprint"); p.add_argument("--force", action="store_true"); p.add_argument("--resume", action="store_true"); p.add_argument("--max-review-passes", type=int, default=MAX_REVIEW_PASSES); p.add_argument("--max-workers", type=int, default=None); p.add_argument("--reviewer", help="required identity of the independent sprint reviewer"); p.set_defaults(fn=cmd_init)
     p = sub.add_parser("status"); p.add_argument("sprint", nargs="?"); p.add_argument("--workers", action="store_true", help="show branch, worktree and handoff per feature"); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("set-phase"); p.add_argument("sprint"); p.add_argument("phase"); p.set_defaults(fn=cmd_set_phase)
-    p = sub.add_parser("mark-feature"); p.add_argument("sprint"); p.add_argument("fid"); p.add_argument("state"); p.add_argument("--owner"); p.add_argument("--clear-owner", action="store_true"); p.add_argument("--wave", type=int); p.add_argument("--branch"); p.add_argument("--worktree"); p.add_argument("--base"); p.add_argument("--head"); p.add_argument("--handoff"); p.add_argument("--integration-commit"); p.set_defaults(fn=cmd_mark_feature)
+    p = sub.add_parser("mark-feature"); p.add_argument("sprint"); p.add_argument("fid"); p.add_argument("state"); p.add_argument("--owner"); p.add_argument("--clear-owner", action="store_true"); p.add_argument("--wave", type=int); p.add_argument("--branch"); p.add_argument("--worktree"); p.add_argument("--base"); p.add_argument("--head"); p.add_argument("--handoff"); p.add_argument("--integration-commit")
+    p.add_argument(
+        "--reopen-local-provider",
+        metavar="CHECKPOINT_SHA",
+        help="reopen a scoped provider after approved additional work",
+    )
+    p.set_defaults(fn=cmd_mark_feature)
     p = sub.add_parser("record-review"); p.add_argument("sprint"); p.add_argument("passno", type=int); p.add_argument("--blocking", type=int, required=True); p.add_argument("--should-fix", type=int, default=0); p.add_argument("--nice-to-have", type=int, default=0); p.add_argument("--extend", action="store_true"); p.add_argument("--reviewer", help="actual reviewer identity, not the implementing runner"); p.set_defaults(fn=cmd_record_review)
     p = sub.add_parser("record-verification"); p.add_argument("sprint"); p.add_argument("--scope", choices=["fast", "scoped", "full", "metadata"], required=True); p.add_argument("--reuse-from"); p.add_argument("--passed", action="store_true"); p.add_argument("--harness", default="unchecked"); p.set_defaults(fn=cmd_record_verification)
     p = sub.add_parser("validate-handoff"); p.add_argument("path"); p.add_argument("--fid", required=True); p.set_defaults(fn=cmd_validate_handoff)

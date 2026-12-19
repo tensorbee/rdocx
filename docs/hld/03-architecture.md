@@ -33,6 +33,25 @@ A main-story unchanged text-box pair can retain its exact supplied publication w
 
 For default Run comparison with selected revisions, an already resolved rejection can supply one staged footnote absence fact. The existing normalized rejection must finish successfully after its exact candidate custody and tombstone projection, and its actual staged footnote part lookup must return absence. The fact belongs to that candidate and its selected identifier set. The later rejection destination check consumes it once and performs the original-side physical lookup at its original point. Note-bearing, empty selection, altered policy and unqualified paths keep the complete destination check. The original package equality and publication guards retain their order.
 
+For a paired table row or cell with a stable grid topology, comparison
+qualifies the actual property slot and emits the corresponding Word property
+revision. Absent grid offsets and spans use the same placement as explicit zero
+offsets and one-column spans. The current slot uses supported edited formatting and retains
+unrelated source markup. The prior slot retains the original qualified
+physical property. The existing staged acceptance and rejection projections
+check the emitted revision and both return destinations. A positively
+equal-topology width-only grid difference retains original widths when
+formatting is ignored. Strict comparison keeps the existing structural pair
+for standalone grid width changes, and a topology change stays structural.
+
+Comment comparison snapshots are selected through the actual main-part
+relationships. They include the legacy and modern comment companions, their
+related package parts and the original graph needed for rejection. The
+versioned replay retains the scope of previously authored legacy records and
+does not source a companion from an unrelated conventional package path.
+Current replay uses OPC part identity for incoming relationship custody and
+refuses a reject if a descendant conflicts with a retained destination owner.
+
 ## Ordinary furniture geometry
 
 The Word layout producer stores each furniture paragraph's style-resolved exact line height beside its existing shaped blocks and private paint facts. A complete finite group predicate admits fixed-height ordinary horizontal text frames only after checking all frame properties, each shaped paragraph and actual private field/annotation facts. Namespace declarations remain preserved metadata. Every present anchor lock, unsupported attribute, alignment, content kind or unavailable fact retains the existing path.
@@ -3075,7 +3094,9 @@ defaults and equivalent style reuse. Append retains its mandatory bundle/style
 prefix and destination-wins style graph. Both use distinct numbering instances.
 Native caller admission proves the complete selected ordinary comment graph
 and all physical transported atoms, including supported partial descendants.
-Selected modern comment metadata refuses before the outer public commit.
+F-293 extends this Native proof to qualified selected modern rows and exact
+people joins. Unproved ownership or a conflicting supplied identity refuses
+before the outer public commit.
 General, Python and rich callers retain their separate admission policies. Selected header/footer explicit style and list
 dependencies use the shared importer while implicit styling retains its existing
 consumer policy.
@@ -3087,8 +3108,9 @@ part. Only selected owned rows are copied. Case-equivalent terminal, parent
 and durable keys must have unambiguous physical ownership across selected and
 unselected definitions. Repeated scoped copies consume the current related
 Source frame, with original lineage retained separately. Equal bytes do not
-create Source authority. Native selected-modern refusal remains its distinct
-caller policy.
+create Source authority. Native copy uses the same qualified modern row
+transport after its own marker and cardinality checks. Only Native copy carries
+the selected people records through this importer.
 
 Import closes only dependencies reachable from selected XML and its required
 note and comment companions. Style and numbering references reach a fixpoint
@@ -3847,7 +3869,7 @@ The native Word facade owns accepted-view text presentation and advisory package
 
 Python template conversion admits explicit JSON scalar and container types before native mutation. Its existing workspace serde_json dependency edge introduces no separate converter model. Checked fragment publication and property mutation stage complete candidates, preserve the original on refusal and invalidate live handles only after changed publication. Markdown requests recursive physical-owner boundaries from the existing accepted projection. The default accepted view remains unchanged for its other consumers.
 
-Fragment import keeps a main-part relationship id stable until the main story references that id or the id leaves the relationship registry. Loss of an owner part by itself does not drop the hold. Reconciliation intersects the registry before save. An unreferenced id is not promised to survive a fresh reload. Picture bytes stay with the drawing for both insertion orders, the default policy and related-part reuse turned off. Chart, hyperlink, template, building-block and rich-merge publication use that same hold. Native `insert_document`, `append` and `append_with_break` use the shared selected-body fragment importer with private caller modes (`General`, `NativeInsert`, `NativeAppend`) to transport supported media, notes, comments and selected header/footer owners without copying unrelated stories. Native insertion preserves source-effective ASCII and high-ANSI fonts and half-point size on ordinary body paragraphs, including table cells and modeled hyperlinks. The source document default is materialized only where the source paragraph, character and bounded nonconditional table style chains do not supply the component. Direct formatting retains priority. Prepared paragraphs name their source paragraph style explicitly, and imported paragraph styles do not replace the destination default. The prepared body bytes remain authoritative through dependency selection, style remapping and saved publication. Omitted insertion policy allocates distinct list instances. Explicit reuse policy and ordinary `import_fragment` retain their numbering reuse behavior. Native append retains its mandatory dependency-bundle and style-graph preflight, destination-wins same-ID style merging, distinct list instances and existing empty-source handling, while `append_with_break` publishes the break and imported content in one staged transaction. Native caller modes accept supported imported comment thread cardinalities proved against the complete selected physical source union and intentionally refuse selected modern comment metadata (`commentsIds` and `commentsExtensible`) or opaque comment root payload before publication. General `import_fragment`, Python `insert_document` and rich merge retain their separate strict cardinality and modern-comment policies.
+Fragment import keeps a main-part relationship id stable until the main story references that id or the id leaves the relationship registry. Loss of an owner part by itself does not drop the hold. Reconciliation intersects the registry before save. An unreferenced id is not promised to survive a fresh reload. Picture bytes stay with the drawing for both insertion orders, the default policy and related-part reuse turned off. Chart, hyperlink, template, building-block and rich-merge publication use that same hold. Native `insert_document`, `append` and `append_with_break` use the shared selected-body fragment importer with private caller modes (`General`, `NativeInsert`, `NativeAppend`) to transport supported media, notes, comments and selected header/footer owners without copying unrelated stories. Native insertion preserves source-effective ASCII and high-ANSI fonts and half-point size on ordinary body paragraphs, including table cells and modeled hyperlinks. The source document default is materialized only where the source paragraph, character and bounded nonconditional table style chains do not supply the component. Direct formatting retains priority. Prepared paragraphs name their source paragraph style explicitly, and imported paragraph styles do not replace the destination default. The prepared body bytes remain authoritative through dependency selection, style remapping and saved publication. Omitted insertion policy allocates distinct list instances. Explicit reuse policy and ordinary `import_fragment` retain their numbering reuse behavior. Native append retains its mandatory dependency-bundle and style-graph preflight, destination-wins same-ID style merging, distinct list instances and existing empty-source handling, while `append_with_break` publishes the break and imported content in one staged transaction. Native caller modes prove supported imported comment thread cardinalities against the complete selected physical source union. They copy qualified selected modern comment rows and compatible people joins. Unproved ownership, conflicting supplied identities and opaque comment root payload refuse before publication. General `import_fragment`, Python `insert_document` and rich merge retain their separate strict cardinality and modern-comment policies.
 
 Style import resolves a repeated style id to its first definition before the dependency closure. Equal first definitions add no copy. A different first definition adds one renamed copy, and that renamed copy is not a default. A later shadowed definition and its dependencies are ignored. Existing target duplicate style XML stays. Outside insertion default preservation, a source default whose id differs from the destination default still refuses as a second default.
 

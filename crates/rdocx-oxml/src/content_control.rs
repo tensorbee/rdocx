@@ -4385,6 +4385,14 @@ fn parse_content(
                         );
                     }
                     append_retained_sdt_content(&mut content, parsed, raw);
+                } else if owner == SdtOwner::Inline
+                    && (is_word_element(child.name().as_ref(), b"permStart", &prefixes)
+                        || is_word_element(child.name().as_ref(), b"permEnd", &prefixes))
+                {
+                    let raw = capture_element(reader, &child)?;
+                    let raw =
+                        crate::text::close_permission_marker_bindings(&raw, &prefixes, capture)?;
+                    append_retained_sdt_content(&mut content, None, raw);
                 } else {
                     let raw = capture_element(reader, &child)?;
                     let mapped = control_facts
@@ -4460,6 +4468,14 @@ fn parse_content(
                         source_maps.as_deref_mut(),
                         None,
                     )?;
+                } else if owner == SdtOwner::Inline
+                    && (is_word_element(child.name().as_ref(), b"permStart", &prefixes)
+                        || is_word_element(child.name().as_ref(), b"permEnd", &prefixes))
+                {
+                    let raw = capture_empty_element(&child)?;
+                    let raw =
+                        crate::text::close_permission_marker_bindings(&raw, &prefixes, capture)?;
+                    append_retained_sdt_content(&mut content, None, raw);
                 } else {
                     let raw = capture_empty_element(&child)?;
                     let mapped = control_facts

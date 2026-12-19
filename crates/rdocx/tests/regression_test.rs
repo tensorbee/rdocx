@@ -455,6 +455,66 @@ fn f252_section_story(
         .clone()
 }
 
+fn f293_import_legacy_comment(
+    document: &mut Document,
+    owner: &str,
+    first_run: &str,
+    last_run: &str,
+    comment: &str,
+) {
+    let id = document
+        .comments()
+        .iter()
+        .map(|item| item.id())
+        .max()
+        .unwrap_or(-1)
+        + 1;
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let xml = std::str::from_utf8(package.get_part(owner).unwrap()).unwrap();
+    let start = xml.find(first_run).expect("first imported comment run");
+    let end = start
+        + xml[start..]
+            .find(last_run)
+            .expect("last imported comment run")
+        + last_run.len();
+    let scope = if xml.contains(&format!(r#"xmlns:w="{W_NS}""#)) {
+        String::new()
+    } else {
+        format!(r#" xmlns:w="{W_NS}""#)
+    };
+    let mut xml = xml.to_owned();
+    xml.insert_str(end, &format!(
+        r#"<w:commentRangeEnd{scope} w:id="{id}"/><w:r{scope}><w:commentReference w:id="{id}"/></w:r>"#
+    ));
+    xml.insert_str(
+        start,
+        &format!(r#"<w:commentRangeStart{scope} w:id="{id}"/>"#),
+    );
+    package.set_part(owner, xml.into_bytes());
+
+    let part = "/word/comments.xml";
+    let mut comments = if let Some(xml) = package.get_part(part) {
+        std::str::from_utf8(xml).unwrap().to_owned()
+    } else {
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+        package.content_types.add_override(
+            part,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+        );
+        format!(r#"<w:comments xmlns:w="{W_NS}"></w:comments>"#)
+    };
+    let close = comments.rfind("</w:comments>").expect("comment part end");
+    comments.insert_str(close, &format!(
+        r#"<w:comment w:id="{id}" w:author="Ada"><w:p><w:r><w:t>{comment}</w:t></w:r></w:p></w:comment>"#
+    ));
+    package.set_part(part, comments.into_bytes());
+    *document = s99_reopen_comment_package(&package);
+}
+
 #[test]
 fn rich_content_reopens_in_every_header_and_footer_variant() {
     let mut document = Document::new();
@@ -505,31 +565,13 @@ fn rich_content_reopens_in_every_header_and_footer_variant() {
                 )
                 .unwrap();
             let current = f252_section_story(&document, 0, kind, variant);
-            let paragraphs = document
-                .story_items(&current)
-                .unwrap()
-                .into_iter()
-                .filter(|item| item.kind() == StoryItemKind::Paragraph)
-                .take(2)
-                .map(|item| item.location().clone())
-                .collect::<Vec<_>>();
-            document
-                .add_story_comment(
-                    StoryRunRange {
-                        start: StoryRunPosition {
-                            location: paragraphs[0].clone(),
-                            run_index: 0,
-                        },
-                        end: StoryRunPosition {
-                            location: paragraphs[1].clone(),
-                            run_index: 1,
-                        },
-                    },
-                    "Ada",
-                    None,
-                    &marker,
-                )
-                .unwrap();
+            f293_import_legacy_comment(
+                &mut document,
+                current.part_name(),
+                "<w:r><w:t>rich paragraph</w:t></w:r>",
+                "<w:r><w:t>second paragraph</w:t></w:r>",
+                &marker,
+            );
             expected.push((kind, variant, marker, url, image));
         }
     }
@@ -636,23 +678,13 @@ fn header_footer_unmodelled_content_survives_rich_edit() {
             .is_err()
     );
     assert_eq!(document.to_bytes().unwrap(), before_invalid);
-    document
-        .add_story_comment(
-            StoryRunRange {
-                start: StoryRunPosition {
-                    location: paragraph.clone(),
-                    run_index: 0,
-                },
-                end: StoryRunPosition {
-                    location: paragraph,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "review",
-        )
-        .unwrap();
+    f293_import_legacy_comment(
+        &mut document,
+        story.part_name(),
+        "<q:r><q:t>before</q:t></q:r>",
+        "<q:r><q:t>before</q:t></q:r>",
+        "review",
+    );
     let story = f252_section_story(&document, 0, HeaderFooterKind::Header, HdrFtrType::Default);
     document
         .insert_content(&ContentLocation::end(story), f254_paragraph("after"))
@@ -3454,6 +3486,9 @@ fn f255_install_producer_story_drawing(
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
             .unwrap();
+    if part_name == "/word/comments.xml" {
+        f293_strip_default_companions(&mut package);
+    }
     let producer = format!(
         r#"<x:shadow xmlns:x="urn:f255" xmlns:wp="urn:producer-wp"><wp:docPr id="88" x:kept="exact"/></x:shadow><w:p xmlns:w="{W_NS}"><w:r><w:drawing><wp:inline xmlns:wp="{}"><wp:docPr id="77" name="producer"/><a:graphic xmlns:a="{}"><x:sentinel xmlns:x="urn:f255" x:kept="exact"/><a:blip xmlns:r="{}" r:embed="producerImage"/></a:graphic></wp:inline></w:drawing></w:r></w:p>{story_close}"#,
         rdocx_oxml::drawing::drawing_ns::WP,
@@ -4640,6 +4675,7 @@ fn typed_comment_flush_preserves_canonical_story_history() {
                 "/word/commentsExtended.xml",
                 &["w15:paraId", "w15:paraIdParent"][..],
             ),
+            ("/word/commentsIds.xml", &["m:paraId"][..]),
         ] {
             let mut xml = String::from_utf8(parts[part].clone()).unwrap();
             for (index, id) in ids.iter().enumerate() {
@@ -4690,6 +4726,7 @@ fn typed_comment_flush_preserves_canonical_story_history() {
             .reply_to(parent, "Grace", "later typed reply")
             .unwrap();
 
+        document.validate_comment_ownership().unwrap();
         let bytes = document.to_bytes().unwrap();
         let saved = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
         let current = rdocx_oxml::comments::CT_Comments::from_xml(
@@ -4904,6 +4941,7 @@ fn comment_story_mutation_preserves_shadowed_r_and_wp_raw_meaning() {
         .unwrap();
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    f293_strip_default_companions(&mut package);
     let comments = std::str::from_utf8(package.get_part("/word/comments.xml").unwrap())
         .unwrap()
         .replace(
@@ -27115,25 +27153,20 @@ fn comparison_reports_formatting_inside_matched_table_rows() {
     let diagnostics = compared
         .compare(&edited, "Ada", "2026-08-21T09:30:00Z")
         .unwrap();
-    assert_eq!(
-        diagnostics
-            .iter()
-            .map(|diagnostic| diagnostic.location.as_str())
-            .collect::<Vec<_>>(),
-        vec!["body/table[0]/row[0]/cell[0]"]
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
     assert!(!compared.revisions().is_empty());
     let tracked_bytes = compared.to_bytes().unwrap();
     let tracked = comparison_structure_xml(&document_xml(&mut compared));
     assert!(tracked.contains("<w:pPrChange"), "{tracked}");
     assert!(tracked.contains("<w:rPrChange"), "{tracked}");
+    assert!(tracked.contains("<w:tcPrChange"), "{tracked}");
 
     let mut accepted = Document::from_bytes(&tracked_bytes).unwrap();
     accepted.accept_all().unwrap();
     let accepted = comparison_structure_xml(&document_xml(&mut accepted));
     assert!(accepted.contains(r#"<w:jc w:val="right"/>"#), "{accepted}");
     assert!(accepted.contains("<w:i/>"), "{accepted}");
-    assert!(accepted.contains(r#"w:fill="FF0000""#), "{accepted}");
+    assert!(accepted.contains(r#"w:fill="0000FF""#), "{accepted}");
 
     let mut rejected = Document::from_bytes(&tracked_bytes).unwrap();
     rejected.reject_all().unwrap();
@@ -50768,29 +50801,27 @@ fn rich_footnote_edit_preserves_unmodelled_children() {
 }
 
 #[test]
-fn footnote_comment_anchors_package_backed_paragraph() {
+fn imported_footnote_comment_anchors_package_backed_paragraph() {
     let mut document = Document::new();
     document.add_paragraph("body");
     let location = document.paragraph_story_location(0).unwrap().unwrap();
     let id = document.create_footnote(&location, "noted text").unwrap();
     let story = document.footnote_story(id).unwrap().unwrap();
-    let location = f254_item(&document, &story, 0);
-    let point = StoryRunPosition {
-        location: location.clone(),
-        run_index: 0,
-    };
-    let end = StoryRunPosition {
-        location,
-        run_index: 1,
-    };
-    let comment_id = document
-        .add_story_comment(
-            StoryRunRange { start: point, end },
-            "Author",
-            Some("A"),
-            "note comment",
-        )
-        .unwrap();
+    let range = s99_comment_span(&document, StoryKind::Footnote);
+    let before = document.to_bytes().unwrap();
+    assert!(
+        document
+            .add_story_comment(range, "Author", Some("A"), "note comment")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let comment_id = f293_imported_comment_thread(
+        &mut document,
+        story.part_name(),
+        "noted text",
+        "note comment",
+        0,
+    );
     let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
     let story = reopened.footnote_story(id).unwrap().unwrap();
     let package =
@@ -64865,32 +64896,22 @@ fn comment_removal_checks_cell_row_table_and_related_story_ownership() {
             .into_iter()
             .find(|story| story.kind() == kind)
             .unwrap();
-        let location = document
-            .story_items(&story)
-            .unwrap()
-            .into_iter()
-            .find(|item| item.kind() == rdocx::StoryItemKind::Paragraph)
-            .unwrap()
-            .location()
-            .clone();
-        let id = document
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "root",
-            )
-            .unwrap();
-        document.reply_to(id, "Ben", "reply").unwrap();
+        let id = if kind == StoryKind::TableCell {
+            let id = document
+                .add_story_comment(s99_comment_span(&document, kind), "Ada", None, "root")
+                .unwrap();
+            document.reply_to(id, "Ben", "reply").unwrap();
+            id
+        } else {
+            let text = match kind {
+                StoryKind::Header => "header anchor",
+                StoryKind::Footer => "footer anchor",
+                StoryKind::Footnote => "note anchor",
+                StoryKind::TextBox => "box anchor",
+                _ => unreachable!("one of the imported fixture owners"),
+            };
+            f293_imported_comment_thread(&mut document, story.part_name(), text, "root", 1)
+        };
         document.validate_comment_ownership().unwrap();
         let bytes = document.to_bytes().unwrap();
         let mut detached = Document::from_bytes(&bytes).unwrap();
@@ -64990,6 +65011,7 @@ fn comment_removal_preserves_selective_relocated_companions_and_opaque_parts() {
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
             .unwrap();
+    f293_strip_default_companions(&mut package);
     let comments = rdocx_oxml::comments::CT_Comments::from_xml(
         package.get_part("/word/comments.xml").unwrap(),
     )
@@ -65535,15 +65557,28 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
                 run_index: run_count,
             },
         };
-        let id = document
-            .add_story_comment(original, "Ada", Some("A"), "note")
-            .unwrap();
+        let excluded = matches!(
+            kind,
+            StoryKind::Header | StoryKind::Footer | StoryKind::Footnote
+        );
+        let anchor_text = if excluded {
+            expected.trim_start()
+        } else {
+            &expected
+        };
+        let id = if excluded {
+            f293_imported_comment_thread(&mut document, story.part_name(), anchor_text, "note", 0)
+        } else {
+            document
+                .add_story_comment(original, "Ada", Some("A"), "note")
+                .unwrap()
+        };
         let before = document.to_bytes().unwrap();
         let range = document.comment_anchor(id).unwrap().unwrap();
         assert_eq!(range.start.location.story().kind(), kind);
         assert_eq!(
             document.comment_anchor_text(id).unwrap().as_deref(),
-            Some(expected.as_str()),
+            Some(anchor_text),
             "{kind:?}"
         );
         let snapshot = document
@@ -65558,7 +65593,7 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
         assert_eq!(reference.anchor().unwrap(), Some(range.clone()));
         assert_eq!(
             reference.anchor_text().unwrap().as_deref(),
-            Some(expected.as_str())
+            Some(anchor_text)
         );
         assert!(format!("{reference:?}").contains("CommentRef"));
         assert_eq!(
@@ -65566,13 +65601,27 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
             before,
             "reads must preserve bytes"
         );
+        if excluded {
+            assert!(
+                document
+                    .add_story_comment(range, "Ben", None, "same span")
+                    .is_err()
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            let reopened = Document::from_bytes(&before).unwrap();
+            assert_eq!(
+                reopened.comment_anchor_text(id).unwrap().as_deref(),
+                Some(anchor_text)
+            );
+            continue;
+        }
         let stale = range.clone();
         let copied = document
             .add_story_comment(range, "Ben", None, "same span")
             .unwrap();
         assert_eq!(
             document.comment_anchor_text(copied).unwrap().as_deref(),
-            Some(expected.as_str())
+            Some(anchor_text)
         );
         let unchanged = document.to_bytes().unwrap();
         assert!(
@@ -65584,7 +65633,7 @@ fn comment_anchor_snapshots_match_accepted_story_spans() {
         let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
         assert_eq!(
             reopened.comment_anchor_text(id).unwrap().as_deref(),
-            Some(expected.as_str())
+            Some(anchor_text)
         );
         assert!(reopened.comment_anchor(i32::MAX).is_err());
     }
@@ -65968,13 +66017,12 @@ fn comment_anchor_related_block_paths_aliases_and_cross_owner_refusal() {
                 .unwrap();
             assert_eq!(snapshot.direct_body_index(), None);
             assert!(!snapshot.is_direct_child());
-            let copied = document
-                .add_story_comment(range, "Ben", None, "same header")
-                .unwrap();
-            assert_eq!(
-                document.comment_anchor_text(copied).unwrap().as_deref(),
-                Some("HEADER")
+            assert!(
+                document
+                    .add_story_comment(range, "Ben", None, "same header")
+                    .is_err()
             );
+            assert_eq!(document.to_bytes().unwrap(), before);
             assert!(document_xml(&mut document).contains("seed"));
         }
         if cross_owner {
@@ -66062,23 +66110,33 @@ fn comment_anchor_nested_cell_and_selected_text_box_ranges_reuse_source_identity
             .unwrap()
             .location()
             .clone();
-        let id = document
-            .add_story_comment(
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
+        let id = if kind == StoryKind::TextBox {
+            f293_imported_comment_thread(
+                &mut document,
+                location.story().part_name(),
+                expected,
                 "source",
+                0,
             )
-            .unwrap();
+        } else {
+            document
+                .add_story_comment(
+                    StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: 0,
+                        },
+                        end: StoryRunPosition {
+                            location,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "source",
+                )
+                .unwrap()
+        };
         let before = document.to_bytes().unwrap();
         assert_eq!(
             document.comment_anchor_text(id).unwrap().as_deref(),
@@ -66094,6 +66152,15 @@ fn comment_anchor_nested_cell_and_selected_text_box_ranges_reuse_source_identity
             None
         );
         assert_eq!(document.to_bytes().unwrap(), before);
+        if kind == StoryKind::TextBox {
+            assert!(
+                document
+                    .add_story_comment(range, "Ben", None, "same exact owner")
+                    .is_err()
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
         let copied = document
             .add_story_comment(range, "Ben", None, "same exact owner")
             .unwrap();
@@ -66224,7 +66291,8 @@ fn comment_moves_preserve_thread_identity() {
     let mut seed = Document::new();
     seed.add_paragraph("SOURCE");
     seed.add_paragraph("KEPT");
-    seed.set_header("TARGET");
+    let reference = seed.paragraph_story_location(1).unwrap().unwrap();
+    seed.create_endnote(&reference, "TARGET").unwrap();
     let id = seed
         .add_comment_with_date(
             RunRange {
@@ -66280,23 +66348,36 @@ fn comment_moves_preserve_thread_identity() {
     let original_metadata = metadata(&document);
     // Root-only comment movement uses its qualified selected-comment proof.
     // Generic story_ranges retains its stricter nesting contract.
-    let header = f254_story(&document, StoryKind::Header);
+    let endnote = f254_story(&document, StoryKind::Endnote);
     let location = document
-        .story_items(&header)
+        .story_items(&endnote)
         .unwrap()
         .into_iter()
         .find(|i| i.kind() == StoryItemKind::Paragraph)
         .unwrap()
         .location()
         .clone();
+    let source = document.story_range_paragraph_snapshot(&location).unwrap();
+    let paragraph = CT_P::from_xml_fragment(source.xml()).unwrap();
+    let run_index = paragraph
+        .accepted_run_paths()
+        .iter()
+        .position(|path| {
+            paragraph.accepted_run(path).is_some_and(|run| {
+                run.content.iter().any(|item| {
+            matches!(item, rdocx_oxml::text::RunContent::Text(text) if text.text == "TARGET")
+        })
+            })
+        })
+        .unwrap();
     let target = StoryRunRange {
         start: StoryRunPosition {
             location: location.clone(),
-            run_index: 0,
+            run_index,
         },
         end: StoryRunPosition {
             location,
-            run_index: 1,
+            run_index: run_index + 1,
         },
     };
     // Before proof uses the existing move route, not missing API availability.
@@ -66309,15 +66390,15 @@ fn comment_moves_preserve_thread_identity() {
     let output =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
             .unwrap();
-    let header_xml = std::str::from_utf8(output.get_part(header.part_name()).unwrap()).unwrap();
+    let endnote_xml = std::str::from_utf8(output.get_part(endnote.part_name()).unwrap()).unwrap();
     assert!(
-        header_xml.contains("x:transport=\"exact\""),
-        "the reference run's source attributes must move with it: {header_xml}"
+        endnote_xml.contains("x:transport=\"exact\""),
+        "the reference run's source attributes must move with it: {endnote_xml}"
     );
-    assert!(header_xml.contains("<w:b/>") && header_xml.contains("<w:i/>"));
-    assert!(header_xml.contains("x:id=\"foreign-exact\""));
+    assert!(endnote_xml.contains("<w:b/>") && endnote_xml.contains("<w:i/>"));
+    assert!(endnote_xml.contains("x:id=\"foreign-exact\""));
     for (part, original) in &package.parts {
-        if part != "/word/document.xml" && part != header.part_name() {
+        if part != "/word/document.xml" && part != endnote.part_name() {
             assert_eq!(output.get_part(part), Some(original.as_slice()), "{part}");
         }
     }
@@ -67058,21 +67139,26 @@ fn comment_moves_cover_related_owners_and_refuse_invalid_graphs_atomically() {
                     .map(|_| index)
             })
             .unwrap();
-        document
-            .move_comment(
-                id,
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: target_index,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: target_index + 1,
-                    },
-                },
-            )
-            .unwrap();
+        let target = StoryRunRange {
+            start: StoryRunPosition {
+                location: location.clone(),
+                run_index: target_index,
+            },
+            end: StoryRunPosition {
+                location,
+                run_index: target_index + 1,
+            },
+        };
+        if matches!(
+            kind,
+            StoryKind::Header | StoryKind::Footer | StoryKind::Footnote | StoryKind::TextBox
+        ) {
+            let before = document.to_bytes().unwrap();
+            assert!(document.move_comment(id, target).is_err());
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
+        document.move_comment(id, target).unwrap();
         assert_eq!(
             document.comment_anchor_text(id).unwrap().as_deref(),
             Some("TARGET"),
@@ -68963,29 +69049,17 @@ fn whole_note_removal_reconciles_comment_companions() {
             .add(relationship, "../notes/relocated.xml");
         let mut document = Document::from_bytes(&f236_package_bytes(package)).unwrap();
         let story = f254_story(&document, kind);
-        let location = f254_item(&document, &story, 0);
-        let root = document
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "note root",
-            )
-            .unwrap();
-        let reply = document.reply_to(root, "Ben", "reply").unwrap();
-        document.reply_to(reply, "Cyd", "grandchild").unwrap();
+        f293_imported_comment_thread(
+            &mut document,
+            story.part_name(),
+            "note anchor",
+            "note root",
+            2,
+        );
         let mut package =
             oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
                 .unwrap();
+        f293_strip_default_companions(&mut package);
         let comments = rdocx_oxml::comments::CT_Comments::from_xml(
             package.get_part("/word/comments.xml").unwrap(),
         )
@@ -69156,27 +69230,16 @@ fn building_block_transfer_omits_selected_note_and_textbox_review_dependencies()
             },
         )
         .unwrap();
-    for kind in [StoryKind::Body, StoryKind::Footnote, StoryKind::TextBox] {
+    let root = source
+        .add_comment_on_text("body anchor", 0, "Ada", None, "root", None)
+        .unwrap();
+    source.reply_to(root, "Ben", "reply").unwrap();
+    for (kind, text) in [
+        (StoryKind::Footnote, "note anchor"),
+        (StoryKind::TextBox, "box anchor"),
+    ] {
         let story = f254_story(&source, kind);
-        let location = f254_item(&source, &story, 0);
-        let root = source
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "root",
-            )
-            .unwrap();
-        source.reply_to(root, "Ben", "reply").unwrap();
+        f293_imported_comment_thread(&mut source, story.part_name(), text, "root", 1);
     }
     source.validate_comment_ownership().unwrap();
     let before = source.to_bytes().unwrap();
@@ -69278,24 +69341,13 @@ fn x188_producer_glossary_note(local: bool) -> Document {
     document.add_paragraph("main retained");
     let note_id = document.add_footnote("MAIN NOTE");
     let story = document.footnote_story(note_id).unwrap().unwrap();
-    let location = f254_item(&document, &story, 0);
-    document
-        .add_story_comment(
-            rdocx::StoryRunRange {
-                start: rdocx::StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 0,
-                },
-                end: rdocx::StoryRunPosition {
-                    location,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "note review",
-        )
-        .unwrap();
+    f293_import_legacy_comment(
+        &mut document,
+        story.part_name(),
+        "<w:r><w:t>MAIN NOTE</w:t></w:r>",
+        "<w:r><w:t>MAIN NOTE</w:t></w:r>",
+        "note review",
+    );
     let entry = document
         .create_building_block(f277_block("producer note", "autoTxt"))
         .unwrap();
@@ -69749,27 +69801,19 @@ fn building_block_forward_recurses_from_footnote_textbox_to_endnote() {
             },
         )
         .unwrap();
-    for kind in [StoryKind::Footnote, StoryKind::Endnote, StoryKind::TextBox] {
+    for (kind, text) in [
+        (StoryKind::Footnote, "RECURSIVE_FOOTNOTE"),
+        (StoryKind::Endnote, "RECURSIVE_ENDNOTE"),
+        (StoryKind::TextBox, "RECURSIVE_BOX"),
+    ] {
         let story = f254_story(&source, kind);
-        let location = f254_item(&source, &story, 0);
-        let root = source
-            .add_story_comment(
-                rdocx::StoryRunRange {
-                    start: rdocx::StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 0,
-                    },
-                    end: rdocx::StoryRunPosition {
-                        location,
-                        run_index: 1,
-                    },
-                },
-                "Ada",
-                None,
-                "selected note review",
-            )
-            .unwrap();
-        source.reply_to(root, "Ben", "reply").unwrap();
+        f293_imported_comment_thread(
+            &mut source,
+            story.part_name(),
+            text,
+            "selected note review",
+            1,
+        );
     }
     let mut package =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
@@ -405197,25 +405241,14 @@ fn fx198_authored_boxes(count: usize) -> Document {
 #[test]
 fn scoped_text_box_replacement_updates_alternate_copies_and_preserves_comments() {
     let mut document = fx198_authored_boxes(1);
-    let location = f254_item(&document, &f254_story(&document, StoryKind::TextBox), 0);
-    let comment = document
-        .add_story_comment(
-            StoryRunRange {
-                start: StoryRunPosition {
-                    location: location.clone(),
-                    run_index: 0,
-                },
-                end: StoryRunPosition {
-                    location,
-                    run_index: 1,
-                },
-            },
-            "Ada",
-            None,
-            "retained root",
-        )
-        .unwrap();
-    document.reply_to(comment, "Ben", "retained reply").unwrap();
+    let story = f254_story(&document, StoryKind::TextBox);
+    f293_imported_comment_thread(
+        &mut document,
+        story.part_name(),
+        "box NEEDLE",
+        "retained root",
+        1,
+    );
     let bytes = document.to_bytes().unwrap();
     let story = f254_story(&document, StoryKind::TextBox);
     let location = f254_item(&document, &story, 0);
@@ -420255,6 +420288,7 @@ fn comment_terminal_paragraph_publication_rebinds_owned_thread_without_losing_al
         let mut package =
             oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
                 .unwrap();
+        f293_strip_default_companions(&mut package);
         let mut comments = rdocx_oxml::comments::CT_Comments::from_xml(
             package.get_part("/word/comments.xml").unwrap(),
         )
@@ -420425,8 +420459,7 @@ fn comment_terminal_paragraph_publication_rebinds_owned_thread_without_losing_al
 }
 
 #[test]
-fn comment_terminal_paragraph_publication_refuses_incompatible_imported_ids_and_ambiguous_rows_atomically()
- {
+fn comment_terminal_paragraph_publication_rebinds_relocated_ids_and_refuses_ambiguous_rows() {
     for duplicate in [false, true] {
         let mut seed = Document::new();
         seed.add_paragraph("anchor");
@@ -420475,6 +420508,7 @@ fn comment_terminal_paragraph_publication_refuses_incompatible_imported_ids_and_
             );
             package.set_part("/word/commentsExtended.xml", xml.into_bytes());
         } else {
+            f293_strip_default_companions(&mut package);
             let xml = format!(
                 r#"<ci:commentsIds xmlns:ci="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:x="urn:keep"><ci:commentId ci:paraId="{old}" ci:durableId="00000010" x:kept="exact"/></ci:commentsIds>"#
             );
@@ -420500,21 +420534,23 @@ fn comment_terminal_paragraph_publication_refuses_incompatible_imported_ids_and_
         let mut document = Document::from_bytes(input.get_ref()).unwrap();
         let before = document.to_bytes().unwrap();
         let comment = f254_story(&document, StoryKind::Comment);
-        assert!(
-            document
-                .insert_content(
-                    &ContentLocation::end(comment),
-                    f254_paragraph("new terminal")
-                )
-                .is_err()
+        let append = document.insert_content(
+            &ContentLocation::end(comment),
+            f254_paragraph("new terminal"),
         );
-        assert_eq!(document.to_bytes().unwrap(), before);
-        if !duplicate {
-            let output = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(before)).unwrap();
-            assert_eq!(
-                output.get_part("/annotations/ids.xml"),
-                package.get_part("/annotations/ids.xml")
-            );
+        if duplicate {
+            assert!(append.is_err());
+            assert_eq!(document.to_bytes().unwrap(), before);
+        } else {
+            append.unwrap();
+            document.validate_comment_ownership().unwrap();
+            let links = s99_modern_durable_links(&mut document);
+            let (updated, durable) = &links[&parent];
+            assert_ne!(updated, old);
+            assert_eq!(durable, "00000010");
+            let xml = document.part_xml("/annotations/ids.xml").unwrap();
+            assert!(xml.contains(&format!(r#"ci:paraId="{updated}""#)));
+            assert!(xml.contains(r#"x:kept="exact""#));
         }
     }
 }
@@ -422721,15 +422757,18 @@ LEG F1-footnote-pict | add_footnote 2 | reopens
   PART /word/styles.xml 6619 515db572 redundant=0 [] unresolved=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0
 LEG C1-comment-pict | add_comment ok 1 | reopens
-  PART /[Content_Types].xml 1486 98fe8c80 redundant=0 [] unresolved=[] foreign=0
+  PART /[Content_Types].xml 1910 7c9c6939 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
   PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
-  PART /word/_rels/document.xml.rels 988 33917160 redundant=0 [] unresolved=[] foreign=0
+  PART /word/_rels/document.xml.rels 1379 cf7c9dce redundant=0 [] unresolved=[] foreign=0
   PART /word/comments.xml 981 c931a23f redundant=0 [] unresolved=[] foreign=0
   PART /word/commentsExtended.xml 229 057a3601 redundant=0 [] unresolved=[] foreign=0
+  PART /word/commentsExtensible.xml 202 5f7d55fe redundant=0 [] unresolved=[] foreign=0
+  PART /word/commentsIds.xml 212 b9334db2 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 848 c5f6b3e5 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
+  PART /word/people.xml 132 488db9d8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6685 3d806398 redundant=0 [] unresolved=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0"########
@@ -433836,7 +433875,11 @@ fn fx374_build_rich_companion_source() -> Document {
     let _unused_fn = source.add_footnote("FX374_UNREFERENCED_FOOTNOTE_SENTINEL");
     // Add a source final-section header to prove final sectPr stories stay excluded.
     source.set_header("FX374_SOURCE_FINAL_HEADER_SENTINEL");
-    Document::from_bytes(&source.to_bytes().unwrap()).unwrap()
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+            .unwrap();
+    f293_strip_default_companions(&mut package);
+    s99_reopen_comment_package(&package)
 }
 
 fn fx374_build_populated_host() -> Document {
@@ -434254,7 +434297,7 @@ fn fx374_native_insert_append_and_break_preserve_imported_comment_cardinalities(
 }
 
 #[test]
-fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_markers_atomically() {
+fn fx374_native_insert_append_and_break_preserve_modern_comments_and_refuse_unselected_markers() {
     const CID_REL: &str = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
     const EXT_REL: &str =
         "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
@@ -434270,6 +434313,7 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
             .unwrap();
         let bytes = src.to_bytes().unwrap();
         let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        f293_strip_default_companions(&mut pkg);
         let comments_xml =
             String::from_utf8(pkg.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
         let marker = r#"w14:paraId=""#;
@@ -434334,38 +434378,23 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
         Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap()
     };
 
-    // 1. Selected commentsIds and selected commentsIds+commentsExtensible refuse atomically in Native modes.
+    // Qualified Ids-only and complete modern graphs travel through Native routes.
     for with_ext in [false, true] {
         let mut modern_source = make_modern_source(with_ext, true);
         let source_before = modern_source.to_bytes().unwrap();
         for op in Fx374NativeOp::all_three() {
             let mut host = fx374_build_populated_host();
-            let host_before = host.to_bytes().unwrap();
-            let count_before = host.content_count();
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                op.apply(&mut host, &modern_source);
-            }));
-            let msg = fx374_panic_message(result.expect_err("selected modern comment must refuse"));
-            assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
-            assert!(
-                msg.contains("native document fragment selected comment companion is unsupported:"),
-                "{op:?}: {msg}"
-            );
-            assert_eq!(
-                host.content_count(),
-                count_before,
-                "{op:?}: no leaked break/items"
-            );
-            assert_eq!(
-                host.to_bytes().unwrap(),
-                host_before,
-                "{op:?}: host unchanged"
-            );
-            assert_eq!(
-                modern_source.to_bytes().unwrap(),
-                source_before,
-                "{op:?}: source unchanged"
-            );
+            op.apply(&mut host, &modern_source);
+            host.validate_comment_ownership().unwrap();
+            let bytes = host.to_bytes().unwrap();
+            let mut saved = Document::from_bytes(&bytes).unwrap();
+            assert_eq!(saved.comments().len(), 2);
+            let links = s99_modern_durable_links(&mut saved);
+            assert_eq!(links.len(), 2);
+            assert!(links.values().any(|(_, durable)| durable == "12345678"));
+            let extensions = saved.part_xml("/word/commentsExtensible.xml").unwrap();
+            assert_eq!(extensions.contains("2026-12-01T12:00:00Z"), with_ext);
+            assert_eq!(modern_source.to_bytes().unwrap(), source_before);
         }
 
         // Positive control: General import_fragment still transports full [1,1,1] modern comments (F-X381).
@@ -434392,13 +434421,23 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
     let unrelated_modern = make_modern_source(false, false);
     for op in Fx374NativeOp::all_three() {
         let mut host = fx374_build_populated_host();
+        let host_before =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap()))
+                .unwrap();
         op.apply(&mut host, &unrelated_modern);
         let saved = host.to_bytes().unwrap();
         let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
-        assert!(
-            !out_pkg.contains_part("/word/commentsIds.xml"),
-            "{op:?}: unrelated modern part must not be copied"
-        );
+        for part in [
+            "/word/commentsIds.xml",
+            "/word/commentsExtensible.xml",
+            "/word/people.xml",
+        ] {
+            assert_eq!(
+                out_pkg.get_part(part),
+                host_before.get_part(part),
+                "{op:?}: unrelated source companion must not change the host part {part}"
+            );
+        }
         assert_eq!(
             host.comments().len(),
             2,
@@ -434419,6 +434458,7 @@ fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_ma
         unselected_reply_src.to_bytes().unwrap(),
     ))
     .unwrap();
+    f293_strip_default_companions(&mut pkg);
     let hdr_xml = format!(
         r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="{reply_id}"/><w:r><w:t>hdr</w:t></w:r><w:commentRangeEnd w:id="{reply_id}"/><w:r><w:commentReference w:id="{reply_id}"/></w:r></w:p></w:hdr>"#
     );
@@ -434740,6 +434780,7 @@ fn fx374_native_insert_append_and_break_remap_selected_header_footer_comments_no
     let mut pkg =
         oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
             .unwrap();
+    f293_strip_default_companions(&mut pkg);
     let hdr_xml = format!(
         concat!(
             r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:pPr><w:pStyle w:val="HfOnlyStyle"/></w:pPr>"#,
@@ -436594,4 +436635,5475 @@ fn fx346_template_forms_reserve_inline_control_names() {
             assert!(xml.contains(&outside));
         }
     }
+}
+
+#[test]
+fn s99_tracked_text_and_paragraph_marks_resolve_in_both_views() {
+    let mut doc = hyperlink_story_document(
+        "<w:p><w:r><w:t>Aé界D</w:t></w:r></w:p><w:p><w:r><w:t>tail</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let at = StoryRunPosition {
+        location: ContentLocation::new(body, StoryItemKind::Paragraph, vec![0]),
+        run_index: 0,
+    };
+    let timestamp = "2026-12-19T01:02:03Z";
+    let ids = doc
+        .replace_tracked_run_text(at.clone(), 1, 3, "Ω", "A & B", timestamp)
+        .unwrap();
+    assert_eq!(ids, [0, 1]);
+    let mut original = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(original.reject_all().unwrap(), 2);
+    assert_eq!(
+        original.paragraphs()[0].text(),
+        "Aé界D",
+        "the prior scalar range must survive rejection"
+    );
+    assert_eq!(doc.paragraphs()[0].text(), "AΩD");
+    for revision in doc.story_revisions().unwrap() {
+        assert_eq!(revision.author(), "A & B");
+        assert_eq!(revision.timestamp(), Some(timestamp));
+    }
+    let saved = doc.to_bytes().unwrap();
+    let body = f254_story(&doc, StoryKind::Body);
+    let empty = StoryRunPosition {
+        location: f254_item(&doc, &body, 0),
+        run_index: 0,
+    };
+    assert!(
+        doc.insert_tracked_text(empty, "", "A & B", timestamp)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), saved);
+    assert_eq!(doc.accept_all().unwrap(), 2);
+    assert_eq!(doc.paragraphs()[0].text(), "AΩD");
+
+    let mut blocks = hyperlink_story_document(
+        "<w:p><w:r><w:t>first</w:t></w:r></w:p><w:p><w:r><w:t>last</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&blocks, StoryKind::Body);
+    let next = f254_item(&blocks, &body, 1);
+    let inserted = blocks
+        .insert_tracked_content(&next, f254_paragraph("middle"), "A & B", timestamp)
+        .unwrap();
+    assert_eq!(inserted.len(), 2);
+    let pending_xml = document_xml(&mut blocks);
+    assert!(pending_xml.contains("<w:rPr"));
+    assert!(pending_xml.contains(">middle<"));
+    let mut original = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    original.reject_all().unwrap();
+    assert_eq!(
+        original
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", "last"]
+    );
+    blocks.accept_all().unwrap();
+    assert_eq!(
+        blocks
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", "middle", "last"]
+    );
+    let body = f254_story(&blocks, StoryKind::Body);
+    let middle = f254_item(&blocks, &body, 1);
+    assert_eq!(
+        blocks
+            .delete_tracked_content(&middle, "A & B", timestamp)
+            .unwrap()
+            .len(),
+        2
+    );
+    let mut rejected = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.paragraphs()[1].text(), "middle");
+    blocks.accept_all().unwrap();
+    assert_eq!(
+        blocks
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", "last"]
+    );
+    let body = f254_story(&blocks, StoryKind::Body);
+    let last = f254_item(&blocks, &body, 1);
+    assert_eq!(
+        blocks
+            .delete_tracked_content(&last, "A & B", timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    blocks.accept_all().unwrap();
+    assert_eq!(
+        blocks
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", ""]
+    );
+
+    let mut crossing = hyperlink_story_document(
+        "<w:p><w:r><w:t>left</w:t></w:r><w:r><w:t>old</w:t></w:r></w:p><w:p><w:r><w:t>discard</w:t></w:r><w:r><w:t>right</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&crossing, StoryKind::Body);
+    let range = StoryRunRange {
+        start: StoryRunPosition {
+            location: f254_item(&crossing, &body, 0),
+            run_index: 1,
+        },
+        end: StoryRunPosition {
+            location: f254_item(&crossing, &body, 1),
+            run_index: 1,
+        },
+    };
+    assert_eq!(
+        crossing
+            .delete_tracked_text(range, "A & B", timestamp)
+            .unwrap()
+            .len(),
+        3
+    );
+    let mut rejected = Document::from_bytes(&crossing.to_bytes().unwrap()).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(
+        rejected
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["leftold", "discardright"]
+    );
+    crossing.accept_all().unwrap();
+    assert_eq!(
+        crossing
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["leftright"]
+    );
+
+    for kind in ["ins", "moveTo"] {
+        let source = format!(
+            r#"<w:p><w:{kind} w:id="8" w:author="Prior"><w:r><w:t>A</w:t></w:r><w:r><w:t>C</w:t></w:r></w:{kind}><w:r><w:t>tail</w:t></w:r></w:p>"#
+        );
+        let mut imported = hyperlink_story_document(&source, None);
+        let body = f254_story(&imported, StoryKind::Body);
+        let paragraph = f254_item(&imported, &body, 0);
+        let before = imported.to_bytes().unwrap();
+        let middle = StoryRunPosition {
+            location: paragraph.clone(),
+            run_index: 1,
+        };
+        let error = imported
+            .insert_tracked_text(middle, "B", "Owner", timestamp)
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("cannot split an existing revision owner")
+        );
+        assert_eq!(imported.to_bytes().unwrap(), before);
+        let after = StoryRunPosition {
+            location: paragraph,
+            run_index: 2,
+        };
+        assert_eq!(
+            imported
+                .insert_tracked_text(after, "B", "Owner", timestamp)
+                .unwrap(),
+            [9]
+        );
+        assert_eq!(imported.paragraphs()[0].text(), "ACBtail");
+        assert_eq!(
+            imported
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>(),
+            [8, 9]
+        );
+    }
+}
+
+#[test]
+fn s99_structural_revisions_keep_table_and_cell_grammar() {
+    let paint = |page: &oxml_layout::PageFrame| {
+        let mut runs = Vec::new();
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element {
+                runs.push((
+                    run.text.clone(),
+                    run.origin,
+                    run.font_size,
+                    run.advances.clone(),
+                ));
+            }
+        });
+        runs
+    };
+    let full_source = r#"<w:tbl><w:tblPr><w:tblW w:w="3000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>ALPHA RED</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>BRAVO BLUE</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>DELTA GOLD</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:ins w:id="90" w:author="Other"><w:r><w:t>unrelated pending change</w:t></w:r></w:ins></w:p>"#;
+    let mut full = hyperlink_story_document(full_source, None);
+    let full_original = full.to_bytes().unwrap();
+    let stamp = "2026-12-19T01:00:00Z";
+    let owner = f254_story(&full, StoryKind::Body);
+    let location = f254_item(&full, &owner, 0);
+    let cell = format!(
+        r#"<w:tc xmlns:w="{W_NS}"><w:tcPr><w:tcW w:w="400" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>ADDED CELL</w:t></w:r></w:p></w:tc>"#
+    );
+    let cell = rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(cell.as_bytes()).unwrap();
+    let ids = full
+        .insert_tracked_cell(
+            &location,
+            0,
+            1,
+            cell.clone(),
+            "Synthetic Grid Reviewer",
+            stamp,
+        )
+        .expect("an ordinary full-grid row admits a reversible cell insertion");
+    assert_eq!(ids.len(), 6);
+    let pending = full.to_bytes().unwrap();
+    let members: Vec<_> = full
+        .story_revisions()
+        .unwrap()
+        .into_iter()
+        .filter(|revision| revision.id() != 90)
+        .collect();
+    assert_eq!(
+        members
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        ids
+    );
+    assert_eq!(
+        members
+            .iter()
+            .filter(|revision| revision.kind() == rdocx::RevisionKind::TablePropertyChange)
+            .count(),
+        3
+    );
+    let pending_layout = full.layout_deterministic().unwrap();
+    let grid_widths = |doc: &Document| {
+        doc.table(0)
+            .unwrap()
+            .grid_widths()
+            .into_iter()
+            .map(Length::to_twips)
+            .collect::<Vec<_>>()
+    };
+    for id in ids.into_iter().map(Some).chain([None]) {
+        for accept in [true, false] {
+            let mut document = Document::from_bytes(&pending).unwrap();
+            let resolved = match (id, accept) {
+                (Some(id), true) => document.accept_revision_id(id),
+                (Some(id), false) => document.reject_revision_id(id),
+                (None, true) => document.accept_all(),
+                (None, false) => document.reject_all(),
+            };
+            assert_eq!(resolved.unwrap(), if id.is_some() { 6 } else { 7 });
+            let actual = document_xml(&mut document);
+            let wanted = if accept {
+                [700, 400, 1900].as_slice()
+            } else {
+                [1100, 1900].as_slice()
+            };
+            assert_eq!(grid_widths(&document), wanted);
+            let table = document.table(0).unwrap();
+            assert_eq!(
+                table.cell(0, 0).unwrap().width(),
+                Some(Length::twips(if accept { 700 } else { 1100 }))
+            );
+            assert_eq!(table.cell(1, 0).unwrap().width(), Some(Length::twips(1100)));
+            assert_eq!(table.cell(1, 0).unwrap().grid_span(), accept.then_some(2));
+            if accept {
+                let layout = document.layout_deterministic().unwrap();
+                assert_eq!(
+                    paint(&pending_layout.layout.pages[0]),
+                    paint(&layout.layout.pages[0])
+                );
+            }
+            assert_eq!(actual.contains(">ADDED CELL<"), accept);
+            assert!(actual.contains(">ALPHA RED<") && actual.contains(">CHARLIE GREEN<"));
+            assert!(!actual.contains("<w:tblGridChange") && !actual.contains("<w:tcPrChange"));
+            let remaining = document.story_revisions().unwrap();
+            assert_eq!(
+                remaining
+                    .iter()
+                    .map(|revision| revision.id())
+                    .collect::<Vec<_>>(),
+                if id.is_some() { &[90][..] } else { &[] }
+            );
+        }
+    }
+    let mut pending_document = Document::from_bytes(&pending).unwrap();
+    let owner = f254_story(&pending_document, StoryKind::Body);
+    let table = f254_item(&pending_document, &owner, 0);
+    let error = pending_document
+        .delete_tracked_row(&table, 2, "Owner", stamp)
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("overlaps an unresolved full-grid")
+    );
+    assert_eq!(pending_document.to_bytes().unwrap(), pending);
+
+    let neighbor = r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN</w:t>"#;
+    let marked_neighbor = neighbor.replacen(
+        "<w:tr>",
+        r#"<w:tr><w:trPr><w:ins w:id="91" w:author="Other"/></w:trPr>"#,
+        1,
+    );
+    let mut overlapping =
+        hyperlink_story_document(&full_source.replace(neighbor, &marked_neighbor), None);
+    assert_eq!(overlapping.story_revisions().unwrap().len(), 2);
+    let owner = f254_story(&overlapping, StoryKind::Body);
+    let table = f254_item(&overlapping, &owner, 0);
+    let before = overlapping.to_bytes().unwrap();
+    assert!(
+        overlapping
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(overlapping.to_bytes().unwrap(), before);
+
+    let mut inline_neighbor = hyperlink_story_document(
+        &full_source.replace(
+            "<w:r><w:t>CHARLIE GREEN</w:t></w:r>",
+            r#"<w:ins w:id="91" w:author="Other"><w:r><w:t>CHARLIE GREEN</w:t></w:r></w:ins>"#,
+        ),
+        None,
+    );
+    let owner = f254_story(&inline_neighbor, StoryKind::Body);
+    let table = f254_item(&inline_neighbor, &owner, 0);
+    let group = inline_neighbor
+        .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+        .unwrap();
+    assert_eq!(inline_neighbor.accept_revision_id(group[0]).unwrap(), 6);
+    assert_eq!(
+        inline_neighbor
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [91, 90]
+    );
+
+    let property_history = r#"<w:tblPrChange w:id="901" w:author="Other"><w:tblPr><w:tblW w:w="2800" w:type="dxa"/></w:tblPr></w:tblPrChange>"#;
+    let add_property_history =
+        |xml: &str| xml.replacen("</w:tblPr>", &format!("{property_history}</w:tblPr>"), 1);
+    let mut competing = hyperlink_story_document(&add_property_history(full_source), None);
+    let owner = f254_story(&competing, StoryKind::Body);
+    let table = f254_item(&competing, &owner, 0);
+    let before = competing.to_bytes().unwrap();
+    assert!(
+        competing
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(competing.to_bytes().unwrap(), before);
+
+    let saved = document_xml(&mut Document::from_bytes(&pending).unwrap());
+    let body = saved
+        .split_once("<w:body>")
+        .unwrap()
+        .1
+        .rsplit_once("</w:body>")
+        .unwrap()
+        .0;
+    let body = body
+        .split_once("<w:sectPr")
+        .map_or(body, |(content, _)| content);
+    let mut competing = hyperlink_story_document(&add_property_history(body), None);
+    let revisions = competing.story_revisions().unwrap();
+    assert_eq!(
+        revisions
+            .iter()
+            .filter(|revision| revision.kind() == rdocx::RevisionKind::TablePropertyChange)
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [901]
+    );
+    let before = competing.to_bytes().unwrap();
+    assert_eq!(competing.reject_revision_id(901).unwrap(), 1);
+    assert_ne!(competing.to_bytes().unwrap(), before);
+    let after = document_xml(&mut competing);
+    assert!(after.contains("<w:tblGridChange") && after.contains("<w:tcPrChange"));
+    assert!(after.contains(">ADDED CELL<"));
+
+    let opening_end = |at: usize| at + body[at..].find('>').unwrap() + 1;
+    let active_grid = body.find("<w:tblGrid").unwrap();
+    let grid_history = body.find("<w:tblGridChange").unwrap();
+    let prior_grid = opening_end(grid_history)
+        + body[opening_end(grid_history)..]
+            .find("<w:tblGrid")
+            .unwrap();
+    let cell_history = body.rfind("<w:tcPrChange").unwrap();
+    for at in [active_grid, grid_history, prior_grid, cell_history] {
+        for token in ["<!--opaque grid event-->", "<?opaqueGrid preserved?>"] {
+            let mut changed = body.to_owned();
+            changed.insert_str(opening_end(at), token);
+            let mut imported = hyperlink_story_document(&changed, None);
+            assert!(document_xml(&mut imported).contains(token));
+            let before = imported.to_bytes().unwrap();
+            assert_eq!(imported.accept_revision_id(91).unwrap(), 0);
+            assert_eq!(imported.reject_revision_id(91).unwrap(), 0);
+            assert_eq!(imported.to_bytes().unwrap(), before);
+            assert_eq!(imported.accept_revision_id(90).unwrap(), 1);
+            assert!(document_xml(&mut imported).contains(token));
+        }
+    }
+
+    let outside = r#"<w:tblGridChange w:id="909"><!--outside group--></w:tblGridChange>"#;
+    let mut changed = body.to_owned();
+    changed.insert_str(active_grid, outside);
+    changed.insert_str(
+        opening_end(prior_grid) + outside.len(),
+        "
+	",
+    );
+    let mut imported = hyperlink_story_document(&changed, None);
+    assert_eq!(imported.reject_revision_id(91).unwrap(), 6);
+    assert_eq!(grid_widths(&imported), [1100, 1900]);
+    assert!(document_xml(&mut imported).contains(outside));
+
+    for changed in [
+        full_source.replacen("<w:tblGrid>", "<w:tblGrid><!--opaque grid event-->", 1),
+        full_source.replace(
+            r#"<w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN"#,
+            r#"<w:tcPr><!--opaque grid event--><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN"#,
+        ),
+    ] {
+        let mut blocked = hyperlink_story_document(&changed, None);
+        let owner = f254_story(&blocked, StoryKind::Body);
+        let table = f254_item(&blocked, &owner, 0);
+        assert!(document_xml(&mut blocked).contains("<!--opaque grid event-->"));
+        let before = blocked.to_bytes().unwrap();
+        assert!(blocked.insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp).is_err());
+        assert_eq!(blocked.to_bytes().unwrap(), before);
+    }
+
+    let ordinary = "<w:p><w:r><w:t>ALPHA RED</w:t></w:r></w:p>";
+    let formatted = r#"<w:p>
+            <k:pPr><k:jc k:val="center"/></k:pPr>
+            <w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> ALPHA RED </w:t></w:r>
+        </w:p>"#;
+    let local_formatted = formatted.replacen("<w:p>", &format!(r#"<w:p xmlns:k="{W_NS}">"#), 1);
+    let mut local =
+        hyperlink_story_document(&full_source.replace(ordinary, &local_formatted), None);
+    let owner = f254_story(&local, StoryKind::Body);
+    let table = f254_item(&local, &owner, 0);
+    let before = local.to_bytes().unwrap();
+    let error = local
+        .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("nested namespace owner"),
+        "{error}"
+    );
+    assert_eq!(local.to_bytes().unwrap(), before);
+
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(full_original.clone())).unwrap();
+    let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let styled = xml
+        .replacen(
+            "<w:document ",
+            &format!(r#"<w:document xmlns:k="{W_NS}" "#),
+            1,
+        )
+        .replace(ordinary, formatted);
+    package.set_part("/word/document.xml", styled.into_bytes());
+    let mut styled = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let owner = f254_story(&styled, StoryKind::Body);
+    let table = f254_item(&styled, &owner, 0);
+    let ids = styled
+        .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+        .unwrap();
+    let patched = styled.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&patched).unwrap();
+    assert_eq!(accepted.accept_revision_id(ids[0]).unwrap(), 6);
+    assert_eq!(
+        accepted.table(0).unwrap().cell(0, 0).unwrap().text(),
+        " ALPHA RED "
+    );
+    let xml = document_xml(&mut accepted);
+    assert!(xml.contains("<w:b/>"));
+    assert!(xml.contains("center"));
+
+    for opaque in [
+        r#"<w:opaqueGridProof/>"#,
+        r#"<x:opaqueGridProof xmlns:x="urn:s99:opaque"/>"#,
+    ] {
+        let changed = ordinary.replace("</w:p>", &format!("{opaque}</w:p>"));
+        let mut blocked = hyperlink_story_document(&full_source.replace(ordinary, &changed), None);
+        let owner = f254_story(&blocked, StoryKind::Body);
+        let table = f254_item(&blocked, &owner, 0);
+        let before = blocked.to_bytes().unwrap();
+        assert!(document_xml(&mut blocked).contains(opaque));
+        assert!(
+            blocked
+                .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+                .is_err()
+        );
+        assert_eq!(blocked.to_bytes().unwrap(), before);
+
+        let saved = document_xml(&mut Document::from_bytes(&pending).unwrap());
+        let body = saved
+            .split_once("<w:body>")
+            .unwrap()
+            .1
+            .rsplit_once("</w:body>")
+            .unwrap()
+            .0;
+        let body = body
+            .split_once("<w:sectPr")
+            .map_or(body, |(content, _)| content);
+        let body = body.replace(ordinary, &changed);
+        let mut imported = hyperlink_story_document(&body, None);
+        assert_eq!(document_xml(&mut imported).matches(opaque).count(), 2);
+        assert_eq!(
+            imported
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .filter(|revision| revision.kind() == rdocx::RevisionKind::TablePropertyChange)
+                .count(),
+            0
+        );
+        let before = imported.to_bytes().unwrap();
+        assert_eq!(imported.reject_revision_id(91).unwrap(), 0);
+        assert_eq!(imported.to_bytes().unwrap(), before);
+    }
+
+    let fixed_table = full_source.split_once("</w:tbl>").unwrap().0.to_owned() + "</w:tbl>";
+    let nested_body = format!(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p/>{fixed_table}<w:p/></w:tc></w:tr></w:tbl><w:p/>"#
+    );
+    for (mut checked, kind, index) in [
+        (
+            hyperlink_story_document(&nested_body, None),
+            StoryKind::TableCell,
+            1,
+        ),
+        (
+            hyperlink_story_document("<w:p/>", Some(&fixed_table)),
+            StoryKind::Header,
+            0,
+        ),
+    ] {
+        let owner = f254_story(&checked, kind);
+        let table = f254_item(&checked, &owner, index);
+        let ids = checked
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .unwrap();
+        assert_eq!(ids.len(), 6);
+        let saved = checked.to_bytes().unwrap();
+        let mut rejected = Document::from_bytes(&saved).unwrap();
+        assert_eq!(rejected.reject_revision_id(ids[0]).unwrap(), 6);
+        assert_eq!(checked.accept_revision_id(ids[0]).unwrap(), 6);
+        let accepted_owner = f254_story(&checked, kind);
+        let rejected_owner = f254_story(&rejected, kind);
+        let inserted = checked.story_items(&accepted_owner).unwrap();
+        let original = rejected.story_items(&rejected_owner).unwrap();
+        assert!(String::from_utf8_lossy(&inserted[index].xml().unwrap()).contains("ADDED CELL"));
+        assert!(!String::from_utf8_lossy(&original[index].xml().unwrap()).contains("ADDED CELL"));
+    }
+
+    let mut no_width = cell.clone();
+    no_width.properties = None;
+    for (at, expected) in [(0, [550, 550, 1900]), (2, [1100, 950, 950])] {
+        let mut document = Document::from_bytes(&full_original).unwrap();
+        let owner = f254_story(&document, StoryKind::Body);
+        let table = f254_item(&document, &owner, 0);
+        let group = document
+            .insert_tracked_cell(&table, 0, at, no_width.clone(), "Owner", stamp)
+            .unwrap();
+        assert_eq!(grid_widths(&document), expected);
+        assert_eq!(document.accept_revision_id(group[0]).unwrap(), 6);
+        assert_eq!(grid_widths(&document), expected);
+        assert_eq!(
+            document.table(0).unwrap().cell(0, at).unwrap().text(),
+            "ADDED CELL"
+        );
+    }
+
+    let with_bookmark = full_source.replace(
+        "<w:p><w:r><w:t>ALPHA RED</w:t></w:r></w:p>",
+        r#"<w:p><w:bookmarkStart w:id="41" w:name="Keep"/><w:r><w:t>ALPHA RED</w:t></w:r><w:bookmarkEnd w:id="41"/></w:p>"#,
+    );
+    let mut guarded = hyperlink_story_document(&with_bookmark, None);
+    let owner = f254_story(&guarded, StoryKind::Body);
+    let table = f254_item(&guarded, &owner, 0);
+    let before = guarded.to_bytes().unwrap();
+    assert!(
+        guarded
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(guarded.to_bytes().unwrap(), before);
+
+    let pending_payload = format!(
+        r#"<w:tc xmlns:w="{W_NS}"><w:p><w:ins w:id="90" w:author="Other"><w:r><w:t>owned pending copy</w:t></w:r></w:ins></w:p></w:tc>"#
+    );
+    let pending_payload =
+        rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(pending_payload.as_bytes()).unwrap();
+    let mut guarded = Document::from_bytes(&full_original).unwrap();
+    let owner = f254_story(&guarded, StoryKind::Body);
+    let table = f254_item(&guarded, &owner, 0);
+    let before = guarded.to_bytes().unwrap();
+    assert!(
+        guarded
+            .insert_tracked_cell(&table, 0, 1, pending_payload, "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(guarded.to_bytes().unwrap(), before);
+
+    let mut guarded = Document::from_bytes(&full_original).unwrap();
+    let owner = f254_story(&guarded, StoryKind::Body);
+    let table = f254_item(&guarded, &owner, 0);
+    let before = guarded.to_bytes().unwrap();
+    let mut too_wide = cell;
+    too_wide.properties.as_mut().unwrap().width = Some(rdocx_oxml::table::CT_TblWidth::dxa(1100));
+    assert!(
+        guarded
+            .insert_tracked_cell(&table, 0, 1, too_wide, "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(guarded.to_bytes().unwrap(), before);
+
+    let opaque_table = r#"<w:tbl><w:tblPr><w:tblPrChange w:id="88" w:author="Other"><w:tblPr/></w:tblPrChange></w:tblPr><w:tblGrid><w:gridCol w:w="500"/><w:tblGridChange w:id="1000"><w:tblGrid><w:gridCol w:w="600"/></w:tblGrid></w:tblGridChange></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/><w:tcPrChange w:id="1001" w:author="Other"><w:tcPr><w:tcW w:w="600" w:type="dxa"/></w:tcPr></w:tcPrChange></w:tcPr><w:p><w:r><w:t>opaque geometry</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let input = format!("{full_source}{opaque_table}");
+    let mut opaque = hyperlink_story_document(&input, None);
+    assert_eq!(opaque.story_revisions().unwrap().len(), 2);
+    let owner = f254_story(&opaque, StoryKind::Body);
+    let table = f254_item(&opaque, &owner, 0);
+    let ids = opaque
+        .insert_tracked_cell(&table, 0, 1, no_width, "Owner", stamp)
+        .unwrap();
+    assert_eq!(ids[0], 1002);
+    assert_eq!(opaque.reject_revision_id(1000).unwrap(), 0);
+    assert_eq!(opaque.reject_revision_id(1001).unwrap(), 0);
+    assert_eq!(opaque.accept_revision_id(ids[0]).unwrap(), 6);
+    assert!(
+        opaque
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|revision| revision.id() == 88)
+    );
+    let xml = document_xml(&mut opaque);
+    assert!(xml.contains(r#"<w:tblGridChange w:id="1000">"#));
+    assert!(xml.contains(r#"<w:tcPrChange w:id="1001" w:author="Other">"#));
+
+    let mut doc = hyperlink_story_document(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="1200"/><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>old</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:cellIns w:id="32" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>new</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>keep</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#,
+        None,
+    );
+    assert_eq!(
+        doc.story_revisions()
+            .unwrap()
+            .iter()
+            .map(|r| r.id())
+            .collect::<Vec<_>>(),
+        [31, 32]
+    );
+    let mut old = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(doc.accept_all().unwrap(), 2);
+    assert_eq!(old.reject_all().unwrap(), 2);
+    let accepted = document_xml(&mut doc);
+    let rejected = document_xml(&mut old);
+    assert!(accepted.contains(">new<") && !accepted.contains(">old<"));
+    assert!(rejected.contains(">old<") && !rejected.contains(">new<"));
+    for xml in [accepted, rejected] {
+        assert_eq!(xml.matches("<w:gridCol ").count(), 3);
+        assert!(xml.contains(r#"w:val="2""#));
+        assert_eq!(xml.matches("<w:tc>").count(), 2);
+    }
+
+    let mut blocks = hyperlink_story_document("<w:p><w:r><w:t>tail</w:t></w:r></w:p>", None);
+    let body = f254_story(&blocks, StoryKind::Body);
+    let tail = f254_item(&blocks, &body, 0);
+    let source = format!(
+        r#"<w:tbl xmlns:w="{W_NS}"><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>outer</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/></w:tc></w:tr></w:tbl>"#
+    );
+    let table = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(source.as_bytes()).unwrap();
+    let author = "Owner";
+    let timestamp = "2026-12-19T01:02:03Z";
+    let inserted = blocks
+        .insert_tracked_content(
+            &tail,
+            ContentFragment::table(table.clone()).unwrap(),
+            author,
+            timestamp,
+        )
+        .unwrap();
+    assert_eq!(inserted.len(), 1);
+    let mut original = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    original.reject_all().unwrap();
+    assert!(!document_xml(&mut original).contains(">nested<"));
+    blocks.accept_all().unwrap();
+    let body = f254_story(&blocks, StoryKind::Body);
+    let location = f254_item(&blocks, &body, 0);
+    assert_eq!(
+        blocks
+            .insert_tracked_row(&location, 1, table.rows[0].clone(), author, timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    let mut original = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    original.reject_all().unwrap();
+    assert_eq!(document_xml(&mut original).matches(">nested<").count(), 1);
+    blocks.accept_all().unwrap();
+    assert_eq!(document_xml(&mut blocks).matches(">nested<").count(), 2);
+    let body = f254_story(&blocks, StoryKind::Body);
+    let location = f254_item(&blocks, &body, 0);
+    assert_eq!(
+        blocks
+            .delete_tracked_row(&location, 0, author, timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    blocks.accept_all().unwrap();
+    assert_eq!(document_xml(&mut blocks).matches(">nested<").count(), 1);
+    let body = f254_story(&blocks, StoryKind::Body);
+    let location = f254_item(&blocks, &body, 0);
+    assert_eq!(
+        blocks
+            .delete_tracked_content(&location, author, timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    blocks.accept_all().unwrap();
+    assert!(!document_xml(&mut blocks).contains("<w:tbl"));
+
+    let mut grid = hyperlink_story_document(
+        r#"<w:tbl><w:tblPr><w:tblW w:w="3000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>donor</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>control-left</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>control-right</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#,
+        None,
+    );
+    let body = f254_story(&grid, StoryKind::Body);
+    let target = f254_item(&grid, &body, 0);
+    let payload = format!(
+        r#"<w:tc xmlns:w="{W_NS}"><w:p><w:r><w:t>tracked-cell long-content layout witness</w:t></w:r></w:p></w:tc>"#
+    );
+    let cell = rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(payload.as_bytes()).unwrap();
+    assert_eq!(
+        grid.insert_tracked_cell(&target, 0, 1, cell, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    let mut reject = Document::from_bytes(&grid.to_bytes().unwrap()).unwrap();
+    reject.reject_all().unwrap();
+    let restored = document_xml(&mut reject);
+    assert!(!restored.contains("tracked-cell"));
+    let restored_table = reject.table(0).unwrap();
+    let restored_cell = restored_table.cell(0, 0).unwrap();
+    assert_eq!(restored_cell.width(), Some(Length::pt(150.0)));
+    assert_eq!(restored_cell.grid_span(), Some(2));
+    grid.accept_all().unwrap();
+    let body = f254_story(&grid, StoryKind::Body);
+    let target = f254_item(&grid, &body, 0);
+    assert_eq!(
+        grid.delete_tracked_cell(&target, 0, 0, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    let pending_layout = grid.layout_deterministic().unwrap();
+    let pending_text = f252_page_text(&pending_layout.layout.pages[0]);
+    assert!(pending_text.contains("tracked-cell") && !pending_text.contains("donor"));
+    grid.accept_all().unwrap();
+    let resolved_layout = grid.layout_deterministic().unwrap();
+    assert_eq!(
+        paint(&pending_layout.layout.pages[0]),
+        paint(&resolved_layout.layout.pages[0])
+    );
+    let body = f254_story(&grid, StoryKind::Body);
+    let target = f254_item(&grid, &body, 0);
+    assert_eq!(
+        grid.delete_tracked_cell(&target, 0, 0, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    grid.accept_all().unwrap();
+    let resolved = document_xml(&mut grid);
+    assert!(!resolved.contains("tracked-cell"));
+    assert_eq!(resolved.matches("<w:tr>").count(), 1);
+    assert!(resolved.contains("control-left") && resolved.contains("control-right"));
+
+    let row_xml = r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:p><w:hyperlink r:id="rIdOwn"><w:r><w:t>owned link</w:t></w:r></w:hyperlink></w:p></w:tc></w:tr></w:tbl>"#;
+    let mut linked = hyperlink_story_document(&format!("{row_xml}<w:p/>"), None);
+    let body = f254_story(&linked, StoryKind::Body);
+    let table = f254_item(&linked, &body, 0);
+    let bare = row_xml.replacen(
+        "<w:tbl>",
+        &format!(r#"<w:tbl xmlns:w="{W_NS}" xmlns:r="{RELATIONSHIPS_NS}">"#),
+        1,
+    );
+    let payload = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(bare.as_bytes()).unwrap();
+    let before = linked.to_bytes().unwrap();
+    assert!(
+        linked
+            .insert_tracked_row(&table, 1, payload.rows[0].clone(), author, timestamp)
+            .is_err()
+    );
+    assert_eq!(linked.to_bytes().unwrap(), before);
+    assert_eq!(
+        linked
+            .insert_tracked_row_from(&table, 1, &table, 0, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    linked.accept_all().unwrap();
+    assert_eq!(document_xml(&mut linked).matches(">owned link<").count(), 2);
+
+    let cell = |label, width, deleted| {
+        let mark = if deleted {
+            r#"<w:cellDel w:id="31" w:author="Owner"/>"#
+        } else {
+            ""
+        };
+        format!(
+            r#"<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{mark}</w:tcPr><w:p><w:r><w:t>{label}</w:t></w:r></w:p></w:tc>"#
+        )
+    };
+    for remove_first in [false, true] {
+        let direct = cell("LEFT", 1100, remove_first);
+        let wrapped = cell("WRAPPED", 1900, false);
+        let last = cell("RIGHT", 1900, !remove_first);
+        let table = format!(
+            r#"<w:tbl><w:tblPr><w:tblW w:w="4900" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="1900"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr>{direct}<w:sdt><w:sdtPr/><w:sdtContent>{wrapped}</w:sdtContent></w:sdt>{last}</w:tr></w:tbl><w:p/>"#
+        );
+        let mut mixed = hyperlink_story_document(&table, None);
+        let pending = mixed.layout_deterministic().unwrap();
+        let pending_text = f252_page_text(&pending.layout.pages[0]);
+        assert!(pending_text.contains("WRAPPED"));
+        assert!(!pending_text.contains(if remove_first { "LEFT" } else { "RIGHT" }));
+        assert_eq!(mixed.accept_all().unwrap(), 1);
+        let resolved = mixed.layout_deterministic().unwrap();
+        assert_eq!(
+            paint(&pending.layout.pages[0]),
+            paint(&resolved.layout.pages[0])
+        );
+        let qualified = document_xml(&mut mixed);
+        let wrapped_properties = qualified
+            .split_once("<w:sdtContent>")
+            .unwrap()
+            .1
+            .split_once("</w:tcPr>")
+            .unwrap()
+            .0;
+        let expected = if remove_first { 3000 } else { 3800 };
+        assert!(
+            wrapped_properties.contains(&format!(r#"w:w="{expected}""#)),
+            "{wrapped_properties}"
+        );
+        assert!(
+            wrapped_properties.contains(r#"w:val="2""#),
+            "{wrapped_properties}"
+        );
+        assert!(!qualified.contains("cellDel"));
+    }
+
+    let cell = r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>visible cell</w:t></w:r></w:p></w:tc></w:tr>"#;
+    let opaque = r#"<x:opaque xmlns:x="urn:f291:opaque" x:keep="opaque bytes"><w:tr><w:tc><w:p><w:r><w:t>lookalike</w:t></w:r></w:p></w:tc></w:tr></x:opaque>"#;
+    let after = r#"</w:tbl><w:p><w:ins w:id="32" w:author="Other"><w:r><w:t>tail</w:t></w:r></w:ins></w:p>"#;
+    let mut ordinary = hyperlink_story_document(&format!("{cell}{after}"), None);
+    assert_eq!(ordinary.accept_all().unwrap(), 2);
+    assert!(ordinary.table(0).is_none());
+    assert_eq!(ordinary.paragraphs()[0].text(), "tail");
+    let mut mixed = hyperlink_story_document(&format!("{cell}{opaque}{after}"), None);
+    assert_eq!(mixed.table(0).unwrap().row_count(), 1);
+    let before = mixed.to_bytes().unwrap();
+    let error = mixed.accept_all().unwrap_err();
+    assert!(error.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(mixed.to_bytes().unwrap(), before);
+    assert_eq!(
+        mixed
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [31, 32]
+    );
+    assert_eq!(mixed.accept_revision_id(32).unwrap(), 1);
+    let preserved = document_xml(&mut mixed);
+    assert!(preserved.contains(opaque), "{preserved}");
+    assert_eq!(mixed.table(0).unwrap().row_count(), 1);
+    assert_eq!(mixed.story_revisions().unwrap().len(), 1);
+    let before = mixed.to_bytes().unwrap();
+    assert!(mixed.accept_revision_id(31).is_err());
+    assert_eq!(mixed.to_bytes().unwrap(), before);
+
+    let head = r#"<w:tblPr><w:tblW w:w="1200" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid>"#;
+    let removed_cell = r#"<w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>discarded cell</w:t></w:r></w:p></w:tc>"#;
+    let following_row =
+        r#"<w:tr><w:tc><w:p><w:r><w:t>following row</w:t></w:r></w:p></w:tc></w:tr>"#;
+    let foreign = r#"<x:opaque xmlns:x="urn:f291:cascade" x:keep="exact"/>"#;
+    let retained = format!("<w:tbl>{head}<w:tr>{removed_cell}</w:tr>{following_row}</w:tbl><w:p/>");
+    let mut ordinary = hyperlink_story_document(&retained, None);
+    assert_eq!(ordinary.accept_revision_id(31).unwrap(), 1);
+    assert_eq!(ordinary.table(0).unwrap().row_count(), 1);
+    assert!(ordinary.text().contains("following row"));
+    for (prefix, row, tail) in [
+        (
+            head.to_owned(),
+            format!("<w:tr>{removed_cell}{foreign}</w:tr>"),
+            following_row,
+        ),
+        (
+            head.to_owned(),
+            format!("<w:tr><w:trPr>{foreign}</w:trPr>{removed_cell}</w:tr>"),
+            following_row,
+        ),
+        (
+            head.to_owned(),
+            format!(
+                "<w:sdt><w:sdtPr>{foreign}</w:sdtPr><w:sdtContent><w:tr>{removed_cell}</w:tr></w:sdtContent></w:sdt>"
+            ),
+            "",
+        ),
+        (
+            head.replace(
+                "</w:tblPr>",
+                &format!("<w:tblBorders>{foreign}</w:tblBorders></w:tblPr>"),
+            ),
+            format!("<w:tr>{removed_cell}</w:tr>"),
+            "",
+        ),
+        (
+            head.replace("</w:tblGrid>", &format!("{foreign}</w:tblGrid>")),
+            format!("<w:tr>{removed_cell}</w:tr>"),
+            "",
+        ),
+    ] {
+        let body = format!("<w:tbl>{prefix}{row}{tail}</w:tbl><w:p/>");
+        let mut opaque = hyperlink_story_document(&body, None);
+        assert!(document_xml(&mut opaque).contains(foreign));
+        let before = opaque.to_bytes().unwrap();
+        let error = opaque.accept_revision_id(31).unwrap_err();
+        assert!(
+            error.to_string().contains("preserving an opaque sibling"),
+            "{error}"
+        );
+        assert_eq!(opaque.to_bytes().unwrap(), before);
+        assert_eq!(opaque.story_revisions().unwrap()[0].id(), 31);
+    }
+    let legitimate = format!(
+        "<w:tbl>{head}<w:sdt><w:sdtPr><w:tag w:val=\"row-owner\"/></w:sdtPr><w:sdtContent><w:tr>{removed_cell}</w:tr></w:sdtContent></w:sdt></w:tbl><w:p/>"
+    );
+    let mut controlled = hyperlink_story_document(&legitimate, None);
+    assert_eq!(controlled.accept_revision_id(31).unwrap(), 1);
+    assert!(!document_xml(&mut controlled).contains("<w:tbl"));
+
+    for (property, can_retire) in [
+        (r#"<w:shd w:val="clear" w:themeFill="accent1"/>"#, true),
+        (
+            r#"<w:tblW w:w="1200" w:type="dxa" w:themeFill="accent1"/>"#,
+            false,
+        ),
+        (
+            r#"<w:tblBorders><w:top w:val="single"/></w:tblBorders>"#,
+            true,
+        ),
+        (
+            r#"<w:tblCellMar><w:top w:val="single"/></w:tblCellMar>"#,
+            false,
+        ),
+        (
+            r#"<w:tblCellMar><w:top w:w="100" w:type="dxa"/></w:tblCellMar>"#,
+            true,
+        ),
+    ] {
+        let properties = head.replace(r#"<w:tblW w:w="1200" w:type="dxa"/>"#, property);
+        let body = format!("<w:tbl>{properties}<w:tr>{removed_cell}</w:tr></w:tbl><w:p/>");
+        let mut doc = hyperlink_story_document(&body, None);
+        assert!(document_xml(&mut doc).contains(property), "{property}");
+        let before = doc.to_bytes().unwrap();
+        if can_retire {
+            assert_eq!(doc.accept_revision_id(31).unwrap(), 1, "{property}");
+            assert!(doc.table(0).is_none(), "{property}");
+        } else {
+            let error = doc.accept_revision_id(31).unwrap_err();
+            assert!(
+                error.to_string().contains("preserving an opaque sibling"),
+                "{property}: {error}"
+            );
+            assert_eq!(doc.to_bytes().unwrap(), before);
+        }
+    }
+
+    let duplicated_width =
+        head.replace("<w:tblPr>", r#"<w:tblPr><w:tblW w:w="777" w:type="dxa"/>"#);
+    let body = format!("<w:tbl>{duplicated_width}<w:tr>{removed_cell}</w:tr></w:tbl><w:p/>");
+    let mut repeated_property = hyperlink_story_document(&body, None);
+    let source = document_xml(&mut repeated_property);
+    assert!(source.contains(r#"<w:tblW w:w="777""#));
+    assert!(source.contains(r#"<w:tblW w:w="1200""#));
+    let before = repeated_property.to_bytes().unwrap();
+    let problem = repeated_property.accept_all().unwrap_err();
+    assert!(problem.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(repeated_property.to_bytes().unwrap(), before);
+
+    let two_columns = head.replace("</w:tblGrid>", r#"<w:gridCol w:w="1200"/></w:tblGrid>"#);
+    let mut body = format!("<w:tbl>{two_columns}");
+    for row in [0, 1] {
+        let first = removed_cell.replace(r#"w:id="31""#, &format!(r#"w:id="{}""#, 31 + 2 * row));
+        let next = removed_cell.replace(r#"w:id="31""#, &format!(r#"w:id="{}""#, 32 + 2 * row));
+        body.push_str(&format!("<w:tr>{first}{next}</w:tr>"));
+    }
+    body.push_str("</w:tbl><w:p/>");
+    let mut collections = hyperlink_story_document(&body, None);
+    assert_eq!(collections.table(0).unwrap().row_count(), 2);
+    assert_eq!(collections.accept_all().unwrap(), 4);
+    assert!(collections.table(0).is_none());
+    assert_eq!(collections.paragraphs().len(), 1);
+
+    let binding = r#"<w:dataBinding w:storeItemID="{00000000-0000-4000-8000-000000000001}" w:xpath="/root/value"/>"#;
+    let row_control = format!(
+        "<w:sdt><w:sdtPr>{binding}</w:sdtPr><w:sdtContent><w:tr>{removed_cell}</w:tr></w:sdtContent></w:sdt>"
+    );
+    let body = format!(
+        r#"<w:tbl>{head}<w:sdt><w:sdtPr><w:tag w:val="outer"/></w:sdtPr><w:sdtContent>{row_control}</w:sdtContent></w:sdt></w:tbl><w:p/>"#
+    );
+    let mut controlled = hyperlink_story_document(&body, None);
+    assert!(document_xml(&mut controlled).contains(binding));
+    assert_eq!(controlled.accept_all().unwrap(), 1);
+    assert!(controlled.table(0).is_none());
+    assert_eq!(controlled.paragraphs().len(), 1);
+
+    let sole_table = format!("<w:tbl>{head}<w:tr>{removed_cell}</w:tr></w:tbl>");
+    let mut terminal = hyperlink_story_document(&sole_table, None);
+    let before = terminal.to_bytes().unwrap();
+    let mut original = Document::from_bytes(&before).unwrap();
+    assert_eq!(terminal.accept_revision_id(31).unwrap(), 1);
+    assert!(terminal.table(0).is_none());
+    assert_eq!(terminal.paragraphs().len(), 1);
+    assert!(document_xml(&mut terminal).contains("<w:body><w:p/><w:sectPr/></w:body>"));
+    assert_eq!(original.reject_revision_id(31).unwrap(), 1);
+    assert_eq!(original.table(0).unwrap().row_count(), 1);
+    assert!(original.paragraphs().is_empty());
+
+    let opaque_binding = body.replace(" w:xpath=", r#" w:themeFill="accent1" w:xpath="#);
+    let mut controlled = hyperlink_story_document(&opaque_binding, None);
+    let before = controlled.to_bytes().unwrap();
+    assert!(document_xml(&mut controlled).contains(r#"w:themeFill="accent1""#));
+    let problem = controlled.accept_all().unwrap_err();
+    assert!(problem.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(controlled.to_bytes().unwrap(), before);
+
+    let nested = format!("<w:tbl>{head}<w:tr>{removed_cell}{foreign}</w:tr></w:tbl>");
+    let body = format!(
+        r#"<w:tbl>{head}<w:tr><w:trPr><w:del w:id="30" w:author="Owner"/></w:trPr><w:tc><w:p/>{nested}<w:p/></w:tc></w:tr>{following_row}</w:tbl><w:p/>"#
+    );
+    let mut only_inner = hyperlink_story_document(&body, None);
+    assert!(document_xml(&mut only_inner).contains(foreign));
+    let original = only_inner.to_bytes().unwrap();
+    let problem = only_inner.accept_revision_id(31).unwrap_err();
+    assert!(problem.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(only_inner.to_bytes().unwrap(), original);
+
+    let mut only_outer = Document::from_bytes(&original).unwrap();
+    let mut both = Document::from_bytes(&original).unwrap();
+    assert_eq!(only_outer.accept_revision_id(30).unwrap(), 1);
+    assert_eq!(both.accept_all().unwrap(), 2);
+    assert_eq!(only_outer.to_bytes().unwrap(), both.to_bytes().unwrap());
+    assert_eq!(both.table(0).unwrap().row_count(), 1);
+    assert!(both.text().contains("following row"));
+}
+
+#[test]
+fn s99_tracked_story_edits_refuse_stale_and_foreign_owners() {
+    let mut locked = hyperlink_story_document(
+        r#"<w:sdt><w:sdtPr><w:lock w:val="contentLocked"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>locked</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+        None,
+    );
+    let lock_story = f254_story(&locked, StoryKind::Body);
+    let lock_position = StoryRunPosition {
+        location: ContentLocation::new(lock_story, StoryItemKind::Paragraph, vec![0, 0]),
+        run_index: 0,
+    };
+    let before = locked.to_bytes().unwrap();
+    let error = locked
+        .insert_tracked_text(lock_position, "invalid", "Owner", "2026-12-19T01:02:03Z")
+        .unwrap_err();
+    assert!(error.to_string().contains("locked content-control owner"));
+    assert_eq!(locked.to_bytes().unwrap(), before);
+
+    let mut doc = hyperlink_story_document(
+        r#"<w:p><w:ins w:id="8" w:author="Prior"><w:r><w:t>other part</w:t></w:r></w:ins></w:p>"#,
+        Some(r#"<w:p xmlns:f="urn:s99"><w:r><w:t>header</w:t></w:r><f:keep/></w:p>"#),
+    );
+    let header = doc
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|s| s.kind() == StoryKind::Header)
+        .unwrap();
+    let at = StoryRunPosition {
+        location: ContentLocation::new(header, StoryItemKind::Paragraph, vec![0]),
+        run_index: 0,
+    };
+    let now = "2026-12-19T01:02:03Z";
+    assert_eq!(
+        doc.insert_tracked_text(at.clone(), "new ", "Owner", now)
+            .unwrap(),
+        [9]
+    );
+    let observed: Vec<_> = doc
+        .story_revisions()
+        .unwrap()
+        .iter()
+        .map(|r| r.id())
+        .collect();
+    assert_eq!(
+        observed,
+        [8, 9],
+        "a fresh new revision must follow the existing physical part's occupied ID"
+    );
+    let occupied = doc.story_revisions().unwrap();
+    assert_eq!(occupied[1].story().kind(), StoryKind::Header);
+    let parked = doc.to_bytes().unwrap();
+    let fake = StoryRunPosition {
+        location: ContentLocation::new(
+            StoryId::new(StoryKind::Header, "/word/header2.xml", 0),
+            StoryItemKind::Paragraph,
+            vec![0],
+        ),
+        run_index: 0,
+    };
+    assert!(
+        doc.insert_tracked_text(fake, "other", "Owner", now)
+            .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), parked);
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(parked)).unwrap();
+    let header = word_part_xml(&package, "/word/header1.xml");
+    assert!(header.contains("<f:keep/>") && header.contains("new "));
+
+    let stale_body = f254_story(&doc, StoryKind::Body);
+    doc.add_paragraph("anchor");
+    let body = f254_story(&doc, StoryKind::Body);
+    assert!(
+        doc.insert_tracked_text(
+            StoryRunPosition {
+                location: ContentLocation::new(stale_body, StoryItemKind::Paragraph, vec![0]),
+                run_index: 0,
+            },
+            "stale",
+            "Owner",
+            now
+        )
+        .is_err()
+    );
+    let saved = doc.to_bytes().unwrap();
+    assert!(
+        doc.insert_tracked_text(
+            StoryRunPosition {
+                location: f254_item(&doc, &body, 1),
+                run_index: 0,
+            },
+            "bad\0text",
+            "Owner",
+            now
+        )
+        .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), saved);
+
+    let id = doc.add_footnote("normal note");
+    doc.paragraph_mut(1).unwrap().add_footnote_ref(id);
+    let footnote = f254_story(&doc, StoryKind::Footnote);
+    let position = StoryRunPosition {
+        location: f254_item(&doc, &footnote, 0),
+        run_index: 1,
+    };
+    assert_eq!(
+        doc.insert_tracked_text(position, "note edit", "Owner", now)
+            .unwrap(),
+        [10]
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let zero = Length::pt(0.0);
+    doc.add_text_box_to_story(
+        &body,
+        "box text",
+        rdocx::TextBoxOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(54.0),
+            anchor: rdocx::PictureAnchor {
+                horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Column,
+                horizontal_offset: zero,
+                horizontal_alignment: None,
+                vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+                vertical_offset: zero,
+                vertical_alignment: None,
+                wrap: rdocx::DrawingWrap::TopAndBottom,
+                distance_top: zero,
+                distance_bottom: zero,
+                distance_left: zero,
+                distance_right: zero,
+                relative_height: 1,
+                behind_text: false,
+            },
+            rotation_degrees: 0.0,
+            text_direction: rdocx::TextBoxDirection::Horizontal,
+            fill_color: None,
+        },
+    )
+    .unwrap();
+    let text_box = f254_story(&doc, StoryKind::TextBox);
+    let position = StoryRunPosition {
+        location: f254_item(&doc, &text_box, 0),
+        run_index: 0,
+    };
+    assert_eq!(
+        doc.insert_tracked_text(position, "box edit", "Owner", now)
+            .unwrap(),
+        [11]
+    );
+    let mut reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.story_revisions().unwrap().len(), 4);
+    assert_eq!(reopened.reject_all().unwrap(), 4);
+    let package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap()))
+            .unwrap();
+    assert!(!word_part_xml(&package, "/word/footnotes.xml").contains("note edit"));
+    let main = word_part_xml(&package, "/word/document.xml");
+    assert!(main.contains("box text") && !main.contains("box edit"));
+}
+
+fn f294_permission_document(body: &str, settings: Option<&[u8]>) -> Document {
+    let mut seed = settings.map_or_else(Document::new, |xml| {
+        document_with_settings(xml, "settings.xml")
+    });
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:k="{W_NS}"><w:body>{body}<w:sectPr/></w:body></w:document>"#).into_bytes());
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    Document::from_bytes(out.get_ref()).unwrap()
+}
+
+fn f294_range(document: &Document, kind: StoryKind, text: &str) -> StoryRunRange {
+    let item = document
+        .story_item_snapshots()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.location().story().kind() == kind && item.text() == Some(text))
+        .unwrap_or_else(|| panic!("no {kind:?} paragraph containing {text}"));
+    let at = |run_index| StoryRunPosition {
+        location: item.location().clone(),
+        run_index,
+    };
+    StoryRunRange {
+        start: at(0),
+        end: at(1),
+    }
+}
+
+#[test]
+fn s99_permission_ranges_validate_principals_and_pair_owners() {
+    use rdocx::StoryRangeKind;
+    let bare = r#"<w:p><w:r><w:t>ordinary</w:t></w:r></w:p><w:p><w:r><w:t>destination</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let mut legacy = f294_permission_document(bare, None);
+    let range = f294_range(&legacy, StoryKind::Body, "ordinary");
+    assert_eq!(
+        legacy
+            .add_story_permission_range(None, Some("custom group"), range)
+            .unwrap(),
+        0
+    );
+    let before = legacy.to_bytes().unwrap();
+    let range = f294_range(&legacy, StoryKind::Body, "destination");
+    assert!(
+        legacy
+            .add_story_permission_range(Some("editor"), Some("everyone"), range.clone())
+            .is_err()
+    );
+    for (editor, group) in [
+        (None, None),
+        (Some("editor"), Some("everyone")),
+        (None, Some("custom group")),
+        (None, Some("Everyone")),
+        (Some(""), None),
+        (Some("x\u{1}"), None),
+    ] {
+        assert!(
+            legacy
+                .add_permission_range(range.clone(), editor, group)
+                .is_err(),
+            "{editor:?} {group:?}"
+        );
+        assert_eq!(legacy.to_bytes().unwrap(), before);
+    }
+    let reversed = StoryRunRange {
+        start: range.end.clone(),
+        end: range.start.clone(),
+    };
+    assert!(
+        legacy
+            .add_permission_range(reversed, Some("Editor"), None)
+            .is_err()
+    );
+    let nested = f294_range(&legacy, StoryKind::TableCell, "nested");
+    let mixed = StoryRunRange {
+        start: range.start,
+        end: nested.end.clone(),
+    };
+    assert!(
+        legacy
+            .add_permission_range(mixed, None, Some("everyone"))
+            .is_err()
+    );
+    assert_eq!(legacy.to_bytes().unwrap(), before);
+
+    let dual = format!(
+        r#"<w:p><k:permStart k:id="0" k:ed="Editor" k:edGrp="everyone"/><w:r><w:t>imported</w:t></w:r><k:permEnd k:id="0"/></w:p>{bare}"#
+    );
+    let mut compatible = f294_permission_document(&dual, None);
+    let range = f294_range(&compatible, StoryKind::Body, "destination");
+    assert_eq!(
+        compatible
+            .add_permission_range(range, Some("Second Editor"), None)
+            .expect("a qualified imported pair occupies id zero and permits unrelated authoring"),
+        1
+    );
+    let nested = f294_range(&compatible, StoryKind::TableCell, "nested");
+    assert_eq!(
+        compatible
+            .add_permission_range(nested, None, Some("editors"))
+            .unwrap(),
+        2
+    );
+    let mut reopened = Document::from_bytes(&compatible.to_bytes().unwrap()).unwrap();
+    let ranges = reopened.story_ranges().unwrap();
+    assert_eq!(ranges.len(), 3);
+    assert!(
+        matches!(ranges[0].kind(),StoryRangeKind::Permission{id:0, editor:Some(editor),group:Some(group)} if editor=="Editor" && group=="everyone")
+    );
+    assert!(
+        matches!(ranges[2].kind(),StoryRangeKind::Permission{id:2,editor:None,group:Some(group)} if group=="editors")
+    );
+    assert_eq!(
+        ranges[2].range().start.location.story().kind(),
+        StoryKind::TableCell
+    );
+    let xml = document_xml(&mut reopened);
+    assert!(xml.contains(r#"<w:permStart w:id="2" w:edGrp="editors"/>"#));
+    assert!(xml.contains(r#"<w:permEnd w:id="2"/>"#));
+    for group in [
+        "none",
+        "everyone",
+        "administrators",
+        "contributors",
+        "editors",
+        "owners",
+        "current",
+    ] {
+        let mut candidate = f294_permission_document(bare, None);
+        let range = f294_range(&candidate, StoryKind::Body, "ordinary");
+        assert_eq!(
+            candidate
+                .add_permission_range(range, None, Some(group))
+                .unwrap(),
+            0
+        );
+    }
+    for bad in [
+        r#"<w:permStart w:id="1" w:ed="a"/><w:permEnd w:id="2"/>"#,
+        r#"<w:permStart w:id="1" w:ed="a"/><w:permStart w:id="2" w:ed="b"/><w:permEnd w:id="1"/><w:permEnd w:id="2"/>"#,
+    ] {
+        let mut document = f294_permission_document(&format!("<w:p>{bad}</w:p>{bare}"), None);
+        let original = document.to_bytes().unwrap();
+        let range = f294_range(&document, StoryKind::Body, "destination");
+        assert!(
+            document
+                .add_permission_range(range, None, Some("everyone"))
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), original);
+    }
+}
+
+#[test]
+fn s99_permission_ranges_preserve_protection_and_form_settings() {
+    use rdocx_oxml::text::{
+        Field, LegacyFormFieldDefinition, LegacyFormFieldOptions, LegacyTextInputType,
+    };
+    for (mode, expected) in [
+        ("readOnly", rdocx::ProtectionMode::ReadOnly),
+        ("forms", rdocx::ProtectionMode::Forms),
+    ] {
+        let settings = format!(
+            r#"<q:settings xmlns:q="{W_NS}" xmlns:x="urn:f294:settings"><x:before/><q:documentProtection q:edit="{mode}" q:enforcement="1" q:cryptAlgorithmSid="14" q:cryptSpinCount="1000" q:hash="U1lOVEhFVElD" q:salt="Q09OVFJPTA=="/><x:after/></q:settings>"#
+        );
+        let body = r#"<w:p><w:r><w:t>ordinary</w:t></w:r></w:p><w:p><w:permStart w:id="21" w:edGrp="everyone"/><w:r><w:t>allowed</w:t></w:r><w:permEnd w:id="21" w:displacedByCustomXml="next"/></w:p><w:p><w:r><w:t>destination</w:t></w:r></w:p><w:p/>"#;
+        let mut document = f294_permission_document(body, Some(settings.as_bytes()));
+        assert_eq!(document.document_protection().unwrap().mode, expected);
+        let before = document.part_xml("word/settings.xml").unwrap();
+        let position = StoryRunPosition {
+            location: document.paragraph_story_location(3).unwrap().unwrap(),
+            run_index: 0,
+        };
+        let field = Field::from_legacy_form(
+            LegacyFormFieldOptions {
+                name: Some("Legacy".into()),
+                ..Default::default()
+            },
+            LegacyFormFieldDefinition::TextInput {
+                input_type: LegacyTextInputType::Regular,
+                default: Some("initial".into()),
+                value: "typed value".into(),
+                max_length: None,
+                format: None,
+            },
+        )
+        .unwrap();
+        document.insert_field(&position, field).unwrap();
+        let selected = document.story_ranges().unwrap().remove(0);
+        let target = f294_range(&document, StoryKind::Body, "destination");
+        document.move_story_range(&selected, target).unwrap();
+        let target = f294_range(&document, StoryKind::Body, "allowed");
+        document
+            .add_permission_range(target, None, Some("everyone"))
+            .unwrap();
+        let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.part_xml("word/settings.xml").unwrap(), before);
+        assert_eq!(reopened.document_protection().unwrap().mode, expected);
+        let xml = document_xml(&mut reopened);
+        assert!(
+            xml.contains(r#"w:displacedByCustomXml="next""#),
+            "{mode} lost selected end metadata: {xml}"
+        );
+        assert_eq!(reopened.story_ranges().unwrap().len(), 2);
+        assert_eq!(
+            reopened.legacy_form_fields().unwrap()[0].value,
+            rdocx::LegacyFormFieldValue::Text("typed value".into())
+        );
+    }
+}
+
+fn f294_extension_marker_values(xml: &str) -> Vec<String> {
+    use quick_xml::events::Event;
+    use quick_xml::name::ResolveResult;
+
+    let mut reader = quick_xml::NsReader::from_str(xml);
+    let mut values = Vec::new();
+    loop {
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        let word =
+            matches!(namespace, ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+        let element = match event {
+            Event::Empty(element) | Event::Start(element)
+                if word && matches!(element.local_name().as_ref(), b"permStart" | b"permEnd") =>
+            {
+                element
+            }
+            Event::Eof => break,
+            _ => continue,
+        };
+        for attribute in element.attributes() {
+            let attribute = attribute.unwrap();
+            let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+            if local.as_ref() == b"range" {
+                assert!(
+                    matches!(namespace, ResolveResult::Bound(uri) if uri.as_ref() == b"urn:f294:marker")
+                );
+                values.push(
+                    attribute
+                        .decoded_and_normalized_value(
+                            quick_xml::XmlVersion::Implicit1_0,
+                            reader.decoder(),
+                        )
+                        .unwrap()
+                        .into_owned(),
+                );
+            }
+        }
+    }
+    values
+}
+
+#[test]
+fn s99_permission_pairs_survive_checked_lifecycle_edits() {
+    use rdocx::StoryRangeKind;
+    let start1 = r#"<w:permStart w:id="1" w:edGrp="everyone"/>"#;
+    let end1 = r#"<w:permEnd w:id="1"/>"#;
+    let start2 = r#"<w:permStart w:id="2" w:ed="Editor"/>"#;
+    let end2 = r#"<w:permEnd w:id="2"/>"#;
+    let left = "<w:r><w:t>left</w:t></w:r>";
+    let right = "<w:r><w:t>right</w:t></w:r>";
+    let middle = "<w:r><w:t>middle</w:t></w:r>";
+    let destination = "<w:p><w:r><w:t>later edit</w:t></w:r></w:p>";
+    for (body, paragraph) in [
+        (
+            format!("<w:p>{start1}{left}{end1}{start2}{right}{end2}</w:p>"),
+            0,
+        ),
+        (
+            format!(
+                "<w:p>{start1}{left}</w:p><w:p>{middle}{end1}{start2}</w:p><w:p>{right}{end2}</w:p>"
+            ),
+            1,
+        ),
+    ] {
+        let mut document = f294_permission_document(&(body + destination), None);
+        let ranges = document.story_ranges().unwrap();
+        assert_eq!(ranges.len(), 2);
+        let later = f294_range(&document, StoryKind::Body, "later edit");
+        let before = document.to_bytes().unwrap();
+        let problem = document
+            .paragraph_mut(paragraph)
+            .unwrap()
+            .set_text("replacement")
+            .unwrap_err();
+        assert!(
+            problem.to_string().contains("reorder permission endpoints"),
+            "{problem}"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert_eq!(document.story_ranges().unwrap(), ranges);
+        assert_eq!(
+            document
+                .add_permission_range(later, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+    }
+
+    for (body, ordered) in [
+        (
+            format!("<w:p>{start1}{left}{start2}{middle}{end2}{right}{end1}</w:p>"),
+            vec![start1, start2, end2, end1],
+        ),
+        (
+            format!(
+                r#"<w:p>{start1}{left}<x:opaque xmlns:x="urn:f294:opaque">{end2}{middle}{start2}</x:opaque>{right}{end1}</w:p>"#
+            ),
+            vec![start1, end1],
+        ),
+    ] {
+        let mut document = f294_permission_document(&(body + destination), None);
+        assert_eq!(document.story_ranges().unwrap().len(), ordered.len() / 2);
+        document
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("replacement")
+            .unwrap();
+        let mut document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let xml = document_xml(&mut document);
+        let mut suffix = xml.as_str();
+        for atom in &ordered {
+            suffix = suffix
+                .split_once(atom)
+                .expect("permission atom remains in order")
+                .1;
+        }
+        assert_eq!(document.story_ranges().unwrap().len(), ordered.len() / 2);
+        let later = f294_range(&document, StoryKind::Body, "later edit");
+        assert_eq!(
+            document
+                .add_permission_range(later, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+    }
+
+    let bookmark_start = r#"<w:bookmarkStart w:id="5" w:name="SafeBookmark"/>"#;
+    let bookmark_end = r#"<w:bookmarkEnd w:id="5"/>"#;
+    let comment_start = r#"<w:commentRangeStart w:id="6"/>"#;
+    let comment_end = r#"<w:commentRangeEnd w:id="6"/>"#;
+    let proof_start = r#"<w:proofErr w:type="spellStart"/>"#;
+    let proof_end = r#"<w:proofErr w:type="spellEnd"/>"#;
+    for (body, paragraph) in [
+        (
+            format!("<w:p>{bookmark_start}{left}{start1}{middle}{end1}{right}{bookmark_end}</w:p>"),
+            0,
+        ),
+        (
+            format!("<w:p>{start1}{left}{bookmark_start}{middle}{bookmark_end}{right}{end1}</w:p>"),
+            0,
+        ),
+        (
+            format!("<w:p>{bookmark_start}{left}{bookmark_end}{start1}{right}{end1}</w:p>"),
+            0,
+        ),
+        (
+            format!("<w:p>{start1}{left}{comment_start}{middle}{comment_end}{right}{end1}</w:p>"),
+            0,
+        ),
+        (
+            format!(
+                "<w:p>{start1}{left}</w:p><w:p>{middle}{end1}{comment_start}</w:p><w:p>{right}{comment_end}</w:p>"
+            ),
+            1,
+        ),
+        (
+            format!(
+                "<w:p>{start1}{left}</w:p><w:p>{middle}{end1}{proof_start}</w:p><w:p>{right}{proof_end}</w:p>"
+            ),
+            1,
+        ),
+    ] {
+        for replacement in ["", "replacement"] {
+            let mut document = f294_permission_document(&(body.clone() + destination), None);
+            let ranges = document.story_ranges().unwrap();
+            assert_eq!(ranges.len(), 2);
+            let later = f294_range(&document, StoryKind::Body, "later edit");
+            let before = document.to_bytes().unwrap();
+            let problem = document
+                .paragraph_mut(paragraph)
+                .unwrap()
+                .set_text(replacement)
+                .unwrap_err();
+            assert!(
+                problem.to_string().contains("reorder permission endpoints"),
+                "{problem}"
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            assert_eq!(document.story_ranges().unwrap(), ranges);
+            assert_eq!(
+                document
+                    .add_permission_range(later, None, Some("everyone"))
+                    .unwrap(),
+                0
+            );
+        }
+    }
+
+    let body = format!(
+        "<w:p>{comment_start}{left}{start1}{middle}{end1}{right}{comment_end}</w:p>{destination}"
+    );
+    for replacement in ["", "replacement"] {
+        let mut document = f294_permission_document(&body, None);
+        document
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text(replacement)
+            .unwrap();
+        let mut document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(document.paragraphs()[0].text(), replacement);
+        assert_eq!(document.story_ranges().unwrap().len(), 2);
+        let later = f294_range(&document, StoryKind::Body, "later edit");
+        assert_eq!(
+            document
+                .add_permission_range(later, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+    }
+
+    for (first, last, compatible) in [
+        (
+            format!("{bookmark_start}{comment_start}"),
+            format!("{comment_end}{bookmark_end}"),
+            false,
+        ),
+        (
+            format!("{comment_start}{bookmark_start}"),
+            format!("{bookmark_end}{comment_end}"),
+            true,
+        ),
+    ] {
+        let body =
+            format!("<w:p>{first}{start1}{left}</w:p><w:p>{right}{end1}{last}</w:p>{destination}");
+        for replacement in ["", "replacement"] {
+            let mut document = f294_permission_document(&body, None);
+            let ranges = document.story_ranges().unwrap();
+            assert_eq!(ranges.len(), 3);
+            let before = document.to_bytes().unwrap();
+            let later = f294_range(&document, StoryKind::Body, "later edit");
+            let result = document.paragraph_mut(0).unwrap().set_text(replacement);
+            let later = if compatible {
+                result.unwrap();
+                assert_eq!(document.paragraphs()[0].text(), replacement);
+                assert_eq!(document.story_ranges().unwrap().len(), 3);
+                f294_range(&document, StoryKind::Body, "later edit")
+            } else {
+                let problem = result.unwrap_err();
+                assert!(
+                    problem.to_string().contains("reorder permission endpoints"),
+                    "{problem}"
+                );
+                assert_eq!(document.to_bytes().unwrap(), before);
+                assert_eq!(document.story_ranges().unwrap(), ranges);
+                later
+            };
+            assert_eq!(
+                document
+                    .add_permission_range(later, None, Some("everyone"))
+                    .unwrap(),
+                0
+            );
+        }
+    }
+
+    let body = r#"<w:p xmlns:x="urn:f294:marker"><k:permStart k:id="007" k:ed="Editor &amp; Reviewer" k:edGrp="everyone" x:range="original"/><w:r><w:t>source</w:t></w:r><k:permEnd k:id="007" k:displacedByCustomXml="prev" x:range="end"/></w:p><w:p xmlns:x="urn:f294:unrelated"><w:r><w:t>destination</w:t></w:r></w:p>"#;
+    let nested = body
+        .replace(
+            r#"<w:p xmlns:x="urn:f294:marker">"#,
+            r#"<w:p xmlns:x="urn:f294:marker"><w:sdt><w:sdtPr/><w:sdtContent>"#,
+        )
+        .replace(
+            r#"x:range="end"/></w:p>"#,
+            r#"x:range="end"/></w:sdtContent></w:sdt></w:p>"#,
+        );
+    let linked = body
+        .replace(
+            r#"<w:p xmlns:x="urn:f294:marker">"#,
+            r#"<w:p xmlns:x="urn:f294:marker"><w:hyperlink w:anchor="local">"#,
+        )
+        .replace(
+            r#"x:range="end"/></w:p>"#,
+            r#"x:range="end"/></w:hyperlink></w:p>"#,
+        );
+    for source in [body, &nested, &linked] {
+        let mut unrelocated = f294_permission_document(source, None);
+        unrelocated
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("changed first")
+            .unwrap();
+        let mut reopened = Document::from_bytes(&unrelocated.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            f294_extension_marker_values(&document_xml(&mut reopened)),
+            ["original", "end"]
+        );
+        assert_eq!(reopened.story_ranges().unwrap().len(), 1);
+    }
+    let mut document = f294_permission_document(body, None);
+    let original = document.story_ranges().unwrap().remove(0);
+    assert!(
+        matches!(original.kind(),StoryRangeKind::Permission{id:7,editor:Some(editor),group:Some(group)} if editor=="Editor & Reviewer" && group=="everyone")
+    );
+    let target = f294_range(&document, StoryKind::Body, "destination");
+    document
+        .move_story_range(&original, target.clone())
+        .unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let moved = reopened.story_ranges().unwrap().remove(0);
+    let before = reopened.to_bytes().unwrap();
+    assert!(reopened.move_story_range(&moved, target).is_err());
+    assert!(!reopened.remove_story_range(&original).unwrap());
+    assert_eq!(reopened.to_bytes().unwrap(), before);
+    let xml = document_xml(&mut reopened);
+    assert_eq!(f294_extension_marker_values(&xml), ["original", "end"]);
+    assert!(
+        xml.contains(r#"k:id="007""#)
+            && xml.contains(r#"x:range="original""#)
+            && xml.contains(r#"x:range="end""#)
+            && xml.contains(r#"displacedByCustomXml="prev""#)
+            && xml.contains(r#"xmlns:x="urn:f294:marker""#),
+        "moved pair metadata missing: {xml}"
+    );
+    reopened
+        .paragraph_mut(1)
+        .unwrap()
+        .set_text("replacement")
+        .unwrap();
+    let kept = reopened.story_ranges().unwrap().remove(0);
+    assert_eq!(kept.kind(), moved.kind());
+    assert!(document_xml(&mut reopened).contains(r#"x:range="end""#));
+    assert!(reopened.remove_story_range(&kept).unwrap());
+    assert!(reopened.story_ranges().unwrap().is_empty());
+    assert!(!document_xml(&mut reopened).contains("permStart"));
+    assert!(!document_xml(&mut reopened).contains("permEnd"));
+
+    let body = r#"<w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><k:permStart k:id="9" k:edGrp="everyone" k:colFirst="0" k:colLast="1"/><w:r><w:t>source cell</w:t></w:r><k:permEnd k:id="9"/></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">same </w:t></w:r><w:r><w:t>grid</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:tbl><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>narrow grid</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>outside table</w:t></w:r></w:p>"#;
+    let mut document = f294_permission_document(body, None);
+    let original = document.story_ranges().unwrap().remove(0);
+    let before = document.to_bytes().unwrap();
+    for (kind, text) in [
+        (StoryKind::TableCell, "narrow grid"),
+        (StoryKind::Body, "outside table"),
+    ] {
+        let target = f294_range(&document, kind, text);
+        let problem = document.move_story_range(&original, target).unwrap_err();
+        assert!(
+            problem.to_string().contains("destination table row"),
+            "{problem}"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    let mut target = f294_range(&document, StoryKind::TableCell, "same grid");
+    let problem = document
+        .move_story_range(&original, target.clone())
+        .unwrap_err();
+    assert!(
+        problem.to_string().contains("destination table row"),
+        "{problem}"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    target.end.run_index = 2;
+    document.move_story_range(&original, target).unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let xml = document_xml(&mut reopened);
+    assert!(xml.contains(r#"k:colFirst="0" k:colLast="1""#), "{xml}");
+    let moved = reopened.story_ranges().unwrap().remove(0);
+    let mut expected = f294_range(&reopened, StoryKind::TableCell, "same grid");
+    expected.end.run_index = 2;
+    assert_eq!(moved.range(), &expected);
+
+    let body = r#"<w:p><w:permStart w:id="7" w:ed="Editor"/><w:r><w:t>source</w:t></w:r><w:permEnd w:id="7"/></w:p>"#;
+    let header = Some(r#"<w:p><w:r><w:t>header destination</w:t></w:r></w:p>"#);
+    let mut cross_part = hyperlink_story_document(body, header);
+    let original = cross_part.story_ranges().unwrap().remove(0);
+    let destination = f294_range(&cross_part, StoryKind::Header, "header destination");
+    cross_part.move_story_range(&original, destination).unwrap();
+    let relocated = cross_part.story_ranges().unwrap().remove(0);
+    assert_eq!(
+        relocated.range().start.location.story().kind(),
+        StoryKind::Header
+    );
+    assert!(!document_xml(&mut cross_part).contains("permStart"));
+
+    let bound = body.replace("w:ed=", r#"r:id="rIdOwn" w:ed="#);
+    let mut cross_part = hyperlink_story_document(&bound, header);
+    let original = cross_part.story_ranges().unwrap().remove(0);
+    let destination = f294_range(&cross_part, StoryKind::Header, "header destination");
+    let before = cross_part.to_bytes().unwrap();
+    let error = cross_part
+        .move_story_range(&original, destination)
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("relationships must remain in their source part")
+    );
+    assert_eq!(cross_part.to_bytes().unwrap(), before);
+
+    // Opaque Word-looking atoms share the real marker ID but never its authority.
+    let start = r#"<w:permStart w:id="0" w:ed="Owner" w:edGrp="everyone"/>"#;
+    let end = r#"<w:permEnd w:id="0"/>"#;
+    let hidden_run = "<w:r><w:t>hidden</w:t></w:r>";
+    for retained in [
+        format!(r#"<x:opaque xmlns:x="urn:f294:opaque">{start}{hidden_run}{end}</x:opaque>"#),
+        format!(r#"<x:opaque xmlns:x="urn:f294:opaque"><w:p>{start}{hidden_run}</w:p></x:opaque>"#),
+        format!(r#"<w:ins w:id="19">{start}{end}</w:ins>"#),
+    ] {
+        let body = format!(
+            "<w:p>{retained}<w:r><w:t>destination</w:t></w:r></w:p><w:p><w:r><w:t>other</w:t></w:r></w:p>"
+        );
+        let mut opaque = f294_permission_document(&body, None);
+        assert!(opaque.story_ranges().unwrap().is_empty());
+        let target = f294_range(&opaque, StoryKind::Body, "destination");
+        assert_eq!(
+            opaque
+                .add_permission_range(target, None, Some("everyone"))
+                .unwrap(),
+            0
+        );
+        let admitted = opaque.story_ranges().unwrap().remove(0);
+        let target = f294_range(&opaque, StoryKind::Body, "destination");
+        assert_eq!(admitted.range(), &target);
+        assert!(document_xml(&mut opaque).contains(&retained));
+        let target = f294_range(&opaque, StoryKind::Body, "other");
+        opaque.move_story_range(&admitted, target).unwrap();
+        let moved = opaque.story_ranges().unwrap().remove(0);
+        assert!(opaque.remove_story_range(&moved).unwrap());
+        assert!(opaque.story_ranges().unwrap().is_empty());
+        assert!(document_xml(&mut opaque).contains(&retained));
+
+        opaque
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("replacement")
+            .unwrap();
+        let mut reopened = Document::from_bytes(&opaque.to_bytes().unwrap()).unwrap();
+        assert!(reopened.story_ranges().unwrap().is_empty());
+        assert!(!document_xml(&mut reopened).contains("permStart"));
+        assert!(!document_xml(&mut reopened).contains("permEnd"));
+    }
+    let unprojected_run = format!(
+        r#"<w:p><w:ins w:id="19">{start}{hidden_run}{end}</w:ins><w:r><w:t>destination</w:t></w:r></w:p>"#
+    );
+    let mut unprojected = f294_permission_document(&unprojected_run, None);
+    let requested = f294_range(&unprojected, StoryKind::Body, "destination");
+    let before = unprojected.to_bytes().unwrap();
+    let error = unprojected
+        .add_permission_range(requested, None, Some("everyone"))
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("checked story run bounds"),
+        "{error}"
+    );
+    assert_eq!(unprojected.to_bytes().unwrap(), before);
+    assert!(unprojected.story_ranges().unwrap().is_empty());
+
+    let active = format!(
+        r#"<w:p><w:ins w:id="19" w:author="Author">{start}{hidden_run}{end}</w:ins></w:p><w:p><w:r><w:t>ordinary destination</w:t></w:r></w:p>"#
+    );
+    let mut authored = f294_permission_document(&active, None);
+    assert_eq!(authored.story_ranges().unwrap().len(), 1);
+    let target = f294_range(&authored, StoryKind::Body, "ordinary destination");
+    assert_eq!(
+        authored
+            .add_permission_range(target, None, Some("everyone"))
+            .unwrap(),
+        1
+    );
+}
+
+// Build an imported thread fixture from independently positioned OOXML. The
+// public author's physical destination rules therefore remain part of each test.
+fn f293_imported_comment_thread(
+    document: &mut Document,
+    part: &str,
+    text: &str,
+    comment: &str,
+    replies: usize,
+) -> i32 {
+    const SOURCE: &str = "F293 fixture donor";
+    document.add_paragraph(SOURCE);
+    let id = document
+        .add_comment_on_text(SOURCE, 0, "Ada", None, comment, None)
+        .unwrap();
+    let mut parent = id;
+    for author in ["Ben", "Cyd"].into_iter().take(replies) {
+        parent = document.reply_to(parent, author, "reply").unwrap();
+    }
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let at = main.find(SOURCE).unwrap();
+    let first = main[..at].rfind("<w:p>").unwrap();
+    let last = at + main[at..].find("</w:p>").unwrap();
+    let payload = main[first + "<w:p>".len()..last].replace(SOURCE, text);
+    let mut updated = main;
+    updated.replace_range(first..last + "</w:p>".len(), "");
+    package.set_part("/word/document.xml", updated.into_bytes());
+
+    let mut target = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+    let (prefix, at) = ["w:", "q:"]
+        .into_iter()
+        .find_map(|prefix| {
+            target
+                .find(&format!(">{text}</{prefix}t>"))
+                .map(|at| (prefix, at))
+        })
+        .unwrap();
+    let first = target[..at].rfind(&format!("<{prefix}r>")).unwrap();
+    let close = format!("</{prefix}r>");
+    let last = at + target[at..].find(&close).unwrap() + close.len();
+    target.replace_range(first..last, &payload.replace("w:", prefix));
+    package.set_part(part, target.into_bytes());
+    *document = s99_reopen_comment_package(&package);
+    id
+}
+
+fn f293_strip_default_companions(package: &mut oxml_opc::OpcPackage) {
+    let names = ["commentsIds.xml", "commentsExtensible.xml", "people.xml"];
+    for name in names {
+        let path = format!("/word/{name}");
+        package.remove_part(&path);
+        package.content_types.remove_override(&path);
+    }
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .items
+        .retain(|edge| !names.contains(&edge.target.as_str()));
+}
+
+fn s99_comment_span(document: &Document, kind: StoryKind) -> StoryRunRange {
+    let story = f254_story(document, kind);
+    let location = document
+        .story_items(&story)
+        .unwrap()
+        .into_iter()
+        .find(|item| {
+            item.kind() == StoryItemKind::Paragraph
+                && item.text().unwrap().is_some_and(|text| !text.is_empty())
+        })
+        .unwrap()
+        .location()
+        .clone();
+    StoryRunRange {
+        start: StoryRunPosition {
+            location: location.clone(),
+            run_index: 0,
+        },
+        end: StoryRunPosition {
+            location,
+            run_index: 1,
+        },
+    }
+}
+
+fn s99_reopen_comment_package(package: &oxml_opc::OpcPackage) -> Document {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    Document::from_bytes(bytes.get_ref()).unwrap()
+}
+
+#[test]
+fn s99_comment_threads_reopen_in_each_physical_owner() {
+    let mut document = fx198_authored_boxes(1);
+    document
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .set_text("cell anchor");
+    document.set_header("header anchor");
+    document.set_footer("footer anchor");
+    document.add_footnote("footnote anchor");
+
+    for (kind, expected) in [
+        (StoryKind::Body, "host outside NEEDLE"),
+        (StoryKind::TableCell, "cell anchor"),
+    ] {
+        let root = document
+            .add_story_comment(s99_comment_span(&document, kind), "Ada", None, "root")
+            .unwrap();
+        let reply = document.reply_to(root, "Ben", "reply").unwrap();
+        assert!(document.resolve_comment(root, true).unwrap());
+        document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        for id in [root, reply] {
+            let range = document.comment_anchor(id).unwrap().unwrap();
+            assert_eq!(range.start.location.story().kind(), kind);
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some(expected)
+            );
+        }
+        let comments = document.comments();
+        assert_eq!(
+            comments
+                .iter()
+                .find(|item| item.id() == root)
+                .unwrap()
+                .resolved(),
+            Some(true)
+        );
+        assert_eq!(
+            comments
+                .iter()
+                .find(|item| item.id() == reply)
+                .unwrap()
+                .parent_id(),
+            Some(root)
+        );
+    }
+
+    let before = document.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+    let mut definitions = Vec::new();
+    let fixtures = [
+        (StoryKind::Header, "header anchor"),
+        (StoryKind::Footer, "footer anchor"),
+        (StoryKind::Footnote, "footnote anchor"),
+        (StoryKind::TextBox, "box NEEDLE"),
+    ];
+    for (index, (kind, text)) in fixtures.iter().copied().enumerate() {
+        let range = s99_comment_span(&document, kind);
+        let part = range.start.location.story().part_name().to_owned();
+        assert!(
+            document
+                .add_story_comment(range, "Ada", None, "excluded")
+                .is_err(),
+            "new direct {kind:?} anchor must refuse"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+
+        // Seed an imported pair without relying on our production authoring route.
+        let id = 10 + index;
+        let xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+        let text_offset = xml.find(&format!(">{text}</w:t>")).unwrap();
+        let run_start = xml[..text_offset].rfind("<w:r>").unwrap();
+        let run_end = text_offset + xml[text_offset..].find("</w:r>").unwrap() + "</w:r>".len();
+        let mut imported = xml;
+        imported.insert_str(
+            run_end,
+            &format!(
+                r#"<w:commentRangeEnd w:id="{id}"/><w:r><w:commentReference w:id="{id}"/></w:r>"#
+            ),
+        );
+        imported.insert_str(run_start, &format!(r#"<w:commentRangeStart w:id="{id}"/>"#));
+        package.set_part(&part, imported.into_bytes());
+        definitions.push(format!(r#"<w:comment w:id="{id}" w:author="Imported"><w:p><w:r><w:t>legacy review</w:t></w:r></w:p></w:comment>"#));
+    }
+    let comments =
+        String::from_utf8(package.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
+    let comments = comments.replace(
+        "</w:comments>",
+        &format!("{}</w:comments>", definitions.concat()),
+    );
+    package.set_part("/word/comments.xml", comments.into_bytes());
+    let mut imported = s99_reopen_comment_package(&package);
+    let before = imported.to_bytes().unwrap();
+    assert!(
+        imported
+            .reply_to(10, "Ada", "excluded header reply")
+            .is_err()
+    );
+    assert_eq!(imported.to_bytes().unwrap(), before);
+    assert!(imported.resolve_comment(10, true).unwrap());
+    imported.add_paragraph("Unrelated edit");
+    let saved = imported.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    for (index, (kind, text)) in fixtures.iter().copied().enumerate() {
+        let id = 10 + i32::try_from(index).unwrap();
+        let range = reopened.comment_anchor(id).unwrap().unwrap();
+        assert_eq!(range.start.location.story().kind(), kind);
+        assert_eq!(
+            reopened.comment_anchor_text(id).unwrap().as_deref(),
+            Some(text)
+        );
+    }
+}
+
+#[test]
+fn s99_modern_comment_joins_preserve_legacy_and_opaque_records() {
+    let mut document = Document::new();
+    document.add_paragraph("source");
+    let root = document
+        .add_comment_on_text("source", 0, "Ada & Co", None, "first\nlast", None)
+        .unwrap();
+    let reply = document
+        .reply_to_with_date(root, "Ada & Co", "reply", Some("2026-12-19T10:20:30+02:30"))
+        .unwrap();
+    let second = document
+        .add_story_comment(
+            s99_comment_span(&document, StoryKind::Body),
+            "Ben",
+            None,
+            "another thread",
+        )
+        .unwrap();
+    assert!(document.resolve_comment(root, true).unwrap());
+    assert_eq!(document.comment_person(root).unwrap(), None);
+    let supplied = Some(("provider & owner".to_owned(), "user\t\"id\"".to_owned()));
+    document
+        .set_comment_person(root, "provider & owner", "user\t\"id\"")
+        .unwrap();
+    document
+        .set_comment_person(second, "other provider", "other user")
+        .unwrap();
+    assert_eq!(document.comment_person(reply).unwrap(), supplied);
+    let identity_bytes = document.to_bytes().unwrap();
+    document
+        .set_comment_person(reply, "provider & owner", "user\t\"id\"")
+        .unwrap();
+    assert!(
+        document
+            .set_comment_person(reply, "other", "identity")
+            .is_err()
+    );
+    assert!(document.set_comment_person(second, "", "identity").is_err());
+    assert!(
+        document
+            .set_comment_person(second, "bad\0provider", "identity")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), identity_bytes);
+    let bytes = document.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    for part in [
+        "comments.xml",
+        "commentsExtended.xml",
+        "commentsIds.xml",
+        "commentsExtensible.xml",
+        "people.xml",
+    ] {
+        let path = format!("/word/{part}");
+        assert!(
+            package.get_part(&path).is_some(),
+            "modern package must contain {part}"
+        );
+    }
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let comments = reopened.comments();
+    assert_eq!(
+        comments
+            .iter()
+            .find(|item| item.id() == reply)
+            .unwrap()
+            .parent_id(),
+        Some(root)
+    );
+    assert_eq!(
+        comments
+            .iter()
+            .find(|item| item.id() == root)
+            .unwrap()
+            .resolved(),
+        Some(true)
+    );
+    assert!(comments.iter().any(|item| item.id() == second));
+    assert_eq!(reopened.comment_person(root).unwrap(), supplied);
+    assert_eq!(reopened.comment_person(reply).unwrap(), supplied);
+    assert_eq!(
+        reopened.comment_person(second).unwrap().unwrap().1,
+        "other user"
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), bytes);
+
+    let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+        package.get_part("/word/comments.xml").unwrap(),
+    )
+    .unwrap();
+    let ids =
+        String::from_utf8(package.get_part("/word/commentsIds.xml").unwrap().to_vec()).unwrap();
+    let extensions = String::from_utf8(
+        package
+            .get_part("/word/commentsExtensible.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    for comment in &comments.comments {
+        let para = comment.paragraph_ids.last().unwrap().as_deref().unwrap();
+        let (_, suffix) = ids
+            .split_once(&format!(r#"m:paraId="{para}" m:durableId=""#))
+            .unwrap();
+        let (durable, _) = suffix.split_once('"').unwrap();
+        assert!(extensions.contains(&format!(r#"m:durableId="{durable}""#)));
+        if comment.id == reply {
+            assert!(extensions.contains(&format!(
+                r#"m:durableId="{durable}" m:dateUtc="2026-12-19T07:50:30Z""#
+            )));
+        }
+    }
+
+    let mut package = package;
+    let opaque = r#"<m:extLst><m:ext uri="urn:retained"><x:item xmlns:x="urn:retained" token="exact"/></m:ext></m:extLst>"#;
+    let extended = extensions.replace(
+        "</m:commentsExtensible>",
+        &format!("{opaque}</m:commentsExtensible>"),
+    );
+    package.set_part(
+        "/word/commentsExtensible.xml",
+        extended.clone().into_bytes(),
+    );
+    let mut edited = s99_reopen_comment_package(&package);
+    edited.add_paragraph("Unrelated edit");
+    assert_eq!(
+        edited.part_xml("/word/commentsExtensible.xml").unwrap(),
+        extended
+    );
+    edited
+        .add_comment_on_text("Unrelated edit", 0, "Other", None, "fresh", None)
+        .unwrap();
+    assert!(
+        edited
+            .part_xml("/word/commentsExtensible.xml")
+            .unwrap()
+            .ends_with(&format!("{opaque}</m:commentsExtensible>"))
+    );
+
+    let legacy_parts = [
+        "/word/commentsIds.xml",
+        "/word/commentsExtensible.xml",
+        "/word/people.xml",
+    ];
+    for name in legacy_parts {
+        package.remove_part(name);
+        package.content_types.remove_override(name);
+    }
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .items
+        .retain(|edge| {
+            !legacy_parts
+                .iter()
+                .any(|name| name.ends_with(&format!("/{}", edge.target)))
+        });
+    let mut legacy = s99_reopen_comment_package(&package);
+    assert_eq!(legacy.comment_person(root).unwrap(), None);
+    legacy.add_paragraph("Unrelated legacy edit");
+    let saved = legacy.to_bytes().unwrap();
+    let legacy = Document::from_bytes(&saved).unwrap();
+    assert!(
+        legacy_parts.iter().all(|name| !legacy
+            .part_names()
+            .unwrap()
+            .iter()
+            .any(|part| part == name))
+    );
+    assert_eq!(
+        legacy.comment_anchor_text(reply).unwrap().as_deref(),
+        Some("source")
+    );
+}
+
+#[test]
+fn s99_comment_publication_rejects_ambiguous_owner_or_identity() {
+    let mut document = Document::new();
+    document.add_paragraph("body");
+    document.set_header("header");
+    let root = document
+        .add_comment_on_text("body", 0, "Ada", None, "root", None)
+        .unwrap();
+    let reply = document.reply_to(root, "Ben", "crossing reply").unwrap();
+    assert_eq!(
+        document.comment_anchor_text(reply).unwrap().as_deref(),
+        Some("body")
+    );
+    let before = document.to_bytes().unwrap();
+    assert!(document.reply_to(i32::MAX, "Ben", "missing").is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+    assert!(
+        document
+            .move_comment(root, s99_comment_span(&document, StoryKind::Header))
+            .is_err(),
+        "a new thread anchor in a header must refuse on move"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let mut impossible = s99_comment_span(&document, StoryKind::Body);
+    impossible.end.run_index = usize::MAX;
+    assert!(
+        document
+            .add_story_comment(impossible, "Ada", None, "invalid")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+    let xml = String::from_utf8(package.get_part("/word/people.xml").unwrap().to_vec()).unwrap();
+    let new_row = r#"<other:person xmlns:other="http://schemas.microsoft.com/office/word/2012/wordml" other:author="Ada"/>"#;
+    let ambiguous = xml.replace("</m:people>", &format!("{new_row}</m:people>"));
+    package.set_part("/word/people.xml", ambiguous.into_bytes());
+    let mut imported = s99_reopen_comment_package(&package);
+    let imported_before = imported.to_bytes().unwrap();
+    assert!(imported.comment_person(root).is_err());
+    assert!(
+        imported
+            .set_comment_person(root, "provider", "user")
+            .is_err()
+    );
+    assert!(
+        imported
+            .reply_to(root, "Ben", "ambiguous parent author")
+            .is_err()
+    );
+    assert_eq!(imported.to_bytes().unwrap(), imported_before);
+
+    let next = document.reply_to(root, "Cy", "valid sibling").unwrap();
+    assert_eq!(next, reply + 1);
+}
+
+#[test]
+fn s99_comment_resolution_requires_unique_qualified_thread() {
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::comments_extended::CT_CommentsEx;
+
+    let mut seed = Document::new();
+    seed.add_paragraph("root anchor");
+    seed.add_paragraph("independent anchor");
+    let root = seed
+        .add_comment_on_text("root anchor", 0, "Ada", None, "root", None)
+        .unwrap();
+    let reply = seed.reply_to(root, "Ben", "reply").unwrap();
+    let independent = seed
+        .add_comment_on_text("independent anchor", 0, "Cy", None, "independent", None)
+        .unwrap();
+    let bytes = seed.to_bytes().unwrap();
+    let source = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let definitions_part = "/word/comments.xml";
+    let extension_part = "/word/commentsExtended.xml";
+
+    let mut ordinary = Document::from_bytes(&bytes).unwrap();
+    assert!(!ordinary.resolve_comment(i32::MAX, true).unwrap());
+    assert!(ordinary.resolve_comment(reply, true).unwrap());
+    let reopened = Document::from_bytes(&ordinary.to_bytes().unwrap()).unwrap();
+    let resolved = |document: &Document, id| {
+        document
+            .comments()
+            .iter()
+            .find(|comment| comment.id() == id)
+            .unwrap()
+            .resolved()
+    };
+    assert_eq!(resolved(&reopened, root), Some(true));
+    assert_eq!(resolved(&reopened, reply), Some(false));
+    assert_eq!(resolved(&reopened, independent), Some(false));
+
+    let mut legacy = source.clone();
+    f293_strip_default_companions(&mut legacy);
+    let mut definitions =
+        CT_Comments::from_xml(legacy.get_part(definitions_part).unwrap()).unwrap();
+    let terminal = definitions.comments[2]
+        .paragraph_ids
+        .pop()
+        .unwrap()
+        .unwrap();
+    let mut extensions = CT_CommentsEx::from_xml(legacy.get_part(extension_part).unwrap()).unwrap();
+    extensions
+        .comments
+        .retain(|entry| entry.para_id != terminal);
+    legacy.set_part(extension_part, extensions.to_xml().unwrap());
+    legacy.set_part(definitions_part, definitions.to_xml().unwrap());
+    let mut legacy = s99_reopen_comment_package(&legacy);
+    assert_eq!(resolved(&legacy, independent), None);
+    assert!(legacy.resolve_comment(independent, true).unwrap());
+    assert!(legacy.resolve_comment(reply, true).unwrap());
+    let reopened = Document::from_bytes(&legacy.to_bytes().unwrap()).unwrap();
+    assert_eq!(resolved(&reopened, independent), Some(true));
+    assert_eq!(resolved(&reopened, root), Some(true));
+    assert_eq!(resolved(&reopened, reply), Some(false));
+
+    let mut dangling = source.clone();
+    dangling.remove_part(extension_part);
+    let mut imported = s99_reopen_comment_package(&dangling);
+    let before = imported.to_bytes().unwrap();
+    let mut dangling_accepted = Vec::new();
+    for id in [root, reply] {
+        let mut candidate = Document::from_bytes(&before).unwrap();
+        if candidate.resolve_comment(id, true).is_ok() || candidate.to_bytes().unwrap() != before {
+            dangling_accepted.push(id);
+        }
+    }
+    assert!(
+        dangling_accepted.is_empty(),
+        "resolution published through a dangling imported CommentEx edge for {dangling_accepted:?}"
+    );
+
+    let cases = [
+        ("duplicate extensions relationship", root),
+        ("duplicate target paragraph", root),
+        ("duplicate root extension", root),
+        ("duplicate ancestor extension", reply),
+        ("duplicate reply extension", reply),
+        ("orphan parent", reply),
+        ("cycle", reply),
+    ];
+    let mut accepted = Vec::new();
+    for (case, selected) in cases {
+        let mut package = source.clone();
+        let mut definitions =
+            CT_Comments::from_xml(package.get_part(definitions_part).unwrap()).unwrap();
+        let mut extensions =
+            CT_CommentsEx::from_xml(package.get_part(extension_part).unwrap()).unwrap();
+        match case {
+            "duplicate extensions relationship" => {
+                package.get_or_create_part_rels("/word/document.xml").add(
+                    "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+                    "commentsExtended.xml",
+                );
+            }
+            "duplicate target paragraph" => {
+                definitions.comments[2].paragraph_ids =
+                    definitions.comments[0].paragraph_ids.clone();
+            }
+            "duplicate root extension" | "duplicate ancestor extension" => {
+                let mut row = extensions.comments[0].clone();
+                row.done = Some(true);
+                extensions.comments.push(row);
+            }
+            "duplicate reply extension" => extensions.comments.push(extensions.comments[1].clone()),
+            "orphan parent" => {
+                extensions.comments[1].para_id_parent = Some("0ABB1234".into());
+            }
+            "cycle" => {
+                extensions.comments[0].para_id_parent =
+                    Some(extensions.comments[1].para_id.clone());
+            }
+            _ => unreachable!(),
+        }
+        package.set_part(definitions_part, definitions.to_xml().unwrap());
+        package.set_part(extension_part, extensions.to_xml().unwrap());
+        let mut malformed = s99_reopen_comment_package(&package);
+        let before = malformed.to_bytes().unwrap();
+        if malformed.resolve_comment(selected, true).is_ok()
+            || malformed.to_bytes().unwrap() != before
+        {
+            accepted.push(case);
+        }
+    }
+    assert!(
+        accepted.is_empty(),
+        "resolution failed to refuse atomically: {accepted:?}"
+    );
+}
+
+fn s99_modern_durable_links(document: &mut Document) -> BTreeMap<i32, (String, String)> {
+    let bytes = document.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let definitions = rdocx_oxml::comments::CT_Comments::from_xml(
+        package.get_part("/word/comments.xml").unwrap(),
+    )
+    .unwrap();
+    let relationship = package
+        .get_part_rels("/word/document.xml")
+        .unwrap()
+        .items
+        .iter()
+        .find(|edge| edge.rel_type.ends_with("/commentsIds"))
+        .unwrap();
+    let path = oxml_opc::OpcPackage::resolve_rel_target("/word/document.xml", &relationship.target);
+    let mut reader = quick_xml::NsReader::from_reader(package.get_part(&path).unwrap());
+    let mut rows = BTreeMap::new();
+    loop {
+        match reader.read_event().unwrap() {
+            quick_xml::events::Event::Start(row) | quick_xml::events::Event::Empty(row)
+                if row.local_name().as_ref() == b"commentId" =>
+            {
+                let value = |name: &[u8]| {
+                    row.attributes()
+                        .map(Result::unwrap)
+                        .find(|attr| attr.key.local_name().as_ref() == name)
+                        .map(|attr| String::from_utf8(attr.value.into_owned()).unwrap())
+                        .unwrap()
+                };
+                assert!(rows.insert(value(b"paraId"), value(b"durableId")).is_none());
+            }
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+    }
+    definitions
+        .comments
+        .iter()
+        .filter_map(|comment| {
+            let terminal = comment.paragraph_ids.last()?.as_ref()?;
+            Some((comment.id, (terminal.clone(), rows.get(terminal)?.clone())))
+        })
+        .collect()
+}
+
+#[test]
+fn s99_native_document_copy_preserves_modern_comment_metadata() {
+    let mut source = Document::new();
+    source.add_paragraph("source target");
+    let root = source
+        .add_comment_on_text("source target", 0, "Ada", None, "source root", None)
+        .unwrap();
+    let reply = source
+        .reply_to_with_date(
+            root,
+            "Ben",
+            "source reply",
+            Some("2026-01-01T03:04:05+02:00"),
+        )
+        .unwrap();
+    source.set_comment_person(root, "school", "Ada").unwrap();
+    source.set_comment_person(reply, "school", "Ben").unwrap();
+    source.resolve_comment(root, true).unwrap();
+
+    let mut source_package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+            .unwrap();
+    let people = String::from_utf8(
+        source_package
+            .get_part("/word/people.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let people = people
+        .replace(
+            r#"m:author="Ben""#,
+            r#"m:author="Ben" xmlns:x="urn:f293:person" x:record="retain""#,
+        )
+        .replace(
+            "</m:people>",
+            r#"<m:person m:author="Unselected"/><x:unselected xmlns:x="urn:f293"/></m:people>"#,
+        );
+    source_package.set_part("/word/people.xml", people.into_bytes());
+    let mut source = s99_reopen_comment_package(&source_package);
+    let source_before = source.to_bytes().unwrap();
+    let source_links = s99_modern_durable_links(&mut source);
+    let host = |user: &str| {
+        let mut document = Document::new();
+        document.add_paragraph("destination target");
+        let id = document
+            .add_comment_on_text(
+                "destination target",
+                0,
+                "Ada",
+                None,
+                "destination root",
+                None,
+            )
+            .unwrap();
+        document.set_comment_person(id, "school", user).unwrap();
+        document.add_paragraph("unrelated destination");
+        let unrelated = document
+            .add_comment_on_text(
+                "unrelated destination",
+                0,
+                "Cy",
+                None,
+                "unrelated root",
+                None,
+            )
+            .unwrap();
+        document
+            .set_comment_person(unrelated, "other-school", "Cy")
+            .unwrap();
+        document
+    };
+
+    for operation in Fx374NativeOp::all_three() {
+        let mut destination = host("Ada");
+        let occupied = s99_modern_durable_links(&mut destination);
+        assert_eq!(
+            occupied[&0].1, source_links[&root].1,
+            "must exercise a durable collision"
+        );
+        operation.apply(&mut destination, &source);
+        let bytes = destination.to_bytes().unwrap();
+        let mut destination = Document::from_bytes(&bytes).unwrap();
+        destination.validate_comment_ownership().unwrap();
+        let comments = destination.comments();
+        let imported_root = comments
+            .iter()
+            .find(|item| item.text() == "source root")
+            .unwrap();
+        let imported_reply = comments
+            .iter()
+            .find(|item| item.text() == "source reply")
+            .unwrap();
+        assert_eq!(imported_root.resolved(), Some(true));
+        assert_eq!(imported_reply.parent_id(), Some(imported_root.id()));
+        assert_eq!(
+            imported_reply.anchor_text().unwrap().as_deref(),
+            Some("source target")
+        );
+        let root = imported_root.id();
+        let reply = imported_reply.id();
+        assert_eq!(
+            destination.comment_person(root).unwrap(),
+            Some(("school".into(), "Ada".into()))
+        );
+        assert_eq!(
+            destination.comment_person(0).unwrap(),
+            destination.comment_person(root).unwrap()
+        );
+        assert_eq!(
+            destination.comment_person(reply).unwrap(),
+            Some(("school".into(), "Ben".into()))
+        );
+        let people = destination.part_xml("/word/people.xml").unwrap();
+        assert_eq!(people.matches(r#"m:author="Ada""#).count(), 1);
+        assert!(!people.contains("Unselected"));
+        assert!(people.contains(r#"x:record="retain""#));
+        assert_eq!(
+            destination.comment_person(1).unwrap(),
+            Some(("other-school".into(), "Cy".into()))
+        );
+        assert_eq!(
+            destination
+                .comments()
+                .iter()
+                .find(|item| item.id() == reply)
+                .unwrap()
+                .date(),
+            Some("2026-01-01T03:04:05+02:00")
+        );
+        assert!(
+            destination
+                .part_xml("/word/commentsExtensible.xml")
+                .unwrap()
+                .contains("2026-01-01T01:04:05Z")
+        );
+        let links = s99_modern_durable_links(&mut destination);
+        assert_eq!(links.len(), 4);
+        assert_eq!(links[&0], occupied[&0]);
+        assert_eq!(links[&1], occupied[&1]);
+        assert_eq!(
+            links
+                .values()
+                .map(|row| &row.1)
+                .collect::<HashSet<_>>()
+                .len(),
+            4
+        );
+
+        let mut conflict = host("conflict");
+        let before = conflict.to_bytes().unwrap();
+        let error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            operation.apply(&mut conflict, &source)
+        }))
+        .expect_err("conflicting explicit identities must refuse");
+        assert!(
+            fx374_panic_message(error).contains("people"),
+            "{operation:?}"
+        );
+        assert_eq!(conflict.to_bytes().unwrap(), before);
+        assert_eq!(source.to_bytes().unwrap(), source_before);
+    }
+}
+
+#[test]
+fn s99_comment_story_edits_rebind_modern_paragraph_links() {
+    let mut document = Document::new();
+    document.add_paragraph("body anchor");
+    let root = document
+        .add_comment_on_text("body anchor", 0, "Ada", None, "parent text", None)
+        .unwrap();
+    let reply = document
+        .reply_to_with_date(root, "Ben", "reply text", Some("2026-02-03T10:20:30+01:00"))
+        .unwrap();
+    document.set_comment_person(root, "school", "Ada").unwrap();
+    document.set_comment_person(reply, "school", "Ben").unwrap();
+    document.resolve_comment(root, true).unwrap();
+    let initial = document.to_bytes().unwrap();
+    let links = s99_modern_durable_links(&mut document);
+    let durable_records = document.part_xml("/word/commentsExtensible.xml").unwrap();
+    let people = document.part_xml("/word/people.xml").unwrap();
+    let comment_story = |document: &Document, expected| {
+        document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| {
+                story.kind() == StoryKind::Comment
+                    && document
+                        .story_items(story)
+                        .unwrap()
+                        .iter()
+                        .any(|item| item.text().unwrap().as_deref() == Some(expected))
+            })
+            .unwrap()
+    };
+
+    let mut paragraph = CT_P::new();
+    paragraph.add_run("new comment paragraph");
+    let fragment = ContentFragment::paragraph(paragraph).unwrap();
+    let root_story = comment_story(&document, "parent text");
+    document
+        .insert_content(&ContentLocation::end(root_story), fragment.clone())
+        .unwrap();
+    let first = s99_modern_durable_links(&mut document);
+    assert_ne!(first[&root].0, links[&root].0);
+    assert_eq!(first[&root].1, links[&root].1);
+    assert_eq!(first[&reply], links[&reply]);
+    assert_eq!(document.comments()[1].parent_id(), Some(root));
+
+    let reply_story = comment_story(&document, "reply text");
+    let picture = f_x204_picture_fixture(b"F293 comment drawing");
+    document
+        .add_picture_to_story(
+            &reply_story,
+            &picture,
+            "f293.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        )
+        .unwrap();
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    reopened.validate_comment_ownership().unwrap();
+    let final_links = s99_modern_durable_links(&mut reopened);
+    let story = comment_story(&reopened, "reply text");
+    let published = reopened
+        .story_items(&story)
+        .unwrap()
+        .into_iter()
+        .find_map(|item| {
+            let xml = item.xml().unwrap();
+            let xml = std::str::from_utf8(&xml).unwrap();
+            let (_, value) = xml.split_once("r:embed=\"")?;
+            Some(value.split_once('"')?.0.to_owned())
+        })
+        .unwrap();
+    assert_eq!(
+        reopened.image_data_for_story(&story, &published).unwrap(),
+        picture
+    );
+    assert_eq!(final_links[&root], first[&root]);
+    assert_ne!(final_links[&reply].0, links[&reply].0);
+    assert_eq!(final_links[&reply].1, links[&reply].1);
+    assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+    assert_eq!(reopened.comments()[0].resolved(), Some(true));
+    assert_eq!(
+        reopened.comments()[1].date(),
+        Some("2026-02-03T10:20:30+01:00")
+    );
+    assert_eq!(
+        reopened.part_xml("/word/commentsExtensible.xml").unwrap(),
+        durable_records
+    );
+    assert_eq!(reopened.part_xml("/word/people.xml").unwrap(), people);
+
+    let mut legacy = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&initial)).unwrap();
+    for author in ["Ada", "Ben"] {
+        let mut imported = legacy.clone();
+        let people =
+            String::from_utf8(imported.get_part("/word/people.xml").unwrap().to_vec()).unwrap();
+        let competing = format!(
+            r#"<m:person m:author="{author}"><m:presenceInfo m:providerId="school" m:userId="competing"/></m:person>"#
+        );
+        let people = people.replace("</m:people>", &format!("{competing}</m:people>"));
+        imported.set_part("/word/people.xml", people.clone().into_bytes());
+        let mut imported = s99_reopen_comment_package(&imported);
+        let before = imported.to_bytes().unwrap();
+        let story = comment_story(&imported, "parent text");
+        let mut drawing = Document::from_bytes(&before).unwrap();
+        let drawing_story = comment_story(&drawing, "parent text");
+        let paragraph_result =
+            imported.insert_content(&ContentLocation::end(story.clone()), fragment.clone());
+        let picture_result = drawing.add_picture_to_story(
+            &drawing_story,
+            &picture,
+            "people.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        );
+        if author == "Ada" {
+            assert!(
+                paragraph_result.is_err() && picture_result.is_err(),
+                "the edited author's ambiguous people part must refuse both publications"
+            );
+            assert_eq!(imported.to_bytes().unwrap(), before);
+            assert_eq!(drawing.to_bytes().unwrap(), before);
+        } else {
+            paragraph_result.unwrap();
+            picture_result.unwrap();
+            for mut document in [imported, drawing] {
+                let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                assert_eq!(reopened.part_xml("/word/people.xml").unwrap(), people);
+                assert_eq!(
+                    reopened.comment_person(root).unwrap(),
+                    Some(("school".into(), "Ada".into()))
+                );
+                assert!(reopened.comment_person(reply).is_err());
+                assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+            }
+        }
+    }
+
+    let mut ambiguous = legacy.clone();
+    f293_strip_default_companions(&mut legacy);
+    let mut legacy = s99_reopen_comment_package(&legacy);
+    let root_story = comment_story(&legacy, "parent text");
+    legacy
+        .insert_content(&ContentLocation::end(root_story), fragment.clone())
+        .unwrap();
+    let reply_story = comment_story(&legacy, "reply text");
+    legacy
+        .add_picture_to_story(
+            &reply_story,
+            &picture,
+            "legacy.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        )
+        .unwrap();
+    assert_eq!(legacy.comments()[1].parent_id(), Some(root));
+
+    let ids = String::from_utf8(
+        ambiguous
+            .get_part("/word/commentsIds.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let row = format!(
+        r#"<m:commentId m:paraId="{}" m:durableId="ABCDEF01"/>"#,
+        links[&root].0
+    );
+    let ids = ids.replace("</m:commentsIds>", &format!("{row}</m:commentsIds>"));
+    ambiguous.set_part("/word/commentsIds.xml", ids.into_bytes());
+    let mut ambiguous = s99_reopen_comment_package(&ambiguous);
+    let before = ambiguous.to_bytes().unwrap();
+    let story = comment_story(&ambiguous, "parent text");
+    assert!(
+        ambiguous
+            .insert_content(&ContentLocation::end(story.clone()), fragment)
+            .is_err()
+    );
+    assert!(
+        ambiguous
+            .add_picture_to_story(
+                &story,
+                &picture,
+                "ambiguous.png",
+                Length::pt(1.0),
+                Length::pt(1.0)
+            )
+            .is_err()
+    );
+    assert_eq!(ambiguous.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn s99_explicit_collaboration_metadata_round_trips_identically() {
+    let author = "Ada & Co";
+    let offset = "2026-01-01T00:30:00.1250+01:00";
+    let utc = "2025-12-31T23:30:00.125Z";
+    let context = rdocx::CollaborationContext::new(author, Some("AC"), offset).unwrap();
+    let no_initials = rdocx::CollaborationContext::new(author, None, utc).unwrap();
+    assert_eq!(
+        (context.author(), context.initials(), context.timestamp()),
+        (author, Some("AC"), utc)
+    );
+    let mut commented = Document::new();
+    commented.add_paragraph("first");
+    commented.add_paragraph("second");
+    commented.add_paragraph("third");
+    let range = RunRange {
+        start: RunPosition {
+            body_index: 0,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index: 0,
+            run_index: 1,
+        },
+    };
+    let root = commented
+        .add_comment_with_context(range, "root", &context)
+        .unwrap();
+    commented
+        .reply_to_with_context(root, "reply", &context)
+        .unwrap();
+    let story = f254_story(&commented, StoryKind::Body);
+    let position = f254_item(&commented, &story, 1);
+    let story_range = StoryRunRange {
+        start: StoryRunPosition {
+            location: position.clone(),
+            run_index: 0,
+        },
+        end: StoryRunPosition {
+            location: position,
+            run_index: 1,
+        },
+    };
+    commented
+        .add_story_comment_with_context(story_range, "story", &no_initials)
+        .unwrap();
+    let legacy_range = RunRange {
+        start: RunPosition {
+            body_index: 2,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index: 2,
+            run_index: 1,
+        },
+    };
+    commented
+        .add_comment(legacy_range, "Legacy", None, "undated")
+        .unwrap();
+    let before = commented.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&before).unwrap();
+    let comments = reopened.comments();
+    assert_eq!(comments.len(), 4);
+    assert_eq!(comments[1].parent_id(), Some(root));
+    assert!(
+        comments[..2]
+            .iter()
+            .all(|item| item.author() == Some(author) && item.initials() == Some("AC"))
+    );
+    assert_eq!(
+        (
+            comments[2].author(),
+            comments[2].date(),
+            comments[2].initials()
+        ),
+        (Some(author), Some(utc), None)
+    );
+    assert_eq!(
+        (comments[3].author(), comments[3].date()),
+        (Some("Legacy"), None)
+    );
+    let parts = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+    let extensible =
+        std::str::from_utf8(parts.get_part("/word/commentsExtensible.xml").unwrap()).unwrap();
+    assert_eq!(extensible.matches(utc).count(), 3);
+    for (bad_author, bad_initials, bad_date) in [
+        ("", None, offset),
+        ("bad\0author", None, offset),
+        (author, Some("bad\0initials"), offset),
+        (author, None, "2025-02-29T00:00:00Z"),
+        (author, None, "2026-01-01T00:00:00"),
+        (author, None, "0001-01-01T00:00:00+01:00"),
+        (author, None, "9999-12-31T23:59:59-01:00"),
+    ] {
+        assert!(rdocx::CollaborationContext::new(bad_author, bad_initials, bad_date).is_err());
+    }
+    assert!(
+        commented
+            .add_comment_with_context(legacy_range, "bad\0comment", &context)
+            .is_err()
+    );
+    assert_eq!(commented.to_bytes().unwrap(), before);
+
+    let mut original = Document::new();
+    original.add_paragraph("old text");
+    let mut edited = Document::new();
+    edited.add_paragraph("new text");
+    let options = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Character,
+        ..Default::default()
+    };
+    let mut explicit = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+    explicit
+        .compare_with_options(&edited, author, offset, &options)
+        .unwrap();
+    assert!(
+        explicit
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .all(|item| item.timestamp() == Some(offset))
+    );
+    original
+        .compare_with_context(&edited, &options, &context)
+        .unwrap();
+    let compared = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+    let revisions = compared.story_revisions().unwrap();
+    assert!(!revisions.is_empty());
+    assert!(revisions.iter().all(|item| item.author() == author));
+
+    assert_eq!(
+        (
+            comments[0].date(),
+            comments[1].date(),
+            revisions[0].timestamp()
+        ),
+        (Some(utc), Some(utc), Some(utc)),
+    );
+
+    let mut tracked = Document::new();
+    tracked.add_paragraph("text");
+    let story = f254_story(&tracked, StoryKind::Body);
+    let at = StoryRunPosition {
+        location: f254_item(&tracked, &story, 0),
+        run_index: 0,
+    };
+    assert!(
+        !tracked
+            .insert_tracked_text(at, "prefix ", context.author(), context.timestamp())
+            .unwrap()
+            .is_empty()
+    );
+    let tracked = Document::from_bytes(&tracked.to_bytes().unwrap()).unwrap();
+    let revisions = tracked.story_revisions().unwrap();
+    assert!(!revisions.is_empty());
+    assert!(
+        revisions
+            .iter()
+            .all(|item| item.author() == author && item.timestamp() == Some(utc))
+    );
+}
+
+#[test]
+fn s99_deterministic_context_avoids_ambient_time_at_every_publisher() {
+    let generate = |timestamp| {
+        let context = rdocx::CollaborationContext::new("Ada & Co", None, timestamp).unwrap();
+        let body = r#"
+            <w:p><w:fldSimple w:instr="DATE \@ &quot;yyyy-MM-dd&quot;"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>
+            <w:p><w:fldSimple w:instr="TIME \@ &quot;HH:mm:ss&quot;"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>
+            <w:p><w:fldSimple w:instr="FILENAME"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>
+        "#;
+        let mut document = document_with_field_parts(&wrap_word_body(body), None, None);
+        let core = rdocx::CoreProperties {
+            title: Some("Retained title".into()),
+            creator: Some("Original author".into()),
+            category: Some("Original category".into()),
+            ..Default::default()
+        };
+        document.set_core_properties(core).unwrap();
+        let before = document.to_bytes().unwrap();
+        document.set_collaboration_metadata(&context).unwrap();
+        assert_ne!(document.to_bytes().unwrap(), before);
+        let base_fields = FieldEvaluationContext {
+            now: Some(FieldDateTime {
+                year: 1995,
+                month: 1,
+                day: 1,
+                hour: 0,
+                minute: 0,
+                second: 0,
+            }),
+            file_name: Some("steady.docx".into()),
+            ..Default::default()
+        };
+        let fields = context.field_evaluation_context(&base_fields);
+        assert_eq!(base_fields.now.unwrap().year, 1995);
+        assert_eq!(fields.file_name, base_fields.file_name);
+        assert_eq!(document.update_fields(&fields).unwrap(), 3);
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let core = reopened.core_properties().unwrap();
+        assert_eq!(core.title.as_deref(), Some("Retained title"));
+        assert_eq!(core.category.as_deref(), Some("Original category"));
+        assert_eq!(core.creator.as_deref(), Some("Original author"));
+        assert_eq!(core.created.as_deref(), Some(context.timestamp()));
+        assert_eq!(core.modified.as_deref(), Some(context.timestamp()));
+        assert_eq!(core.last_modified_by.as_deref(), Some(context.author()));
+        let paragraphs = reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>();
+        (paragraphs, bytes)
+    };
+    let canonical = generate("2025-12-31T23:30:00.125Z");
+    assert_eq!(canonical.0, ["2025-12-31", "23:30:00", "steady.docx"]);
+    assert!(generate("2026-01-01T00:30:00.1250+01:00") == canonical);
+    assert!(generate("2025-12-31T23:31:00.125Z") != canonical);
+    let fractional =
+        rdocx::CollaborationContext::new("Ada & Co", None, "2025-12-31T23:30:00.1234Z").unwrap();
+    assert_eq!(fractional.timestamp(), "2025-12-31T23:30:00.123400Z");
+    assert!(generate("2025-12-31T23:30:00.1234Z") == generate("2025-12-31T23:30:00.123400Z"));
+
+    let mut fresh = Document::new();
+    fresh.remove_core_properties().unwrap();
+    let creator = rdocx::CollaborationContext::new("First", None, "2025-12-31T23:30:00Z").unwrap();
+    fresh.set_collaboration_metadata(&creator).unwrap();
+    let mut reopened = Document::from_bytes(&fresh.to_bytes().unwrap()).unwrap();
+    let editor = rdocx::CollaborationContext::new("Later", None, "2026-01-01T23:45:00Z").unwrap();
+    reopened.set_collaboration_metadata(&editor).unwrap();
+    let reopened = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    let core = reopened.core_properties().unwrap();
+    assert_eq!(core.creator.as_deref(), Some(creator.author()));
+    assert_eq!(core.created.as_deref(), Some(creator.timestamp()));
+    assert_eq!(core.last_modified_by.as_deref(), Some(editor.author()));
+    assert_eq!(core.modified.as_deref(), Some(editor.timestamp()));
+}
+
+#[test]
+fn s99_collaboration_metadata_preserves_imported_core_xml_and_qualified_values() {
+    let mut seed = Document::new();
+    seed.add_paragraph("kept");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let context =
+        rdocx::CollaborationContext::new("Ada & Co", None, "2026-01-01T00:30:00.1234+01:00")
+            .unwrap();
+    let opaque = [
+        "<c:contentType>Opaque &amp; exact</c:contentType>",
+        "<!-- audit comment -->",
+        "<alias:creator>Foreign author</alias:creator>",
+        "<alias:created>Foreign time</alias:created>",
+        "<alias:lastModifiedBy>Foreign editor</alias:lastModifiedBy>",
+        "<alias:modified>Foreign clock</alias:modified>",
+        "<alias:wrapper><d:creator>Nested creator</d:creator></alias:wrapper>",
+    ];
+    for existing in [false, true] {
+        let creator = if existing {
+            "<d:creator>Established &amp; exact</d:creator><dt:created xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"dt:W3CDTF\">2000-01-02T01:02:03Z</dt:created>"
+        } else {
+            ""
+        };
+        let last_modifier =
+            "<c:lastModifiedBy alias:marker=\"exact\">Prior editor</c:lastModifiedBy>";
+        let source = format!(
+            r#"<?xml version="1.0"?>
+<c:coreProperties xmlns:c="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:d="http://purl.org/dc/elements/1.1/" xmlns:dt="http://purl.org/dc/terms/" xmlns:alias="urn:foreign" xmlns:dc="urn:shadow">
+  {creator}
+  {}
+  {last_modifier}
+</c:coreProperties>"#,
+            opaque.join("\n  ")
+        );
+        package.set_part("/docProps/core.xml", source.as_bytes().to_vec());
+        let mut packet = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut packet).unwrap();
+        let mut document = Document::from_bytes(packet.get_ref()).unwrap();
+        let unchanged =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                .unwrap();
+        assert_eq!(
+            unchanged.get_part("/docProps/core.xml"),
+            Some(source.as_bytes())
+        );
+
+        document.set_collaboration_metadata(&context).unwrap();
+        let bytes = document.to_bytes().unwrap();
+        let saved = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let retained = std::str::from_utf8(saved.get_part("/docProps/core.xml").unwrap()).unwrap();
+        let untouched = source
+            .strip_suffix("</c:coreProperties>")
+            .unwrap()
+            .replace("Prior editor", "Ada &amp; Co");
+        assert!(retained.starts_with(&untouched));
+        assert!(retained.ends_with("</c:coreProperties>"));
+        for selection in opaque {
+            assert!(
+                retained.contains(selection),
+                "lost imported content {selection}"
+            );
+        }
+        assert!(
+            retained.contains(
+                "<c:lastModifiedBy alias:marker=\"exact\">Ada &amp; Co</c:lastModifiedBy>"
+            )
+        );
+        assert!(retained.contains("xmlns:dc=\"urn:shadow\""));
+        if existing {
+            assert!(retained.contains(creator));
+        }
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        reopened.set_collaboration_metadata(&context).unwrap();
+        assert_eq!(reopened.to_bytes().unwrap(), bytes);
+        let core = reopened.core_properties().unwrap();
+        assert_eq!(
+            core.creator.as_deref(),
+            Some(if existing {
+                "Established & exact"
+            } else {
+                context.author()
+            })
+        );
+        assert_eq!(
+            core.created.as_deref(),
+            Some(if existing {
+                "2000-01-02T01:02:03Z"
+            } else {
+                context.timestamp()
+            })
+        );
+        assert_eq!(core.last_modified_by.as_deref(), Some(context.author()));
+        assert_eq!(core.modified.as_deref(), Some(context.timestamp()));
+    }
+}
+
+#[test]
+fn s99_collaboration_comment_dateutc_keeps_context_spelling() {
+    let context =
+        rdocx::CollaborationContext::new("Editor", None, "2026-01-01T00:30:00.1234+01:00").unwrap();
+    let mut document = Document::new();
+    document.add_paragraph("first");
+    document.add_paragraph("second");
+    document.add_paragraph("third");
+    let span = |body_index| RunRange {
+        start: RunPosition {
+            body_index,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index,
+            run_index: 1,
+        },
+    };
+    let root = document
+        .add_comment_with_context(span(0), "context root", &context)
+        .unwrap();
+    document
+        .reply_to_with_context(root, "context reply", &context)
+        .unwrap();
+    let story = f254_story(&document, StoryKind::Body);
+    let location = f254_item(&document, &story, 1);
+    let story_span = StoryRunRange {
+        start: StoryRunPosition {
+            location: location.clone(),
+            run_index: 0,
+        },
+        end: StoryRunPosition {
+            location,
+            run_index: 1,
+        },
+    };
+    document
+        .add_story_comment_with_context(story_span, "context story", &context)
+        .unwrap();
+    document
+        .add_comment_with_date(
+            span(2),
+            "Explicit",
+            None,
+            "explicit date",
+            Some("2026-01-01T00:30:00.123400+01:00"),
+        )
+        .unwrap();
+    let packet = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&packet).unwrap();
+    assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+    assert_eq!(
+        reopened.comments()[3].date(),
+        Some("2026-01-01T00:30:00.123400+01:00")
+    );
+    let parts = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&packet)).unwrap();
+    let xml = std::str::from_utf8(parts.get_part("/word/commentsExtensible.xml").unwrap()).unwrap();
+    assert_eq!(
+        xml.matches(&format!("dateUtc=\"{}\"", context.timestamp()))
+            .count(),
+        3
+    );
+    assert_eq!(
+        xml.matches("dateUtc=\"2025-12-31T23:30:00.1234Z\"").count(),
+        1
+    );
+}
+
+#[test]
+fn s99_property_changes_restore_each_physical_owner() {
+    use rdocx::{
+        Alignment, CT_PPr, CT_RPr, CT_TblPr, CT_TcPr, CT_TrPr, RevisionKind, StoryPropertyChange,
+        StoryPropertyLocation, Twips, VerticalAlignment,
+    };
+    use rdocx_oxml::ST_Jc;
+    use rdocx_oxml::table::ST_VerticalJc;
+
+    let stamp = "2026-12-19T02:03:04Z";
+
+    // 1. Direct body paragraph with independent paragraph-mark rPr + rPrChange,
+    //    plus a second paragraph owning section 0, plus a 2x2 table, plus a final section 1,
+    //    plus a related header story.
+    let mut doc = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:pPr><w:rPr><w:b/><w:rPrChange w:id="50" w:author="Prior" w:date="2026-01-01T00:00:00Z"><w:rPr/></w:rPrChange></w:rPr></w:pPr><w:r><w:t>alpha </w:t></w:r><w:r><w:t>beta</w:t></w:r></w:p>"#,
+            r#"<w:p><w:pPr><w:jc w:val="left"/><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:pPr><w:r><w:t>sec0</w:t></w:r></w:p>"#,
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>r0c0</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>r0c1</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>r1c0</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>r1c1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+            r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+        ),
+        Some("<w:p><w:r><w:t>hdr0</w:t></w:r><w:r><w:t>hdr1</w:t></w:r></w:p>"),
+    );
+    {
+        let mut s1 = doc.section_mut(1).unwrap();
+        let inch = rdocx::Length::twips(1440);
+        s1.set_margins(inch, inch, inch, inch).unwrap();
+    }
+
+    // Rust paragraph payload changing independent paragraph-mark rPr must refuse atomically.
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    let before = doc.to_bytes().unwrap();
+    let bad_ppr = CT_PPr {
+        jc: Some(ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Paragraph(bad_ppr),
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "changing or dropping independent paragraph-mark rPr must refuse"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // Rust paragraph payload changing independent sectPr on p1 must refuse atomically.
+    let p1 = f254_item(&doc, &body, 1);
+    let bad_sec_ppr = CT_PPr {
+        jc: Some(ST_Jc::Right),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p1.clone()),
+            StoryPropertyChange::Paragraph(bad_sec_ppr),
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "dropping independent paragraph sectPr must refuse"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // Matching independent rPr succeeds and preserves paragraph-mark rPr + rPrChange.
+    let p0_ppr = CT_PPr {
+        jc: Some(ST_Jc::Center),
+        rpr: Some(CT_RPr {
+            bold: Some(true),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let p0_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Paragraph(p0_ppr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("paragraph property change should publish a revision ID");
+
+    // Unchanged paragraph payload returns Ok(None) without mutating.
+    let after_p0 = doc.to_bytes().unwrap();
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Paragraph(p0_ppr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+    assert_eq!(doc.to_bytes().unwrap(), after_p0);
+
+    // Run property change targets run 1 only (run 0 remains plain).
+    let bold_red = CT_RPr {
+        bold: Some(true),
+        color: Some("CC0000".to_owned()),
+        ..Default::default()
+    };
+    let run_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: bold_red.clone(),
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("run property change should publish");
+    // Reusing the pre-mutation ContentLocation must refuse as stale.
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: bold_red.clone(),
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: bold_red,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    // Table, Row 0, and Cell (0, 1) property changes target distinct physical owners.
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    let tbl_pr = CT_TblPr {
+        jc: Some(ST_Jc::Center),
+        ..Default::default()
+    };
+    let tbl_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(tbl),
+            StoryPropertyChange::Table(tbl_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("table property change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(tbl.clone()),
+            StoryPropertyChange::Table(tbl_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    let tr_pr = CT_TrPr {
+        cant_split: Some(true),
+        height: Some(Twips(1276)),
+        ..Default::default()
+    };
+    let row_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::TableRow { table: tbl, row: 0 },
+            StoryPropertyChange::Row(tr_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("row property change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableRow {
+                table: tbl.clone(),
+                row: 0,
+            },
+            StoryPropertyChange::Row(tr_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    let tc_pr = CT_TcPr {
+        v_align: Some(ST_VerticalJc::Bottom),
+        ..Default::default()
+    };
+    let cell_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::TableCell {
+                table: tbl,
+                row: 0,
+                cell: 1,
+            },
+            StoryPropertyChange::Cell(tc_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("cell property change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableCell {
+                table: tbl,
+                row: 0,
+                cell: 1,
+            },
+            StoryPropertyChange::Cell(tc_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    // First (paragraph-owned) and final (body-owned) section property revisions.
+    let mut sec0_pr = doc.section(0).unwrap().properties().clone();
+    sec0_pr.margin_left = Some(Twips(720));
+    sec0_pr.margin_right = Some(Twips(720));
+    let sec0_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::MainSection { body, index: 0 },
+            StoryPropertyChange::Section(sec0_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("first section change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::MainSection {
+                body: body.clone(),
+                index: 0,
+            },
+            StoryPropertyChange::Section(sec0_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    let mut sec1_pr = doc.section(1).unwrap().properties().clone();
+    sec1_pr.margin_top = Some(Twips(1080));
+    let sec1_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::MainSection { body, index: 1 },
+            StoryPropertyChange::Section(sec1_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("final section change should publish");
+
+    // Related header story paragraph and run revisions.
+    let header = f254_story(&doc, StoryKind::Header);
+    let hdr_p0 = f254_item(&doc, &header, 0);
+    let hdr_ppr = CT_PPr {
+        jc: Some(ST_Jc::Right),
+        ..Default::default()
+    };
+    let hdr_p_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(hdr_p0),
+            StoryPropertyChange::Paragraph(hdr_ppr),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("header paragraph change should publish");
+    let header = f254_story(&doc, StoryKind::Header);
+    let hdr_p0 = f254_item(&doc, &header, 0);
+    let hdr_rpr = CT_RPr {
+        italic: Some(true),
+        ..Default::default()
+    };
+    let hdr_r_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(hdr_p0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: hdr_rpr,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("header run change should publish");
+
+    // Verify pending XML, story_revisions inventory, save/reopen, selective reject, accept_all, and reject_all.
+    let pending_bytes = doc.to_bytes().unwrap();
+    let pending = Document::from_bytes(&pending_bytes).unwrap();
+    let pending_revs = pending.story_revisions().unwrap();
+    for expected_id in [
+        p0_rev, run_rev, tbl_rev, row_rev, cell_rev, sec0_rev, sec1_rev, hdr_p_rev, hdr_r_rev,
+    ] {
+        assert!(
+            pending_revs.iter().any(|rev| rev.id() == expected_id),
+            "missing revision id {expected_id} in story_revisions"
+        );
+    }
+    assert!(
+        pending_revs
+            .iter()
+            .any(|rev| rev.id() == hdr_p_rev && rev.story().kind() == StoryKind::Header)
+    );
+    assert!(
+        pending_revs
+            .iter()
+            .any(|rev| rev.id() == row_rev && rev.kind() == RevisionKind::TablePropertyChange)
+    );
+    assert!(
+        pending_revs
+            .iter()
+            .any(|rev| rev.id() == cell_rev && rev.kind() == RevisionKind::TablePropertyChange)
+    );
+
+    // Rejecting ONLY p0_rev restores base paragraph alignment while preserving independent mark rPr + rPrChange (id 50).
+    let mut only_p0_rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(only_p0_rejected.reject_revision_id(p0_rev).unwrap(), 1);
+    assert_eq!(only_p0_rejected.paragraph(0).unwrap().alignment(), None);
+    assert!(
+        only_p0_rejected
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|rev| rev.id() == 50),
+        "independent paragraph-mark rPrChange must survive pPrChange rejection"
+    );
+
+    // Rejecting ONLY row_rev restores row 0 while leaving table and cell changes pending.
+    let mut only_row_rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(only_row_rejected.reject_revision_id(row_rev).unwrap(), 1);
+    assert_eq!(
+        only_row_rejected.table(0).unwrap().row(0).unwrap().height(),
+        None
+    );
+    assert!(
+        only_row_rejected
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|rev| rev.id() == cell_rev)
+    );
+
+    // Accept All retains all revised values and clears all property change markers.
+    let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(accepted.accept_all().unwrap(), 10);
+    assert!(accepted.story_revisions().unwrap().is_empty());
+    assert_eq!(
+        accepted.paragraph(0).unwrap().alignment(),
+        Some(Alignment::Center)
+    );
+    assert!(!accepted.paragraph(0).unwrap().run(0).unwrap().is_bold());
+    assert!(accepted.paragraph(0).unwrap().run(1).unwrap().is_bold());
+    assert_eq!(
+        accepted.paragraph(0).unwrap().run(1).unwrap().color(),
+        Some("CC0000")
+    );
+    assert_eq!(
+        accepted.table(0).unwrap().alignment(),
+        Some(Alignment::Center)
+    );
+    assert_eq!(
+        accepted
+            .table(0)
+            .unwrap()
+            .row(0)
+            .unwrap()
+            .cant_split_value(),
+        Some(true)
+    );
+    assert_eq!(
+        accepted.table(0).unwrap().row(0).unwrap().height(),
+        Some(rdocx::RowHeight::AtLeast(rdocx::Length::twips(1276)))
+    );
+    assert_eq!(accepted.table(0).unwrap().row(1).unwrap().height(), None);
+    assert_eq!(
+        accepted
+            .table(0)
+            .unwrap()
+            .cell(0, 1)
+            .unwrap()
+            .vertical_alignment(),
+        Some(VerticalAlignment::Bottom)
+    );
+    assert_eq!(
+        accepted
+            .table(0)
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .vertical_alignment(),
+        None
+    );
+    assert_eq!(
+        accepted.section(0).unwrap().properties().margin_left,
+        Some(Twips(720))
+    );
+    assert_eq!(
+        accepted.section(1).unwrap().properties().margin_top,
+        Some(Twips(1080))
+    );
+
+    // Reject All restores all prior values across every owner and clears all property change markers.
+    let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(rejected.reject_all().unwrap(), 10);
+    assert!(rejected.story_revisions().unwrap().is_empty());
+    assert_eq!(rejected.paragraph(0).unwrap().alignment(), None);
+    assert!(!rejected.paragraph(0).unwrap().run(1).unwrap().is_bold());
+    assert_eq!(rejected.paragraph(0).unwrap().run(1).unwrap().color(), None);
+    assert_eq!(rejected.table(0).unwrap().alignment(), None);
+    assert_eq!(
+        rejected
+            .table(0)
+            .unwrap()
+            .row(0)
+            .unwrap()
+            .cant_split_value(),
+        None
+    );
+    assert_eq!(rejected.table(0).unwrap().row(0).unwrap().height(), None);
+    assert_eq!(
+        rejected
+            .table(0)
+            .unwrap()
+            .cell(0, 1)
+            .unwrap()
+            .vertical_alignment(),
+        None
+    );
+    assert_eq!(
+        rejected.section(0).unwrap().properties().margin_left,
+        Some(Twips(1440))
+    );
+    assert_eq!(
+        rejected.section(1).unwrap().properties().margin_top,
+        Some(Twips(1440))
+    );
+
+    // 2. Numbering set, explicit off (Some((0, None))), clear (None), and no-op discrimination.
+    let mut num_doc = hyperlink_story_document(
+        "<w:p><w:r><w:t>item</w:t></w:r></w:p><w:p><w:r><w:t>other</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&num_doc, StoryKind::Body);
+    let np0 = f254_item(&num_doc, &body, 0);
+    assert_eq!(
+        num_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(np0.clone()),
+                StoryPropertyChange::Numbering(None),
+                "Ada",
+                stamp,
+            )
+            .unwrap(),
+        None,
+        "clearing already-absent numbering is a no-op"
+    );
+    let set_rev = num_doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(np0.clone()),
+            StoryPropertyChange::Numbering(Some((1, Some(0)))),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("setting numbering must publish a revision");
+    assert_eq!(num_doc.paragraph(0).unwrap().numbering(), Some((1, 0)));
+    assert_eq!(num_doc.paragraph(1).unwrap().numbering(), None);
+    let mut rej_set = Document::from_bytes(&num_doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(rej_set.reject_revision_id(set_rev).unwrap(), 1);
+    assert_eq!(rej_set.paragraph(0).unwrap().numbering(), None);
+    assert_eq!(num_doc.accept_all().unwrap(), 1);
+
+    // Explicit off Some((0, None)) is distinct from both Some((1, Some(0))) and None.
+    let body = f254_story(&num_doc, StoryKind::Body);
+    let np0 = f254_item(&num_doc, &body, 0);
+    assert_eq!(
+        num_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(np0.clone()),
+                StoryPropertyChange::Numbering(Some((1, Some(0)))),
+                "Ada",
+                stamp,
+            )
+            .unwrap(),
+        None
+    );
+    let mut off_doc = Document::from_bytes(&num_doc.to_bytes().unwrap()).unwrap();
+    let off_body = f254_story(&off_doc, StoryKind::Body);
+    let off_p0 = f254_item(&off_doc, &off_body, 0);
+    let off_rev = off_doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(off_p0),
+            StoryPropertyChange::Numbering(Some((0, None))),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("explicit off numbering must publish");
+    let mut off_rejected = Document::from_bytes(&off_doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(off_rejected.reject_revision_id(off_rev).unwrap(), 1);
+    assert_eq!(off_rejected.paragraph(0).unwrap().numbering(), Some((1, 0)));
+    assert_eq!(off_doc.accept_all().unwrap(), 1);
+    let off_xml = document_xml(&mut off_doc);
+    assert!(
+        off_xml.contains(r#"<w:numId w:val="0"/>"#),
+        "explicit off numId=0 must survive acceptance: {off_xml}"
+    );
+    assert!(!off_xml.contains("<w:ilvl"), "ilvl should remain omitted");
+
+    // Clearing numbering with None omits w:numPr on accept and restores prior numId=1 on reject.
+    let clear_rev = num_doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(np0),
+            StoryPropertyChange::Numbering(None),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("clearing numbering must publish");
+    let mut clear_rejected = Document::from_bytes(&num_doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(clear_rejected.reject_revision_id(clear_rev).unwrap(), 1);
+    assert_eq!(
+        clear_rejected.paragraph(0).unwrap().numbering(),
+        Some((1, 0))
+    );
+    assert_eq!(num_doc.accept_all().unwrap(), 1);
+    assert_eq!(num_doc.paragraph(0).unwrap().numbering(), None);
+    assert!(!document_xml(&mut num_doc).contains("<w:numPr"));
+
+    // Imported numbering insertion marker retains existing resolution behavior,
+    // and StoryPropertyChange::Paragraph refuses when a pending numbering revision is present (D4).
+    let mut imported_num = hyperlink_story_document(
+        r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/><w:ins w:id="7" w:author="Word" w:date="2026-01-01T00:00:00Z"/></w:numPr></w:pPr><w:r><w:t>imp</w:t></w:r></w:p>"#,
+        None,
+    );
+    let imp_before = imported_num.to_bytes().unwrap();
+    let imp_body = f254_story(&imported_num, StoryKind::Body);
+    let imp_p0 = f254_item(&imported_num, &imp_body, 0);
+    let imp_ppr = CT_PPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        imported_num
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(imp_p0),
+                StoryPropertyChange::Paragraph(imp_ppr),
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "Paragraph revision must refuse when w:numPr/w:ins is pending"
+    );
+    assert_eq!(imported_num.to_bytes().unwrap(), imp_before);
+    assert_eq!(imported_num.reject_all().unwrap(), 1);
+    assert_eq!(imported_num.paragraph(0).unwrap().numbering(), None);
+
+    // D1: Rejecting an imported w:tblPrChange with an attribute-less empty prior <w:tblPr/>
+    // must keep the required w:tblPr child before w:tblGrid (ECMA-376 CT_Tbl minOccurs="1").
+    let mut empty_prior_tbl = hyperlink_story_document(
+        concat!(
+            r#"<w:tbl><w:tblPr><w:jc w:val="center"/>"#,
+            r#"<w:tblPrChange w:id="50" w:author="Word" w:date="2026-01-01T00:00:00Z"><w:tblPr/></w:tblPrChange>"#,
+            r#"</w:tblPr><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+        ),
+        None,
+    );
+    assert_eq!(empty_prior_tbl.reject_revision_id(50).unwrap(), 1);
+    let rej_tbl_xml = document_xml(&mut empty_prior_tbl);
+    assert!(
+        rej_tbl_xml.contains("<w:tbl><w:tblPr/>") || rej_tbl_xml.contains("<w:tbl><w:tblPr "),
+        "rejecting tblPrChange must keep required w:tblPr child on w:tbl: {rej_tbl_xml}"
+    );
+    assert_eq!(empty_prior_tbl.table(0).unwrap().alignment(), None);
+
+    // S1 (A292-1): Nested owner inside a table cell + deterministic layout verification.
+    let mut nested = hyperlink_story_document(
+        concat!(
+            r#"<w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="6000"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="6000" w:type="dxa"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>celltext</w:t></w:r></w:p>"#,
+            r#"</w:tc></w:tr></w:tbl>"#,
+        ),
+        None,
+    );
+    let find_cell_para = |doc: &Document| {
+        let cell_story = f254_story(doc, StoryKind::TableCell);
+        doc.story_items(&cell_story)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.kind() == StoryItemKind::Paragraph)
+            .expect("nested cell paragraph")
+            .location()
+            .clone()
+    };
+    let cell_para_loc = find_cell_para(&nested);
+    let nested_ppr = CT_PPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    let np_rev = nested
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(cell_para_loc),
+            StoryPropertyChange::Paragraph(nested_ppr),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("nested cell paragraph revision");
+    let cell_para_loc = find_cell_para(&nested);
+    let nested_rpr = CT_RPr {
+        bold: Some(true),
+        ..Default::default()
+    };
+    let nr_rev = nested
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(cell_para_loc),
+            StoryPropertyChange::Run {
+                index: 0,
+                value: nested_rpr,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("nested cell run revision");
+    let text_x = |doc: &Document| -> f64 {
+        let layout = doc.layout_deterministic().unwrap();
+        let mut found = None;
+        oxml_layout::walk(&layout.layout.pages[0].elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element
+                && run.text.contains("celltext")
+            {
+                found = Some(run.origin.x);
+            }
+        });
+        found.expect("celltext positioned run")
+    };
+    let nested_pending = nested.to_bytes().unwrap();
+    let pending_x = text_x(&nested);
+    let mut nested_acc = Document::from_bytes(&nested_pending).unwrap();
+    assert_eq!(nested_acc.accept_all().unwrap(), 2);
+    let accepted_x = text_x(&nested_acc);
+    assert!(
+        (pending_x - accepted_x).abs() < 0.01,
+        "pending and accepted views must align identically: {pending_x} vs {accepted_x}"
+    );
+    let mut nested_rej = Document::from_bytes(&nested_pending).unwrap();
+    assert_eq!(nested_rej.reject_revision_id(np_rev).unwrap(), 1);
+    assert_eq!(nested_rej.reject_revision_id(nr_rev).unwrap(), 1);
+    let rejected_x = text_x(&nested_rej);
+    assert!(
+        accepted_x > rejected_x + 10.0,
+        "centered accepted layout ({accepted_x}) must shift right of left-aligned rejected layout ({rejected_x})"
+    );
+}
+
+#[test]
+fn s99_move_pairs_resolve_atomically_and_preserve_unrelated_story() {
+    let stamp = "2026-12-19T03:04:05Z";
+
+    // 1. Cross-paragraph forward inline move + unrelated header + opaque sibling.
+    let mut doc = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:r><w:t>keep </w:t></w:r><w:r><w:t>moved</w:t></w:r><x:keep xmlns:x="urn:opaque"/></w:p>"#,
+            r#"<w:p><w:r><w:t>mid</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>dest </w:t></w:r></w:p>"#,
+        ),
+        Some("<w:p><w:r><w:t>unrelated-header</w:t></w:r></w:p>"),
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    let p2 = f254_item(&doc, &body, 2);
+    let ids = doc
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 1,
+                },
+                end: StoryRunPosition {
+                    location: p0,
+                    run_index: 2,
+                },
+            },
+            StoryRunPosition {
+                location: p2,
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    assert_eq!(ids.len(), 2);
+    let pending_xml = document_xml(&mut doc);
+    assert!(pending_xml.contains("moveFromRangeStart"));
+    assert!(pending_xml.contains("moveFromRangeEnd"));
+    assert!(pending_xml.contains("moveToRangeStart"));
+    assert!(pending_xml.contains("moveToRangeEnd"));
+    assert!(
+        !pending_xml.contains("<w:delText"),
+        "moveFrom emits ordinary w:t"
+    );
+    assert!(pending_xml.contains("urn:opaque"));
+    assert_eq!(doc.paragraph(0).unwrap().text(), "keep ");
+    assert_eq!(doc.paragraph(2).unwrap().text(), "dest moved");
+
+    let pending_bytes = doc.to_bytes().unwrap();
+    let header_xml = |bytes: &[u8]| -> String {
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        std::str::from_utf8(pkg.get_part("/word/header1.xml").unwrap())
+            .unwrap()
+            .to_owned()
+    };
+    let pending_header = header_xml(&pending_bytes);
+    assert!(
+        pending_header.contains("unrelated-header"),
+        "unrelated header must survive pending inline move: {pending_header}"
+    );
+    // Selecting EITHER side's revision ID must consume the complete pair atomically.
+    for chosen in &ids {
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_revision_id(*chosen).unwrap(), 2);
+        assert!(accepted.story_revisions().unwrap().is_empty());
+        let axml = document_xml(&mut accepted);
+        assert!(!axml.contains("moveFromRange") && !axml.contains("moveToRange"));
+        assert!(axml.contains("urn:opaque"));
+        assert_eq!(accepted.paragraph(0).unwrap().text(), "keep ");
+        assert_eq!(accepted.paragraph(2).unwrap().text(), "dest moved");
+        assert_eq!(header_xml(&accepted.to_bytes().unwrap()), pending_header);
+
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_revision_id(*chosen).unwrap(), 2);
+        assert!(rejected.story_revisions().unwrap().is_empty());
+        let rxml = document_xml(&mut rejected);
+        assert!(!rxml.contains("moveFromRange") && !rxml.contains("moveToRange"));
+        assert!(rxml.contains("urn:opaque"));
+        assert_eq!(rejected.paragraph(0).unwrap().text(), "keep moved");
+        assert_eq!(rejected.paragraph(2).unwrap().text(), "dest ");
+        assert_eq!(header_xml(&rejected.to_bytes().unwrap()), pending_header);
+    }
+
+    // Author and DateRange scopes expand paired moves atomically even when one side differs.
+    let mut mixed_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&pending_bytes)).unwrap();
+    let mixed_xml = std::str::from_utf8(mixed_pkg.get_part("/word/document.xml").unwrap())
+        .unwrap()
+        .replacen(
+            &format!(r#"w:id="{}" w:author="Ada" w:date="{stamp}""#, ids[1]),
+            &format!(
+                r#"w:id="{}" w:author="Grace" w:date="2026-12-20T00:00:00Z""#,
+                ids[1]
+            ),
+            1,
+        );
+    assert!(mixed_xml.contains(r#"w:author="Grace""#));
+    mixed_pkg.set_part("/word/document.xml", mixed_xml.into_bytes());
+    let mut mixed_buf = std::io::Cursor::new(Vec::new());
+    mixed_pkg.write_to(&mut mixed_buf).unwrap();
+    let mixed_bytes = mixed_buf.into_inner();
+
+    let mut auth_acc = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(auth_acc.accept_revisions_by_author("Ada").unwrap(), 2);
+    assert!(auth_acc.story_revisions().unwrap().is_empty());
+    assert_eq!(auth_acc.paragraph(0).unwrap().text(), "keep ");
+    assert_eq!(auth_acc.paragraph(2).unwrap().text(), "dest moved");
+
+    let mut auth_rej = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(auth_rej.reject_revisions_by_author("Grace").unwrap(), 2);
+    assert!(auth_rej.story_revisions().unwrap().is_empty());
+    assert_eq!(auth_rej.paragraph(0).unwrap().text(), "keep moved");
+    assert_eq!(auth_rej.paragraph(2).unwrap().text(), "dest ");
+
+    let mut date_acc = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(
+        date_acc
+            .accept_revisions_in_date_range("2026-12-19T00:00:00Z", "2026-12-19T23:59:59Z")
+            .unwrap(),
+        2
+    );
+    assert!(date_acc.story_revisions().unwrap().is_empty());
+    assert_eq!(date_acc.paragraph(2).unwrap().text(), "dest moved");
+
+    let mut date_rej = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(
+        date_rej
+            .reject_revisions_in_date_range("2026-12-20T00:00:00Z", "2026-12-20T23:59:59Z")
+            .unwrap(),
+        2
+    );
+    assert!(date_rej.story_revisions().unwrap().is_empty());
+    assert_eq!(date_rej.paragraph(0).unwrap().text(), "keep moved");
+
+    // 2. Same-paragraph backward inline move (destination precedes source in physical order).
+    let mut back = hyperlink_story_document(
+        "<w:p><w:r><w:t>A</w:t></w:r><w:r><w:t>B</w:t></w:r><w:r><w:t>C</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&back, StoryKind::Body);
+    let p0 = f254_item(&back, &body, 0);
+    let back_ids = back
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 2,
+                },
+                end: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 3,
+                },
+            },
+            StoryRunPosition {
+                location: p0,
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    assert_eq!(back_ids.len(), 2);
+    let back_bytes = back.to_bytes().unwrap();
+    let mut back_acc = Document::from_bytes(&back_bytes).unwrap();
+    assert_eq!(back_acc.accept_revision_id(back_ids[0]).unwrap(), 2);
+    assert_eq!(back_acc.paragraph(0).unwrap().text(), "CAB");
+    let mut back_rej = Document::from_bytes(&back_bytes).unwrap();
+    assert_eq!(back_rej.reject_revision_id(back_ids[1]).unwrap(), 2);
+    assert_eq!(back_rej.paragraph(0).unwrap().text(), "ABC");
+
+    // 3. Whole-paragraph forward and backward moves, plus escaped XML move name semantics.
+    let mut para_fwd = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>first</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>second</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>third</w:t></w:r></w:p>"#,
+        ),
+        Some("<w:p><w:r><w:t>hdr-kept</w:t></w:r></w:p>"),
+    );
+    let body = f254_story(&para_fwd, StoryKind::Body);
+    let src = f254_item(&para_fwd, &body, 0);
+    let dst = ContentLocation::end(body);
+    let fwd_ids = para_fwd
+        .move_tracked_content(&src, &dst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(fwd_ids.len(), 4);
+    let fwd_bytes = para_fwd.to_bytes().unwrap();
+    let fwd_header = header_xml(&fwd_bytes);
+    assert!(
+        fwd_header.contains("hdr-kept"),
+        "unrelated header must survive pending paragraph move: {fwd_header}"
+    );
+    for chosen in &fwd_ids {
+        let mut acc = Document::from_bytes(&fwd_bytes).unwrap();
+        assert_eq!(acc.accept_revision_id(*chosen).unwrap(), 4);
+        assert!(acc.story_revisions().unwrap().is_empty());
+        let texts: Vec<_> = acc.paragraphs().into_iter().map(|p| p.text()).collect();
+        assert_eq!(texts, ["second", "third", "first"]);
+        assert_eq!(
+            acc.paragraph(2).unwrap().alignment(),
+            Some(rdocx::Alignment::Center)
+        );
+        let axml = document_xml(&mut acc);
+        assert!(!axml.contains("moveFromRange") && !axml.contains("moveToRange"));
+        assert_eq!(header_xml(&acc.to_bytes().unwrap()), fwd_header);
+
+        let mut rej = Document::from_bytes(&fwd_bytes).unwrap();
+        assert_eq!(rej.reject_revision_id(*chosen).unwrap(), 4);
+        assert!(rej.story_revisions().unwrap().is_empty());
+        let texts: Vec<_> = rej.paragraphs().into_iter().map(|p| p.text()).collect();
+        assert_eq!(texts, ["first", "second", "third"]);
+        assert_eq!(
+            rej.paragraph(0).unwrap().alignment(),
+            Some(rdocx::Alignment::Center)
+        );
+        let rxml = document_xml(&mut rej);
+        assert!(!rxml.contains("moveFromRange") && !rxml.contains("moveToRange"));
+        assert_eq!(header_xml(&rej.to_bytes().unwrap()), fwd_header);
+    }
+
+    // D6: Moving a paragraph with w14:paraId and a single-quoted attribute containing `"`
+    // must escape the retained attribute cleanly on the moveTo copy.
+    let mut quoted = hyperlink_story_document(
+        concat!(
+            r#"<w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:x="urn:q" w14:paraId="11223344" x:label='say "hi"'><w:r><w:t>q0</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>q1</w:t></w:r></w:p>"#,
+        ),
+        None,
+    );
+    let qbody = f254_story(&quoted, StoryKind::Body);
+    let qsrc = f254_item(&quoted, &qbody, 0);
+    let qdst = ContentLocation::end(qbody);
+    let qids = quoted
+        .move_tracked_content(&qsrc, &qdst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(qids.len(), 4);
+    let qbytes = quoted.to_bytes().unwrap();
+    let mut qacc = Document::from_bytes(&qbytes).unwrap();
+    assert_eq!(qacc.accept_all().unwrap(), 4);
+    assert_eq!(
+        qacc.paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["q1", "q0"]
+    );
+    let qacc_xml = document_xml(&mut qacc);
+    assert!(
+        qacc_xml.contains(r#"x:label="say &quot;hi&quot;""#),
+        "retained single-quoted attribute must be validly escaped: {qacc_xml}"
+    );
+    let mut qrej = Document::from_bytes(&qbytes).unwrap();
+    assert_eq!(qrej.reject_all().unwrap(), 4);
+    assert_eq!(
+        qrej.paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["q0", "q1"]
+    );
+
+    // Escaped XML spelling of the deterministic move name still qualifies semantically.
+    let mut escaped_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&fwd_bytes)).unwrap();
+    let escaped_xml = std::str::from_utf8(escaped_pkg.get_part("/word/document.xml").unwrap())
+        .unwrap()
+        .replacen("rdocx-move-", "&#x72;docx-move-", 1);
+    escaped_pkg.set_part("/word/document.xml", escaped_xml.into_bytes());
+    let mut buf = std::io::Cursor::new(Vec::new());
+    escaped_pkg.write_to(&mut buf).unwrap();
+    let mut escaped_doc = Document::from_bytes(&buf.into_inner()).unwrap();
+    assert_eq!(escaped_doc.accept_revision_id(fwd_ids[0]).unwrap(), 4);
+    let texts: Vec<_> = escaped_doc
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .collect();
+    assert_eq!(texts, ["second", "third", "first"]);
+
+    // Backward whole-paragraph move (paragraph 2 before paragraph 0).
+    let mut para_back = hyperlink_story_document(
+        "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&para_back, StoryKind::Body);
+    let src = f254_item(&para_back, &body, 2);
+    let dst = f254_item(&para_back, &body, 0);
+    let bwd_ids = para_back
+        .move_tracked_content(&src, &dst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(bwd_ids.len(), 4);
+    let bwd_bytes = para_back.to_bytes().unwrap();
+    let mut bwd_acc = Document::from_bytes(&bwd_bytes).unwrap();
+    assert_eq!(bwd_acc.accept_revision_id(bwd_ids[0]).unwrap(), 4);
+    assert_eq!(
+        bwd_acc
+            .paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["three", "one", "two"]
+    );
+    let mut bwd_rej = Document::from_bytes(&bwd_bytes).unwrap();
+    assert_eq!(bwd_rej.reject_revision_id(bwd_ids[3]).unwrap(), 4);
+    assert_eq!(
+        bwd_rej
+            .paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["one", "two", "three"]
+    );
+
+    // 4. Intersecting range refusal: authoring an overlapping move and resolving intersecting imported move ranges.
+    let before_overlap = doc.to_bytes().unwrap();
+    let body = f254_story(&doc, StoryKind::Body);
+    let p2 = f254_item(&doc, &body, 2);
+    let p1 = f254_item(&doc, &body, 1);
+    assert!(
+        doc.move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p2.clone(),
+                    run_index: 1,
+                },
+                end: StoryRunPosition {
+                    location: p2,
+                    run_index: 2,
+                },
+            },
+            StoryRunPosition {
+                location: p1,
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "overlapping pending move destination must refuse atomically"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before_overlap);
+
+    let mut intersecting = hyperlink_story_document(
+        concat!(
+            r#"<w:p>"#,
+            r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T03:04:05Z" w:name="rdocx-move-1"/>"#,
+            r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T03:04:05Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+            r#"<w:moveToRangeStart w:id="12" w:author="Ada" w:date="2026-12-19T03:04:05Z" w:name="rdocx-move-1"/>"#,
+            r#"<w:moveFromRangeEnd w:id="10"/>"#,
+            r#"<w:moveTo w:id="13" w:author="Ada" w:date="2026-12-19T03:04:05Z"><w:r><w:t>x</w:t></w:r></w:moveTo>"#,
+            r#"<w:moveToRangeEnd w:id="12"/>"#,
+            r#"</w:p>"#,
+        ),
+        None,
+    );
+    let before_int = intersecting.to_bytes().unwrap();
+    assert!(intersecting.accept_all().is_err());
+    assert_eq!(intersecting.to_bytes().unwrap(), before_int);
+}
+
+#[test]
+fn s99_revision_moves_reject_stale_or_invalid_owner_pairs() {
+    use rdocx::{
+        CT_PPr, CT_SectPr, CT_TblPr, CT_TcPr, CT_TrPr, StoryPropertyChange, StoryPropertyLocation,
+        Twips,
+    };
+
+    let stamp = "2026-12-19T04:05:06Z";
+
+    // 1. Valid related-story header move preserves opaque sibling, while wrong/foreign/stale owners refuse atomically.
+    let mut doc = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:r><w:t>b0</w:t></w:r><w:r><w:t>b1</w:t></w:r></w:p>"#,
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>c0</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>c1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+            r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:t>sec-owner</w:t></w:r></w:p>"#,
+            r#"<w:sdt><w:sdtPr><w:lock w:val="contentLocked"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>locked</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+            r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+        ),
+        Some(
+            r#"<w:p><w:r><w:t>h0</w:t></w:r><x:hdr xmlns:x="urn:opaque"/></w:p><x:sib xmlns:x="urn:sibling"/><w:p><w:r><w:t>h1</w:t></w:r></w:p>"#,
+        ),
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let header = f254_story(&doc, StoryKind::Header);
+    let p0 = f254_item(&doc, &body, 0);
+    let tbl = f254_item(&doc, &body, 1);
+    let sec_p = f254_item(&doc, &body, 2);
+    let hdr0 = f254_item(&doc, &header, 0);
+    let hdr1 = f254_item(&doc, &header, 2);
+
+    // Valid move inside header preserves both inner opaque child and outer opaque sibling.
+    let hdr_ids = doc
+        .move_tracked_content(&hdr0, &ContentLocation::end(header.clone()), "Ada", stamp)
+        .unwrap();
+    assert_eq!(hdr_ids.len(), 6);
+    assert_eq!(doc.accept_revision_id(hdr_ids[0]).unwrap(), 6);
+    let hdr_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(doc.to_bytes().unwrap())).unwrap();
+    let hdr_xml = std::str::from_utf8(hdr_pkg.get_part(header.part_name()).unwrap()).unwrap();
+    assert!(hdr_xml.contains("urn:opaque"));
+    assert!(hdr_xml.contains("urn:sibling"));
+
+    // Foreign document handle.
+    let foreign = Document::new();
+    let foreign_body = f254_story(&foreign, StoryKind::Body);
+    let foreign_p0 = ContentLocation::new(foreign_body.clone(), StoryItemKind::Paragraph, vec![0]);
+
+    let before = doc.to_bytes().unwrap();
+
+    // Property owner/payload mismatches and invalid geometry.
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(tbl.clone()),
+            StoryPropertyChange::Paragraph(CT_PPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Table(CT_TblPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableRow {
+                table: tbl.clone(),
+                row: 0,
+            },
+            StoryPropertyChange::Cell(CT_TcPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::MainSection {
+                body: header.clone(),
+                index: 0,
+            },
+            StoryPropertyChange::Section(CT_SectPr::default_letter()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let bad_cell = CT_TcPr {
+        grid_span: Some(9),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableCell {
+                table: tbl.clone(),
+                row: 0,
+                cell: 0,
+            },
+            StoryPropertyChange::Cell(bad_cell),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let bad_row = CT_TrPr {
+        grid_before: Some(9),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableRow {
+                table: tbl.clone(),
+                row: 0,
+            },
+            StoryPropertyChange::Row(bad_row),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let mut bad_sect = CT_SectPr::default_letter();
+    bad_sect.page_width = Some(Twips(0));
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::MainSection {
+                body: body.clone(),
+                index: 0,
+            },
+            StoryPropertyChange::Section(bad_sect),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(foreign_p0.clone()),
+            StoryPropertyChange::Paragraph(CT_PPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+
+    // Move refusals: unsupported block (table), section-owning paragraph, cross-story, self-overlap, stale handle.
+    assert!(
+        doc.move_tracked_content(&tbl, &ContentLocation::end(body.clone()), "Ada", stamp)
+            .is_err()
+    );
+    assert!(
+        doc.move_tracked_content(&sec_p, &ContentLocation::end(body.clone()), "Ada", stamp)
+            .is_err()
+    );
+    assert!(doc.move_tracked_content(&p0, &hdr1, "Ada", stamp).is_err());
+    assert!(doc.move_tracked_content(&p0, &p0, "Ada", stamp).is_err());
+    assert!(
+        doc.move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: p0.clone(),
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "inline self-overlap at boundary must refuse"
+    );
+    assert!(
+        doc.move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: hdr1,
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "cross-story inline move must refuse"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // Locked content control refuses property revision.
+    let locked_p = ContentLocation::new(body.clone(), StoryItemKind::Paragraph, vec![3, 0]);
+    let locked_ppr = CT_PPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(locked_p),
+            StoryPropertyChange::Paragraph(locked_ppr),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // 2. Competing property revision on a table with a pending F-291 full-grid cell insertion refuses atomically.
+    let mut grid_doc = hyperlink_story_document(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>d</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+        None,
+    );
+    let gbody = f254_story(&grid_doc, StoryKind::Body);
+    let gtbl = f254_item(&grid_doc, &gbody, 0);
+    let mut added_cell = rdocx_oxml::CT_Tc::new();
+    let mut added_para = rdocx_oxml::CT_P::new();
+    added_para.runs.push(rdocx_oxml::CT_R::new("new"));
+    added_cell
+        .content
+        .push(rdocx_oxml::table::CellContent::Paragraph(added_para));
+    assert_eq!(
+        grid_doc
+            .insert_tracked_cell(&gtbl, 0, 1, added_cell, "Ada", stamp)
+            .unwrap()
+            .len(),
+        6
+    );
+    let grid_before = grid_doc.to_bytes().unwrap();
+    let grid_tbl_pr = CT_TblPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        grid_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(gtbl.clone()),
+                StoryPropertyChange::Table(grid_tbl_pr),
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "property change must refuse on a table with a pending full-grid group"
+    );
+    let grid_tc_pr = CT_TcPr {
+        v_align: Some(rdocx_oxml::table::ST_VerticalJc::Bottom),
+        ..Default::default()
+    };
+    assert!(
+        grid_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::TableCell {
+                    table: gtbl,
+                    row: 0,
+                    cell: 0,
+                },
+                StoryPropertyChange::Cell(grid_tc_pr),
+                "Ada",
+                stamp,
+            )
+            .is_err()
+    );
+    assert_eq!(grid_doc.to_bytes().unwrap(), grid_before);
+
+    // D2: move_tracked_content atomically refuses a paragraph containing w:hyperlink.
+    let mut link_doc = hyperlink_story_document(
+        r#"<w:p><w:hyperlink r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:r><w:t>go</w:t></w:r></w:hyperlink></w:p><w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+        None,
+    );
+    let link_before = link_doc.to_bytes().unwrap();
+    let link_body = f254_story(&link_doc, StoryKind::Body);
+    let link_src = f254_item(&link_doc, &link_body, 0);
+    assert!(
+        link_doc
+            .move_tracked_content(&link_src, &ContentLocation::end(link_body), "Ada", stamp)
+            .is_err(),
+        "move_tracked_content must refuse hyperlink-bearing paragraphs"
+    );
+    assert_eq!(link_doc.to_bytes().unwrap(), link_before);
+
+    // D5: move_tracked_runs refuses runs with pending w:rPrChange or nested mc:AlternateContent drawings.
+    let mut rpr_move = hyperlink_story_document(
+        "<w:p><w:r><w:t>a</w:t></w:r><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p>",
+        None,
+    );
+    let rbody = f254_story(&rpr_move, StoryKind::Body);
+    let rp0 = f254_item(&rpr_move, &rbody, 0);
+    rpr_move
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(rp0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: rdocx::CT_RPr {
+                    bold: Some(true),
+                    ..Default::default()
+                },
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    let rpr_before = rpr_move.to_bytes().unwrap();
+    let rbody = f254_story(&rpr_move, StoryKind::Body);
+    let rp0 = f254_item(&rpr_move, &rbody, 0);
+    let rp1 = f254_item(&rpr_move, &rbody, 1);
+    assert!(
+        rpr_move
+            .move_tracked_runs(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: rp0.clone(),
+                        run_index: 1,
+                    },
+                    end: StoryRunPosition {
+                        location: rp0,
+                        run_index: 2,
+                    },
+                },
+                StoryRunPosition {
+                    location: rp1,
+                    run_index: 0,
+                },
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "move_tracked_runs must refuse runs carrying pending w:rPrChange"
+    );
+    assert_eq!(rpr_move.to_bytes().unwrap(), rpr_before);
+
+    let mut ac_move = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">"#,
+            r#"<mc:Choice Requires="wps"><w:drawing/></mc:Choice><mc:Fallback><w:pict/></mc:Fallback>"#,
+            r#"</mc:AlternateContent></w:r></w:p><w:p><w:r><w:t>dst</w:t></w:r></w:p>"#,
+        ),
+        None,
+    );
+    let ac_before = ac_move.to_bytes().unwrap();
+    let ac_body = f254_story(&ac_move, StoryKind::Body);
+    let ac_p0 = f254_item(&ac_move, &ac_body, 0);
+    let ac_p1 = f254_item(&ac_move, &ac_body, 1);
+    assert!(
+        ac_move
+            .move_tracked_runs(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: ac_p0.clone(),
+                        run_index: 0,
+                    },
+                    end: StoryRunPosition {
+                        location: ac_p0,
+                        run_index: 1,
+                    },
+                },
+                StoryRunPosition {
+                    location: ac_p1,
+                    run_index: 0,
+                },
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "move_tracked_runs must refuse runs carrying nested mc:AlternateContent drawings"
+    );
+    assert_eq!(ac_move.to_bytes().unwrap(), ac_before);
+
+    // D9: Moving a paragraph whose w:pPr/w:rPr already carries formatting places w:moveFrom/w:moveTo
+    // before EG_RPrBase (<w:b/>) per ECMA-376 CT_ParaRPr schema order.
+    let mut para_mark_rpr = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:pPr><w:rPr><w:b/></w:rPr></w:pPr><w:r><w:t>boldmark</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>other</w:t></w:r></w:p>"#,
+        ),
+        None,
+    );
+    let pm_body = f254_story(&para_mark_rpr, StoryKind::Body);
+    let pm_src = f254_item(&para_mark_rpr, &pm_body, 0);
+    let pm_dst = ContentLocation::end(pm_body);
+    let pm_ids = para_mark_rpr
+        .move_tracked_content(&pm_src, &pm_dst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(pm_ids.len(), 4);
+    let pm_xml = document_xml(&mut para_mark_rpr);
+    let first_rpr = pm_xml.find("<w:rPr>").expect("source paragraph-mark rPr");
+    let first_rpr_end = first_rpr + pm_xml[first_rpr..].find("</w:rPr>").unwrap();
+    let first_rpr_slice = &pm_xml[first_rpr..first_rpr_end];
+    let mf_pos = first_rpr_slice.find("<w:moveFrom ").expect("moveFrom mark");
+    let b_pos = first_rpr_slice.find("<w:b/>").expect("preserved bold mark");
+    assert!(
+        mf_pos < b_pos,
+        "CT_ParaRPr requires w:moveFrom before w:b: {first_rpr_slice}"
+    );
+    let second_rpr_rel = pm_xml[first_rpr_end..]
+        .find("<w:rPr>")
+        .expect("dest paragraph-mark rPr");
+    let second_rpr = first_rpr_end + second_rpr_rel;
+    let second_rpr_end = second_rpr + pm_xml[second_rpr..].find("</w:rPr>").unwrap();
+    let second_rpr_slice = &pm_xml[second_rpr..second_rpr_end];
+    let mt_pos = second_rpr_slice.find("<w:moveTo ").expect("moveTo mark");
+    let b2_pos = second_rpr_slice
+        .find("<w:b/>")
+        .expect("preserved dest bold mark");
+    assert!(
+        mt_pos < b2_pos,
+        "CT_ParaRPr requires w:moveTo before w:b: {second_rpr_slice}"
+    );
+    let pm_bytes = para_mark_rpr.to_bytes().unwrap();
+    let mut pm_acc = Document::from_bytes(&pm_bytes).unwrap();
+    assert_eq!(pm_acc.accept_all().unwrap(), 4);
+    assert!(document_xml(&mut pm_acc).contains("<w:rPr><w:b/></w:rPr>"));
+    let mut pm_rej = Document::from_bytes(&pm_bytes).unwrap();
+    assert_eq!(pm_rej.reject_all().unwrap(), 4);
+    assert!(document_xml(&mut pm_rej).contains("<w:rPr><w:b/></w:rPr>"));
+
+    // D7: Overlap detection works inside a StoryKind::TableCell (non-root story owner).
+    let mut cell_move = hyperlink_story_document(
+        concat!(
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>"#,
+            r#"<w:p><w:r><w:t>c0a</w:t></w:r><w:r><w:t>c0b</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>c1</w:t></w:r></w:p>"#,
+            r#"</w:tc></w:tr></w:tbl>"#,
+        ),
+        None,
+    );
+    let find_cell_paras = |d: &Document| -> Vec<ContentLocation> {
+        let cell_story = f254_story(d, StoryKind::TableCell);
+        d.story_items(&cell_story)
+            .unwrap()
+            .into_iter()
+            .filter(|item| item.kind() == StoryItemKind::Paragraph)
+            .map(|item| item.location().clone())
+            .collect()
+    };
+    let cp = find_cell_paras(&cell_move);
+    let cell_ids = cell_move
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 1,
+                },
+                end: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 2,
+                },
+            },
+            StoryRunPosition {
+                location: cp[1].clone(),
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    assert_eq!(cell_ids.len(), 2);
+    let cell_before = cell_move.to_bytes().unwrap();
+    let cp = find_cell_paras(&cell_move);
+    let cell_overlap_err = cell_move
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: cp[1].clone(),
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        cell_overlap_err.contains("overlaps an existing move range"),
+        "table-cell overlap must trigger has_move_range_overlap, got: {cell_overlap_err}"
+    );
+    assert_eq!(cell_move.to_bytes().unwrap(), cell_before);
+
+    // D7 (outer story): a table cell enclosed by an outer body move range must also detect overlap.
+    let mut enclosed_cell = hyperlink_story_document(
+        concat!(
+            r#"<w:moveFromRangeStart w:id="500" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="outer-move"/>"#,
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>"#,
+            r#"<w:p><w:r><w:t>e0</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>e1</w:t></w:r></w:p>"#,
+            r#"</w:tc></w:tr></w:tbl>"#,
+            r#"<w:moveFromRangeEnd w:id="500"/>"#,
+        ),
+        None,
+    );
+    let enc_before = enclosed_cell.to_bytes().unwrap();
+    let enc_cp = find_cell_paras(&enclosed_cell);
+    let enc_err = enclosed_cell
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: enc_cp[0].clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: enc_cp[0].clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: enc_cp[1].clone(),
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        enc_err.contains("overlaps an existing move range"),
+        "enclosed outer-story move range must refuse table-cell move, got: {enc_err}"
+    );
+    assert_eq!(enclosed_cell.to_bytes().unwrap(), enc_before);
+    let mut cell_acc = Document::from_bytes(&cell_before).unwrap();
+    assert_eq!(cell_acc.accept_revision_id(cell_ids[0]).unwrap(), 2);
+    let mut cell_rej = Document::from_bytes(&cell_before).unwrap();
+    assert_eq!(cell_rej.reject_revision_id(cell_ids[1]).unwrap(), 2);
+
+    // D8: Property revisions refuse atomically when targeting a paragraph or run inside a pending move.
+    let pm_before = para_mark_rpr.to_bytes().unwrap();
+    let pm_body = f254_story(&para_mark_rpr, StoryKind::Body);
+    let pm_paras: Vec<ContentLocation> = para_mark_rpr
+        .story_items(&pm_body)
+        .unwrap()
+        .into_iter()
+        .filter(|item| item.kind() == StoryItemKind::Paragraph)
+        .map(|item| item.location().clone())
+        .collect();
+    assert_eq!(pm_paras.len(), 3);
+    let moved_from_loc = &pm_paras[0];
+    let moved_to_loc = &pm_paras[2];
+    for loc in [moved_from_loc, moved_to_loc] {
+        let err = para_mark_rpr
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(loc.clone()),
+                StoryPropertyChange::Paragraph(CT_PPr {
+                    jc: Some(rdocx_oxml::ST_Jc::Center),
+                    rpr: Some(rdocx::CT_RPr {
+                        bold: Some(true),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+                "Ada",
+                stamp,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("pending move"),
+            "Paragraph property revision must refuse due to pending move, got: {err}"
+        );
+        let err = para_mark_rpr
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(loc.clone()),
+                StoryPropertyChange::Numbering(Some((1, Some(0)))),
+                "Ada",
+                stamp,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("pending move"),
+            "Numbering property revision must refuse due to pending move, got: {err}"
+        );
+        let err = para_mark_rpr
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(loc.clone()),
+                StoryPropertyChange::Run {
+                    index: 0,
+                    value: rdocx::CT_RPr {
+                        italic: Some(true),
+                        ..Default::default()
+                    },
+                },
+                "Ada",
+                stamp,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("pending move"),
+            "Run property revision must refuse due to pending move, got: {err}"
+        );
+    }
+    assert_eq!(para_mark_rpr.to_bytes().unwrap(), pm_before);
+    let cp_inline = find_cell_paras(&cell_move);
+    let inline_run_err = cell_move
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(cp_inline[1].clone()),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: rdocx::CT_RPr {
+                    bold: Some(true),
+                    ..Default::default()
+                },
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        inline_run_err.contains("pending move"),
+        "Run property revision on inline moved run must refuse due to pending move, got: {inline_run_err}"
+    );
+    assert_eq!(cell_move.to_bytes().unwrap(), cell_before);
+
+    // 3. Unmatched half-pair, duplicate endpoints, and malformed rdocx-move- paragraph marks refuse atomically.
+    for (label, xml, single_reject_id, single_accept_id) in [
+        (
+            "unmatched inline moveFrom half-pair",
+            concat!(
+                r#"<w:p>"#,
+                r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="orphan"/>"#,
+                r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"</w:p>"#,
+            ),
+            Some(11),
+            Some(11),
+        ),
+        (
+            "duplicate directional inline moveFromRangeEnd",
+            concat!(
+                r#"<w:p>"#,
+                r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"</w:p><w:p>"#,
+                r#"<w:moveToRangeStart w:id="12" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveTo w:id="13" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveTo>"#,
+                r#"<w:moveToRangeEnd w:id="12"/>"#,
+                r#"</w:p>"#,
+            ),
+            Some(11),
+            Some(13),
+        ),
+        (
+            "mismatched inline move names",
+            concat!(
+                r#"<w:p>"#,
+                r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"</w:p><w:p>"#,
+                r#"<w:moveToRangeStart w:id="12" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-2"/>"#,
+                r#"<w:moveTo w:id="13" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveTo>"#,
+                r#"<w:moveToRangeEnd w:id="12"/>"#,
+                r#"</w:p>"#,
+            ),
+            Some(11),
+            Some(13),
+        ),
+        (
+            "D3: unmatched empty rdocx-move- whole-paragraph moveFrom half-pair",
+            concat!(
+                r#"<w:p><w:pPr><w:rPr><w:moveFrom w:id="21" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveFromRangeStart w:id="20" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/></w:p>"#,
+                r#"<w:moveFromRangeEnd w:id="20"/>"#,
+                r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+            ),
+            Some(21),
+            Some(21),
+        ),
+        (
+            "D3: unmatched empty rdocx-move- whole-paragraph moveTo half-pair",
+            concat!(
+                r#"<w:p><w:pPr><w:rPr><w:moveTo w:id="31" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveToRangeStart w:id="30" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/></w:p>"#,
+                r#"<w:moveToRangeEnd w:id="30"/>"#,
+                r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+            ),
+            Some(31),
+            Some(31),
+        ),
+        (
+            "D3: duplicate moveFromRangeEnd on whole-paragraph rdocx-move- selected by mark ID",
+            concat!(
+                r#"<w:p><w:pPr><w:rPr><w:moveFrom w:id="41" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveFromRangeStart w:id="40" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveFrom w:id="42" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>m</w:t></w:r></w:moveFrom></w:p>"#,
+                r#"<w:moveFromRangeEnd w:id="40"/><w:moveFromRangeEnd w:id="40"/>"#,
+                r#"<w:p><w:pPr><w:rPr><w:moveTo w:id="44" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveToRangeStart w:id="43" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveTo w:id="45" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>m</w:t></w:r></w:moveTo></w:p>"#,
+                r#"<w:moveToRangeEnd w:id="43"/>"#,
+            ),
+            Some(41),
+            Some(44),
+        ),
+    ] {
+        let mut malformed = hyperlink_story_document(xml, None);
+        let original_bytes = malformed.to_bytes().unwrap();
+        assert!(
+            malformed.accept_all().is_err(),
+            "{label}: accept_all must refuse"
+        );
+        assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        assert!(
+            malformed.reject_all().is_err(),
+            "{label}: reject_all must refuse"
+        );
+        assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        if let Some(id) = single_reject_id {
+            assert!(
+                malformed.reject_revision_id(id).is_err(),
+                "{label}: reject_revision_id({id}) must refuse"
+            );
+            assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        }
+        if let Some(id) = single_accept_id {
+            assert!(
+                malformed.accept_revision_id(id).is_err(),
+                "{label}: accept_revision_id({id}) must refuse"
+            );
+            assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        }
+    }
+}
+
+fn s99_comparison_property_fixture(edited: bool, header: &str) -> Document {
+    let row = |properties: &str, cell_properties: &str, text| {
+        format!(
+            r#"<w:tr>{properties}<w:tc>{cell_properties}<w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc></w:tr>"#
+        )
+    };
+    let (row_properties, cell_properties, extra_row) = if edited {
+        (
+            r#"<w:trPr><w:cantSplit/></w:trPr>"#,
+            r#"<w:tcPr><w:vAlign w:val="bottom"/></w:tcPr>"#,
+            row("", "", "Inserted row"),
+        )
+    } else {
+        ("", "", String::new())
+    };
+    let body = format!(
+        r#"<w:p><w:r><w:t>Body anchor</w:t></w:r></w:p>
+        <w:tbl><w:tblPr><w:tblW w:w="3000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/></w:tblGrid>{}{extra_row}</w:tbl>"#,
+        row(row_properties, cell_properties, "Stable cell"),
+    );
+    let header = format!(r#"<w:p><w:r><w:t>{header}</w:t></w:r></w:p>"#);
+    hyperlink_story_document(&body, Some(&header))
+}
+
+#[test]
+fn s99_compare_emits_property_and_paired_move_revisions() {
+    let mut original = s99_comparison_property_fixture(false, "Same header");
+    let edited = s99_comparison_property_fixture(true, "Same header");
+    let timestamp = "2026-12-19T00:00:00Z";
+    let diagnostics = original.compare(&edited, "F295", timestamp).unwrap();
+    let xml = document_xml(&mut original);
+    assert!(
+        xml.contains("<w:trPrChange"),
+        "missing row property history: {diagnostics:?}"
+    );
+    assert!(
+        xml.contains("<w:tcPrChange"),
+        "missing cell property history: {diagnostics:?}"
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert!(xml.contains("<w:ins "), "missing row insertion");
+    assert!(original.validate().unwrap().is_valid());
+    let pending = original.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&pending).unwrap();
+    accepted.accept_all().unwrap();
+    let accepted_xml = document_xml(&mut accepted);
+    assert!(accepted_xml.contains("cantSplit"));
+    assert!(accepted_xml.contains("bottom"));
+    assert_eq!(accepted.tables()[0].row_count(), 2);
+    let mut rejected = Document::from_bytes(&pending).unwrap();
+    rejected.reject_all().unwrap();
+    let rejected_xml = document_xml(&mut rejected);
+    assert!(!rejected_xml.contains("cantSplit"));
+    assert!(!rejected_xml.contains("bottom"));
+    assert_eq!(rejected.tables()[0].row_count(), 1);
+
+    let paragraphs = [
+        "Moved paragraph about three purple lizards in a narrow valley.",
+        "Stable paragraph about the long early morning walk.",
+        "Another longer stable paragraph about the distant watchtower.",
+    ];
+    let source = |indexes: [usize; 3]| {
+        let mut document = Document::new();
+        document.add_paragraph("Stable opening");
+        for index in indexes {
+            document.add_paragraph(paragraphs[index]);
+        }
+        document
+    };
+    let mut original = source([0, 1, 2]);
+    let edited = source([1, 2, 0]);
+    let options = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Word,
+        ..Default::default()
+    };
+    original
+        .compare_with_options(&edited, "F295", timestamp, &options)
+        .unwrap();
+    let pending = original.to_bytes().unwrap();
+    let revisions = Document::from_bytes(&pending)
+        .unwrap()
+        .story_revisions()
+        .unwrap();
+    assert!(
+        revisions
+            .iter()
+            .any(|item| item.kind() == RevisionKind::MoveFrom)
+    );
+    assert!(
+        revisions
+            .iter()
+            .any(|item| item.kind() == RevisionKind::MoveTo)
+    );
+    for (accept, sequence) in [(true, [1, 2, 0]), (false, [0, 1, 2])] {
+        let mut view = Document::from_bytes(&pending).unwrap();
+        if accept {
+            view.accept_all().unwrap();
+        } else {
+            view.reject_all().unwrap();
+        }
+        assert_eq!(
+            view.paragraphs()
+                .iter()
+                .skip(1)
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            sequence.map(|index| paragraphs[index])
+        );
+    }
+}
+
+#[test]
+fn s99_compare_related_stories_restore_both_source_graphs() {
+    let create = |label: &str, date: &str| {
+        let body = format!(
+            r#"
+          <w:p><w:r><w:t>Notes anchor</w:t></w:r></w:p>
+          <w:p><w:fldSimple w:instr="MERGEFIELD {label}Value"><w:r><w:t>{label} cache</w:t></w:r></w:fldSimple></w:p>
+          <w:p><w:r><w:t>Comment anchor</w:t></w:r></w:p>
+          <w:sdt><w:sdtPr><w:id w:val="33"/><w:tag w:val="SourceControl"/><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>{label} control</w:t></w:r></w:p></w:sdtContent></w:sdt>
+        "#
+        );
+        let mut document = hyperlink_story_document(&body, None);
+        document.set_header(&format!("{label} header"));
+        document.set_footer(&format!("{label} footer"));
+        let story = f254_story(&document, StoryKind::Body);
+        let anchor = f254_item(&document, &story, 0);
+        document
+            .create_footnote(&anchor, &format!("{label} footnote"))
+            .unwrap();
+        let story = f254_story(&document, StoryKind::Body);
+        let anchor = f254_item(&document, &story, 0);
+        document
+            .create_endnote(&anchor, &format!("{label} endnote"))
+            .unwrap();
+        let root = document
+            .add_comment_on_text(
+                "Comment anchor",
+                0,
+                "Author",
+                None,
+                &format!("{label} comment"),
+                Some(date),
+            )
+            .unwrap();
+        document
+            .reply_to_with_date(root, "Reviewer", &format!("{label} reply"), Some(date))
+            .unwrap();
+        document
+            .set_comment_person(root, "Provider", label)
+            .unwrap();
+
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                .unwrap();
+        let name = "/word/people.xml";
+        let people = package.get_part(name).unwrap().to_vec();
+        let kind = package
+            .content_types
+            .content_type_for(name)
+            .unwrap()
+            .to_owned();
+        let path = "/word/participants/relocatedPeople.xml";
+        package.set_part(path, people);
+        package.content_types.add_override(path, &kind);
+        package
+            .get_part_rels_mut("/word/document.xml")
+            .unwrap()
+            .items
+            .iter_mut()
+            .find(|item| item.rel_type.ends_with("/people"))
+            .unwrap()
+            .target = "participants/relocatedPeople.xml".into();
+        package.set_part(name, format!("<sentinel>{label}</sentinel>").into_bytes());
+        s99_reopen_comment_package(&package)
+    };
+    let mut original = create("Original", "2026-12-17T01:02:03Z");
+    let mut edited = create("Edited", "2026-12-18T01:02:03Z");
+    let before_edited = edited.to_bytes().unwrap();
+    let options = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Word,
+        ..Default::default()
+    };
+    let diagnostics = original
+        .compare_with_options(&edited, "F295", "2026-12-19T00:00:00Z", &options)
+        .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert_eq!(edited.to_bytes().unwrap(), before_edited);
+    assert!(original.validate().unwrap().is_valid());
+    let pending = original.to_bytes().unwrap();
+    for (accept, label, date) in [
+        (true, "Edited", "2026-12-18T01:02:03Z"),
+        (false, "Original", "2026-12-17T01:02:03Z"),
+    ] {
+        let mut view = Document::from_bytes(&pending).unwrap();
+        if accept {
+            view.accept_all().unwrap();
+        } else {
+            view.reject_all().unwrap();
+        }
+        let bytes = view.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        for (part, suffix) in [
+            ("/word/header1.xml", "header"),
+            ("/word/footer1.xml", "footer"),
+            ("/word/footnotes.xml", "footnote"),
+            ("/word/endnotes.xml", "endnote"),
+        ] {
+            let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+            assert!(
+                f_x093_visible_text(xml).contains(&format!("{label} {suffix}")),
+                "{part}: {xml}"
+            );
+        }
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(xml.contains(&format!("MERGEFIELD {label}Value")), "{xml}");
+        assert!(
+            f_x093_visible_text(xml).contains(&format!("{label} control")),
+            "{xml}"
+        );
+        let comments = reopened.comments();
+        assert_eq!(
+            comments.iter().map(|item| item.text()).collect::<Vec<_>>(),
+            [format!("{label} comment"), format!("{label} reply")]
+        );
+        assert_eq!(comments[1].parent_id(), Some(comments[0].id()));
+        assert_eq!(
+            reopened.comment_person(comments[0].id()).unwrap(),
+            Some(("Provider".to_owned(), label.to_owned()))
+        );
+        let extensions =
+            std::str::from_utf8(package.get_part("/word/commentsExtensible.xml").unwrap()).unwrap();
+        assert_eq!(extensions.matches(date).count(), 2);
+        assert_eq!(
+            package.get_part("/word/people.xml"),
+            Some(b"<sentinel>Original</sentinel>".as_slice())
+        );
+        assert!(reopened.story_revisions().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn s99_compare_preserves_ignore_and_source_authority_contracts() {
+    let mut original = s99_comparison_property_fixture(false, "Original header");
+    let mut edited = s99_comparison_property_fixture(true, "Edited header");
+    let original_before = original.to_bytes().unwrap();
+    let edited_before = edited.to_bytes().unwrap();
+    let options = rdocx::ComparisonOptions {
+        ignore_formatting: true,
+        ignored_stories: vec![rdocx::ComparisonStoryKind::Header],
+        ..Default::default()
+    };
+    let diagnostics = original
+        .compare_with_options(&edited, "F295", "2026-12-19T00:00:00Z", &options)
+        .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert_eq!(edited.to_bytes().unwrap(), edited_before);
+    let packet = original.to_bytes().unwrap();
+    let parts = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&packet)).unwrap();
+    let source = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&original_before)).unwrap();
+    assert_eq!(
+        parts.get_part("/word/header1.xml"),
+        source.get_part("/word/header1.xml")
+    );
+    let body = std::str::from_utf8(parts.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(!body.contains("trPrChange"));
+    assert!(!body.contains("tcPrChange"));
+    assert!(!body.contains("cantSplit"));
+    assert!(!body.contains("bottom"));
+    assert!(body.contains("Inserted row"));
+
+    let invalid = rdocx::ComparisonOptions {
+        ignored_stories: vec![
+            rdocx::ComparisonStoryKind::Header,
+            rdocx::ComparisonStoryKind::Header,
+        ],
+        ..Default::default()
+    };
+    let before = original.to_bytes().unwrap();
+    assert!(
+        original
+            .compare_with_options(&edited, "F295", "2026-12-19T00:00:00Z", &invalid)
+            .is_err()
+    );
+    assert!(
+        original
+            .compare_best_effort(&edited, "F295", "2026-12-19T00:00:00Z", &invalid)
+            .is_err()
+    );
+    assert_eq!(original.to_bytes().unwrap(), before);
+    assert_eq!(edited.to_bytes().unwrap(), edited_before);
+}
+
+#[test]
+fn s99_compare_width_only_grids_follow_formatting_policy_and_resolve() {
+    let document = |widths: &[usize]| {
+        let grid = widths
+            .iter()
+            .map(|width| format!(r#"<w:gridCol w:w="{width}"/>"#))
+            .collect::<String>();
+        let cells = widths
+            .iter()
+            .enumerate()
+            .map(|(index, _)| format!("<w:tc><w:p><w:r><w:t>Cell {index}</w:t></w:r></w:p></w:tc>"))
+            .collect::<String>();
+        hyperlink_story_document(
+            &format!(
+                r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>{grid}</w:tblGrid><w:tr>{cells}</w:tr></w:tbl>"#
+            ),
+            None,
+        )
+    };
+    let date = "2026-12-19T00:00:00Z";
+    let mut original = document(&[1800]);
+    let right = document(&[2000]);
+    let baseline = original.to_bytes().unwrap();
+    original.compare(&right, "F295", date).unwrap();
+    let pending = original.to_bytes().unwrap();
+    let revisions = original.story_revisions().unwrap();
+    for kind in [RevisionKind::Insertion, RevisionKind::Deletion] {
+        assert!(revisions.iter().any(|item| item.kind() == kind));
+    }
+    assert!(!document_xml(&mut original).contains("tblGridChange"));
+    for (accept, width) in [(true, 2000), (false, 1800)] {
+        let mut view = Document::from_bytes(&pending).unwrap();
+        if accept {
+            view.accept_all().unwrap();
+        } else {
+            view.reject_all().unwrap();
+        }
+        assert_eq!(view.tables().len(), 1);
+        assert!(document_xml(&mut view).contains(&format!(r#"w:w="{width}""#)));
+    }
+    let options = rdocx::ComparisonOptions {
+        ignore_formatting: true,
+        ..Default::default()
+    };
+    let mut ignored = Document::from_bytes(&baseline).unwrap();
+    assert!(
+        ignored
+            .compare_with_options(&right, "F295", date, &options)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(ignored.to_bytes().unwrap(), baseline);
+
+    let wider = document(&[1800, 2000]);
+    ignored
+        .compare_with_options(&wider, "F295", date, &options)
+        .unwrap();
+    assert!(
+        ignored
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|item| item.kind() == RevisionKind::Insertion)
+    );
+    let bytes = ignored.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert!(document_xml(&mut accepted).contains("Cell 1"));
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert!(!document_xml(&mut rejected).contains("Cell 1"));
 }

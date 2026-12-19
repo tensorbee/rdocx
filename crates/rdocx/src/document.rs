@@ -66,9 +66,11 @@ use oxml_core::custom_properties::{CustomProperties, CustomProperty};
 use rdocx_oxml::core_properties::CoreProperties;
 
 use crate::Length;
-use crate::comments::{StoryRunPosition, StoryRunRange};
+use crate::comments::{CommentDate, StoryRunPosition, StoryRunRange};
+use crate::comparison::{ComparisonDiagnostic, ComparisonOptions};
 use crate::content_control::ContentControlRef;
 use crate::error::{Error, Result};
+use crate::field::{FieldDateTime, FieldEvaluationContext};
 use crate::paragraph::{Paragraph, ParagraphRef};
 use crate::revision::{RevisionRef, StoryRevision};
 use crate::run::{FieldDisplaySegmentRef, RunRef};
@@ -1498,6 +1500,38 @@ pub struct ContentLocation {
     is_end: bool,
 }
 
+/// Checked owner location for explicit tracked property revisions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StoryPropertyLocation {
+    Item(ContentLocation),
+    TableRow {
+        table: ContentLocation,
+        row: usize,
+    },
+    TableCell {
+        table: ContentLocation,
+        row: usize,
+        cell: usize,
+    },
+    MainSection {
+        body: StoryId,
+        index: usize,
+    },
+}
+
+/// Typed property payload for explicit tracked property revisions.
+#[allow(clippy::large_enum_variant)] // Exact approved F-292 payload signature; passed once per call.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StoryPropertyChange {
+    Paragraph(CT_PPr),
+    Run { index: usize, value: CT_RPr },
+    Table(rdocx_oxml::table::CT_TblPr),
+    Row(rdocx_oxml::table::CT_TrPr),
+    Cell(rdocx_oxml::table::CT_TcPr),
+    Numbering(Option<(u32, Option<u32>)>),
+    Section(CT_SectPr),
+}
+
 /// Frozen facts for one admitted physical picture in a checked paragraph.
 /// Relationship IDs identify media, not drawing occurrences.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2056,6 +2090,1017 @@ impl DocumentFragment {
             include_final_section_properties,
         })
     }
+}
+
+enum TrackedTextEdit<'a> {
+    Insert(&'a StoryRunPosition, &'a str),
+    Delete(&'a StoryRunRange),
+    Replace(&'a StoryRunPosition, Range<usize>, &'a str),
+}
+
+struct TrackedMarkup<'a> {
+    author: &'a str,
+    timestamp: &'a str,
+    highest: i32,
+    ids: Vec<i32>,
+}
+
+impl<'a> TrackedMarkup<'a> {
+    fn new(document: &Document, author: &'a str, timestamp: &'a str) -> Result<Self> {
+        let highest = document
+            .story_revisions()?
+            .iter()
+            .map(|revision| revision.id())
+            .max()
+            .unwrap_or(-1)
+            .max(-1);
+        Ok(Self {
+            author,
+            timestamp,
+            highest,
+            ids: Vec::new(),
+        })
+    }
+
+    fn allocate_id(&mut self) -> Result<i32> {
+        let id = self
+            .highest
+            .checked_add(1)
+            .ok_or_else(|| Error::Other("tracked edit revision ID space is exhausted".into()))?;
+        self.highest = id;
+        Ok(id)
+    }
+
+    fn raise_highest(&mut self, other: Option<i32>) {
+        if let Some(other) = other {
+            self.highest = self.highest.max(other);
+        }
+    }
+
+    fn move_range_start(&self, kind: &str, range_id: i32, name: &str) -> Vec<u8> {
+        let author = crate::escape_word_attribute(self.author);
+        let timestamp = crate::escape_word_attribute(self.timestamp);
+        let name = crate::escape_word_attribute(name);
+        format!(
+            r#"<w:{kind} xmlns:w="{WORD_NAMESPACE}" w:id="{range_id}" w:author="{author}" w:date="{timestamp}" w:name="{name}"/>"#
+        )
+        .into_bytes()
+    }
+
+    fn move_range_end(kind: &str, range_id: i32) -> Vec<u8> {
+        format!(r#"<w:{kind} xmlns:w="{WORD_NAMESPACE}" w:id="{range_id}"/>"#).into_bytes()
+    }
+
+    fn mark(&mut self, kind: &str, content: Option<&[u8]>) -> Result<Vec<u8>> {
+        let id = self.allocate_id()?;
+        self.ids.push(id);
+        let mut xml = format!(r#"<w:{kind} xmlns:w="{WORD_NAMESPACE}" w:id="{id}""#).into_bytes();
+        if kind != "tblGridChange" {
+            let author = crate::escape_word_attribute(self.author);
+            let timestamp = crate::escape_word_attribute(self.timestamp);
+            xml.extend(format!(r#" w:author="{author}" w:date="{timestamp}""#).bytes());
+        }
+        if let Some(content) = content {
+            xml.push(b'>');
+            xml.extend_from_slice(content);
+            xml.extend(format!("</w:{kind}>").bytes());
+        } else {
+            xml.extend_from_slice(b"/>");
+        }
+        Ok(xml)
+    }
+}
+
+fn next_tracked_move_name(used: &HashSet<String>) -> String {
+    let mut ordinal = 1usize;
+    loop {
+        let candidate = format!("{}{ordinal}", crate::revision::TRACKED_MOVE_NAME_PREFIX);
+        if !used.contains(&candidate) {
+            return candidate;
+        }
+        ordinal += 1;
+    }
+}
+
+fn is_forbidden_payload_revision_local(local: &str) -> bool {
+    matches!(
+        local,
+        "ins"
+            | "del"
+            | "moveFrom"
+            | "moveTo"
+            | "cellIns"
+            | "cellDel"
+            | "cellMerge"
+            | "pPrChange"
+            | "rPrChange"
+            | "tblPrChange"
+            | "trPrChange"
+            | "tcPrChange"
+            | "sectPrChange"
+            | "tblGridChange"
+            | "numberingChange"
+            | "moveFromRangeStart"
+            | "moveFromRangeEnd"
+            | "moveToRangeStart"
+            | "moveToRangeEnd"
+    )
+}
+
+fn reject_revision_elements_in_xml(xml: &[u8]) -> Result<()> {
+    let tree = crate::revision::XmlTree::parse(xml)?;
+    if tree
+        .elements
+        .iter()
+        .any(|el| el.word && is_forbidden_payload_revision_local(&el.local))
+    {
+        return Err(Error::Other(
+            "tracked property payload cannot embed revision markup".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn strip_direct_word_children(element_xml: &[u8], locals: &[&str]) -> Result<Vec<u8>> {
+    let tree = crate::revision::XmlTree::parse(element_xml)?;
+    let root = &tree.elements[tree.root];
+    if root.empty {
+        return Ok(element_xml.to_vec());
+    }
+    let mut removals: Vec<Range<usize>> = root
+        .children
+        .iter()
+        .map(|&idx| &tree.elements[idx])
+        .filter(|child| child.word && locals.contains(&child.local.as_str()))
+        .map(|child| child.start..child.end)
+        .collect();
+    if removals.is_empty() {
+        return Ok(element_xml.to_vec());
+    }
+    removals.sort_by_key(|range| range.start);
+    let mut output = element_xml.to_vec();
+    for range in removals.into_iter().rev() {
+        output.splice(range, std::iter::empty());
+    }
+    Ok(output)
+}
+
+pub(crate) fn serialize_property_element(
+    local: &str,
+    write: impl FnOnce(&mut Writer<&mut Vec<u8>>) -> rdocx_oxml::Result<()>,
+) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    write(&mut Writer::new(&mut bytes))?;
+    if bytes.is_empty() {
+        return Ok(format!(r#"<w:{local} xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes());
+    }
+    let scope = BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]);
+    close_content_fragment_namespaces(&bytes, &scope)
+}
+
+fn normalize_rpr_formatting(rpr: Option<&CT_RPr>) -> Option<CT_RPr> {
+    let mut normalized = rpr?.clone();
+    normalized.change = None;
+    normalized.revision_markers.clear();
+    normalized.revision_xml.clear();
+    normalized.revision_xml_positions.clear();
+    normalized.font_extra_attributes.clear();
+    normalized.color_extra_attributes.clear();
+    normalized.language_extra_attributes.clear();
+    (normalized != CT_RPr::default()).then_some(normalized)
+}
+
+fn normalize_rpr_for_compare(rpr: &CT_RPr) -> CT_RPr {
+    let mut normalized = rpr.clone();
+    normalized.change = None;
+    normalized.revision_markers.clear();
+    normalized
+}
+
+fn normalize_ppr_base(ppr: &CT_PPr) -> CT_PPr {
+    let mut normalized = ppr.clone();
+    normalized.rpr = None;
+    normalized.sect_pr = None;
+    normalized.change = None;
+    normalized.num_ilvl_raw = None;
+    normalized.num_id_raw = None;
+    normalized.numbering_revision = None;
+    normalized.numbering_revision_position = None;
+    normalized
+}
+
+fn normalize_sect_pr_for_compare(sect_pr: Option<&CT_SectPr>) -> Option<CT_SectPr> {
+    let mut normalized = sect_pr?.clone();
+    normalized.change = None;
+    Some(normalized)
+}
+
+fn normalize_tr_pr_for_compare(tr_pr: &rdocx_oxml::table::CT_TrPr) -> rdocx_oxml::table::CT_TrPr {
+    let mut normalized = tr_pr.clone();
+    normalized.revision_markers.clear();
+    normalized.revision_xml.clear();
+    normalized.revision_xml_positions.clear();
+    normalized.moved_away = false;
+    normalized.extra_xml.retain(|(_, raw)| {
+        crate::revision::XmlTree::parse(raw)
+            .ok()
+            .is_none_or(|tree| {
+                !tree
+                    .elements
+                    .iter()
+                    .any(|el| el.word && is_forbidden_payload_revision_local(&el.local))
+            })
+    });
+    normalized
+}
+
+fn normalize_tc_pr_for_compare(tc_pr: &rdocx_oxml::table::CT_TcPr) -> rdocx_oxml::table::CT_TcPr {
+    let mut normalized = tc_pr.clone();
+    normalized
+        .extra_xml
+        .retain(|(slot, _)| !matches!(slot, 14..=17));
+    normalized
+}
+
+fn strip_para_id_attributes(para_xml: &[u8]) -> Result<Vec<u8>> {
+    let tree = crate::revision::XmlTree::parse(para_xml)?;
+    let root = &tree.elements[tree.root];
+    let open = &para_xml[root.start..root.open_end];
+    let mut reader = quick_xml::Reader::from_reader(open);
+    let (Event::Start(start) | Event::Empty(start)) = reader
+        .read_event()
+        .map_err(|error| Error::Other(error.to_string()))?
+    else {
+        return Ok(para_xml.to_vec());
+    };
+    let scope = story_namespace_scope_at(para_xml, root.start)?;
+    let mut rebuilt = Vec::with_capacity(open.len());
+    rebuilt.push(b'<');
+    rebuilt.extend_from_slice(start.name().as_ref());
+    let mut changed = false;
+    for attr in start.attributes() {
+        let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+        let key = std::str::from_utf8(attr.key.as_ref())
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let is_w14_id = key.split_once(':').is_some_and(|(prefix, local)| {
+            matches!(local, "paraId" | "textId")
+                && scope.get(prefix).is_some_and(|uri| {
+                    uri == "http://schemas.microsoft.com/office/word/2010/wordml"
+                })
+        });
+        if is_w14_id {
+            changed = true;
+            continue;
+        }
+        let decoded = attr
+            .decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, start.decoder())
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let escaped = crate::escape_word_attribute(&decoded);
+        rebuilt.push(b' ');
+        rebuilt.extend_from_slice(attr.key.as_ref());
+        rebuilt.extend_from_slice(b"=\"");
+        rebuilt.extend_from_slice(escaped.as_bytes());
+        rebuilt.push(b'"');
+    }
+    if !changed {
+        return Ok(para_xml.to_vec());
+    }
+    if root.empty {
+        rebuilt.extend_from_slice(b"/>");
+    } else {
+        rebuilt.push(b'>');
+    }
+    let mut output = Vec::with_capacity(para_xml.len());
+    output.extend_from_slice(&para_xml[..root.start]);
+    output.extend_from_slice(&rebuilt);
+    output.extend_from_slice(&para_xml[root.open_end..]);
+    Ok(output)
+}
+
+struct ParagraphPropertyCustody {
+    prior_base: Vec<u8>,
+    rpr: Option<Vec<u8>>,
+    sect_pr: Option<Vec<u8>>,
+}
+
+fn extract_paragraph_property_custody(
+    xml: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+    existing_ppr: Option<&crate::revision::XmlElement>,
+) -> Result<ParagraphPropertyCustody> {
+    let Some(ppr_node) = existing_ppr else {
+        return Ok(ParagraphPropertyCustody {
+            prior_base: format!(r#"<w:pPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes(),
+            rpr: None,
+            sect_pr: None,
+        });
+    };
+    let ppr_scope = story_namespace_scope_at(xml, ppr_node.start)?;
+    let closed_ppr =
+        close_content_fragment_namespaces(&xml[ppr_node.start..ppr_node.end], &ppr_scope)?;
+    let prior_base = strip_direct_word_children(&closed_ppr, &["rPr", "sectPr", "pPrChange"])?;
+    let rpr = match tracked_word_children(tree, ppr_node, "rPr").as_slice() {
+        [node] => Some(close_content_fragment_namespaces(
+            &xml[node.start..node.end],
+            &story_namespace_scope_at(xml, node.start)?,
+        )?),
+        [] => None,
+        _ => {
+            return Err(Error::Other(
+                "paragraph has ambiguous paragraph-mark rPr children".into(),
+            ));
+        }
+    };
+    let sect_pr = match tracked_word_children(tree, ppr_node, "sectPr").as_slice() {
+        [node] => Some(close_content_fragment_namespaces(
+            &xml[node.start..node.end],
+            &story_namespace_scope_at(xml, node.start)?,
+        )?),
+        [] => None,
+        _ => {
+            return Err(Error::Other(
+                "paragraph has ambiguous sectPr children".into(),
+            ));
+        }
+    };
+    Ok(ParagraphPropertyCustody {
+        prior_base,
+        rpr,
+        sect_pr,
+    })
+}
+
+fn paragraph_has_pending_move_mark(
+    tree: &crate::revision::XmlTree<'_>,
+    existing_ppr: Option<&crate::revision::XmlElement>,
+) -> bool {
+    existing_ppr.is_some_and(|ppr| {
+        tracked_word_children(tree, ppr, "rPr")
+            .into_iter()
+            .any(|rpr| {
+                rpr.children.iter().any(|&idx| {
+                    let ch = &tree.elements[idx];
+                    ch.word && matches!(ch.local.as_str(), "moveFrom" | "moveTo")
+                })
+            })
+    })
+}
+
+fn build_moved_paragraph_xml(
+    source_xml: &[u8],
+    kind: &str,
+    range_kind_prefix: &str,
+    range_id: i32,
+    move_name: &str,
+    strip_para_ids: bool,
+    marks: &mut TrackedMarkup<'_>,
+) -> Result<Vec<u8>> {
+    let base = if strip_para_ids {
+        strip_para_id_attributes(source_xml)?
+    } else {
+        source_xml.to_vec()
+    };
+    let marked = tracked_structural_mark(&base, "p", marks.mark(kind, None)?)?;
+    let tree = crate::revision::XmlTree::parse(&marked)?;
+    let para = &tree.elements[tree.root];
+    if !para.word || para.local != "p" || para.empty {
+        return Err(Error::Other(
+            "tracked paragraph move requires a physical paragraph owner".into(),
+        ));
+    }
+    let [ppr] = tracked_word_children(&tree, para, "pPr")
+        .try_into()
+        .map_err(|_| Error::Other("tracked paragraph move lost its paragraph properties".into()))?;
+    let range_start = marks.move_range_start(
+        &format!("{range_kind_prefix}RangeStart"),
+        range_id,
+        move_name,
+    );
+    let range_end =
+        TrackedMarkup::move_range_end(&format!("{range_kind_prefix}RangeEnd"), range_id);
+    let body_start = ppr.end;
+    let body_payload = if marked[body_start..para.close_start]
+        .iter()
+        .all(u8::is_ascii_whitespace)
+    {
+        marked[body_start..para.close_start].to_vec()
+    } else {
+        let scoped = [marked[..para.open_end].as_ref(), &marked[body_start..]].concat();
+        let scoped =
+            std::str::from_utf8(&scoped).map_err(|error| Error::Other(error.to_string()))?;
+        let mut wrap = |inner: &str| {
+            if inner.bytes().all(|byte| byte.is_ascii_whitespace()) {
+                Ok(inner.to_owned())
+            } else {
+                String::from_utf8(marks.mark(kind, Some(inner.as_bytes()))?)
+                    .map_err(|error| Error::Other(error.to_string()))
+            }
+        };
+        // Word emits ordinary w:t inside w:moveFrom (never w:delText).
+        crate::revision::tracked_paragraph_children(scoped, false, false, &mut wrap, None)?
+            .into_bytes()
+    };
+    Ok([
+        &marked[..body_start],
+        &range_start,
+        &body_payload,
+        &marked[para.close_start..],
+        &range_end,
+    ]
+    .concat())
+}
+
+fn check_tracked_metadata(author: &str, timestamp: &str) -> Result<()> {
+    if author.trim().is_empty() || !author.chars().all(xml_1_0_character_is_valid) {
+        return Err(Error::Other(
+            "tracked edit author must be nonempty XML text".into(),
+        ));
+    }
+    crate::revision::validate_revision_timestamp(timestamp)
+}
+
+fn check_tracked_owner_is_editable(
+    tree: &crate::revision::XmlTree<'_>,
+    offset: usize,
+) -> Result<()> {
+    let mut node = Some(
+        tree.elements
+            .binary_search_by_key(&offset, |element| element.start)
+            .map_err(|_| Error::Other("tracked edit lost its checked physical owner".into()))?,
+    );
+    while let Some(index) = node {
+        if tree.is_pending_full_grid_copy_row(index) {
+            return Err(Error::Other(
+                "checked tracked editing overlaps an unresolved full-grid row copy".into(),
+            ));
+        }
+        let element = &tree.elements[index];
+        if element.word
+            && element.local == "sdt"
+            && let Some(properties) = tracked_word_children(tree, element, "sdtPr").first()
+        {
+            for &child in &properties.children {
+                let lock = &tree.elements[child];
+                if lock.word
+                    && lock.local == "lock"
+                    && matches!(
+                        tree.word_attribute(child, "val")?.as_deref(),
+                        Some("contentLocked" | "sdtContentLocked")
+                    )
+                {
+                    return Err(Error::Other(
+                        "tracked edit cannot modify a locked content-control owner".into(),
+                    ));
+                }
+            }
+        }
+        node = element.parent;
+    }
+    Ok(())
+}
+
+fn closed_tracked_run(xml: &[u8], run: &crate::revision::XmlElement) -> Result<Vec<u8>> {
+    let scope = story_namespace_scope_at(xml, run.start)?;
+    close_content_fragment_namespaces(&xml[run.start..run.end], &scope)
+}
+
+fn mark_deleted_run(closed: &[u8], marks: &mut TrackedMarkup<'_>) -> Result<Vec<u8>> {
+    let run = std::str::from_utf8(closed).map_err(|error| Error::Other(error.to_string()))?;
+    let paragraph = format!("<w:p>{run}</w:p>");
+    let mut wrap = |inner: &str| {
+        String::from_utf8(marks.mark("del", Some(inner.as_bytes()))?)
+            .map_err(|error| Error::Other(error.to_string()))
+    };
+    Ok(
+        crate::revision::tracked_paragraph_children(&paragraph, true, false, &mut wrap, None)?
+            .into_bytes(),
+    )
+}
+
+#[allow(clippy::type_complexity)] // Bind each physical run to its existing revision wrapper, if any.
+fn tracked_text_runs<'a>(
+    xml: &[u8],
+    tree: &'a crate::revision::XmlTree<'_>,
+    span: &Range<usize>,
+) -> Result<(
+    &'a crate::revision::XmlElement,
+    Vec<(
+        &'a crate::revision::XmlElement,
+        Option<&'a crate::revision::XmlElement>,
+    )>,
+)> {
+    let index = tree
+        .elements
+        .binary_search_by_key(&span.start, |node| node.start)
+        .map_err(|_| Error::Other("tracked paragraph lacks a physical XML owner".into()))?;
+    let para = &tree.elements[index];
+    if !para.word || para.local != "p" || para.end != span.end {
+        return Err(Error::Other(
+            "tracked paragraph does not match its physical XML owner".into(),
+        ));
+    }
+    check_tracked_owner_is_editable(tree, span.start)?;
+    let scope = story_namespace_scope_at(xml, span.start)?;
+    let closed = close_content_fragment_namespaces(&xml[span.clone()], &scope)?;
+    let expected_count = CT_P::from_xml_fragment(&closed)?.accepted_run_paths().len();
+    let mut pending = para
+        .children
+        .iter()
+        .rev()
+        .map(|child| (*child, None))
+        .collect::<Vec<_>>();
+    let mut runs = Vec::new();
+    while let Some((child, existing)) = pending.pop() {
+        let node = &tree.elements[child];
+        if !node.word {
+            continue;
+        }
+        let existing = match node.local.as_str() {
+            "r" => {
+                runs.push((node, existing));
+                continue;
+            }
+            "ins" | "moveTo" if node.revision.is_some() => existing.or(Some(node)),
+            "hyperlink" | "sdt" | "sdtContent" | "customXml" | "smartTag" => existing,
+            _ => continue,
+        };
+        pending.extend(node.children.iter().rev().map(|child| (*child, existing)));
+    }
+    if runs.len() != expected_count {
+        return Err(Error::Other(
+            "tracked run positions do not match checked physical inline owners".into(),
+        ));
+    }
+    Ok((para, runs))
+}
+
+enum TrackedTableEdit<'a> {
+    InsertRow(usize, &'a rdocx_oxml::table::CT_Row, Option<&'a StoryId>),
+    DeleteRow(usize),
+    InsertCell(usize, usize, &'a CT_Tc, Option<&'a StoryId>),
+    DeleteCell(usize, usize),
+}
+
+fn require_tracked_payload_custody(
+    xml: &[u8],
+    source: Option<&StoryId>,
+    destination: &StoryId,
+) -> Result<()> {
+    let bindings = WRITER_ROOT_BINDINGS
+        .iter()
+        .map(|(prefix, namespace)| (format!("xmlns:{prefix}"), (*namespace).to_owned()))
+        .collect::<Vec<_>>();
+    if !xml_relationship_ids_in_order_with_bindings(xml, &bindings)?.is_empty()
+        && source.is_none_or(|source| source.part_name != destination.part_name)
+    {
+        return Err(Error::Other("tracked payload relationship references require a checked source in the destination part".into()));
+    }
+    Ok(())
+}
+
+fn tracked_table_cell_row<'a, 'xml>(
+    table: &'a CT_Tbl,
+    rows: &[&'xml crate::revision::XmlElement],
+    row: usize,
+) -> Result<(
+    &'a rdocx_oxml::table::CT_Row,
+    &'xml crate::revision::XmlElement,
+)> {
+    let model = table
+        .rows
+        .get(row)
+        .ok_or_else(|| Error::Other("tracked cell row is out of range".into()))?;
+    if !model.content_controls.is_empty()
+        || model.accepted_view_removes()
+        || model
+            .properties
+            .as_ref()
+            .is_some_and(|properties| !properties.revision_markers.is_empty())
+        || model.cells.iter().any(|cell| {
+            cell.properties.as_ref().is_some_and(|p| {
+                p.v_merge.is_some()
+                    || p.h_merge.is_some()
+                    || p.extra_xml.iter().any(|(slot, _)| matches!(slot, 14..=17))
+            })
+        })
+    {
+        return Err(Error::Other("tracked cell grid editing needs an ordinary row without competing grid revisions or merge owners".into()));
+    }
+    validate_table_topology(table)?;
+    Ok((model, rows[row]))
+}
+
+fn tracked_word_children<'a>(
+    tree: &'a crate::revision::XmlTree<'_>,
+    parent: &'a crate::revision::XmlElement,
+    local: &str,
+) -> Vec<&'a crate::revision::XmlElement> {
+    parent
+        .children
+        .iter()
+        .map(|&at| &tree.elements[at])
+        .filter(|child| child.word && child.local == local)
+        .collect()
+}
+
+fn tracked_property_insertion(
+    parent: &crate::revision::XmlElement,
+    at: usize,
+    mut child: Vec<u8>,
+) -> (Range<usize>, Vec<u8>) {
+    if parent.empty {
+        child.insert(0, b'>');
+        child.extend(format!("</{}>", parent.name).bytes());
+        (parent.end - 2..parent.end, child)
+    } else {
+        (at..at, child)
+    }
+}
+
+fn tracked_full_grid_insert(
+    source: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+    table: &CT_Tbl,
+    (row, at): (usize, usize),
+    payload: &[u8],
+    requested_width: Option<&rdocx_oxml::table::CT_TblWidth>,
+    marks: &mut TrackedMarkup<'_>,
+) -> Result<Vec<u8>> {
+    let unsupported = || {
+        Error::Other(
+            "full-grid insertion needs an unambiguous reversible table and row copy".into(),
+        )
+    };
+    let grid = table.grid.as_ref().ok_or_else(unsupported)?;
+    if grid.grid_change_xml.is_some()
+        || !grid.extra_xml.is_empty()
+        || !table.content_controls.is_empty()
+        || !tree.full_grid_structure_uncontested(tree.root, &[])
+        || table.rows.iter().any(|row| {
+            !row.content_controls.is_empty()
+                || row.cells.iter().any(|cell| {
+                    cell.properties
+                        .as_ref()
+                        .is_some_and(|p| p.h_merge.is_some() || p.v_merge.is_some())
+                })
+        })
+    {
+        return Err(unsupported());
+    }
+    let table_node = &tree.elements[tree.root];
+    let rows = tracked_word_children(tree, table_node, "tr");
+    tree.require_full_grid_copy(rows[row].start)?;
+    let payload_tree = crate::revision::XmlTree::parse(payload)?;
+    if payload_tree.full_grid_payload_has_revisions(payload_tree.root, None) {
+        return Err(Error::Other(
+            "full-grid cell payload has competing revision history".into(),
+        ));
+    }
+    let donor = at.saturating_sub(1);
+    let split = row_cell_ranges(&table.rows[row], grid.columns.len())?[donor].0;
+    let width = u32::try_from(grid.columns[split].width.0).map_err(|_| unsupported())?;
+    let inserted_width = match requested_width {
+        None => width / 2,
+        Some(value) if value.width_type == "dxa" => {
+            u32::try_from(value.w).map_err(|_| unsupported())?
+        }
+        Some(value) if value.width_type == "auto" && value.w == 0 => width / 2,
+        Some(_) => return Err(unsupported()),
+    };
+    let remainder = width
+        .checked_sub(inserted_width)
+        .filter(|width| *width != 0)
+        .ok_or_else(unsupported)?;
+    if inserted_width == 0 {
+        return Err(unsupported());
+    }
+
+    let [grid_node] = tracked_word_children(tree, table_node, "tblGrid")
+        .try_into()
+        .map_err(|_| unsupported())?;
+    tree.require_full_grid_source(grid_node.start)?;
+    let columns = tracked_word_children(tree, grid_node, "gridCol");
+    if columns.len() != grid.columns.len() || grid_node.children.len() != columns.len() {
+        return Err(unsupported());
+    }
+    let donor_column = columns[split];
+    let prior_grid = close_content_fragment_namespaces(
+        &source[grid_node.start..grid_node.end],
+        &story_namespace_scope_at(source, grid_node.start)?,
+    )?;
+    let mut updated_grid = source[grid_node.start..grid_node.end].to_vec();
+    updated_grid.splice(
+        grid_node.close_start - grid_node.start..grid_node.close_start - grid_node.start,
+        marks.mark("tblGridChange", Some(&prior_grid))?,
+    );
+    let (first, second) = if at == 0 {
+        (inserted_width, remainder)
+    } else {
+        (remainder, inserted_width)
+    };
+    updated_grid.splice(
+        donor_column.start - grid_node.start..donor_column.end - grid_node.start,
+        format!(r#"<w:gridCol xmlns:w="{WORD_NAMESPACE}" w:w="{first}"/><w:gridCol xmlns:w="{WORD_NAMESPACE}" w:w="{second}"/>"#).bytes(),
+    );
+    let mut edits = vec![(grid_node.start..grid_node.end, updated_grid)];
+
+    for (index, (physical, modeled)) in rows.into_iter().zip(&table.rows).enumerate() {
+        let cells = tracked_word_children(tree, physical, "tc");
+        let ranges = row_cell_ranges(modeled, grid.columns.len())?;
+        if cells.len() != ranges.len() {
+            return Err(unsupported());
+        }
+        let (changed, &(left, right)) = ranges
+            .iter()
+            .enumerate()
+            .find(|(_, (left, right))| *left <= split && split < *right)
+            .ok_or_else(unsupported)?;
+        let cell = cells[changed];
+        let cell_scope = story_namespace_scope_at(source, cell.start)?;
+        let original_cell =
+            close_content_fragment_namespaces(&source[cell.start..cell.end], &cell_scope)?;
+        let span = u32::try_from(right - left + 1).map_err(|_| unsupported())?;
+        if index != row {
+            let expanded = tracked_full_grid_cell_snapshot(&original_cell, span, marks)?;
+            edits.push((cell.start..cell.end, expanded));
+            continue;
+        }
+        let row_scope = story_namespace_scope_at(source, physical.start)?;
+        let row_xml = &source[physical.start..physical.end];
+        let cell_range = cell.start - physical.start..cell.end - physical.start;
+        let deletion = marks.mark("del", None)?;
+        let mut deleted = row_xml.to_vec();
+        deleted.splice(
+            cell_range.clone(),
+            tracked_full_grid_cell_snapshot(&original_cell, span, marks)?,
+        );
+        let deleted = close_content_fragment_namespaces(&deleted, &row_scope)?;
+        let deleted = tracked_structural_mark(&deleted, "tr", deletion)?;
+
+        let insertion = marks.mark("ins", None)?;
+        let donor_xml = crate::revision::resize_tracked_cell_grid(
+            &original_cell,
+            &cell_scope.into_iter().collect(),
+            1,
+            Some(remainder),
+        )?;
+        let inserted_cell = crate::revision::resize_tracked_cell_grid(
+            payload,
+            &HashMap::new(),
+            1,
+            Some(inserted_width),
+        )?;
+        let inserted_cell =
+            tracked_structural_mark(&inserted_cell, "tc", marks.mark("cellIns", None)?)?;
+        let pair = if at == 0 {
+            [inserted_cell, donor_xml]
+        } else {
+            [donor_xml, inserted_cell]
+        };
+        let mut inserted = row_xml.to_vec();
+        inserted.splice(cell_range, pair.into_iter().flatten());
+        let inserted = close_content_fragment_namespaces(&inserted, &row_scope)?;
+        let inserted = tracked_structural_mark(&inserted, "tr", insertion)?;
+        edits.push((physical.start..physical.end, [deleted, inserted].concat()));
+    }
+    edits.sort_by_key(|(span, _)| span.start);
+    let mut updated = source.to_vec();
+    for (span, replacement) in edits.into_iter().rev() {
+        updated.splice(span, replacement);
+    }
+    Ok(updated)
+}
+
+fn tracked_full_grid_cell_snapshot(
+    original: &[u8],
+    span: u32,
+    marks: &mut TrackedMarkup<'_>,
+) -> Result<Vec<u8>> {
+    let old_tree = crate::revision::XmlTree::parse(original)?;
+    let old_cell = &old_tree.elements[old_tree.root];
+    let old_properties = match tracked_word_children(&old_tree, old_cell, "tcPr").as_slice() {
+        [properties] => {
+            if properties.children.iter().any(|index| {
+                let child = &old_tree.elements[*index];
+                child.word
+                    && matches!(
+                        child.local.as_str(),
+                        "tcPrChange" | "cellIns" | "cellDel" | "cellMerge"
+                    )
+            }) {
+                return Err(Error::Other(
+                    "full-grid cell has competing property history".into(),
+                ));
+            }
+            old_tree.require_full_grid_copy(properties.start)?;
+            close_content_fragment_namespaces(
+                &original[properties.start..properties.end],
+                &story_namespace_scope_at(original, properties.start)?,
+            )?
+        }
+        [] => format!(r#"<w:tcPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes(),
+        _ => {
+            return Err(Error::Other(
+                "full-grid cell has ambiguous properties".into(),
+            ));
+        }
+    };
+    let mut updated =
+        crate::revision::resize_tracked_cell_grid(original, &HashMap::new(), span, None)?;
+    let tree = crate::revision::XmlTree::parse(&updated)?;
+    let [properties] = tracked_word_children(&tree, &tree.elements[tree.root], "tcPr")
+        .try_into()
+        .map_err(|_| Error::Other("full-grid resize lost its cell properties".into()))?;
+    let (range, marker) = tracked_property_insertion(
+        properties,
+        properties.close_start,
+        marks.mark("tcPrChange", Some(&old_properties))?,
+    );
+    updated.splice(range, marker);
+    Ok(updated)
+}
+
+fn tracked_structural_mark(source: &[u8], owner_local: &str, marker: Vec<u8>) -> Result<Vec<u8>> {
+    let tree = crate::revision::XmlTree::parse(source)?;
+    let owner = &tree.elements[tree.root];
+    if !owner.word || owner.local != owner_local {
+        return Err(Error::Other(
+            "tracked structural XML owner does not match its requested kind".into(),
+        ));
+    }
+    let (span, marker) = tracked_structural_edit(&tree, owner, marker)?;
+    let mut updated = source.to_vec();
+    updated.splice(span, marker);
+    Ok(updated)
+}
+
+fn tracked_structural_edit(
+    tree: &crate::revision::XmlTree<'_>,
+    owner: &crate::revision::XmlElement,
+    mut marker: Vec<u8>,
+) -> Result<(Range<usize>, Vec<u8>)> {
+    let owner_local = owner.local.as_str();
+    let (property, later, after) = match owner_local {
+        "p" => ("pPr", "pPrChange", None),
+        "tr" => ("trPr", "trPrChange", Some("tblPrEx")),
+        "tc" => ("tcPr", "tcPrChange", None),
+        _ => return Err(Error::Other("unsupported tracked structural owner".into())),
+    };
+    let wrap = |local, inner: &[u8]| {
+        [
+            format!(r#"<w:{local} xmlns:w="{WORD_NAMESPACE}">"#).as_bytes(),
+            inner,
+            format!("</w:{local}>").as_bytes(),
+        ]
+        .concat()
+    };
+    let props = tracked_word_children(tree, owner, property);
+    match props.as_slice() {
+        [props] => {
+            let mut parent = *props;
+            let mut boundary = parent
+                .children
+                .iter()
+                .map(|&at| &tree.elements[at])
+                .find(|child| {
+                    child.word
+                        && (child.local == later
+                            || owner_local == "p" && child.local == "sectPr"
+                            || owner_local == "tc" && child.local == "cellMerge")
+                })
+                .map_or(parent.close_start, |child| child.start);
+            if owner_local == "p" {
+                match tracked_word_children(tree, parent, "rPr").as_slice() {
+                    [run_properties] => {
+                        parent = run_properties;
+                        // ECMA-376 CT_ParaRPr places EG_ParaRPrTrackChanges before EG_RPrBase.
+                        boundary = parent.open_end;
+                    }
+                    [] => marker = wrap("rPr", &marker),
+                    _ => {
+                        return Err(Error::Other(
+                            "ambiguous tracked paragraph run properties".into(),
+                        ));
+                    }
+                }
+            }
+            if parent
+                .children
+                .iter()
+                .map(|&at| &tree.elements[at])
+                .any(|child| {
+                    child.word
+                        && matches!(
+                            child.local.as_str(),
+                            "ins" | "del" | "moveFrom" | "moveTo" | "cellIns" | "cellDel"
+                        )
+                })
+            {
+                return Err(Error::Other(
+                    "tracked structure already has an owned revision marker".into(),
+                ));
+            }
+            Ok(tracked_property_insertion(parent, boundary, marker))
+        }
+        [] => {
+            if owner_local == "p" {
+                marker = wrap("rPr", &marker);
+            }
+            marker = wrap(property, &marker);
+            let at = after
+                .and_then(|name| {
+                    tracked_word_children(tree, owner, name)
+                        .first()
+                        .map(|child| child.end)
+                })
+                .unwrap_or(owner.open_end);
+            Ok(tracked_property_insertion(owner, at, marker))
+        }
+        _ => Err(Error::Other(
+            "ambiguous tracked structural properties".into(),
+        )),
+    }
+}
+
+fn tracked_paragraph_payload(
+    source: &[u8],
+    deleted: bool,
+    include_mark: bool,
+    marks: &mut TrackedMarkup<'_>,
+) -> Result<Vec<u8>> {
+    let kind = if deleted { "del" } else { "ins" };
+    let source = if include_mark {
+        tracked_structural_mark(source, "p", marks.mark(kind, None)?)?
+    } else {
+        source.to_vec()
+    };
+    let tree = crate::revision::XmlTree::parse(&source)?;
+    let para = &tree.elements[tree.root];
+    if !para.word || para.local != "p" {
+        return Err(Error::Other(
+            "tracked paragraph payload has the wrong physical root".into(),
+        ));
+    }
+    if para.empty {
+        return Ok(source);
+    }
+    let properties = tracked_word_children(&tree, para, "pPr");
+    let body_start = properties.first().map_or(para.open_end, |prop| prop.end);
+    let scoped = [source[..para.open_end].as_ref(), &source[body_start..]].concat();
+    let scoped = std::str::from_utf8(&scoped).map_err(|error| Error::Other(error.to_string()))?;
+    let mut wrap = |inner: &str| {
+        if inner.bytes().all(|byte| byte.is_ascii_whitespace()) {
+            Ok(inner.to_owned())
+        } else {
+            String::from_utf8(marks.mark(kind, Some(inner.as_bytes()))?)
+                .map_err(|error| Error::Other(error.to_string()))
+        }
+    };
+    let payload =
+        crate::revision::tracked_paragraph_children(scoped, deleted, false, &mut wrap, None)?;
+    Ok([
+        &source[..body_start],
+        payload.as_bytes(),
+        &source[para.close_start..],
+    ]
+    .concat())
+}
+
+fn tracked_table_payload(
+    source: &[u8],
+    kind: &str,
+    marks: &mut TrackedMarkup<'_>,
+) -> Result<Vec<u8>> {
+    let tree = crate::revision::XmlTree::parse(source)?;
+    let table = &tree.elements[tree.root];
+    if !table.word || table.local != "tbl" {
+        return Err(Error::Other(
+            "tracked table fragment has the wrong physical root".into(),
+        ));
+    }
+    let rows = tracked_word_children(&tree, table, "tr");
+    if rows.is_empty() || !tracked_word_children(&tree, table, "sdt").is_empty() {
+        return Err(Error::Other(
+            "tracked table needs nonempty directly owned rows".into(),
+        ));
+    }
+    let mut edits = Vec::with_capacity(rows.len());
+    for row in rows {
+        let span = row.start..row.end;
+        let qualified = close_content_fragment_namespaces(
+            &source[span.clone()],
+            &story_namespace_scope_at(source, row.start)?,
+        )?;
+        edits.push((
+            span,
+            tracked_structural_mark(&qualified, "tr", marks.mark(kind, None)?)?,
+        ));
+    }
+    let mut updated = source.to_vec();
+    for (span, replacement) in edits.into_iter().rev() {
+        updated.splice(span, replacement);
+    }
+    Ok(updated)
 }
 
 impl ContentFragment {
@@ -4308,6 +5353,7 @@ struct LogicalOwnerSnapshot {
 struct NamespaceMarker {
     raw: Vec<u8>,
     namespace_facts: Vec<(String, Option<String>)>,
+    permission_bindings: Option<Vec<(String, String)>>,
 }
 
 fn modeled_owner_name(local_name: &[u8]) -> Option<&'static str> {
@@ -5791,6 +6837,7 @@ fn namespace_marker_without_owner_declarations(
                             return Ok(NamespaceMarker {
                                 raw: strip_marker_root_namespace_declarations(raw, &removable)?,
                                 namespace_facts: closure_facts,
+                                permission_bindings: None,
                             });
                         }
                     }
@@ -5889,11 +6936,13 @@ fn namespace_marker_without_owner_declarations(
         return Ok(NamespaceMarker {
             raw: normalized,
             namespace_facts: closure_facts,
+            permission_bindings: None,
         });
     }
     Ok(NamespaceMarker {
         raw: strip_marker_root_namespace_declarations(raw, declarations)?,
         namespace_facts: Vec::new(),
+        permission_bindings: None,
     })
 }
 
@@ -5982,6 +7031,36 @@ fn strip_marker_root_namespace_declarations(
     Ok(normalized)
 }
 
+fn permission_scope_bindings(
+    element: &BytesStart<'_>,
+    scope: &[(String, String)],
+) -> Option<Vec<(String, String)>> {
+    if !matches!(element.local_name().as_ref(), b"permStart" | b"permEnd") {
+        return None;
+    }
+    let name = element.name();
+    let name = std::str::from_utf8(name.as_ref()).ok()?;
+    let word_prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+    if inherited_namespace(scope, word_prefix) != Some(WORD_NAMESPACE) {
+        return None;
+    }
+    let mut bindings = vec![(word_prefix.to_owned(), WORD_NAMESPACE.to_owned())];
+    for attribute in element.attributes() {
+        let attribute = attribute.ok()?;
+        let key = std::str::from_utf8(attribute.key.as_ref()).ok()?;
+        if let Some((prefix, _)) = key.split_once(':')
+            && prefix != "xmlns"
+            && !bindings.iter().any(|(existing, _)| existing == prefix)
+        {
+            bindings.push((
+                prefix.to_owned(),
+                inherited_namespace(scope, prefix)?.to_owned(),
+            ));
+        }
+    }
+    Some(bindings)
+}
+
 fn namespace_owner_markers(
     owner_xml: &[u8],
     declarations: &[(String, String)],
@@ -6004,7 +7083,7 @@ fn namespace_owner_markers(
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut stack = Vec::new();
-    let mut element_stack: Vec<(Vec<u8>, String, bool)> = Vec::new();
+    let mut element_stack: Vec<(Vec<u8>, String, bool, bool)> = Vec::new();
     let mut empty_markers = Vec::new();
     let mut expanded_markers = Vec::new();
     // Candidate owners are inspected before their retained declarations have
@@ -6025,7 +7104,7 @@ fn namespace_owner_markers(
         let direct_drawing_child =
             element_stack
                 .last()
-                .is_some_and(|(local, prefix, closure_qualified)| {
+                .is_some_and(|(local, prefix, closure_qualified, _)| {
                     *closure_qualified
                         && local == b"drawing"
                         && inherited_namespace(
@@ -6033,6 +7112,31 @@ fn namespace_owner_markers(
                             prefix,
                         ) == Some(WORD_NAMESPACE)
                 });
+        let permission_owned = |element: &BytesStart<'_>,
+                                bindings: &[(String, String)]|
+         -> Result<bool> {
+            let name = element.name();
+            let Ok(name) = std::str::from_utf8(name.as_ref()) else {
+                return Ok(false);
+            };
+            let prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+            let word = inherited_namespace(bindings, prefix) == Some(WORD_NAMESPACE)
+                && crate::comments::permission_inline_header(element, |name| {
+                    std::str::from_utf8(name.as_ref())
+                        .ok()
+                        .and_then(|name| name.split_once(':'))
+                        .is_some_and(|(prefix, _)| {
+                            inherited_namespace(bindings, prefix) == Some(WORD_NAMESPACE)
+                        })
+                })?;
+            let local = element.local_name();
+            Ok(element_stack.last().map_or(
+                word && local.as_ref() == b"p",
+                |(parent, _, _, owns)| {
+                    *owns && crate::comments::permission_inline_child(parent, local.as_ref(), word)
+                },
+            ))
+        };
         match event {
             Event::Start(element) => {
                 let mut bindings = scope_stack.last().cloned().unwrap_or_default();
@@ -6070,11 +7174,15 @@ fn namespace_owner_markers(
                         (prefix, namespace)
                     })
                     .collect::<Vec<_>>();
+                let owns_permission = permission_owned(&element, &bindings)?;
                 stack.push((
                     start,
                     facts,
                     scope_stack.last().cloned().unwrap_or_default(),
                     direct_drawing_child,
+                    owns_permission
+                        .then(|| permission_scope_bindings(&element, &bindings))
+                        .flatten(),
                 ));
                 let name = element.name();
                 let name = std::str::from_utf8(name.as_ref()).map_err(|error| {
@@ -6103,6 +7211,7 @@ fn namespace_owner_markers(
                     element.local_name().as_ref().to_vec(),
                     prefix.to_owned(),
                     closure_qualified,
+                    owns_permission,
                 ));
                 scope_stack.push(bindings);
                 shadow_stack.push(shadowed);
@@ -6160,6 +7269,9 @@ fn namespace_owner_markers(
                         empty_markers.push(NamespaceMarker {
                             raw: marker.raw,
                             namespace_facts,
+                            permission_bindings: permission_owned(&element, &bindings)?
+                                .then(|| permission_scope_bindings(&element, &bindings))
+                                .flatten(),
                         });
                     }
                 }
@@ -6174,6 +7286,7 @@ fn namespace_owner_markers(
                     mut namespace_facts,
                     inherited_bindings,
                     direct_drawing_child,
+                    permission_bindings,
                 )) = stack.pop()
                     && !namespace_facts.is_empty()
                 {
@@ -6191,6 +7304,7 @@ fn namespace_owner_markers(
                         expanded_markers.push(NamespaceMarker {
                             raw: marker.raw,
                             namespace_facts,
+                            permission_bindings,
                         });
                     }
                 }
@@ -6733,6 +7847,68 @@ impl std::io::Write for NamespaceReplayOutput {
     }
 }
 
+// A modeled permission atom carries its own source bindings through paragraph
+// replacement. Retire only the matching evidence for that atom. Any other
+// namespace-dependent child still requires the original owner replay.
+fn replay_permissions_are_self_contained(xml: &[u8], markers: &[NamespaceMarker]) -> Result<bool> {
+    if markers.is_empty()
+        || markers
+            .iter()
+            .any(|marker| marker.permission_bindings.is_none())
+    {
+        return Ok(false);
+    }
+    let opening = |raw: &[u8]| -> Result<Vec<(String, String)>> {
+        let mut reader = quick_xml::Reader::from_reader(raw);
+        match reader.read_event().map_err(rdocx_oxml::OxmlError::from)? {
+            Event::Start(element) | Event::Empty(element) => namespace_declarations(&element),
+            _ => Ok(Vec::new()),
+        }
+    };
+    let tree = crate::revision::XmlTree::parse(xml)?;
+    let mut consumed = HashSet::new();
+    for marker in markers {
+        let original_declarations = opening(&marker.raw)?;
+        let mut matches = Vec::new();
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word
+                || !matches!(element.local.as_str(), "permStart" | "permEnd")
+                || !crate::comments::permission_marker_in_modeled_paragraph(&tree, index)
+            {
+                continue;
+            }
+            let local = &element.namespace_declarations;
+            if !marker.namespace_facts.iter().all(|(prefix, uri)| {
+                uri.as_ref()
+                    .is_some_and(|uri| local.contains(&(prefix.clone(), uri.clone())))
+            }) {
+                continue;
+            }
+            let current_scope = tree.source_scope(index);
+            if !marker.permission_bindings.as_ref().is_some_and(|bindings| {
+                bindings
+                    .iter()
+                    .all(|binding| binding.0 == "xml" || current_scope.contains(binding))
+            }) {
+                continue;
+            }
+            let raw = &xml[element.start..element.end];
+            let mut additions = opening(raw)?;
+            additions.retain(|declaration| !original_declarations.contains(declaration));
+            if strip_marker_root_namespace_declarations(raw, &additions)? == marker.raw {
+                matches.push(index);
+            }
+        }
+        let [index] = matches.as_slice() else {
+            return Ok(false);
+        };
+        if !consumed.insert(*index) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn prepare_nested_namespace_replay(
     xml: &[u8],
     owners: &[NestedNamespaceOwner],
@@ -6881,6 +8057,9 @@ fn prepare_nested_namespace_replay(
         let target = match strict_target {
             Ok(target) => target,
             Err(original_error) => {
+                if replay_permissions_are_self_contained(xml, &owner.markers)? {
+                    continue;
+                }
                 #[cfg(test)]
                 if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
                     eprintln!(
@@ -10638,7 +11817,10 @@ fn relationship_remap_edits(
     Ok(edits)
 }
 
-fn story_attribute_value_span(element: &[u8], attribute_name: &[u8]) -> Option<(usize, usize)> {
+pub(crate) fn story_attribute_value_span(
+    element: &[u8],
+    attribute_name: &[u8],
+) -> Option<(usize, usize)> {
     let mut index = 1usize;
     while index < element.len() && !element[index].is_ascii_whitespace() {
         index += 1;
@@ -13046,6 +14228,72 @@ impl OpenedSectionReferenceOrder {
                 work.reference_supplier_pairs.saturating_add(supplier_pairs);
         });
         current.is_some()
+    }
+}
+
+/// Caller-owned identity and clock for explicit collaboration operations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollaborationContext {
+    author: String,
+    initials: Option<String>,
+    timestamp: String,
+    now: FieldDateTime,
+}
+
+impl CollaborationContext {
+    /// Validate identity text and normalize the supplied RFC 3339 instant to UTC.
+    pub fn new(author: &str, initials: Option<&str>, timestamp: &str) -> Result<Self> {
+        if author.is_empty() {
+            return Err(Error::Other(
+                "collaboration author must not be empty".into(),
+            ));
+        }
+        oxml_core::xml::reject_non_xml_characters("collaboration author", author)?;
+        if let Some(initials) = initials {
+            oxml_core::xml::reject_non_xml_characters("collaboration initials", initials)?;
+        }
+        let instant = crate::revision::parse_rfc3339(timestamp).ok_or_else(|| {
+            Error::Other(format!(
+                "invalid RFC 3339 collaboration timestamp: {timestamp}"
+            ))
+        })?;
+        let (timestamp, now) = instant.collaboration_utc_value().map_err(|_| {
+            Error::Other(
+                "collaboration timestamp falls outside the supported UTC date range".into(),
+            )
+        })?;
+        Ok(Self {
+            author: author.to_owned(),
+            initials: initials.map(str::to_owned),
+            timestamp,
+            now,
+        })
+    }
+
+    /// Return the exact supplied author.
+    pub fn author(&self) -> &str {
+        &self.author
+    }
+
+    /// Return the supplied initials, if any.
+    pub fn initials(&self) -> Option<&str> {
+        self.initials.as_deref()
+    }
+
+    /// Return the normalized UTC timestamp.
+    pub fn timestamp(&self) -> &str {
+        &self.timestamp
+    }
+
+    /// Copy the field inputs and replace the evaluation clock with this UTC instant.
+    pub fn field_evaluation_context(
+        &self,
+        base: &FieldEvaluationContext,
+    ) -> FieldEvaluationContext {
+        FieldEvaluationContext {
+            now: Some(self.now),
+            ..base.clone()
+        }
     }
 }
 
@@ -38841,6 +40089,9 @@ fn visit_row<'a>(row: &'a CT_Row, accepted: bool, visitor: &mut impl FnMut(&'a C
 }
 
 fn visit_cell<'a>(cell: &'a CT_Tc, accepted: bool, visitor: &mut impl FnMut(&'a CT_P)) {
+    if accepted && cell.accepted_view_removes() {
+        return;
+    }
     for item in &cell.content {
         match item {
             CellContent::Paragraph(paragraph) => visit_paragraph(paragraph, accepted, visitor),
@@ -44203,21 +45454,47 @@ impl Document {
         text: &str,
         date: Option<&str>,
     ) -> Result<(Self, i32)> {
-        let (candidate, id) =
-            self.prepare_reply_candidate(parent_id, author, initials, text, date)?;
+        let (candidate, id) = self.prepare_reply_candidate(
+            parent_id,
+            author,
+            initials,
+            text,
+            CommentDate::Explicit(date),
+        )?;
+        Ok((self.prepare_reply_for_binding(candidate), id))
+    }
+
+    /// Prepare a context-authored reply for binding publication.
+    #[doc(hidden)]
+    pub fn staged_reply_with_context(
+        &self,
+        parent_id: i32,
+        text: &str,
+        context: &CollaborationContext,
+    ) -> Result<(Self, i32)> {
+        let (candidate, id) = self.prepare_reply_candidate(
+            parent_id,
+            context.author(),
+            context.initials(),
+            text,
+            CommentDate::CanonicalUtc(context.timestamp()),
+        )?;
+        Ok((self.prepare_reply_for_binding(candidate), id))
+    }
+
+    fn prepare_reply_for_binding(&self, candidate: Self) -> Self {
         // The binding's outer staging clone previously supplied cold engines.
         let mut normal_engine = Mutex::new(None);
         let mut deterministic_engine = Mutex::new(None);
         let mut bundled_engine = Mutex::new(None);
-        let candidate = Self::finish_staged_candidate(
+        Self::finish_staged_candidate(
             &self.package,
             self.package_signatures_invalidated,
             &mut normal_engine,
             &mut deterministic_engine,
             &mut bundled_engine,
             candidate,
-        );
-        Ok((candidate, id))
+        )
     }
 
     pub(crate) fn commit_staged_mutation(&mut self, candidate: Self) {
@@ -45184,7 +46461,7 @@ impl Document {
                     .as_ref()
                     .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
             })
-            .and_then(|xml| CoreProperties::from_xml(xml).ok())
+            .and_then(|xml| CoreProperties::from_word_xml(xml).ok())
             .map(Box::new);
 
         let application_properties_part_name = package
@@ -50117,7 +51394,7 @@ impl Document {
             let changed = self
                 .package
                 .get_part(&core_part)
-                .and_then(|xml| CoreProperties::from_xml(xml).ok())
+                .and_then(|xml| CoreProperties::from_word_xml(xml).ok())
                 .as_ref()
                 != self.core_properties.as_deref();
             if changed {
@@ -53245,6 +54522,18 @@ impl Document {
                 "{label} range endpoints must be ordered in one story owner"
             )));
         }
+        let comment_anchor = matches!(anchor, RangeAnchor::Comment(_));
+        let excludes_comment = |kind| {
+            matches!(
+                kind,
+                StoryKind::Header | StoryKind::Footer | StoryKind::Footnote | StoryKind::TextBox
+            )
+        };
+        let excluded =
+            || Error::Other("new comments are unavailable in this physical story".into());
+        if comment_anchor && excludes_comment(start.story.kind()) {
+            return Err(excluded());
+        }
         let nested_body_control = [start, end].iter().any(|location| {
             location.index_path.len() == 2
                 && self
@@ -53299,6 +54588,18 @@ impl Document {
         #[cfg(test)]
         let reply_endpoint_before = STORY_SOURCE_BUILDS.get();
         let (source, start_item) = self.story_range_paragraph_source(start)?;
+        if comment_anchor
+            && start.story.kind() == StoryKind::TableCell
+            && (excludes_comment(source.root_kind)
+                || scan_story_owners(&source.xml, source.root_kind, false, None)?
+                    .iter()
+                    .any(|owner| {
+                        owner.kind == StoryKind::TextBox
+                            && owner.full.contains(&start_item.full.start)
+                    }))
+        {
+            return Err(excluded());
+        }
         let part_name = source.part_name.clone();
         let source_xml = source.xml.into_owned();
         let same_endpoint = start == end;
@@ -53986,7 +55287,7 @@ impl Document {
         reader.config_mut().trim_text(false);
         let mut ranges = Vec::new();
         let mut ordinal = 0usize;
-        let mut stack = Vec::<(bool, Vec<u8>, usize)>::new();
+        let mut stack = Vec::<(bool, Vec<u8>, usize, bool)>::new();
         let mut buffer = Vec::new();
         loop {
             let before = source_displacement + reader.buffer_position() as usize;
@@ -54013,7 +55314,7 @@ impl Document {
                     #[cfg(test)]
                     a9_lookup_candidate("story_range_marker_spans.hidden_owner");
                 })
-                .any(|(word, name, start)| {
+                .any(|(word, name, start, _)| {
                     *word
                         && matches!(
                             name.as_slice(),
@@ -54024,8 +55325,40 @@ impl Document {
             if let Event::End(_) = &event {
                 stack.pop();
             }
+            let permission_owned = match &event {
+                Event::Start(element) | Event::Empty(element) => {
+                    let word_for_permission =
+                        crate::comments::permission_inline_word(&reader, element, is_word)?;
+                    let local = element.local_name();
+                    let local = local.as_ref();
+                    if word_for_permission && local == b"p" {
+                        if ordered {
+                            paragraphs
+                                .binary_search_by_key(&before, |paragraph| paragraph.start)
+                                .is_ok()
+                        } else {
+                            paragraphs.iter().any(|paragraph| paragraph.start == before)
+                        }
+                    } else {
+                        stack.last().is_some_and(|(_, parent, _, owned)| {
+                            *owned
+                                && crate::comments::permission_inline_child(
+                                    parent,
+                                    local,
+                                    word_for_permission,
+                                )
+                        })
+                    }
+                }
+                _ => false,
+            };
             if let Event::Start(element) = &event {
-                stack.push((is_word, element.local_name().as_ref().to_vec(), before));
+                stack.push((
+                    is_word,
+                    element.local_name().as_ref().to_vec(),
+                    before,
+                    permission_owned,
+                ));
             }
             let element = match &event {
                 Event::Start(element) | Event::Empty(element)
@@ -54042,6 +55375,10 @@ impl Document {
                                 | b"proofErr"
                                 | b"commentReference"
                         )
+                        && (!matches!(
+                            element.local_name().as_ref(),
+                            b"permStart" | b"permEnd"
+                        ) || permission_owned)
                         && paragraph_contains(before) =>
                 {
                     element
@@ -54103,6 +55440,8 @@ impl Document {
                     && if matches!(entry.kind(), StoryRangeKind::Proofing { .. }) {
                         type_value.as_deref() == Some(format!("{identity}Start").as_str())
                             || type_value.as_deref() == Some(format!("{identity}End").as_str())
+                    } else if let StoryRangeKind::Permission { id, .. } = entry.kind() {
+                        id_value.as_deref().and_then(|value| value.parse().ok()) == Some(*id)
                     } else {
                         id_value.as_deref() == Some(identity.as_str())
                     }
@@ -54131,6 +55470,206 @@ impl Document {
             )));
         }
         Ok((part_name, xml.to_vec(), ranges))
+    }
+
+    pub(crate) fn take_permission_range_markers(
+        &mut self,
+        entry: &crate::comments::StoryRangeRef,
+        destination: &crate::StoryRunRange,
+    ) -> Result<[Vec<u8>; 2]> {
+        let (part, mut xml, ranges) = self.story_range_marker_spans(entry, false)?;
+        let [start, end] = ranges.as_slice() else {
+            return Err(Error::Other(
+                "permission range has no checked marker pair".into(),
+            ));
+        };
+        let close = |span: &Range<usize>| -> Result<Vec<u8>> {
+            let scope = story_namespace_scope_at(&xml, span.start)?;
+            let closed = close_content_fragment_namespaces(&xml[span.clone()], &scope)?;
+            let mut reader = NsReader::from_reader(closed.as_slice());
+            loop {
+                let (namespace, event) = reader.read_resolved_event().map_err(|error| {
+                    Error::Other(format!("invalid retained permission marker XML: {error}"))
+                })?;
+                if matches!(namespace, ResolveResult::Unknown(_)) {
+                    return Err(Error::Other(
+                        "permission marker has an unbound source prefix".into(),
+                    ));
+                }
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        for attribute in element.attributes() {
+                            let attribute =
+                                attribute.map_err(|error| Error::Other(error.to_string()))?;
+                            if !crate::is_xmlns_attribute(attribute.key.as_ref())
+                                && matches!(
+                                    reader.resolver().resolve_attribute(attribute.key).0,
+                                    ResolveResult::Unknown(_)
+                                )
+                            {
+                                return Err(Error::Other(
+                                    "permission marker has an unbound source attribute prefix"
+                                        .into(),
+                                ));
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            Ok(closed)
+        };
+        let markup = [close(start)?, close(end)?];
+        if part != destination.start.location.story().part_name() {
+            for marker in &markup {
+                if !xml_relationship_ids_in_order_with_bindings(marker, &[])?.is_empty() {
+                    return Err(Error::Other(
+                        "permission marker relationships must remain in their source part".into(),
+                    ));
+                }
+            }
+        }
+        self.check_permission_column_destination(&markup[0], destination)?;
+        xml.splice(end.clone(), []);
+        xml.splice(start.clone(), []);
+        set_story_source_xml(self, &part, xml)?;
+        Ok(markup)
+    }
+
+    fn check_permission_column_destination(
+        &self,
+        start: &[u8],
+        destination: &crate::StoryRunRange,
+    ) -> Result<()> {
+        let marker = crate::revision::XmlTree::parse(start)?;
+        let first = marker.word_attribute(marker.root, "colFirst")?;
+        let last = marker.word_attribute(marker.root, "colLast")?;
+        if first.is_none() && last.is_none() {
+            return Ok(());
+        }
+        let incompatible = || {
+            Error::Other(
+                "permission column bounds do not fit the checked destination table row".into(),
+            )
+        };
+        let column = |raw: Option<String>| raw.and_then(|value| value.trim().parse::<usize>().ok());
+        let (first, last) = (
+            column(first).ok_or_else(incompatible)?,
+            column(last).ok_or_else(incompatible)?,
+        );
+        let start = destination.start.location.story();
+        if first > last
+            || start != destination.end.location.story()
+            || start.kind() != StoryKind::TableCell
+        {
+            return Err(incompatible());
+        }
+        let (source, owner) = self.story_source_and_owner(start)?;
+        let tree = crate::revision::XmlTree::parse(source.xml.as_ref())?;
+        let cell = tree
+            .elements
+            .iter()
+            .find(|element| {
+                element.start == owner.full.start
+                    && element.end == owner.full.end
+                    && element.word
+                    && element.local == "tc"
+            })
+            .ok_or_else(incompatible)?;
+        let row = cell
+            .parent
+            .map(|index| &tree.elements[index])
+            .filter(|element| element.word && element.local == "tr")
+            .ok_or_else(incompatible)?;
+        let table = row
+            .parent
+            .map(|index| &tree.elements[index])
+            .filter(|element| element.word && element.local == "tbl")
+            .ok_or_else(incompatible)?;
+        let grids = tracked_word_children(&tree, table, "tblGrid");
+        let [grid] = grids.as_slice() else {
+            return Err(incompatible());
+        };
+        let grid_count = tracked_word_children(&tree, grid, "gridCol").len();
+        if last >= grid_count {
+            return Err(incompatible());
+        }
+        // A single checked cell owner must reach both logical edges of the row.
+        // A row with other cells needs a row-level endpoint, which this API has no selector for.
+        if row.children.iter().any(|&index| {
+            let child = &tree.elements[index];
+            child.start != cell.start
+                && (!child.word || !matches!(child.local.as_str(), "trPr" | "tblPrEx"))
+        }) {
+            return Err(incompatible());
+        }
+        let rows = tracked_word_children(&tree, table, "tr");
+        let row_index = rows
+            .iter()
+            .position(|candidate| candidate.start == row.start)
+            .ok_or_else(incompatible)?;
+        let scope = tree.source_scope(table.parent.unwrap_or(tree.root));
+        let namespace = scope.into_iter().collect();
+        let closed =
+            close_content_fragment_namespaces(&source.xml[table.start..table.end], &namespace)?;
+        let geometry = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(&closed)?;
+        if geometry.rows.len() != rows.len() {
+            return Err(incompatible());
+        }
+        let modeled_row = &geometry.rows[row_index];
+        let [modeled_cell] = modeled_row.cells.as_slice() else {
+            return Err(incompatible());
+        };
+        let span = modeled_cell
+            .properties
+            .as_ref()
+            .and_then(|props| props.grid_span)
+            .unwrap_or(1);
+        if usize::try_from(span).ok() != Some(grid_count)
+            || modeled_row.properties.as_ref().is_some_and(|props| {
+                props.grid_before.unwrap_or(0) != 0 || props.grid_after.unwrap_or(0) != 0
+            })
+        {
+            return Err(incompatible());
+        }
+        let mut content = cell
+            .children
+            .iter()
+            .map(|&index| &tree.elements[index])
+            .filter(|element| !element.word || element.local != "tcPr");
+        let first = content.next().ok_or_else(incompatible)?;
+        let last = content.next_back().unwrap_or(first);
+        let (_, start_item) = self.story_range_paragraph_source(&destination.start.location)?;
+        let (_, end_item) = self.story_range_paragraph_source(&destination.end.location)?;
+        if start_item.full.start != first.start
+            || end_item.full.end != last.end
+            || destination.start.run_index != 0
+        {
+            return Err(incompatible());
+        }
+        let namespace = story_namespace_scope_at(&source.xml, last.start)?;
+        let xml = close_content_fragment_namespaces(&source.xml[end_item.full], &namespace)?;
+        if destination.end.run_index != CT_P::from_xml_fragment(&xml)?.accepted_run_paths().len() {
+            return Err(incompatible());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn restore_permission_range_markers(
+        &mut self,
+        entry: &crate::comments::StoryRangeRef,
+        [start_xml, end_xml]: [Vec<u8>; 2],
+    ) -> Result<()> {
+        let (part, mut xml, ranges) = self.story_range_marker_spans(entry, false)?;
+        let [start, end] = ranges.as_slice() else {
+            return Err(Error::Other(
+                "permission destination has no checked marker pair".into(),
+            ));
+        };
+        xml.splice(end.clone(), end_xml);
+        xml.splice(start.clone(), start_xml);
+        set_story_source_xml(self, &part, xml)
     }
 
     pub(crate) fn remove_story_range_markers(
@@ -60376,6 +61915,2375 @@ impl Document {
                 .map(|style| style.style_id.clone()),
         );
         ids
+    }
+
+    /// Insert explicitly tracked text at a checked accepted-view run boundary.
+    pub fn insert_tracked_text(
+        &mut self,
+        at: StoryRunPosition,
+        text: &str,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_text(TrackedTextEdit::Insert(&at, text), author, timestamp)
+    }
+
+    /// Track deletion of a half-open range of runs in one checked story owner.
+    pub fn delete_tracked_text(
+        &mut self,
+        range: StoryRunRange,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_text(TrackedTextEdit::Delete(&range), author, timestamp)
+    }
+
+    /// Replace the half-open Unicode scalar range in an ordinary text run.
+    pub fn replace_tracked_run_text(
+        &mut self,
+        run: StoryRunPosition,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_text(
+            TrackedTextEdit::Replace(&run, start..end, replacement),
+            author,
+            timestamp,
+        )
+    }
+
+    fn edit_tracked_text(
+        &mut self,
+        edit: TrackedTextEdit<'_>,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        check_tracked_metadata(author, timestamp)?;
+        let position = match &edit {
+            TrackedTextEdit::Insert(at, text) | TrackedTextEdit::Replace(at, _, text) => {
+                if !text.chars().all(xml_1_0_character_is_valid) {
+                    return Err(Error::Other(
+                        "tracked text contains characters outside XML 1.0".into(),
+                    ));
+                }
+                *at
+            }
+            TrackedTextEdit::Delete(range) => {
+                if range.start.location.story != range.end.location.story {
+                    return Err(Error::Other(
+                        "tracked text range needs one checked story owner".into(),
+                    ));
+                }
+                &range.start
+            }
+        };
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (source, owner, first, _) = candidate.story_range_paragraph_source_with_calculations(
+            &position.location,
+            false,
+            None,
+            None,
+            None,
+        )?;
+        if first.kind != StoryItemKind::Paragraph || position.location.is_end {
+            return Err(Error::Other(
+                "tracked text needs a physical paragraph owner".into(),
+            ));
+        }
+        let part = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        let tree = crate::revision::XmlTree::parse(&xml)?;
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        let mut edits = Vec::new();
+        match edit {
+            TrackedTextEdit::Insert(at, text) => {
+                let (para, runs) = tracked_text_runs(&xml, &tree, &first.full)?;
+                let index = at.run_index;
+                if index > runs.len() {
+                    return Err(Error::Other(
+                        "tracked text insertion boundary is out of range".into(),
+                    ));
+                }
+                if let Some((run, _)) = runs.get(index).or_else(|| runs.last()) {
+                    check_tracked_owner_is_editable(&tree, run.start)?;
+                }
+                if !text.is_empty()
+                    && let Some((_, Some(next_revision))) = runs.get(index)
+                    && index
+                        .checked_sub(1)
+                        .and_then(|previous| runs.get(previous))
+                        .is_some_and(|(_, previous)| {
+                            previous.is_some_and(|previous| std::ptr::eq(previous, *next_revision))
+                        })
+                {
+                    return Err(Error::Other(
+                        "tracked insertion cannot split an existing revision owner".into(),
+                    ));
+                }
+                if !text.is_empty() {
+                    let mut payload = Vec::new();
+                    CT_R::new(text).to_xml(&mut Writer::new(&mut payload))?;
+                    let markup = marks.mark("ins", Some(&payload))?;
+                    let (span, replacement) = if para.empty {
+                        (
+                            para.end - 2..para.end,
+                            [
+                                b">".as_slice(),
+                                &markup,
+                                format!("</{}>", para.name).as_bytes(),
+                            ]
+                            .concat(),
+                        )
+                    } else {
+                        let at = runs
+                            .get(index)
+                            .map(|(node, existing)| existing.unwrap_or(node).start)
+                            .or_else(|| {
+                                runs.last()
+                                    .map(|(node, existing)| existing.unwrap_or(node).end)
+                            })
+                            .unwrap_or(para.close_start);
+                        (at..at, markup)
+                    };
+                    edits.push((span, replacement));
+                }
+            }
+            TrackedTextEdit::Replace(at, range, replacement) => {
+                let (_, runs) = tracked_text_runs(&xml, &tree, &first.full)?;
+                let (run, existing) = runs.get(at.run_index).ok_or_else(|| {
+                    Error::Other("tracked replacement run index is out of range".into())
+                })?;
+                if existing.is_some() {
+                    return Err(Error::Other(
+                        "tracked replacement needs an ordinary untracked run".into(),
+                    ));
+                }
+                check_tracked_owner_is_editable(&tree, run.start)?;
+                let closed = closed_tracked_run(&xml, run)?;
+                let model = CT_R::from_xml_fragment_checked(&closed)?;
+                if !model
+                    .content
+                    .iter()
+                    .all(|item| matches!(item, RunContent::Text(_)))
+                    || model
+                        .extra_xml_positions
+                        .iter()
+                        .any(|at| !CT_R::raw_child_is_root_attributes(*at))
+                {
+                    return Err(Error::Other(
+                        "tracked scalar replacement needs an ordinary text-only run".into(),
+                    ));
+                }
+                let text = model.text();
+                let scalar_end = |offset| {
+                    text.char_indices()
+                        .map(|(start, _)| start)
+                        .chain(std::iter::once(text.len()))
+                        .nth(offset)
+                };
+                let Some(start) = scalar_end(range.start) else {
+                    return Err(Error::Other(
+                        "tracked replacement start is out of range".into(),
+                    ));
+                };
+                let Some(end) = scalar_end(range.end).filter(|&end| end >= start) else {
+                    return Err(Error::Other(
+                        "tracked replacement end is out of range or precedes start".into(),
+                    ));
+                };
+                if start != end || !replacement.is_empty() {
+                    let render = |text: &str| -> Result<Vec<u8>> {
+                        let mut run = model.clone();
+                        let preserve = model
+                            .content
+                            .iter()
+                            .any(|item| matches!(item, RunContent::Text(t) if t.preserve_space));
+                        let mut text = rdocx_oxml::text::CT_Text::new(text);
+                        text.preserve_space |= preserve;
+                        run.content = vec![RunContent::Text(text)];
+                        let mut bytes = Vec::new();
+                        run.to_xml(&mut Writer::new(&mut bytes))?;
+                        let scope = BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]);
+                        close_content_fragment_namespaces(&bytes, &scope)
+                    };
+                    let mut updated = Vec::new();
+                    if start != 0 {
+                        updated.extend(render(&text[..start])?);
+                    }
+                    if start != end {
+                        updated.extend(mark_deleted_run(&render(&text[start..end])?, &mut marks)?);
+                    }
+                    if !replacement.is_empty() {
+                        updated.extend(marks.mark("ins", Some(&render(replacement)?))?);
+                    }
+                    if end != text.len() {
+                        updated.extend(render(&text[end..])?);
+                    }
+                    edits.push((run.start..run.end, updated));
+                }
+            }
+            TrackedTextEdit::Delete(range) => {
+                let (_, last) = candidate.story_range_paragraph_source(&range.end.location)?;
+                if last.kind != StoryItemKind::Paragraph
+                    || range.end.location.is_end
+                    || first.full.start > last.full.start
+                {
+                    return Err(Error::Other(
+                        "tracked deletion needs ordered paragraph boundaries".into(),
+                    ));
+                }
+                let paragraphs = if first.full == last.full {
+                    vec![first.full.clone()]
+                } else {
+                    story_range_paragraph_spans(
+                        &xml,
+                        &[(range.start.location.story.clone(), owner)],
+                    )?
+                    .into_iter()
+                    .flatten()
+                    .map(|(_, span)| span)
+                    .filter(|span| span.start >= first.full.start && span.end <= last.full.end)
+                    .collect()
+                };
+                if paragraphs.first() != Some(&first.full) || paragraphs.last() != Some(&last.full)
+                {
+                    return Err(Error::Other(
+                        "tracked deletion spans have lost their story owner".into(),
+                    ));
+                }
+                for (index, span) in paragraphs.iter().enumerate() {
+                    let (paragraph, runs) = tracked_text_runs(&xml, &tree, span)?;
+                    if let Some(next) = paragraphs.get(index + 1) {
+                        let adjacent = paragraph.parent.is_some_and(|parent| {
+                            tree.elements[parent].children.windows(2).any(|pair| {
+                                tree.elements[pair[0]].start == span.start
+                                    && tree.elements[pair[1]].start == next.start
+                            })
+                        });
+                        if !adjacent {
+                            return Err(Error::Other("a tracked deletion can cross only adjacent paragraphs in the same physical owner".into()));
+                        }
+                        edits.push(tracked_structural_edit(
+                            &tree,
+                            paragraph,
+                            marks.mark("del", None)?,
+                        )?);
+                    }
+                    let start = if *span == first.full {
+                        range.start.run_index
+                    } else {
+                        0
+                    };
+                    let end = if *span == last.full {
+                        range.end.run_index
+                    } else {
+                        runs.len()
+                    };
+                    let selected = runs.get(start..end).ok_or_else(|| {
+                        Error::Other("tracked deletion run bounds are stale or reversed".into())
+                    })?;
+                    for (run, existing) in selected {
+                        if existing.is_some()
+                            || run.children.iter().any(|&child| {
+                                let child = &tree.elements[child];
+                                child.word
+                                    && matches!(
+                                        child.local.as_str(),
+                                        "fldChar"
+                                            | "instrText"
+                                            | "commentReference"
+                                            | "footnoteReference"
+                                            | "endnoteReference"
+                                    )
+                            })
+                        {
+                            return Err(Error::Other("tracked deletion cannot detach existing revisions, fields, or reference owners".into()));
+                        }
+                        check_tracked_owner_is_editable(&tree, run.start)?;
+                        let closed = closed_tracked_run(&xml, run)?;
+                        edits.push((run.start..run.end, mark_deleted_run(&closed, &mut marks)?));
+                    }
+                }
+            }
+        }
+        drop(tree);
+        for (span, replacement) in edits.into_iter().rev() {
+            xml.splice(span, replacement);
+        }
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
+    }
+
+    fn finalize_tracked_story(
+        mut candidate: Document,
+        part: &str,
+        xml: Vec<u8>,
+        ids: Vec<i32>,
+    ) -> Result<(Document, Vec<i32>)> {
+        if ids.is_empty() {
+            return Ok((candidate, ids));
+        }
+        set_story_source_xml(&mut candidate, part, xml)?;
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        let actual = reopened
+            .story_revisions()?
+            .into_iter()
+            .filter(|revision| ids.binary_search(&revision.id()).is_ok())
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>();
+        if actual != ids {
+            return Err(Error::Other(
+                "tracked edit did not publish its modeled revisions in physical order".into(),
+            ));
+        }
+        Ok((reopened, ids))
+    }
+
+    fn publish_tracked_story(
+        &mut self,
+        candidate: Document,
+        part: &str,
+        xml: Vec<u8>,
+        ids: Vec<i32>,
+    ) -> Result<Vec<i32>> {
+        if ids.is_empty() {
+            return Ok(ids);
+        }
+        let (reopened, ids) = Self::finalize_tracked_story(candidate, part, xml, ids)?;
+        self.commit_staged_mutation(reopened);
+        Ok(ids)
+    }
+
+    /// Insert an explicitly tracked paragraph or table at a checked boundary.
+    pub fn insert_tracked_content(
+        &mut self,
+        at: &ContentLocation,
+        content: ContentFragment,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_content(at, Some(content), author, timestamp)
+    }
+
+    /// Mark one checked paragraph or table for deletion.
+    pub fn delete_tracked_content(
+        &mut self,
+        at: &ContentLocation,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_content(at, None, author, timestamp)
+    }
+
+    fn edit_tracked_content(
+        &mut self,
+        at: &ContentLocation,
+        inserted: Option<ContentFragment>,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        check_tracked_metadata(author, timestamp)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (source, owner) = candidate.story_source_and_owner(&at.story)?;
+        let part = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        check_tracked_owner_is_editable(&crate::revision::XmlTree::parse(&xml)?, owner.full.start)?;
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        if let Some(fragment) = inserted {
+            let (boundary, index, count) = validated_content_boundary(&xml, &owner, at)?;
+            reject_section_owning_content_fragment(&fragment)?;
+            let qualified = content_fragment_for_insertion(&candidate, &at.story, &fragment)?;
+            let scope = if fragment.namespace_scope.is_empty() {
+                BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())])
+            } else {
+                fragment.namespace_scope
+            };
+            let qualified = close_content_fragment_namespaces(&qualified, &scope)?;
+            let updated = match fragment.kind {
+                StoryItemKind::Paragraph if index == count => {
+                    let preceding = direct_story_content_items(&xml, &owner, None)?.into_iter().last()
+                        .filter(|item| item.kind == StoryItemKind::Paragraph)
+                        .ok_or_else(|| Error::Other("tracked terminal paragraph insertion needs its preceding paragraph anchor".into()))?;
+                    let prior = close_content_fragment_namespaces(
+                        &xml[preceding.full.clone()],
+                        &story_namespace_scope_at(&xml, preceding.full.start)?,
+                    )?;
+                    let prior_model = CT_P::from_xml_fragment(&prior)?;
+                    let incoming_model = CT_P::from_xml_fragment(&qualified)?;
+                    if prior_model.properties != incoming_model.properties {
+                        return Err(Error::Other("tracked terminal paragraph insertion requires matching inherited paragraph properties".into()));
+                    }
+                    let changed = tracked_structural_mark(&prior, "p", marks.mark("ins", None)?)?;
+                    let inserted = tracked_paragraph_payload(&qualified, false, false, &mut marks)?;
+                    insert_story_fragment(&mut xml, &owner, boundary, inserted)?;
+                    xml.splice(preceding.full, changed);
+                    return self.publish_tracked_story(candidate, &part, xml, marks.ids);
+                }
+                StoryItemKind::Paragraph => {
+                    tracked_paragraph_payload(&qualified, false, true, &mut marks)?
+                }
+                StoryItemKind::Table => tracked_table_payload(&qualified, "ins", &mut marks)?,
+                _ => {
+                    return Err(Error::Other(
+                        "tracked content insertion needs a paragraph or table".into(),
+                    ));
+                }
+            };
+            insert_story_fragment(&mut xml, &owner, boundary, updated)?;
+        } else {
+            let item = validated_direct_content_item(&xml, &owner, at)?;
+            let qualified = close_content_fragment_namespaces(
+                &xml[item.full.clone()],
+                &story_namespace_scope_at(&xml, item.full.start)?,
+            )?;
+            Self::refuse_commented_fragment(&qualified)?;
+            let fragment = ContentFragment {
+                kind: item.kind,
+                xml: qualified.clone(),
+                source_part_name: Some(part.clone()),
+                source_story_kind: Some(at.story.kind),
+                source_owner_index: Some(at.story.owner_index),
+                namespace_scope: BTreeMap::new(),
+            };
+            reject_section_owning_content_fragment(&fragment)?;
+            let updated = match item.kind {
+                StoryItemKind::Paragraph => {
+                    let next = direct_story_content_items(&xml, &owner, None)?
+                        .into_iter()
+                        .find(|candidate| candidate.full.start >= item.full.end);
+                    if next.as_ref().is_some_and(|next| {
+                        !matches!(next.kind, StoryItemKind::Paragraph | StoryItemKind::Table)
+                    }) {
+                        return Err(Error::Other(
+                            "tracked paragraph mark requires an adjacent paragraph or table".into(),
+                        ));
+                    }
+                    tracked_paragraph_payload(&qualified, true, next.is_some(), &mut marks)?
+                }
+                StoryItemKind::Table => tracked_table_payload(&qualified, "del", &mut marks)?,
+                _ => {
+                    return Err(Error::Other(
+                        "tracked content deletion needs a paragraph or table".into(),
+                    ));
+                }
+            };
+            xml.splice(item.full, updated);
+        }
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
+    }
+
+    /// Insert an explicitly tracked row before a checked physical row index.
+    pub fn insert_tracked_row(
+        &mut self,
+        table: &ContentLocation,
+        index: usize,
+        row: rdocx_oxml::table::CT_Row,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_table(
+            table,
+            TrackedTableEdit::InsertRow(index, &row, None),
+            author,
+            timestamp,
+        )
+    }
+
+    /// Mark a physical row for deletion within its checked table.
+    pub fn delete_tracked_row(
+        &mut self,
+        table: &ContentLocation,
+        index: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_table(table, TrackedTableEdit::DeleteRow(index), author, timestamp)
+    }
+
+    /// Insert a tracked cell at a checked boundary, reshaping a full grid when needed.
+    pub fn insert_tracked_cell(
+        &mut self,
+        table: &ContentLocation,
+        row: usize,
+        index: usize,
+        cell: CT_Tc,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_table(
+            table,
+            TrackedTableEdit::InsertCell(row, index, &cell, None),
+            author,
+            timestamp,
+        )
+    }
+
+    /// Mark a physical table cell for deletion while retaining the authored grid.
+    pub fn delete_tracked_cell(
+        &mut self,
+        table: &ContentLocation,
+        row: usize,
+        index: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        self.edit_tracked_table(
+            table,
+            TrackedTableEdit::DeleteCell(row, index),
+            author,
+            timestamp,
+        )
+    }
+
+    /// Revise typed properties at a checked physical owner with a prior-state snapshot.
+    pub fn revise_story_properties(
+        &mut self,
+        at: &StoryPropertyLocation,
+        change: StoryPropertyChange,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Option<i32>> {
+        check_tracked_metadata(author, timestamp)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let Some((reopened, id)) = Self::revise_story_properties_in_candidate(
+            candidate, at, change, author, timestamp, false,
+        )?
+        else {
+            return Ok(None);
+        };
+        self.commit_staged_mutation(reopened);
+        Ok(Some(id))
+    }
+
+    /// Copy typed properties from a checked same-document source into one staged candidate.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn revise_story_properties_from_staged(
+        &self,
+        at: &StoryPropertyLocation,
+        source: &StoryPropertyLocation,
+        property_kind: &str,
+        run_index: Option<usize>,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Option<(Document, i32)>> {
+        check_tracked_metadata(author, timestamp)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (change, keep_dest_paragraph_children) = match property_kind {
+            "paragraph" => {
+                let StoryPropertyLocation::Item(src_loc) = source else {
+                    return Err(Error::Other(
+                        "paragraph property copy requires a paragraph source location".into(),
+                    ));
+                };
+                if src_loc.is_end || src_loc.item_kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "paragraph property copy requires a physical paragraph source".into(),
+                    ));
+                }
+                let (src, item) = candidate.story_item_source(src_loc)?;
+                let scope = story_namespace_scope_at(&src.xml, item.full.start)?;
+                let closed = close_content_fragment_namespaces(&src.xml[item.full], &scope)?;
+                let para = CT_P::from_xml_fragment(&closed)?;
+                let mut ppr = para.properties.unwrap_or_default();
+                ppr.rpr = None;
+                ppr.sect_pr = None;
+                ppr.change = None;
+                ppr.numbering_revision = None;
+                ppr.numbering_revision_xml.clear();
+                ppr.numbering_revision_xml_positions.clear();
+                ppr.numbering_revision_position = None;
+                (StoryPropertyChange::Paragraph(ppr), true)
+            }
+            "numbering" => {
+                let StoryPropertyLocation::Item(src_loc) = source else {
+                    return Err(Error::Other(
+                        "numbering property copy requires a paragraph source location".into(),
+                    ));
+                };
+                if src_loc.is_end || src_loc.item_kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "numbering property copy requires a physical paragraph source".into(),
+                    ));
+                }
+                let (src, item) = candidate.story_item_source(src_loc)?;
+                let scope = story_namespace_scope_at(&src.xml, item.full.start)?;
+                let closed = close_content_fragment_namespaces(&src.xml[item.full], &scope)?;
+                let para = CT_P::from_xml_fragment(&closed)?;
+                let numbering = para
+                    .properties
+                    .as_ref()
+                    .and_then(|p| p.num_id.map(|id| (id, p.num_ilvl)));
+                (StoryPropertyChange::Numbering(numbering), false)
+            }
+            "run" => {
+                let index = run_index
+                    .ok_or_else(|| Error::Other("run property copy requires run_index".into()))?;
+                let StoryPropertyLocation::Item(src_loc) = source else {
+                    return Err(Error::Other(
+                        "run property copy requires a paragraph source location".into(),
+                    ));
+                };
+                if src_loc.is_end || src_loc.item_kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "run property copy requires a physical paragraph source".into(),
+                    ));
+                }
+                let (src, _, item, _) = candidate.story_range_paragraph_source_with_calculations(
+                    src_loc, false, None, None, None,
+                )?;
+                let src_xml = src.xml.into_owned();
+                let src_tree = crate::revision::XmlTree::parse(&src_xml)?;
+                let (_, runs) = tracked_text_runs(&src_xml, &src_tree, &item.full)?;
+                let (src_run, _) = if runs.len() == 1 {
+                    &runs[0]
+                } else {
+                    runs.get(index)
+                        .ok_or_else(|| Error::Other("source run index is out of range".into()))?
+                };
+                let closed = closed_tracked_run(&src_xml, src_run)?;
+                let run_model = CT_R::from_xml_fragment_checked(&closed)?;
+                let mut rpr = run_model.properties.unwrap_or_default();
+                rpr.change = None;
+                rpr.revision_markers.clear();
+                (StoryPropertyChange::Run { index, value: rpr }, false)
+            }
+            "table" => {
+                let StoryPropertyLocation::Item(src_loc) = source else {
+                    return Err(Error::Other(
+                        "table property copy requires a table source location".into(),
+                    ));
+                };
+                let mut tbl_pr = candidate
+                    .story_table_model(src_loc)?
+                    .properties
+                    .unwrap_or_default();
+                tbl_pr.change = None;
+                tbl_pr.revision_xml.clear();
+                (StoryPropertyChange::Table(tbl_pr), false)
+            }
+            "row" => {
+                let StoryPropertyLocation::TableRow { table, row } = source else {
+                    return Err(Error::Other(
+                        "row property copy requires a table row source location".into(),
+                    ));
+                };
+                let model = candidate.story_table_model(table)?;
+                let src_row = model
+                    .rows
+                    .get(*row)
+                    .ok_or_else(|| Error::Other("source table row index is out of range".into()))?;
+                let mut tr_pr = src_row.properties.clone().unwrap_or_default();
+                tr_pr = normalize_tr_pr_for_compare(&tr_pr);
+                (StoryPropertyChange::Row(tr_pr), false)
+            }
+            "cell" => {
+                let StoryPropertyLocation::TableCell { table, row, cell } = source else {
+                    return Err(Error::Other(
+                        "cell property copy requires a table cell source location".into(),
+                    ));
+                };
+                let model = candidate.story_table_model(table)?;
+                let src_cell = model
+                    .rows
+                    .get(*row)
+                    .and_then(|r| r.cells.get(*cell))
+                    .ok_or_else(|| {
+                        Error::Other("source table cell index is out of range".into())
+                    })?;
+                let mut tc_pr = src_cell.properties.clone().unwrap_or_default();
+                tc_pr = normalize_tc_pr_for_compare(&tc_pr);
+                (StoryPropertyChange::Cell(tc_pr), false)
+            }
+            "section" => {
+                let StoryPropertyLocation::MainSection { body, index } = source else {
+                    return Err(Error::Other(
+                        "section property copy requires a main section source location".into(),
+                    ));
+                };
+                if body.kind != StoryKind::Body || body.part_name != candidate.doc_part_name {
+                    return Err(Error::Other(
+                        "section property copy requires the current document body story".into(),
+                    ));
+                }
+                candidate.story_source_and_owner(body)?;
+                let mut sect_pr = candidate
+                    .section(*index)
+                    .ok_or_else(|| Error::Other("source section index is out of range".into()))?
+                    .properties()
+                    .clone();
+                sect_pr.change = None;
+                (StoryPropertyChange::Section(sect_pr), false)
+            }
+            _ => {
+                return Err(Error::Other(format!(
+                    "unsupported property_kind {property_kind:?}"
+                )));
+            }
+        };
+        Self::revise_story_properties_in_candidate(
+            candidate,
+            at,
+            change,
+            author,
+            timestamp,
+            keep_dest_paragraph_children,
+        )
+    }
+
+    fn revise_story_properties_in_candidate(
+        candidate: Document,
+        at: &StoryPropertyLocation,
+        change: StoryPropertyChange,
+        author: &str,
+        timestamp: &str,
+        keep_dest_paragraph_children: bool,
+    ) -> Result<Option<(Document, i32)>> {
+        match (at, change) {
+            (StoryPropertyLocation::Item(loc), StoryPropertyChange::Paragraph(mut new_ppr)) => {
+                if loc.is_end || loc.item_kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "paragraph property revision requires a physical paragraph location".into(),
+                    ));
+                }
+                let (source, item) = candidate.story_item_source(loc)?;
+                if item.kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "paragraph property revision requires a physical paragraph owner".into(),
+                    ));
+                }
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                let para_idx = tree
+                    .elements
+                    .binary_search_by_key(&item.full.start, |el| el.start)
+                    .map_err(|_| Error::Other("paragraph lost its physical XML owner".into()))?;
+                let para_node = &tree.elements[para_idx];
+                if !para_node.word || para_node.local != "p" || para_node.end != item.full.end {
+                    return Err(Error::Other(
+                        "paragraph property revision lost its physical paragraph".into(),
+                    ));
+                }
+                check_tracked_owner_is_editable(&tree, para_node.start)?;
+                let existing_ppr = match tracked_word_children(&tree, para_node, "pPr").as_slice() {
+                    [ppr] => Some(*ppr),
+                    [] => None,
+                    _ => {
+                        return Err(Error::Other("paragraph has ambiguous pPr children".into()));
+                    }
+                };
+                let para_scope = story_namespace_scope_at(&xml, para_node.start)?;
+                let closed_para =
+                    close_content_fragment_namespaces(&xml[item.full.clone()], &para_scope)?;
+                let current_ppr = CT_P::from_xml_fragment(&closed_para)?
+                    .properties
+                    .unwrap_or_default();
+
+                if new_ppr.change.is_some()
+                    || new_ppr.numbering_revision.is_some()
+                    || !new_ppr.numbering_revision_xml.is_empty()
+                    || new_ppr.rpr.as_ref().is_some_and(|r| {
+                        r.change.is_some()
+                            || !r.revision_markers.is_empty()
+                            || !r.revision_xml.is_empty()
+                    })
+                    || new_ppr.sect_pr.as_ref().is_some_and(|s| s.change.is_some())
+                {
+                    return Err(Error::Other(
+                        "paragraph property payload cannot embed revision markup".into(),
+                    ));
+                }
+                if !keep_dest_paragraph_children
+                    && (normalize_rpr_formatting(new_ppr.rpr.as_ref())
+                        != normalize_rpr_formatting(current_ppr.rpr.as_ref())
+                        || normalize_sect_pr_for_compare(new_ppr.sect_pr.as_ref())
+                            != normalize_sect_pr_for_compare(current_ppr.sect_pr.as_ref()))
+                {
+                    return Err(Error::Other(
+                        "paragraph property revision cannot alter independent paragraph-mark rPr or sectPr".into(),
+                    ));
+                }
+                if current_ppr.numbering_revision.is_some()
+                    || !current_ppr.numbering_revision_xml.is_empty()
+                {
+                    return Err(Error::Other(
+                        "paragraph already has a pending numbering revision".into(),
+                    ));
+                }
+                if normalize_ppr_base(&new_ppr) == normalize_ppr_base(&current_ppr) {
+                    return Ok(None);
+                }
+                if existing_ppr
+                    .is_some_and(|ppr| !tracked_word_children(&tree, ppr, "pPrChange").is_empty())
+                {
+                    return Err(Error::Other(
+                        "paragraph already has a pending property revision".into(),
+                    ));
+                }
+                if paragraph_has_pending_move_mark(&tree, existing_ppr) {
+                    return Err(Error::Other(
+                        "paragraph property revision cannot edit a paragraph inside a pending move"
+                            .into(),
+                    ));
+                }
+
+                let ParagraphPropertyCustody {
+                    prior_base: prior_base_xml,
+                    rpr: preserved_rpr,
+                    sect_pr: preserved_sect_pr,
+                } = extract_paragraph_property_custody(&xml, &tree, existing_ppr)?;
+
+                new_ppr.rpr = None;
+                new_ppr.sect_pr = None;
+                new_ppr.change = None;
+                let base_xml = serialize_property_element("pPr", |w| new_ppr.to_xml(w))?;
+                reject_revision_elements_in_xml(&base_xml)?;
+                require_tracked_payload_custody(&base_xml, None, &loc.story)?;
+
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("pPrChange", Some(&prior_base_xml))?;
+                let mut trailing = Vec::new();
+                if let Some(rpr) = preserved_rpr {
+                    trailing.extend_from_slice(&rpr);
+                }
+                if let Some(sect) = preserved_sect_pr {
+                    trailing.extend_from_slice(&sect);
+                }
+                trailing.extend_from_slice(&change_xml);
+                let updated_ppr =
+                    crate::revision::append_children_to_element(&base_xml, &trailing)?;
+                let (span, replacement) = if let Some(ppr_node) = existing_ppr {
+                    (ppr_node.start..ppr_node.end, updated_ppr)
+                } else {
+                    tracked_property_insertion(para_node, para_node.open_end, updated_ppr)
+                };
+                drop(tree);
+                xml.splice(span, replacement);
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            (StoryPropertyLocation::Item(loc), StoryPropertyChange::Numbering(target)) => {
+                if loc.is_end || loc.item_kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "numbering property revision requires a physical paragraph location".into(),
+                    ));
+                }
+                let (source, item) = candidate.story_item_source(loc)?;
+                if item.kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "numbering property revision requires a physical paragraph owner".into(),
+                    ));
+                }
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                let para_idx = tree
+                    .elements
+                    .binary_search_by_key(&item.full.start, |el| el.start)
+                    .map_err(|_| Error::Other("paragraph lost its physical XML owner".into()))?;
+                let para_node = &tree.elements[para_idx];
+                if !para_node.word || para_node.local != "p" || para_node.end != item.full.end {
+                    return Err(Error::Other(
+                        "numbering property revision lost its physical paragraph".into(),
+                    ));
+                }
+                check_tracked_owner_is_editable(&tree, para_node.start)?;
+                let existing_ppr = match tracked_word_children(&tree, para_node, "pPr").as_slice() {
+                    [ppr] => Some(*ppr),
+                    [] => None,
+                    _ => {
+                        return Err(Error::Other("paragraph has ambiguous pPr children".into()));
+                    }
+                };
+                let para_scope = story_namespace_scope_at(&xml, para_node.start)?;
+                let closed_para =
+                    close_content_fragment_namespaces(&xml[item.full.clone()], &para_scope)?;
+                let current_ppr = CT_P::from_xml_fragment(&closed_para)?
+                    .properties
+                    .unwrap_or_default();
+                if current_ppr.numbering_revision.is_some()
+                    || !current_ppr.numbering_revision_xml.is_empty()
+                {
+                    return Err(Error::Other(
+                        "paragraph already has a pending numbering revision".into(),
+                    ));
+                }
+                let unchanged = match target {
+                    None => {
+                        current_ppr.num_id.is_none()
+                            && current_ppr.num_ilvl.is_none()
+                            && current_ppr.num_pr_extra_xml.is_empty()
+                            && current_ppr.num_pr_extra_attributes.is_empty()
+                    }
+                    Some((num_id, ilvl)) => {
+                        current_ppr.num_id == Some(num_id) && current_ppr.num_ilvl == ilvl
+                    }
+                };
+                if unchanged {
+                    return Ok(None);
+                }
+                if existing_ppr
+                    .is_some_and(|ppr| !tracked_word_children(&tree, ppr, "pPrChange").is_empty())
+                {
+                    return Err(Error::Other(
+                        "paragraph already has a pending property revision".into(),
+                    ));
+                }
+                if paragraph_has_pending_move_mark(&tree, existing_ppr) {
+                    return Err(Error::Other(
+                        "numbering property revision cannot edit a paragraph inside a pending move"
+                            .into(),
+                    ));
+                }
+
+                let ParagraphPropertyCustody {
+                    prior_base: prior_base_xml,
+                    rpr: preserved_rpr,
+                    sect_pr: preserved_sect_pr,
+                } = extract_paragraph_property_custody(&xml, &tree, existing_ppr)?;
+
+                let mut updated = current_ppr;
+                updated.rpr = None;
+                updated.sect_pr = None;
+                updated.change = None;
+                updated.num_id_raw = None;
+                updated.num_ilvl_raw = None;
+                match target {
+                    None => {
+                        updated.num_id = None;
+                        updated.num_ilvl = None;
+                        updated.num_pr_extra_xml.clear();
+                        updated.num_pr_extra_attributes.clear();
+                    }
+                    Some((num_id, ilvl)) => {
+                        updated.num_id = Some(num_id);
+                        updated.num_ilvl = ilvl;
+                    }
+                }
+                let base_xml = serialize_property_element("pPr", |w| updated.to_xml(w))?;
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("pPrChange", Some(&prior_base_xml))?;
+                let mut trailing = Vec::new();
+                if let Some(rpr) = preserved_rpr {
+                    trailing.extend_from_slice(&rpr);
+                }
+                if let Some(sect) = preserved_sect_pr {
+                    trailing.extend_from_slice(&sect);
+                }
+                trailing.extend_from_slice(&change_xml);
+                let updated_ppr =
+                    crate::revision::append_children_to_element(&base_xml, &trailing)?;
+                let (span, replacement) = if let Some(ppr_node) = existing_ppr {
+                    (ppr_node.start..ppr_node.end, updated_ppr)
+                } else {
+                    tracked_property_insertion(para_node, para_node.open_end, updated_ppr)
+                };
+                drop(tree);
+                xml.splice(span, replacement);
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            (StoryPropertyLocation::Item(loc), StoryPropertyChange::Run { index, value }) => {
+                if loc.is_end || loc.item_kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "run property revision requires a physical paragraph location".into(),
+                    ));
+                }
+                let (source, _, item, _) = candidate
+                    .story_range_paragraph_source_with_calculations(loc, false, None, None, None)?;
+                if item.kind != StoryItemKind::Paragraph {
+                    return Err(Error::Other(
+                        "run property revision requires a physical paragraph owner".into(),
+                    ));
+                }
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                let (para_node, runs) = tracked_text_runs(&xml, &tree, &item.full)?;
+                let para_ppr = tracked_word_children(&tree, para_node, "pPr")
+                    .first()
+                    .copied();
+                if paragraph_has_pending_move_mark(&tree, para_ppr) {
+                    return Err(Error::Other(
+                        "run property revision cannot edit a paragraph inside a pending move"
+                            .into(),
+                    ));
+                }
+                let (run_node, existing_rev) = runs.get(index).ok_or_else(|| {
+                    Error::Other("run property revision index is out of range".into())
+                })?;
+                check_tracked_owner_is_editable(&tree, run_node.start)?;
+                if existing_rev.is_some_and(|rev| {
+                    rev.word && matches!(rev.local.as_str(), "moveFrom" | "moveTo")
+                }) || tree
+                    .has_move_range_overlap(para_node.start, run_node.start..run_node.end)?
+                {
+                    return Err(Error::Other(
+                        "run property revision cannot edit a run inside a pending move".into(),
+                    ));
+                }
+                let existing_rpr = match tracked_word_children(&tree, run_node, "rPr").as_slice() {
+                    [rpr] => Some(*rpr),
+                    [] => None,
+                    _ => {
+                        return Err(Error::Other("run has ambiguous rPr children".into()));
+                    }
+                };
+                if value.change.is_some() || !value.revision_markers.is_empty() {
+                    return Err(Error::Other(
+                        "run property payload cannot embed revision markup".into(),
+                    ));
+                }
+                let closed_run = closed_tracked_run(&xml, run_node)?;
+                let current_rpr = CT_R::from_xml_fragment_checked(&closed_run)?
+                    .properties
+                    .unwrap_or_default();
+                if normalize_rpr_for_compare(&value) == normalize_rpr_for_compare(&current_rpr) {
+                    return Ok(None);
+                }
+                if existing_rpr
+                    .is_some_and(|rpr| !tracked_word_children(&tree, rpr, "rPrChange").is_empty())
+                {
+                    return Err(Error::Other(
+                        "run already has a pending property revision".into(),
+                    ));
+                }
+                let prior_xml = if let Some(rpr_node) = existing_rpr {
+                    close_content_fragment_namespaces(
+                        &xml[rpr_node.start..rpr_node.end],
+                        &story_namespace_scope_at(&xml, rpr_node.start)?,
+                    )?
+                } else {
+                    format!(r#"<w:rPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes()
+                };
+                let new_rpr_xml = serialize_property_element("rPr", |w| value.to_xml(w))?;
+                reject_revision_elements_in_xml(&new_rpr_xml)?;
+                require_tracked_payload_custody(&new_rpr_xml, None, &loc.story)?;
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("rPrChange", Some(&prior_xml))?;
+                let updated_rpr =
+                    crate::revision::append_children_to_element(&new_rpr_xml, &change_xml)?;
+                let (span, replacement) = if let Some(rpr_node) = existing_rpr {
+                    (rpr_node.start..rpr_node.end, updated_rpr)
+                } else {
+                    tracked_property_insertion(run_node, run_node.open_end, updated_rpr)
+                };
+                drop(tree);
+                xml.splice(span, replacement);
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            (StoryPropertyLocation::Item(loc), StoryPropertyChange::Table(value)) => {
+                if loc.is_end || loc.item_kind != StoryItemKind::Table {
+                    return Err(Error::Other(
+                        "table property revision requires a physical table location".into(),
+                    ));
+                }
+                let (source, item) = candidate.story_item_source(loc)?;
+                if item.kind != StoryItemKind::Table {
+                    return Err(Error::Other(
+                        "table property revision requires a physical table owner".into(),
+                    ));
+                }
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                check_tracked_owner_is_editable(&tree, item.full.start)?;
+                if tree.has_full_grid_group_at(item.full.start)
+                    || tree.has_table_grid_change_at(item.full.start)
+                {
+                    return Err(Error::Other(
+                        "table property revision overlaps a pending table grid change".into(),
+                    ));
+                }
+                if value.change.is_some() {
+                    return Err(Error::Other(
+                        "table property payload cannot embed revision markup".into(),
+                    ));
+                }
+                let table_idx = tree
+                    .elements
+                    .binary_search_by_key(&item.full.start, |el| el.start)
+                    .map_err(|_| Error::Other("table lost its physical XML owner".into()))?;
+                let table_node = &tree.elements[table_idx];
+                let existing_tbl_pr =
+                    match tracked_word_children(&tree, table_node, "tblPr").as_slice() {
+                        [props] => Some(*props),
+                        [] => None,
+                        _ => {
+                            return Err(Error::Other("table has ambiguous tblPr children".into()));
+                        }
+                    };
+                let table_model = candidate.story_table_model(loc)?;
+                let mut current_tbl_pr = table_model.properties.unwrap_or_default();
+                current_tbl_pr.change = None;
+                if value == current_tbl_pr {
+                    return Ok(None);
+                }
+                if existing_tbl_pr.is_some_and(|props| {
+                    !tracked_word_children(&tree, props, "tblPrChange").is_empty()
+                }) {
+                    return Err(Error::Other(
+                        "table already has a pending property revision".into(),
+                    ));
+                }
+                let prior_xml = if let Some(props) = existing_tbl_pr {
+                    close_content_fragment_namespaces(
+                        &xml[props.start..props.end],
+                        &story_namespace_scope_at(&xml, props.start)?,
+                    )?
+                } else {
+                    format!(r#"<w:tblPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes()
+                };
+                let new_xml = serialize_property_element("tblPr", |w| value.to_xml(w))?;
+                reject_revision_elements_in_xml(&new_xml)?;
+                require_tracked_payload_custody(&new_xml, None, &loc.story)?;
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("tblPrChange", Some(&prior_xml))?;
+                let updated_props =
+                    crate::revision::append_children_to_element(&new_xml, &change_xml)?;
+                let (span, replacement) = if let Some(props) = existing_tbl_pr {
+                    (props.start..props.end, updated_props)
+                } else {
+                    tracked_property_insertion(table_node, table_node.open_end, updated_props)
+                };
+                let table_span = item.full.clone();
+                let before_len = xml.len();
+                drop(tree);
+                xml.splice(span, replacement);
+                let new_table_end = table_span
+                    .end
+                    .checked_add(xml.len())
+                    .and_then(|v| v.checked_sub(before_len))
+                    .ok_or_else(|| Error::Other("table span arithmetic overflow".into()))?;
+                let table_scope = story_namespace_scope_at(&xml, table_span.start)?;
+                let closed_tbl = close_content_fragment_namespaces(
+                    &xml[table_span.start..new_table_end],
+                    &table_scope,
+                )?;
+                let parsed_tbl = CT_Tbl::from_xml_fragment_checked(&closed_tbl)?;
+                validate_table_topology(&parsed_tbl)?;
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            (StoryPropertyLocation::TableRow { table, row }, StoryPropertyChange::Row(value)) => {
+                if table.is_end || table.item_kind != StoryItemKind::Table {
+                    return Err(Error::Other(
+                        "row property revision requires a physical table location".into(),
+                    ));
+                }
+                let (source, item) = candidate.story_item_source(table)?;
+                if item.kind != StoryItemKind::Table {
+                    return Err(Error::Other(
+                        "row property revision requires a physical table owner".into(),
+                    ));
+                }
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                check_tracked_owner_is_editable(&tree, item.full.start)?;
+                if tree.has_full_grid_group_at(item.full.start)
+                    || tree.has_table_grid_change_at(item.full.start)
+                {
+                    return Err(Error::Other(
+                        "row property revision overlaps a pending table grid change".into(),
+                    ));
+                }
+                if !value.revision_markers.is_empty()
+                    || !value.revision_xml.is_empty()
+                    || value.moved_away
+                {
+                    return Err(Error::Other(
+                        "row property payload cannot embed revision markup".into(),
+                    ));
+                }
+                let table_model = candidate.story_table_model(table)?;
+                let table_idx = tree
+                    .elements
+                    .binary_search_by_key(&item.full.start, |el| el.start)
+                    .map_err(|_| Error::Other("table lost its physical XML owner".into()))?;
+                let table_node = &tree.elements[table_idx];
+                let rows = tracked_word_children(&tree, table_node, "tr");
+                if rows.len() != table_model.rows.len() {
+                    return Err(Error::Other(
+                        "row property revision could not correlate physical table rows".into(),
+                    ));
+                }
+                let row_node = *rows.get(*row).ok_or_else(|| {
+                    Error::Other("row property revision index is out of range".into())
+                })?;
+                check_tracked_owner_is_editable(&tree, row_node.start)?;
+                let existing_tr_pr = match tracked_word_children(&tree, row_node, "trPr").as_slice()
+                {
+                    [props] => Some(*props),
+                    [] => None,
+                    _ => {
+                        return Err(Error::Other("row has ambiguous trPr children".into()));
+                    }
+                };
+                let current_tr_pr = table_model.rows[*row]
+                    .properties
+                    .as_ref()
+                    .map(normalize_tr_pr_for_compare)
+                    .unwrap_or_default();
+                let new_xml = serialize_property_element("trPr", |w| value.to_xml(w))?;
+                reject_revision_elements_in_xml(&new_xml)?;
+                require_tracked_payload_custody(&new_xml, None, &table.story)?;
+                if normalize_tr_pr_for_compare(&value) == current_tr_pr {
+                    return Ok(None);
+                }
+                if existing_tr_pr.is_some_and(|props| {
+                    !tracked_word_children(&tree, props, "trPrChange").is_empty()
+                }) {
+                    return Err(Error::Other(
+                        "row already has a pending property revision".into(),
+                    ));
+                }
+                let mut proposed_table = table_model;
+                proposed_table.rows[*row].properties = Some(value.clone());
+                validate_table_topology(&proposed_table)?;
+
+                let (prior_xml, preserved_markers) = if let Some(props) = existing_tr_pr {
+                    let closed_props = close_content_fragment_namespaces(
+                        &xml[props.start..props.end],
+                        &story_namespace_scope_at(&xml, props.start)?,
+                    )?;
+                    let prior = strip_direct_word_children(
+                        &closed_props,
+                        &["ins", "del", "moveFrom", "moveTo", "trPrChange"],
+                    )?;
+                    let mut markers = Vec::new();
+                    for &child_idx in &props.children {
+                        let child = &tree.elements[child_idx];
+                        if child.word
+                            && matches!(child.local.as_str(), "ins" | "del" | "moveFrom" | "moveTo")
+                        {
+                            markers.extend(close_content_fragment_namespaces(
+                                &xml[child.start..child.end],
+                                &story_namespace_scope_at(&xml, child.start)?,
+                            )?);
+                        }
+                    }
+                    (prior, markers)
+                } else {
+                    (
+                        format!(r#"<w:trPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes(),
+                        Vec::new(),
+                    )
+                };
+
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("trPrChange", Some(&prior_xml))?;
+                let mut trailing = preserved_markers;
+                trailing.extend_from_slice(&change_xml);
+                let updated_props =
+                    crate::revision::append_children_to_element(&new_xml, &trailing)?;
+                let (span, replacement) = if let Some(props) = existing_tr_pr {
+                    (props.start..props.end, updated_props)
+                } else {
+                    let insert_at = tracked_word_children(&tree, row_node, "tblPrEx")
+                        .first()
+                        .map_or(row_node.open_end, |ex| ex.end);
+                    tracked_property_insertion(row_node, insert_at, updated_props)
+                };
+                drop(tree);
+                xml.splice(span, replacement);
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            (
+                StoryPropertyLocation::TableCell { table, row, cell },
+                StoryPropertyChange::Cell(value),
+            ) => {
+                if table.is_end || table.item_kind != StoryItemKind::Table {
+                    return Err(Error::Other(
+                        "cell property revision requires a physical table location".into(),
+                    ));
+                }
+                let (source, item) = candidate.story_item_source(table)?;
+                if item.kind != StoryItemKind::Table {
+                    return Err(Error::Other(
+                        "cell property revision requires a physical table owner".into(),
+                    ));
+                }
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                check_tracked_owner_is_editable(&tree, item.full.start)?;
+                if tree.has_full_grid_group_at(item.full.start)
+                    || tree.has_table_grid_change_at(item.full.start)
+                {
+                    return Err(Error::Other(
+                        "cell property revision overlaps a pending table grid change".into(),
+                    ));
+                }
+                if value
+                    .extra_xml
+                    .iter()
+                    .any(|(slot, _)| matches!(slot, 14..=17))
+                {
+                    return Err(Error::Other(
+                        "cell property payload cannot embed revision markup".into(),
+                    ));
+                }
+                let table_model = candidate.story_table_model(table)?;
+                let table_idx = tree
+                    .elements
+                    .binary_search_by_key(&item.full.start, |el| el.start)
+                    .map_err(|_| Error::Other("table lost its physical XML owner".into()))?;
+                let table_node = &tree.elements[table_idx];
+                let rows = tracked_word_children(&tree, table_node, "tr");
+                if rows.len() != table_model.rows.len() {
+                    return Err(Error::Other(
+                        "cell property revision could not correlate physical table rows".into(),
+                    ));
+                }
+                let row_node = *rows.get(*row).ok_or_else(|| {
+                    Error::Other("cell property revision row index is out of range".into())
+                })?;
+                let cells = tracked_word_children(&tree, row_node, "tc");
+                if cells.len() != table_model.rows[*row].cells.len() {
+                    return Err(Error::Other(
+                        "cell property revision could not correlate physical table cells".into(),
+                    ));
+                }
+                let cell_node = *cells.get(*cell).ok_or_else(|| {
+                    Error::Other("cell property revision cell index is out of range".into())
+                })?;
+                check_tracked_owner_is_editable(&tree, cell_node.start)?;
+                let existing_tc_pr =
+                    match tracked_word_children(&tree, cell_node, "tcPr").as_slice() {
+                        [props] => Some(*props),
+                        [] => None,
+                        _ => {
+                            return Err(Error::Other("cell has ambiguous tcPr children".into()));
+                        }
+                    };
+                let current_tc_pr = table_model.rows[*row].cells[*cell]
+                    .properties
+                    .as_ref()
+                    .map(normalize_tc_pr_for_compare)
+                    .unwrap_or_default();
+                let new_xml = serialize_property_element("tcPr", |w| value.to_xml(w))?;
+                reject_revision_elements_in_xml(&new_xml)?;
+                require_tracked_payload_custody(&new_xml, None, &table.story)?;
+                if normalize_tc_pr_for_compare(&value) == current_tc_pr {
+                    return Ok(None);
+                }
+                if existing_tc_pr.is_some_and(|props| {
+                    props.children.iter().any(|&idx| {
+                        let ch = &tree.elements[idx];
+                        ch.word && matches!(ch.local.as_str(), "tcPrChange" | "cellMerge")
+                    })
+                }) {
+                    return Err(Error::Other(
+                        "cell already has a pending property revision".into(),
+                    ));
+                }
+                let mut proposed_table = table_model;
+                proposed_table.rows[*row].cells[*cell].properties = Some(value.clone());
+                validate_table_topology(&proposed_table)?;
+
+                let (prior_xml, preserved_markers) = if let Some(props) = existing_tc_pr {
+                    let closed_props = close_content_fragment_namespaces(
+                        &xml[props.start..props.end],
+                        &story_namespace_scope_at(&xml, props.start)?,
+                    )?;
+                    let prior = strip_direct_word_children(
+                        &closed_props,
+                        &["cellIns", "cellDel", "cellMerge", "tcPrChange"],
+                    )?;
+                    let mut markers = Vec::new();
+                    for &child_idx in &props.children {
+                        let child = &tree.elements[child_idx];
+                        if child.word && matches!(child.local.as_str(), "cellIns" | "cellDel") {
+                            markers.extend(close_content_fragment_namespaces(
+                                &xml[child.start..child.end],
+                                &story_namespace_scope_at(&xml, child.start)?,
+                            )?);
+                        }
+                    }
+                    (prior, markers)
+                } else {
+                    (
+                        format!(r#"<w:tcPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes(),
+                        Vec::new(),
+                    )
+                };
+
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("tcPrChange", Some(&prior_xml))?;
+                let mut trailing = preserved_markers;
+                trailing.extend_from_slice(&change_xml);
+                let updated_props =
+                    crate::revision::append_children_to_element(&new_xml, &trailing)?;
+                let (span, replacement) = if let Some(props) = existing_tc_pr {
+                    (props.start..props.end, updated_props)
+                } else {
+                    tracked_property_insertion(cell_node, cell_node.open_end, updated_props)
+                };
+                drop(tree);
+                xml.splice(span, replacement);
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            (
+                StoryPropertyLocation::MainSection { body, index },
+                StoryPropertyChange::Section(value),
+            ) => {
+                if body.kind != StoryKind::Body || body.part_name != candidate.doc_part_name {
+                    return Err(Error::Other(
+                        "section property revision requires the current main document body story"
+                            .into(),
+                    ));
+                }
+                if value.change.is_some() {
+                    return Err(Error::Other(
+                        "section property payload cannot embed revision markup".into(),
+                    ));
+                }
+                if value.page_width.is_some_and(|w| w.0 <= 0)
+                    || value.page_height.is_some_and(|h| h.0 <= 0)
+                {
+                    return Err(Error::Other(
+                        "section property revision has nonpositive page size".into(),
+                    ));
+                }
+                let (source, owner) = candidate.story_source_and_owner(body)?;
+                let part = source.part_name.clone();
+                let mut xml = source.xml.into_owned();
+                let tree = crate::revision::XmlTree::parse(&xml)?;
+                let body_idx = tree
+                    .elements
+                    .binary_search_by_key(&owner.full.start, |el| el.start)
+                    .map_err(|_| Error::Other("body story lost its physical XML owner".into()))?;
+                let body_node = &tree.elements[body_idx];
+                let mut sections: Vec<(usize, usize)> = Vec::new();
+                for &child_idx in &body_node.children {
+                    let child = &tree.elements[child_idx];
+                    if child.word
+                        && child.local == "p"
+                        && let Some(ppr) = tracked_word_children(&tree, child, "pPr").first()
+                        && let Some(sect) = tracked_word_children(&tree, ppr, "sectPr").first()
+                    {
+                        let sect_idx = tree
+                            .elements
+                            .binary_search_by_key(&sect.start, |el| el.start)
+                            .map_err(|_| {
+                                Error::Other("section lost its physical XML owner".into())
+                            })?;
+                        sections.push((child_idx, sect_idx));
+                    }
+                }
+                match tracked_word_children(&tree, body_node, "sectPr").as_slice() {
+                    [final_sect] => {
+                        let sect_idx = tree
+                            .elements
+                            .binary_search_by_key(&final_sect.start, |el| el.start)
+                            .map_err(|_| {
+                                Error::Other("final section lost its physical XML owner".into())
+                            })?;
+                        sections.push((body_idx, sect_idx));
+                    }
+                    [] => {}
+                    _ => {
+                        return Err(Error::Other(
+                            "body has ambiguous trailing sectPr children".into(),
+                        ));
+                    }
+                }
+                if sections.len() != candidate.section_count() {
+                    return Err(Error::Other(
+                        "section property revision could not correlate physical sections".into(),
+                    ));
+                }
+                let &(owner_idx, sect_idx) = sections.get(*index).ok_or_else(|| {
+                    Error::Other("section property revision index is out of range".into())
+                })?;
+                check_tracked_owner_is_editable(&tree, tree.elements[owner_idx].start)?;
+                let sect_node = &tree.elements[sect_idx];
+                let prior_xml = close_content_fragment_namespaces(
+                    &xml[sect_node.start..sect_node.end],
+                    &story_namespace_scope_at(&xml, sect_node.start)?,
+                )?;
+                let current_base_xml = strip_direct_word_children(&prior_xml, &["sectPrChange"])?;
+                let mut current_sect_pr = CT_SectPr::from_xml_fragment_checked(&current_base_xml)?;
+                current_sect_pr.change = None;
+                let current_canonical =
+                    serialize_property_element("sectPr", |w| current_sect_pr.to_xml(w))?;
+                let new_xml = serialize_property_element("sectPr", |w| value.to_xml(w))?;
+                if new_xml == current_canonical {
+                    return Ok(None);
+                }
+                if !tracked_word_children(&tree, sect_node, "sectPrChange").is_empty() {
+                    return Err(Error::Other(
+                        "section already has a pending property revision".into(),
+                    ));
+                }
+                let rels = candidate.package.get_part_rels(&part);
+                for hdr in &value.header_refs {
+                    if !rels.is_some_and(|r| {
+                        r.get_by_id(&hdr.rel_id)
+                            .is_some_and(|rel| rel.rel_type == rel_types::HEADER)
+                    }) {
+                        return Err(Error::Other(
+                            "section header reference does not resolve to a header part".into(),
+                        ));
+                    }
+                }
+                for ftr in &value.footer_refs {
+                    if !rels.is_some_and(|r| {
+                        r.get_by_id(&ftr.rel_id)
+                            .is_some_and(|rel| rel.rel_type == rel_types::FOOTER)
+                    }) {
+                        return Err(Error::Other(
+                            "section footer reference does not resolve to a footer part".into(),
+                        ));
+                    }
+                }
+                reject_revision_elements_in_xml(&new_xml)?;
+                let bindings = WRITER_ROOT_BINDINGS
+                    .iter()
+                    .map(|(prefix, ns)| (format!("xmlns:{prefix}"), (*ns).to_owned()))
+                    .collect::<Vec<_>>();
+                for rel_id in xml_relationship_ids_in_order_with_bindings(&new_xml, &bindings)? {
+                    if !rels.is_some_and(|r| r.get_by_id(&rel_id).is_some()) {
+                        return Err(Error::Other(
+                            "section property payload references an unknown relationship".into(),
+                        ));
+                    }
+                }
+                let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+                marks.raise_highest(tree.highest_tracked_annotation_id());
+                let change_xml = marks.mark("sectPrChange", Some(&prior_xml))?;
+                let updated_sect =
+                    crate::revision::append_children_to_element(&new_xml, &change_xml)?;
+                let span = sect_node.start..sect_node.end;
+                drop(tree);
+                xml.splice(span, updated_sect);
+                let (reopened, ids) =
+                    Self::finalize_tracked_story(candidate, &part, xml, marks.ids)?;
+                Ok(ids.into_iter().next().map(|id| (reopened, id)))
+            }
+
+            _ => Err(Error::Other(
+                "property revision location and payload kind do not match".into(),
+            )),
+        }
+    }
+
+    /// Author a paired inline move within one checked physical story.
+    pub fn move_tracked_runs(
+        &mut self,
+        source: StoryRunRange,
+        destination: StoryRunPosition,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        check_tracked_metadata(author, timestamp)?;
+        if source.start.location.story != source.end.location.story
+            || source.start.location.story != destination.location.story
+        {
+            return Err(Error::Other(
+                "tracked run move requires source and destination in the same checked story".into(),
+            ));
+        }
+        if source.start.location.is_end
+            || source.end.location.is_end
+            || destination.location.is_end
+            || source.start.location.item_kind != StoryItemKind::Paragraph
+            || source.end.location.item_kind != StoryItemKind::Paragraph
+            || destination.location.item_kind != StoryItemKind::Paragraph
+        {
+            return Err(Error::Other(
+                "tracked run move requires physical paragraph owners".into(),
+            ));
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (src_story, owner, src_first, _) = candidate
+            .story_range_paragraph_source_with_calculations(
+                &source.start.location,
+                false,
+                None,
+                None,
+                None,
+            )?;
+        let (_, src_last) = candidate.story_range_paragraph_source(&source.end.location)?;
+        let (_, dst_item) = candidate.story_range_paragraph_source(&destination.location)?;
+        if src_first.kind != StoryItemKind::Paragraph
+            || src_last.kind != StoryItemKind::Paragraph
+            || dst_item.kind != StoryItemKind::Paragraph
+        {
+            return Err(Error::Other(
+                "tracked run move requires physical paragraphs".into(),
+            ));
+        }
+        if src_first.full != src_last.full {
+            return Err(Error::Other(
+                "tracked run move requires a single source paragraph".into(),
+            ));
+        }
+        if source.start.run_index >= source.end.run_index {
+            return Err(Error::Other(
+                "tracked run move requires a nonempty source run range".into(),
+            ));
+        }
+        if src_first.full == dst_item.full
+            && destination.run_index >= source.start.run_index
+            && destination.run_index <= source.end.run_index
+        {
+            return Err(Error::Other(
+                "tracked run move cannot overlap its own source range".into(),
+            ));
+        }
+
+        let part = src_story.part_name.clone();
+        let mut xml = src_story.xml.into_owned();
+        let tree = crate::revision::XmlTree::parse(&xml)?;
+        let (src_para, src_runs) = tracked_text_runs(&xml, &tree, &src_first.full)?;
+        let src_para_idx = tree
+            .elements
+            .binary_search_by_key(&src_para.start, |el| el.start)
+            .map_err(|_| Error::Other("source paragraph lost its physical XML owner".into()))?;
+        let selected = src_runs
+            .get(source.start.run_index..source.end.run_index)
+            .ok_or_else(|| Error::Other("tracked run move source range is out of range".into()))?;
+        let mut moved_runs_xml = Vec::new();
+        for (i, &(run, existing)) in selected.iter().enumerate() {
+            if existing.is_some() || run.parent != Some(src_para_idx) {
+                return Err(Error::Other(
+                    "tracked run move requires ordinary untracked direct runs".into(),
+                ));
+            }
+            let run_idx = tree
+                .elements
+                .binary_search_by_key(&run.start, |el| el.start)
+                .map_err(|_| Error::Other("tracked run move lost its physical run owner".into()))?;
+            let mut cursor = run_idx + 1;
+            while cursor < tree.elements.len() && tree.elements[cursor].start < run.end {
+                let ch = &tree.elements[cursor];
+                if ch.word
+                    && (is_forbidden_payload_revision_local(&ch.local)
+                        || matches!(
+                            ch.local.as_str(),
+                            "fldChar"
+                                | "instrText"
+                                | "delInstrText"
+                                | "fldSimple"
+                                | "commentReference"
+                                | "footnoteReference"
+                                | "endnoteReference"
+                                | "drawing"
+                                | "pict"
+                                | "object"
+                        ))
+                {
+                    return Err(Error::Other(
+                        "tracked run move cannot detach revisions, fields, drawings, or reference owners"
+                            .into(),
+                    ));
+                }
+                cursor += 1;
+            }
+            check_tracked_owner_is_editable(&tree, run.start)?;
+            if i > 0 {
+                let prev = selected[i - 1].0;
+                if !xml[prev.end..run.start].iter().all(u8::is_ascii_whitespace) {
+                    return Err(Error::Other(
+                        "tracked run move cannot split an intersecting range or sibling element"
+                            .into(),
+                    ));
+                }
+            }
+            moved_runs_xml.extend(closed_tracked_run(&xml, run)?);
+        }
+        Self::refuse_commented_fragment(&moved_runs_xml)?;
+        require_tracked_payload_custody(
+            &moved_runs_xml,
+            Some(&source.start.location.story),
+            &destination.location.story,
+        )?;
+        let src_span = selected.first().unwrap().0.start..selected.last().unwrap().0.end;
+        if tree.has_move_range_overlap(owner.full.start, src_span.clone())? {
+            return Err(Error::Other(
+                "tracked run move source overlaps an existing move range".into(),
+            ));
+        }
+
+        let (dst_para, dst_runs) = tracked_text_runs(&xml, &tree, &dst_item.full)?;
+        let dst_para_idx = tree
+            .elements
+            .binary_search_by_key(&dst_para.start, |el| el.start)
+            .map_err(|_| {
+                Error::Other("destination paragraph lost its physical XML owner".into())
+            })?;
+        let dst_index = destination.run_index;
+        if dst_index > dst_runs.len() {
+            return Err(Error::Other(
+                "tracked run move destination boundary is out of range".into(),
+            ));
+        }
+        if let Some((run, _)) = dst_runs.get(dst_index).or_else(|| dst_runs.last()) {
+            check_tracked_owner_is_editable(&tree, run.start)?;
+        }
+        if let Some((_, Some(next_rev))) = dst_runs.get(dst_index)
+            && dst_index
+                .checked_sub(1)
+                .and_then(|prev| dst_runs.get(prev))
+                .is_some_and(|(_, prev)| prev.is_some_and(|p| std::ptr::eq(p, *next_rev)))
+        {
+            return Err(Error::Other(
+                "tracked run move cannot split an existing revision wrapper".into(),
+            ));
+        }
+        let dst_offset = if dst_para.empty {
+            dst_para.end - 2
+        } else if let Some((node, existing)) = dst_runs.get(dst_index) {
+            let anchor = existing.unwrap_or(node);
+            if anchor.parent != Some(dst_para_idx) {
+                return Err(Error::Other(
+                    "tracked run move destination cannot split a nested inline wrapper".into(),
+                ));
+            }
+            anchor.start
+        } else if let Some((node, existing)) = dst_runs.last() {
+            let anchor = existing.unwrap_or(node);
+            if anchor.parent != Some(dst_para_idx) {
+                return Err(Error::Other(
+                    "tracked run move destination cannot split a nested inline wrapper".into(),
+                ));
+            }
+            anchor.end
+        } else {
+            dst_para.close_start
+        };
+        if tree.has_move_range_overlap(owner.full.start, dst_offset..dst_offset)? {
+            return Err(Error::Other(
+                "tracked run move destination overlaps an existing move range".into(),
+            ));
+        }
+
+        let used_names = tree.used_move_range_names()?;
+        let move_name = next_tracked_move_name(&used_names);
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        marks.raise_highest(tree.highest_tracked_annotation_id());
+
+        let from_first = src_span.start < dst_offset;
+        let (from_markup, to_markup) = if from_first {
+            let from_range_id = marks.allocate_id()?;
+            let from_start =
+                marks.move_range_start("moveFromRangeStart", from_range_id, &move_name);
+            let from_body = marks.mark("moveFrom", Some(&moved_runs_xml))?;
+            let from_end = TrackedMarkup::move_range_end("moveFromRangeEnd", from_range_id);
+            let to_range_id = marks.allocate_id()?;
+            let to_start = marks.move_range_start("moveToRangeStart", to_range_id, &move_name);
+            let to_body = marks.mark("moveTo", Some(&moved_runs_xml))?;
+            let to_end = TrackedMarkup::move_range_end("moveToRangeEnd", to_range_id);
+            (
+                [from_start, from_body, from_end].concat(),
+                [to_start, to_body, to_end].concat(),
+            )
+        } else {
+            let to_range_id = marks.allocate_id()?;
+            let to_start = marks.move_range_start("moveToRangeStart", to_range_id, &move_name);
+            let to_body = marks.mark("moveTo", Some(&moved_runs_xml))?;
+            let to_end = TrackedMarkup::move_range_end("moveToRangeEnd", to_range_id);
+            let from_range_id = marks.allocate_id()?;
+            let from_start =
+                marks.move_range_start("moveFromRangeStart", from_range_id, &move_name);
+            let from_body = marks.mark("moveFrom", Some(&moved_runs_xml))?;
+            let from_end = TrackedMarkup::move_range_end("moveFromRangeEnd", from_range_id);
+            (
+                [from_start, from_body, from_end].concat(),
+                [to_start, to_body, to_end].concat(),
+            )
+        };
+
+        let dst_edit = if dst_para.empty {
+            (
+                dst_para.end - 2..dst_para.end,
+                [
+                    b">".as_slice(),
+                    &to_markup,
+                    format!("</{}>", dst_para.name).as_bytes(),
+                ]
+                .concat(),
+            )
+        } else {
+            (dst_offset..dst_offset, to_markup)
+        };
+        let mut edits = vec![(src_span, from_markup), dst_edit];
+        edits.sort_by_key(|(span, _)| span.start);
+        drop(tree);
+        for (span, replacement) in edits.into_iter().rev() {
+            xml.splice(span, replacement);
+        }
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
+    }
+
+    /// Author a paired whole-paragraph move within one checked physical story.
+    pub fn move_tracked_content(
+        &mut self,
+        source: &ContentLocation,
+        destination: &ContentLocation,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        check_tracked_metadata(author, timestamp)?;
+        if source.story != destination.story {
+            return Err(Error::Other(
+                "tracked content move requires source and destination in the same checked story"
+                    .into(),
+            ));
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (src_story, owner) = candidate.story_source_and_owner(&source.story)?;
+        let part = src_story.part_name.clone();
+        let mut xml = src_story.xml.into_owned();
+        let source_item = validated_direct_content_item(&xml, &owner, source)?;
+        if source_item.kind != StoryItemKind::Paragraph {
+            return Err(Error::Other(
+                "tracked content move supports whole paragraphs only".into(),
+            ));
+        }
+        let (dst_boundary, dst_index, _) = validated_content_boundary(&xml, &owner, destination)?;
+        let direct_items = direct_story_content_items(&xml, &owner, None)?;
+        let src_index = direct_items
+            .iter()
+            .position(|item| item.full == source_item.full)
+            .ok_or_else(|| Error::Other("tracked content move source was not found".into()))?;
+        if dst_index == src_index || dst_index == src_index + 1 {
+            return Err(Error::Other(
+                "tracked content move cannot target its own source boundary".into(),
+            ));
+        }
+
+        let tree = crate::revision::XmlTree::parse(&xml)?;
+        check_tracked_owner_is_editable(&tree, owner.full.start)?;
+        check_tracked_owner_is_editable(&tree, source_item.full.start)?;
+        if tree.has_move_range_overlap(owner.full.start, source_item.full.clone())?
+            || tree.has_move_range_overlap(owner.full.start, dst_boundary..dst_boundary)?
+        {
+            return Err(Error::Other(
+                "tracked content move overlaps an existing move range".into(),
+            ));
+        }
+
+        let scope = story_namespace_scope_at(&xml, source_item.full.start)?;
+        let qualified = close_content_fragment_namespaces(&xml[source_item.full.clone()], &scope)?;
+        let fragment = ContentFragment {
+            kind: source_item.kind,
+            xml: qualified.clone(),
+            source_part_name: Some(part.clone()),
+            source_story_kind: Some(source.story.kind),
+            source_owner_index: Some(source.story.owner_index),
+            namespace_scope: BTreeMap::new(),
+        };
+        reject_section_owning_content_fragment(&fragment)?;
+        Self::refuse_commented_fragment(&qualified)?;
+        validate_fragment_relationships(&candidate, &destination.story, &fragment)?;
+
+        let src_tree = crate::revision::XmlTree::parse(&qualified)?;
+        if src_tree.elements.iter().any(|el| {
+            el.word
+                && (is_forbidden_payload_revision_local(&el.local)
+                    || matches!(
+                        el.local.as_str(),
+                        "bookmarkStart"
+                            | "bookmarkEnd"
+                            | "commentRangeStart"
+                            | "commentRangeEnd"
+                            | "commentReference"
+                            | "footnoteReference"
+                            | "endnoteReference"
+                            | "permStart"
+                            | "permEnd"
+                            | "drawing"
+                            | "pict"
+                            | "object"
+                            | "fldChar"
+                            | "fldSimple"
+                            | "hyperlink"
+                            | "sectPr"
+                    ))
+        }) {
+            return Err(Error::Other(
+                "tracked content move cannot duplicate revisions, annotations, fields, hyperlinks, drawings, or section breaks".into(),
+            ));
+        }
+
+        let used_names = tree.used_move_range_names()?;
+        let move_name = next_tracked_move_name(&used_names);
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        marks.raise_highest(tree.highest_tracked_annotation_id());
+
+        let (from_xml, to_xml) = if src_index < dst_index {
+            let from_range_id = marks.allocate_id()?;
+            let from = build_moved_paragraph_xml(
+                &qualified,
+                "moveFrom",
+                "moveFrom",
+                from_range_id,
+                &move_name,
+                false,
+                &mut marks,
+            )?;
+            let to_range_id = marks.allocate_id()?;
+            let to = build_moved_paragraph_xml(
+                &qualified,
+                "moveTo",
+                "moveTo",
+                to_range_id,
+                &move_name,
+                true,
+                &mut marks,
+            )?;
+            (from, to)
+        } else {
+            let to_range_id = marks.allocate_id()?;
+            let to = build_moved_paragraph_xml(
+                &qualified,
+                "moveTo",
+                "moveTo",
+                to_range_id,
+                &move_name,
+                true,
+                &mut marks,
+            )?;
+            let from_range_id = marks.allocate_id()?;
+            let from = build_moved_paragraph_xml(
+                &qualified,
+                "moveFrom",
+                "moveFrom",
+                from_range_id,
+                &move_name,
+                false,
+                &mut marks,
+            )?;
+            (from, to)
+        };
+
+        let mut edits = vec![
+            (source_item.full, from_xml),
+            (dst_boundary..dst_boundary, to_xml),
+        ];
+        edits.sort_by_key(|(span, _)| span.start);
+        drop(tree);
+        for (span, replacement) in edits.into_iter().rev() {
+            xml.splice(span, replacement);
+        }
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
+    }
+
+    /// Copy a row from a checked source in this document for a binding caller.
+    #[doc(hidden)]
+    pub fn insert_tracked_row_from(
+        &mut self,
+        table: &ContentLocation,
+        index: usize,
+        source: &ContentLocation,
+        source_row: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        let source_model = self.story_table_model(source)?;
+        let row = source_model
+            .rows
+            .get(source_row)
+            .ok_or_else(|| Error::Other("tracked row source index is out of range".into()))?;
+        self.edit_tracked_table(
+            table,
+            TrackedTableEdit::InsertRow(index, row, Some(&source.story)),
+            author,
+            timestamp,
+        )
+    }
+
+    /// Copy a cell from a checked source in this document for a binding caller.
+    #[doc(hidden)]
+    pub fn insert_tracked_cell_from(
+        &mut self,
+        table: &ContentLocation,
+        row: usize,
+        index: usize,
+        source: &ContentLocation,
+        source_cell: (usize, usize),
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        let source_model = self.story_table_model(source)?;
+        let cell = source_model
+            .rows
+            .get(source_cell.0)
+            .and_then(|row| row.cells.get(source_cell.1))
+            .ok_or_else(|| Error::Other("tracked cell source index is out of range".into()))?;
+        self.edit_tracked_table(
+            table,
+            TrackedTableEdit::InsertCell(row, index, cell, Some(&source.story)),
+            author,
+            timestamp,
+        )
+    }
+
+    fn edit_tracked_table(
+        &mut self,
+        table: &ContentLocation,
+        edit: TrackedTableEdit<'_>,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        check_tracked_metadata(author, timestamp)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (source, item) = candidate.story_item_source(table)?;
+        if item.kind != StoryItemKind::Table || table.is_end {
+            return Err(Error::Other(
+                "tracked structure requires a physical table".into(),
+            ));
+        }
+        let part = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        let source_tree = crate::revision::XmlTree::parse(&xml)?;
+        check_tracked_owner_is_editable(&source_tree, item.full.start)?;
+        if source_tree.has_full_grid_group_at(item.full.start) {
+            return Err(Error::Other(
+                "tracked table structure overlaps an unresolved full-grid edit".into(),
+            ));
+        }
+        let table_model = candidate.story_table_model(table)?;
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        let scope = story_namespace_scope_at(&xml, item.full.start)?;
+        let closed = close_content_fragment_namespaces(&xml[item.full.clone()], &scope)?;
+        let tree = crate::revision::XmlTree::parse(&closed)?;
+        let owner = &tree.elements[tree.root];
+        let rows = tracked_word_children(&tree, owner, "tr");
+        if rows.len() != table_model.rows.len() || owner.empty {
+            return Err(Error::Other(
+                "tracked structure could not correlate physical table rows".into(),
+            ));
+        }
+        let mut updated = closed.clone();
+        match edit {
+            TrackedTableEdit::InsertRow(index, row, payload_source) => {
+                let mut result = table_model;
+                if index > rows.len() || row.cells.is_empty() {
+                    return Err(Error::Other(
+                        "tracked row insertion needs an in-range boundary and nonempty row".into(),
+                    ));
+                }
+                validate_element_owner_relationships(
+                    &candidate,
+                    &table.story,
+                    WordXmlOwner::Row(row),
+                )?;
+                let row = candidate.fresh_table_row_copy(row.clone())?;
+                result.rows.insert(index, row.clone());
+                validate_table_topology(&result)?;
+                let mut bytes = Vec::new();
+                row.to_xml(&mut Writer::new(&mut bytes))?;
+                require_tracked_payload_custody(&bytes, payload_source, &table.story)?;
+                let qualified = close_content_fragment_namespaces(
+                    &bytes,
+                    &BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]),
+                )?;
+                let payload = tracked_structural_mark(&qualified, "tr", marks.mark("ins", None)?)?;
+                let at = rows.get(index).map_or(owner.close_start, |row| row.start);
+                updated.splice(at..at, payload);
+            }
+            TrackedTableEdit::DeleteRow(index) => {
+                let row = rows
+                    .get(index)
+                    .ok_or_else(|| Error::Other("tracked row index is out of range".into()))?;
+                let mut result = table_model;
+                result.rows.remove(index);
+                if !result.rows.is_empty() {
+                    validate_table_topology(&result)?;
+                }
+                let span = row.start..row.end;
+                let qualified = close_content_fragment_namespaces(
+                    &closed[span.clone()],
+                    &story_namespace_scope_at(&closed, row.start)?,
+                )?;
+                Self::refuse_commented_fragment(&qualified)?;
+                let payload = tracked_structural_mark(&qualified, "tr", marks.mark("del", None)?)?;
+                updated.splice(span, payload);
+            }
+            TrackedTableEdit::InsertCell(row, index, cell, payload_source) => {
+                let (model, physical) = tracked_table_cell_row(&table_model, &rows, row)?;
+                let cells = tracked_word_children(&tree, physical, "tc");
+                if cells.len() != model.cells.len()
+                    || cells.is_empty()
+                    || index > cells.len()
+                    || cell.content.is_empty()
+                {
+                    return Err(Error::Other("tracked cell insertion needs an in-range ordinary row and a nonempty payload".into()));
+                }
+                if cell.properties.as_ref().is_some_and(|properties| {
+                    properties.v_merge.is_some() || properties.h_merge.is_some()
+                }) {
+                    return Err(Error::Other(
+                        "tracked cell insertion cannot attach a merged payload".into(),
+                    ));
+                }
+                validate_element_owner_relationships(
+                    &candidate,
+                    &table.story,
+                    WordXmlOwner::Cell(cell),
+                )?;
+                let grid = table_model.grid.as_ref().expect("qualified row has a grid");
+                let ranges = row_cell_ranges(model, grid.columns.len())?;
+                let donor = index.saturating_sub(1);
+                let (left, right) = ranges[donor];
+                let width = |start, end| -> Result<u32> {
+                    grid.columns[start..end]
+                        .iter()
+                        .try_fold(0_u32, |width, column| {
+                            u32::try_from(column.width.0)
+                                .ok()
+                                .and_then(|next| width.checked_add(next))
+                                .ok_or_else(|| {
+                                    Error::Other(
+                                        "tracked cell split exceeds its fixed grid width".into(),
+                                    )
+                                })
+                        })
+                };
+                let inserted_span = cell
+                    .properties
+                    .as_ref()
+                    .and_then(|p| p.grid_span)
+                    .unwrap_or(1) as usize;
+                if inserted_span == 1 && right - left == 1 {
+                    return self.edit_tracked_full_grid_cell(
+                        table,
+                        (row, index),
+                        cell,
+                        payload_source,
+                        author,
+                        timestamp,
+                    );
+                }
+                let mut payload_row = rdocx_oxml::table::CT_Row::new();
+                payload_row.cells.push(cell.clone());
+                let payload = candidate.fresh_table_row_copy(payload_row)?.cells.remove(0);
+                let mut bytes = Vec::new();
+                payload.to_xml(&mut Writer::new(&mut bytes))?;
+                require_tracked_payload_custody(&bytes, payload_source, &table.story)?;
+                let scope = BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]);
+                let closed_cell = close_content_fragment_namespaces(&bytes, &scope)?;
+                if inserted_span == 0 || inserted_span >= right - left {
+                    return Err(Error::Other(
+                        "tracked cell insertion needs a larger adjacent grid span".into(),
+                    ));
+                }
+                let cut = if index == 0 {
+                    left + inserted_span
+                } else {
+                    right - inserted_span
+                };
+                let ((donor_left, donor_right), (insert_left, insert_right)) = if index == 0 {
+                    ((cut, right), (left, cut))
+                } else {
+                    ((left, cut), (cut, right))
+                };
+                let donor = cells[donor];
+                let donor_range = donor.start..donor.end;
+                let donor_scope = story_namespace_scope_at(&closed, donor.start)?
+                    .into_iter()
+                    .collect();
+                let donor_xml = crate::revision::resize_tracked_cell_grid(
+                    &closed[donor_range.clone()],
+                    &donor_scope,
+                    (donor_right - donor_left) as u32,
+                    Some(width(donor_left, donor_right)?),
+                )?;
+                let cell_xml = crate::revision::resize_tracked_cell_grid(
+                    &closed_cell,
+                    &scope.into_iter().collect(),
+                    inserted_span as u32,
+                    Some(width(insert_left, insert_right)?),
+                )?;
+                let payload =
+                    tracked_structural_mark(&cell_xml, "tc", marks.mark("cellIns", None)?)?;
+                if index == 0 {
+                    updated.splice(donor_range, donor_xml);
+                    updated.splice(donor.start..donor.start, payload);
+                } else {
+                    updated.splice(donor.end..donor.end, payload);
+                    updated.splice(donor_range, donor_xml);
+                }
+            }
+            TrackedTableEdit::DeleteCell(row, index) => {
+                let (model, physical) = tracked_table_cell_row(&table_model, &rows, row)?;
+                let cells = tracked_word_children(&tree, physical, "tc");
+                if cells.len() != model.cells.len() {
+                    return Err(Error::Other(
+                        "tracked cell deletion could not correlate physical cells".into(),
+                    ));
+                }
+                let cell = cells
+                    .get(index)
+                    .ok_or_else(|| Error::Other("tracked cell index is out of range".into()))?;
+                let span = cell.start..cell.end;
+                let qualified = close_content_fragment_namespaces(
+                    &closed[span.clone()],
+                    &story_namespace_scope_at(&closed, cell.start)?,
+                )?;
+                Self::refuse_commented_fragment(&qualified)?;
+                let payload =
+                    tracked_structural_mark(&qualified, "tc", marks.mark("cellDel", None)?)?;
+                updated.splice(span, payload);
+            }
+        }
+        let updated = place_content_fragment_namespaces(&xml, item.full.start, &updated)?;
+        xml.splice(item.full, updated);
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
+    }
+
+    fn edit_tracked_full_grid_cell(
+        &mut self,
+        table: &ContentLocation,
+        boundary: (usize, usize),
+        cell: &CT_Tc,
+        payload_source: Option<&StoryId>,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        // Use the same raw retained source that a public save would publish.
+        // The canonical story view can omit raw events even when the model is
+        // current, so it only identifies the target and proves correspondence.
+        let (mut candidate, _) = self.staged_current_output(None, None, None)?;
+        let read = candidate.prepared_main_read()?;
+        let related = candidate.related_story_sources()?;
+        let (canonical, checked_owner, layout) =
+            read.owner_and_layout(&table.story, true, &related)?;
+        let (source, actual_owner, actual_owners) =
+            candidate.fragment_story_source_from_canonical(&table.story, &canonical)?;
+        let checked_owners = match &layout {
+            Some(layout) => layout.owner_kinds(),
+            None => scan_story_owners(&canonical.xml, canonical.root_kind, false, None)?
+                .into_iter()
+                .map(|owner| owner.kind)
+                .collect(),
+        };
+        if !checked_owners
+            .into_iter()
+            .eq(actual_owners.iter().map(|owner| owner.kind))
+        {
+            return Err(Error::Other(
+                "full-grid table has no equivalent physical story owner".into(),
+            ));
+        }
+        let checked =
+            Self::story_item_span(&canonical.xml, &checked_owner, layout.as_ref(), table)?;
+        let checked_direct = direct_story_content_items(&canonical.xml, &checked_owner, None)?;
+        let position = checked_direct
+            .iter()
+            .position(|item| item.full == checked.full)
+            .ok_or_else(|| {
+                Error::Other("full-grid insertion needs a direct physical table".into())
+            })?;
+        let actual_direct = direct_story_content_items(&source.xml, &actual_owner, None)?;
+        if !checked_direct
+            .iter()
+            .map(|item| item.kind)
+            .eq(actual_direct.iter().map(|item| item.kind))
+        {
+            return Err(Error::Other(
+                "full-grid table roster changed at its physical owner".into(),
+            ));
+        }
+        let actual = &actual_direct[position];
+        let span = actual.full.clone();
+        if source.part_name == candidate.doc_part_name {
+            read.prove_scoped_main_source(&canonical.xml, checked.full, &source.xml, span.clone())?;
+        } else if canonical.xml.as_ref() != source.xml.as_ref() || checked.full != span {
+            return Err(Error::Other(
+                "full-grid related story changed its physical table source".into(),
+            ));
+        }
+
+        let part = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        let source_tree = crate::revision::XmlTree::parse(&xml)?;
+        check_tracked_owner_is_editable(&source_tree, span.start)?;
+        if source_tree.has_full_grid_group_at(span.start) {
+            return Err(Error::Other(
+                "tracked table structure overlaps an unresolved full-grid edit".into(),
+            ));
+        }
+        let scope = story_namespace_scope_at(&xml, span.start)?;
+        let closed = close_content_fragment_namespaces(&xml[span.clone()], &scope)?;
+        let tree = crate::revision::XmlTree::parse(&closed)?;
+        let model = CT_Tbl::from_xml_fragment_checked(&closed)?;
+        let rows = tracked_word_children(&tree, &tree.elements[tree.root], "tr");
+        if rows.len() != model.rows.len() {
+            return Err(Error::Other(
+                "full-grid insertion could not correlate physical rows".into(),
+            ));
+        }
+        let (row, at) = boundary;
+        let (row, _) = tracked_table_cell_row(&model, &rows, row)?;
+        if at > row.cells.len() {
+            return Err(Error::Other(
+                "full-grid insertion lost its checked cell boundary".into(),
+            ));
+        }
+
+        validate_element_owner_relationships(&candidate, &table.story, WordXmlOwner::Cell(cell))?;
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        if let Some(id) = source_tree.highest_opaque_grid_id() {
+            marks.highest = marks.highest.max(id);
+        }
+        let mut payload_row = CT_Row::new();
+        payload_row.cells.push(cell.clone());
+        let payload = candidate.fresh_table_row_copy(payload_row)?.cells.remove(0);
+        let mut payload_xml = Vec::new();
+        payload.to_xml(&mut Writer::new(&mut payload_xml))?;
+        require_tracked_payload_custody(&payload_xml, payload_source, &table.story)?;
+        let payload = close_content_fragment_namespaces(
+            &payload_xml,
+            &BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]),
+        )?;
+        let updated = tracked_full_grid_insert(
+            &closed,
+            &tree,
+            &model,
+            boundary,
+            &payload,
+            cell.properties.as_ref().and_then(|p| p.width.as_ref()),
+            &mut marks,
+        )?;
+        let updated = place_content_fragment_namespaces(&xml, span.start, &updated)?;
+        xml.splice(span, updated);
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
     }
 
     /// Insert one owned fragment at a checked direct-child boundary.
@@ -72726,6 +76634,43 @@ impl Document {
     }
 
     // ---- Metadata access ----
+
+    /// Compare with the supplied options and record changes with this context.
+    pub fn compare_with_context(
+        &mut self,
+        edited: &Document,
+        options: &ComparisonOptions,
+        context: &CollaborationContext,
+    ) -> Result<Vec<ComparisonDiagnostic>> {
+        self.compare_with_options(edited, context.author(), context.timestamp(), options)
+    }
+
+    /// Set modification metadata and fill in creation metadata when absent.
+    pub fn set_collaboration_metadata(&mut self, context: &CollaborationContext) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        let part = candidate.reserve_core_properties_bundle()?;
+        let source = match candidate.package.get_part(&part) {
+            Some(xml)
+                if CoreProperties::from_word_xml(xml).ok().as_ref()
+                    == candidate.core_properties.as_deref() =>
+            {
+                Cow::Borrowed(xml)
+            }
+            // A preexisting explicit setter may already have staged a new model.
+            _ => Cow::Owned(
+                candidate
+                    .core_properties()
+                    .unwrap_or(&CoreProperties::default())
+                    .to_xml()?,
+            ),
+        };
+        let xml =
+            CoreProperties::collaboration_xml(&source, context.author(), context.timestamp())?;
+        candidate.core_properties = Some(Box::new(CoreProperties::from_word_xml(&xml)?));
+        candidate.package.set_part(&part, xml);
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
 
     /// Return the complete core-properties model.
     pub fn core_properties(&self) -> Option<&CoreProperties> {

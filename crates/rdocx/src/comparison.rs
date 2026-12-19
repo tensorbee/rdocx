@@ -16,7 +16,7 @@ use rdocx_oxml::namespace::W_NS;
 use rdocx_oxml::properties::CT_PPr;
 use rdocx_oxml::revision::{CT_Revision, RevisionContent};
 use rdocx_oxml::shared::ST_PageOrientation;
-use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_TblPr, CT_Tc, CT_TrPr, CellContent};
+use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_TblPr, CT_Tc, CT_TcPr, CT_TrPr, CellContent};
 use rdocx_oxml::text::{
     CT_P, CT_R, CT_Text, CommentRangeMarker, RunContent, declare_w14_on_part_root,
 };
@@ -49,8 +49,8 @@ enum SourceBodyProjection {
     },
 }
 
-use oxml_opc::OpcPackage;
 use oxml_opc::relationship::{Relationship, rel_types};
+use oxml_opc::{OpcPackage, part_identity};
 
 pub(crate) const COMMENT_COMPARISON_PART: &str = "/customXml/rdocxComparisonComments.xml";
 pub(crate) const COMMENT_COMPARISON_REL: &str =
@@ -188,11 +188,13 @@ fn destination_diagnostic_enabled() -> bool {
     })
 }
 
-fn comment_relationship(relationship: &Relationship) -> bool {
-    matches!(
-        relationship.rel_type.as_str(),
-        rel_types::COMMENTS | crate::comments::COMMENTS_EXTENDED_REL_TYPE
-    )
+fn comment_relationship(relationship: &Relationship, include_modern: bool) -> bool {
+    crate::document::relationship_is_internal(relationship)
+        && (matches!(
+            relationship.rel_type.as_str(),
+            rel_types::COMMENTS | crate::comments::COMMENTS_EXTENDED_REL_TYPE
+        ) || include_modern
+            && crate::comments::is_modern_comment_relationship(&relationship.rel_type))
 }
 
 fn related_part_snapshot(
@@ -200,7 +202,7 @@ fn related_part_snapshot(
     name: &str,
     seen: &mut HashSet<String>,
 ) -> Result<serde_json::Value> {
-    if !seen.insert(name.to_owned()) {
+    if !seen.insert(part_identity(name)) {
         return Ok(serde_json::Value::Null);
     }
     let xml = document
@@ -238,9 +240,7 @@ fn comment_snapshot(document: &Document) -> Result<serde_json::Value> {
     let mut seen = HashSet::new();
     if let Some(relationships) = document.package.get_part_rels(&document.doc_part_name) {
         for relationship in &relationships.items {
-            if !comment_relationship(relationship)
-                || !crate::document::relationship_is_internal(relationship)
-            {
+            if !comment_relationship(relationship, true) {
                 continue;
             }
             let name =
@@ -273,7 +273,7 @@ fn snapshot_part_index<'a>(
         .get("name")
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| Error::Other("comparison comment part has no name".to_owned()))?;
-    index.insert(name.to_owned(), part);
+    index.insert(part_identity(name), part);
     for child in part
         .get("related")
         .and_then(serde_json::Value::as_array)
@@ -289,11 +289,12 @@ fn snapshot_part_signature(
     index: &HashMap<String, &serde_json::Value>,
     visited: &mut HashSet<String>,
 ) -> Result<String> {
-    if !visited.insert(name.to_owned()) {
+    let identity = part_identity(name);
+    if !visited.insert(identity.clone()) {
         return Ok("shared".to_owned());
     }
     let part = index
-        .get(name)
+        .get(&identity)
         .ok_or_else(|| Error::Other(format!("comparison comment target {name} is absent")))?;
     let xml = part
         .get("xml")
@@ -321,7 +322,7 @@ fn snapshot_part_signature(
         }
     }
     rel_signatures.sort();
-    visited.remove(name);
+    visited.remove(&identity);
     Ok(format!("{content_type:?}:{xml}:{rel_signatures:?}"))
 }
 
@@ -351,7 +352,11 @@ fn comment_snapshots_match(left: &serde_json::Value, right: &serde_json::Value) 
     Ok(signature(left)? == signature(right)?)
 }
 
-fn apply_related_part(document: &mut Document, part: &serde_json::Value) -> Result<()> {
+fn apply_related_part(
+    document: &mut Document,
+    part: &serde_json::Value,
+    preserve_owners: bool,
+) -> Result<()> {
     let field = |key: &str| -> Result<&str> {
         part.get(key)
             .and_then(serde_json::Value::as_str)
@@ -361,53 +366,104 @@ fn apply_related_part(document: &mut Document, part: &serde_json::Value) -> Resu
     let xml = base64::engine::general_purpose::STANDARD
         .decode(field("xml")?)
         .map_err(|error| Error::Other(error.to_string()))?;
-    document.package.set_part(name, xml);
-    if let Some(content_type) = part.get("content_type").and_then(serde_json::Value::as_str) {
-        document
-            .package
-            .content_types
-            .add_override(name, content_type);
+    let content_type = part.get("content_type").and_then(serde_json::Value::as_str);
+    let relationships = part
+        .get("rels")
+        .and_then(serde_json::Value::as_str)
+        .map(|encoded| base64::engine::general_purpose::STANDARD.decode(encoded))
+        .transpose()
+        .map_err(|error| Error::Other(error.to_string()))?;
+    let existing = document.package.get_part(name);
+    if preserve_owners
+        && comment_part_conflicts(document, name, &xml, content_type, relationships.as_deref())?
+    {
+        return Err(Error::Other(format!(
+            "comparison comment part {name} collides with an unrelated package owner"
+        )));
     }
-    if let Some(encoded) = part.get("rels").and_then(serde_json::Value::as_str) {
-        let xml = base64::engine::general_purpose::STANDARD
-            .decode(encoded)
-            .map_err(|error| Error::Other(error.to_string()))?;
-        let rels = oxml_opc::relationship::Relationships::from_xml(&xml)
-            .map_err(|error| Error::Other(error.to_string()))?;
-        document.package.set_part_rels(name, rels);
-    } else {
-        document.package.remove_part_rels(name);
+    if !preserve_owners || existing.is_none() {
+        document.package.set_part(name, xml);
+        if let Some(content_type) = content_type {
+            document
+                .package
+                .content_types
+                .add_override(name, content_type);
+        }
+        if let Some(xml) = relationships {
+            let rels = oxml_opc::relationship::Relationships::from_xml(&xml)
+                .map_err(|error| Error::Other(error.to_string()))?;
+            document.package.set_part_rels(name, rels);
+        } else {
+            document.package.remove_part_rels(name);
+        }
     }
     for child in part
         .get("related")
         .and_then(serde_json::Value::as_array)
         .ok_or_else(|| Error::Other("invalid related comment parts".to_owned()))?
     {
-        apply_related_part(document, child)?;
+        apply_related_part(document, child, preserve_owners)?;
     }
     Ok(())
 }
 
-fn comment_part_has_inbound(document: &Document, child: &str) -> bool {
+fn comment_part_conflicts(
+    document: &Document,
+    name: &str,
+    bytes: &[u8],
+    content_type: Option<&str>,
+    relationships: Option<&[u8]>,
+) -> Result<bool> {
+    let existing_rels = document.package.get_part_rels(name);
+    let Some(existing) = document.package.get_part(name) else {
+        return Ok(existing_rels.is_some());
+    };
+    if existing != bytes || document.package.content_types.content_type_for(name) != content_type {
+        return Ok(true);
+    }
+    let existing_rels = existing_rels
+        .map(|rels| rels.to_xml())
+        .transpose()
+        .map_err(|error| Error::Other(error.to_string()))?;
+    Ok(existing_rels.as_deref() != relationships)
+}
+
+fn comment_part_has_inbound(document: &Document, child: &str, canonical: bool) -> bool {
+    let identity = canonical.then(|| part_identity(child));
+    let owns = |owner: &str, relationship: &Relationship| {
+        if !crate::document::relationship_is_internal(relationship) {
+            return false;
+        }
+        let target = OpcPackage::resolve_rel_target(owner, &relationship.target);
+        identity
+            .as_ref()
+            .map_or_else(|| target == child, |key| part_identity(&target) == *key)
+    };
     document
         .package
         .package_rels
         .items
         .iter()
-        .any(|relationship| {
-            crate::document::relationship_is_internal(relationship)
-                && OpcPackage::resolve_rel_target("/", &relationship.target) == child
-        })
+        .any(|relationship| owns("/", relationship))
         || document.package.part_rels.iter().any(|(owner, rels)| {
-            rels.items.iter().any(|relationship| {
-                crate::document::relationship_is_internal(relationship)
-                    && OpcPackage::resolve_rel_target(owner, &relationship.target) == child
-            })
+            rels.items
+                .iter()
+                .any(|relationship| owns(owner, relationship))
         })
 }
 
-fn remove_orphan_comment_part(document: &mut Document, name: &str, seen: &mut HashSet<String>) {
-    if !seen.insert(name.to_owned()) {
+fn remove_orphan_comment_part(
+    document: &mut Document,
+    name: &str,
+    seen: &mut HashSet<String>,
+    canonical: bool,
+) {
+    let key = if canonical {
+        part_identity(name)
+    } else {
+        name.to_owned()
+    };
+    if !seen.insert(key) {
         return;
     }
     let children = document
@@ -421,31 +477,35 @@ fn remove_orphan_comment_part(document: &mut Document, name: &str, seen: &mut Ha
     document.package.remove_part(name);
     document.package.content_types.remove_override(name);
     for child in children {
-        if !comment_part_has_inbound(document, &child) {
-            remove_orphan_comment_part(document, &child, seen);
+        if !comment_part_has_inbound(document, &child, canonical) {
+            remove_orphan_comment_part(document, &child, seen, canonical);
         }
     }
 }
 
-fn extended_comment_snapshots_match(left: &serde_json::Value, right: &serde_json::Value) -> bool {
-    let extended = |value: &serde_json::Value| {
-        value
+fn comment_companion_snapshots_match(left: &serde_json::Value, right: &serde_json::Value) -> bool {
+    let companion_values = |value: &serde_json::Value| {
+        let mut parts = value
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|part| {
-                part.get("type").and_then(serde_json::Value::as_str)
-                    == Some(crate::comments::COMMENTS_EXTENDED_REL_TYPE)
+            .filter_map(|part| {
+                let ty = part.get("type")?.as_str()?;
+                (ty != rel_types::COMMENTS).then(|| {
+                    (
+                        ty.to_owned(),
+                        part.get("xml")
+                            .and_then(serde_json::Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    )
+                })
             })
-            .map(|part| {
-                part.get("xml")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned()
-            })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        parts.sort();
+        parts
     };
-    extended(left) == extended(right)
+    companion_values(left) == companion_values(right)
 }
 
 fn comment_package_links_match(left: &serde_json::Value, right: &serde_json::Value) -> bool {
@@ -493,20 +553,14 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
             .map(|value| base64::engine::general_purpose::STANDARD.decode(value))
             .transpose()
             .map_err(|error| Error::Other(error.to_string()))?;
-        let existing_rels = document
-            .package
-            .get_part_rels(name)
-            .map(|rels| rels.to_xml())
-            .transpose()
-            .map_err(|error| Error::Other(error.to_string()))?;
         let desired_content_type = part.get("content_type").and_then(serde_json::Value::as_str);
-        let collision = document
-            .package
-            .get_part(name)
-            .is_some_and(|old| old != bytes)
-            || existing_rels != desired_rels
-            || (document.package.contains_part(name)
-                && document.package.content_types.content_type_for(name) != desired_content_type);
+        let collision = comment_part_conflicts(
+            document,
+            name,
+            &bytes,
+            desired_content_type,
+            desired_rels.as_deref(),
+        )?;
         let target = if child && collision {
             let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
             let mut ordinal = 1usize;
@@ -517,7 +571,7 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
                     format!("{stem}-rdocx-comment-{ordinal}.{extension}")
                 };
                 if !document.package.contains_part(&candidate)
-                    && occupied.insert(candidate.to_ascii_lowercase())
+                    && occupied.insert(part_identity(&candidate))
                 {
                     break candidate;
                 }
@@ -528,7 +582,7 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
         } else {
             name.to_owned()
         };
-        names.insert(name.to_owned(), target);
+        names.insert(part_identity(name), target);
         for related in part
             .get("related")
             .and_then(serde_json::Value::as_array)
@@ -554,7 +608,10 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
             for relationship in &mut rels.items {
                 if crate::document::relationship_is_internal(relationship) {
                     let target = OpcPackage::resolve_rel_target(&old_name, &relationship.target);
-                    if let Some(mapped) = names.get(&target) {
+                    let identity = part_identity(&target);
+                    if let Some(mapped) = names.get(&identity)
+                        && part_identity(mapped) != identity
+                    {
                         relationship.target = mapped.clone();
                     }
                 }
@@ -565,7 +622,12 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
             part["rels"] =
                 serde_json::Value::String(base64::engine::general_purpose::STANDARD.encode(xml));
         }
-        part["name"] = serde_json::Value::String(names.get(&old_name).cloned().unwrap_or(old_name));
+        part["name"] = serde_json::Value::String(
+            names
+                .get(&part_identity(&old_name))
+                .cloned()
+                .unwrap_or(old_name),
+        );
         for related in part
             .get_mut("related")
             .and_then(serde_json::Value::as_array_mut)
@@ -583,8 +645,13 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
         .package
         .parts
         .keys()
-        .map(|name| name.to_ascii_lowercase())
+        .map(|name| part_identity(name))
         .collect::<HashSet<_>>();
+    let mut incoming = HashMap::new();
+    for root in roots {
+        snapshot_part_index(root, &mut incoming)?;
+    }
+    occupied.extend(incoming.into_keys());
     let mut names = HashMap::new();
     for root in roots {
         plan(document, root, false, &mut names, &mut occupied)?;
@@ -601,6 +668,7 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
 pub(crate) fn apply_comment_snapshot(
     document: &mut Document,
     snapshot: &serde_json::Value,
+    include_modern: bool,
 ) -> Result<()> {
     let parts = snapshot
         .as_array()
@@ -609,14 +677,19 @@ pub(crate) fn apply_comment_snapshot(
         let removed = relationships
             .items
             .iter()
-            .filter(|item| comment_relationship(item))
+            .filter(|item| comment_relationship(item, include_modern))
             .map(|item| OpcPackage::resolve_rel_target(&document.doc_part_name, &item.target))
             .collect::<Vec<_>>();
         relationships
             .items
-            .retain(|item| !comment_relationship(item));
+            .retain(|item| !comment_relationship(item, include_modern));
         let mut children = Vec::new();
         for name in removed {
+            if include_modern && comment_part_has_inbound(document, &name, true) {
+                return Err(Error::Other(format!(
+                    "comparison comment part {name} has another relationship owner"
+                )));
+            }
             if let Some(rels) = document.package.remove_part_rels(&name) {
                 children.extend(
                     rels.items
@@ -632,8 +705,8 @@ pub(crate) fn apply_comment_snapshot(
         }
         let mut seen = HashSet::new();
         for child in children {
-            if !comment_part_has_inbound(document, &child) {
-                remove_orphan_comment_part(document, &child, &mut seen);
+            if !comment_part_has_inbound(document, &child, include_modern) {
+                remove_orphan_comment_part(document, &child, &mut seen, include_modern);
             }
         }
     }
@@ -643,17 +716,34 @@ pub(crate) fn apply_comment_snapshot(
                 .and_then(serde_json::Value::as_str)
                 .ok_or_else(|| Error::Other(format!("invalid comparison comment field {key}")))
         };
-        apply_related_part(document, part)?;
-        document
+        let id = field("id")?;
+        if include_modern {
+            let name = field("name")?;
+            let target = field("target")?;
+            if part_identity(&OpcPackage::resolve_rel_target(
+                &document.doc_part_name,
+                target,
+            )) != part_identity(name)
+                || document.package.contains_part(name)
+            {
+                return Err(Error::Other(format!(
+                    "comparison comment part {name} collides with an unrelated package owner"
+                )));
+            }
+        }
+        apply_related_part(document, part, include_modern)?;
+        let relationships = document
             .package
-            .get_or_create_part_rels(&document.doc_part_name)
-            .items
-            .push(Relationship {
-                id: field("id")?.to_owned(),
-                rel_type: field("type")?.to_owned(),
-                target: field("target")?.to_owned(),
-                target_mode: None,
-            });
+            .get_or_create_part_rels(&document.doc_part_name);
+        let kind = field("type")?;
+        let target = field("target")?;
+        // Direct comment relationships are selected by type, not by an r:id
+        // in the main story. Keep unrelated IDs without duplicating them.
+        if include_modern && relationships.items.iter().any(|item| item.id == id) {
+            relationships.add(kind, target);
+        } else {
+            relationships.add_with_id(id, kind, target);
+        }
     }
     document.comments = None;
     document.comments_part_name = None;
@@ -2492,7 +2582,7 @@ fn crossing_reply_additions(
     let replay_comments = comment_snapshot(&replay)?;
     let edited_comments = comment_snapshot(edited)?;
     if !comment_snapshots_match(&replay_comments, &edited_comments)?
-        || !extended_comment_snapshots_match(&replay_comments, &edited_comments)
+        || !comment_companion_snapshots_match(&replay_comments, &edited_comments)
         || !comment_package_links_match(&replay_comments, &edited_comments)
     {
         return Ok(None);
@@ -2698,7 +2788,7 @@ impl Document {
         });
         let snapshot_comments = comments_changed
             && (!compatible_comment_story
-                || !extended_comment_snapshots_match(&original_comments, &edited_comments)
+                || !comment_companion_snapshots_match(&original_comments, &edited_comments)
                 || !comment_package_links_match(&original_comments, &edited_comments));
         if snapshot_comments && existing_revisions {
             // The comment package revision replaces every comment part whole,
@@ -2960,9 +3050,9 @@ impl Document {
             let revision_id = metadata.ids.allocate()?;
             let mut carried_comments = edited_comments.clone();
             remap_comment_targets(&candidate, &mut carried_comments)?;
-            apply_comment_snapshot(&mut candidate, &carried_comments)?;
+            apply_comment_snapshot(&mut candidate, &carried_comments, true)?;
             let record = serde_json::to_vec(&serde_json::json!({
-                "version": 1,
+                "version": 2,
                 "author": author,
                 "timestamp": timestamp,
                 "id": revision_id,
@@ -29606,9 +29696,20 @@ fn compare_table(
     let leaf_mark = metadata.leaf_publications.len();
     let output = (|| -> Result<String> {
         if original.grid != edited.grid {
-            let deleted = marked_table(original, "del", metadata)?;
-            let inserted = marked_table(edited, "ins", metadata)?;
-            return Ok(format!("{deleted}{inserted}"));
+            if !metadata.options.ignore_formatting || !equal_table_grid_topology(original, edited) {
+                let deleted = marked_table(original, "del", metadata)?;
+                let inserted = marked_table(edited, "ins", metadata)?;
+                return Ok(format!("{deleted}{inserted}"));
+            }
+            if let (Some(left), Some(right)) = (original_source, metadata.table_source(edited))
+                && let (Some(left_masked), Some(right_masked)) = (
+                    table_source_without_grid_widths(left),
+                    table_source_without_grid_widths(right),
+                )
+                && left_masked == right_masked
+            {
+                return Ok(left.to_owned());
+            }
         }
         if original.extra_xml != edited.extra_xml
             || table_control_boundaries(original) != table_control_boundaries(edited)
@@ -29749,6 +29850,80 @@ fn compare_table(
     Ok(output)
 }
 
+/// Qualify a width-only grid difference. Column count, cell placement and
+/// opaque bytes remain part of the original structural comparison policy.
+fn equal_table_grid_topology(original: &CT_Tbl, edited: &CT_Tbl) -> bool {
+    let (Some(before), Some(after)) = (&original.grid, &edited.grid) else {
+        return false;
+    };
+    before.columns.len() == after.columns.len()
+        && before.grid_change_xml.is_none()
+        && after.grid_change_xml.is_none()
+        && before.extra_xml == after.extra_xml
+        && original.rows.len() == edited.rows.len()
+        && original.rows.iter().zip(&edited.rows).all(|(left, right)| {
+            row_grid_offsets(left) == row_grid_offsets(right)
+                && left
+                    .cells
+                    .iter()
+                    .map(|cell| cell_grid_slots(cell.properties.as_ref()))
+                    .eq(right
+                        .cells
+                        .iter()
+                        .map(|cell| cell_grid_slots(cell.properties.as_ref())))
+        })
+}
+
+/// Prove that an ignored width-only edit can reuse the whole original table.
+fn table_source_without_grid_widths(source: &str) -> Option<Vec<u8>> {
+    let source = source.as_bytes();
+    let tree = crate::revision::XmlTree::parse(source).ok()?;
+    let direct = |index: usize, local: &str| {
+        tree.elements[index]
+            .children
+            .iter()
+            .copied()
+            .filter(|child| {
+                let element = &tree.elements[*child];
+                element.word && element.local == local
+            })
+            .collect::<Vec<_>>()
+    };
+    let grids = direct(tree.root, "tblGrid");
+    let [grid] = grids.as_slice() else {
+        return None;
+    };
+    let columns = direct(*grid, "gridCol");
+    if columns.is_empty() {
+        return None;
+    }
+    let mut result = source.to_vec();
+    for index in columns.into_iter().rev() {
+        let span = word_attribute_value_span(source, &tree, index, "w").ok()??;
+        drop(result.drain(span));
+    }
+    Some(result)
+}
+
+fn row_grid_offsets(row: &CT_Row) -> (u32, u32) {
+    row.properties.as_ref().map_or((0, 0), |value| {
+        (
+            value.grid_before.unwrap_or_default(),
+            value.grid_after.unwrap_or_default(),
+        )
+    })
+}
+
+fn cell_grid_slots(
+    value: Option<&CT_TcPr>,
+) -> (u32, Option<&str>, Option<rdocx_oxml::table::VMerge>) {
+    (
+        value.and_then(|value| value.grid_span).unwrap_or(1),
+        value.and_then(|value| value.h_merge.as_deref()),
+        value.and_then(|value| value.v_merge),
+    )
+}
+
 fn table_properties_xml(
     original: Option<&CT_TblPr>,
     edited: Option<&CT_TblPr>,
@@ -29791,11 +29966,12 @@ fn table_properties_xml(
         .map(table_property_xml)
         .transpose()?
         .unwrap_or_else(|| "<w:tblPr/>".to_owned());
-    let change = metadata.ids.revision(
+    let change = comparison_property_change_xml(
         "tblPrChange",
-        metadata.author,
-        metadata.timestamp,
         &previous,
+        original.is_none().then_some(RunPropertyState::PriorAbsent),
+        metadata,
+        &[],
     )?;
     let current = table_property_xml(&current)?;
     metadata
@@ -29816,6 +29992,64 @@ fn table_property_xml(properties: &CT_TblPr) -> Result<String> {
     let mut bytes = Vec::new();
     properties.to_xml(&mut Writer::new(&mut bytes))?;
     String::from_utf8(bytes).map_err(utf8_error)
+}
+
+fn serialized_table_member(
+    local: &str,
+    write: impl FnOnce(&mut Writer<&mut Vec<u8>>) -> rdocx_oxml::Result<()>,
+) -> Result<String> {
+    String::from_utf8(crate::document::serialize_property_element(local, write)?)
+        .map_err(utf8_error)
+}
+
+fn compare_table_member_properties(
+    xml: &str,
+    local: &str,
+    change_local: &str,
+    [before, after]: [String; 2],
+    metadata: &mut Metadata<'_>,
+) -> Result<String> {
+    let spans = direct_word_element_spans(xml, local)?;
+    let template = match spans.as_slice() {
+        [span] => Some(source_child(xml, span.clone())?),
+        [] => None,
+        _ => {
+            return Err(Error::Other(format!(
+                "comparison found multiple {local} owners"
+            )));
+        }
+    };
+    // Use the same property writer and exact source custody as direct tracked
+    // edits. Keep any opaque source children and retain the prior physical value.
+    let current = patch_property_source(&before, &after, template.as_deref(), &metadata.ids, None)?;
+    let change =
+        metadata
+            .ids
+            .revision(change_local, metadata.author, metadata.timestamp, &before)?;
+    let change = if let Some(template) = template {
+        let forbidden = match local {
+            "trPr" => ["ins", "del", "moveFrom", "moveTo", "trPrChange"].as_slice(),
+            _ => ["cellIns", "cellDel", "cellMerge", "tcPrChange"].as_slice(),
+        };
+        let prior = without_property_children(&template, forbidden)?;
+        replace_property_slot(&change, local, &prior)?
+    } else {
+        change
+    };
+    let current = append_word_child(&current, local, &change)?;
+    if let Some(span) = spans.first() {
+        let mut output = xml.to_owned();
+        output.replace_range(span.clone(), &current);
+        return Ok(output);
+    }
+    if local == "trPr"
+        && let Some(exception) = direct_word_element_spans(xml, "tblPrEx")?.first()
+    {
+        let mut output = xml.to_owned();
+        output.insert_str(exception.end, &current);
+        return Ok(output);
+    }
+    insert_first_child(xml, &current)
 }
 
 fn table_control_boundaries(table: &CT_Tbl) -> Vec<(usize, usize)> {
@@ -30063,13 +30297,34 @@ fn compare_row(
                 "comparison cannot revise row boundary structures at {location}"
             )));
         }
-        if !metadata.options.ignore_formatting && row_formatting(original) != row_formatting(edited)
-        {
-            formatting_diagnostic(diagnostics, location.to_owned());
-        }
         let mut output = original_source
             .map(str::to_owned)
             .map_or_else(|| row_xml(original), Ok)?;
+        if !metadata.options.ignore_formatting && original.properties != edited.properties {
+            let raw = |row: &CT_Row| {
+                row.properties
+                    .as_ref()
+                    .map(|value| value.extra_xml.clone())
+                    .unwrap_or_default()
+            };
+            let [before, after] = [original, edited].map(row_formatting);
+            if raw(original) != raw(edited)
+                || row_grid_offsets(original) != row_grid_offsets(edited)
+            {
+                formatting_diagnostic(diagnostics, location.to_owned());
+            } else if before != after {
+                output = compare_table_member_properties(
+                    &output,
+                    "trPr",
+                    "trPrChange",
+                    [
+                        serialized_table_member("trPr", |writer| before.to_xml(writer))?,
+                        serialized_table_member("trPr", |writer| after.to_xml(writer))?,
+                    ],
+                    metadata,
+                )?;
+            }
+        }
         let cell_spans = direct_word_element_spans(&output, "tc")?;
         if cell_spans.len() != original.cells.len() {
             return Err(Error::Other(format!(
@@ -30530,9 +30785,6 @@ fn compare_cell_aligned_from_xml<'a>(
             ));
         }
     }
-    if !metadata.options.ignore_formatting && original.properties != edited.properties {
-        formatting_diagnostic(diagnostics, location.to_owned());
-    }
     let spans = cell_child_spans(original, original_xml, location)?;
     let first = spans
         .first()
@@ -30991,6 +31243,39 @@ fn compare_cell_from_xml(
             .flatten()
         })
     };
+    let current_xml =
+        if !metadata.options.ignore_formatting && original.properties != edited.properties {
+            let raw = |cell: &CT_Tc| {
+                cell.properties
+                    .as_ref()
+                    .map(|value| value.extra_xml.clone())
+                    .unwrap_or_default()
+            };
+            let [before, after] = [original, edited].map(cell_formatting);
+            if raw(original) != raw(edited)
+                || cell_grid_slots(original.properties.as_ref())
+                    != cell_grid_slots(edited.properties.as_ref())
+            {
+                formatting_diagnostic(diagnostics, location.to_owned());
+                None
+            } else if before != after {
+                Some(compare_table_member_properties(
+                    original_xml,
+                    "tcPr",
+                    "tcPrChange",
+                    [
+                        serialized_table_member("tcPr", |writer| before.to_xml(writer))?,
+                        serialized_table_member("tcPr", |writer| after.to_xml(writer))?,
+                    ],
+                    metadata,
+                )?)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+    let original_xml = current_xml.as_deref().unwrap_or(original_xml);
     let output = if let Some((aligned, carried, heading_pairs)) = aligned {
         compare_cell_aligned_from_xml(
             original,
@@ -31012,9 +31297,6 @@ fn compare_cell_from_xml(
                 return Err(Error::Other(format!(
                     "comparison cannot revise cell boundary structures at {location}"
                 )));
-            }
-            if !metadata.options.ignore_formatting && original.properties != edited.properties {
-                formatting_diagnostic(diagnostics, location.to_owned());
             }
             let children = cell_child_spans(original, original_xml, location)?;
             let mut child_leaves = Vec::new();
@@ -32658,7 +32940,13 @@ fn compared_run_xml_impl(
             }
         }
     }
-    let change = run_property_change_xml(&previous, property_state, metadata, &change_parent)?;
+    let change = comparison_property_change_xml(
+        "rPrChange",
+        &previous,
+        property_state,
+        metadata,
+        &change_parent,
+    )?;
     if unmodeled_run_properties_differ(original, edited) {
         formatting_diagnostic(diagnostics, location.to_owned());
     }
@@ -34345,16 +34633,16 @@ fn run_property_state(
     }
 }
 
-fn run_property_change_xml(
+fn comparison_property_change_xml(
+    element: &str,
     prior_xml: &str,
     property_state: Option<RunPropertyState>,
     metadata: &mut Metadata<'_>,
-    parent: &NamespaceBindings,
+    parent: &[(String, String)],
 ) -> Result<String> {
-    let change =
-        metadata
-            .ids
-            .revision("rPrChange", metadata.author, metadata.timestamp, prior_xml)?;
+    let change = metadata
+        .ids
+        .revision(element, metadata.author, metadata.timestamp, prior_xml)?;
     let Some(property_state) = property_state else {
         return Ok(change);
     };
@@ -36505,9 +36793,29 @@ fn run_signature_with_options(run: &CT_R, options: &ComparisonOptions) -> String
 }
 
 fn table_signature_with_options(table: &CT_Tbl, options: &ComparisonOptions) -> String {
+    let grid = if options.ignore_formatting
+        && let Some(grid) = &table.grid
+        && grid.grid_change_xml.is_none()
+    {
+        let placements = table
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row_grid_offsets(row),
+                    row.cells
+                        .iter()
+                        .map(|cell| cell_grid_slots(cell.properties.as_ref()))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>();
+        format!("{}:{:?}:{placements:?}", grid.columns.len(), grid.extra_xml)
+    } else {
+        format!("{:?}", table.grid)
+    };
     format!(
-        "{:?}:{:?}:{:?}:{:?}",
-        table.grid,
+        "{grid}:{:?}:{:?}:{:?}",
         table
             .rows
             .iter()
@@ -36627,12 +36935,23 @@ fn normalized_paragraph_comparison_properties(mut properties: CT_PPr) -> Option<
     nonempty_paragraph_properties(properties)
 }
 
-fn row_formatting(row: &CT_Row) -> Option<CT_TrPr> {
-    row.properties.clone().map(|mut properties| {
-        properties.revision_markers.clear();
-        properties.revision_xml.clear();
-        properties
-    })
+fn row_formatting(row: &CT_Row) -> CT_TrPr {
+    let mut properties = row.properties.clone().unwrap_or_default();
+    properties.revision_markers.clear();
+    properties.revision_xml.clear();
+    properties.revision_xml_positions.clear();
+    properties.extra_xml.clear();
+    properties.moved_away = false;
+    properties.grid_before = properties.grid_before.filter(|offset| *offset != 0);
+    properties.grid_after = properties.grid_after.filter(|offset| *offset != 0);
+    properties
+}
+
+fn cell_formatting(cell: &CT_Tc) -> CT_TcPr {
+    let mut properties = cell.properties.clone().unwrap_or_default();
+    properties.extra_xml.clear();
+    properties.grid_span = properties.grid_span.filter(|span| *span != 1);
+    properties
 }
 
 fn body_content_xml(content: &BodyContent) -> Result<String> {

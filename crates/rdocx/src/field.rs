@@ -8323,7 +8323,7 @@ fn import_fragment_content_with_state(
             }
         }
     }
-    if let Some(source) = native_comment_source {
+    if let Some(source) = native_comment_source.as_ref() {
         let selected_sources = selected_owners
             .iter()
             .map(|owner| (owner.story.clone(), owner.xml.clone()))
@@ -10843,19 +10843,21 @@ fn import_fragment_content_with_state(
                 .collect();
         }
     }
-    if policy.caller == FragmentImportCaller::General {
-        import_fragment_modern_comments(
-            document,
-            &fragment,
-            &comment_import,
-            policy,
-            allow_external_relationships,
-            &mut part_map,
-            &mut copied,
-            &modern_originals,
-            template.as_mut().map(|(evaluation, _)| &mut **evaluation),
-            capture,
-        )?;
+    let companion_source = native_comment_source.as_ref().unwrap_or(&fragment);
+    import_fragment_modern_comments(
+        document,
+        companion_source,
+        &comment_import,
+        policy,
+        allow_external_relationships,
+        &mut part_map,
+        &mut copied,
+        &modern_originals,
+        template.as_mut().map(|(evaluation, _)| &mut **evaluation),
+        capture,
+    )?;
+    if let Some(source) = native_comment_source.as_ref() {
+        document.import_native_comment_people(source, &comment_import)?;
     }
     #[cfg(test)]
     F378_IMPORT_OBSERVATIONS.with(|observations| {

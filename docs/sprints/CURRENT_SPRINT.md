@@ -1,42 +1,62 @@
-# Current Sprint, S98
+# Current Sprint, S99
 
-**Milestone**: X cross-cutting work, deferred native and bibliography recovery.
+**Milestone**: M24, Modern DOCX authoring completeness.
 
-**Goal**: Deliver the four retained Word and PowerPoint fixes under the approved S98 acceptance contracts. Continue original-file qualification and the deferred native evidence in S113.
+**Goal**: Author complete Word revisions, comments, permission ranges, and comparison results. Use caller-controlled identity and time across collaboration operations and package metadata.
 
 ## Spec references
 
-- `docs/hld/03-architecture.md`, for bibliography ownership, normal footnote custody and the comparison contract.
-- `docs/hld/08-rendering-spec.md`, for Word watermark and ordinary frame geometry, and PowerPoint shadow and wipe paint.
-- `docs/hld/10-bindings-spec.md`, for the text-watermark opacity restriction, bibliography authoring and caller-visible behavior.
-- `docs/hld/12-testing-strategy.md`, for native editor and SDK checks, deterministic output and exact fixture custody.
-- `docs/hld/14-development-backlog.md`, for each story's scope, prerequisites and gate.
+- `docs/hld/03-architecture.md`, for comparison source ownership and the authority to publish reconstructed revisions.
+- `docs/hld/04-opc-and-packaging.md`, for Word protection settings, package properties, and deterministic metadata.
+- `docs/hld/08-rendering-spec.md`, for accepted and original Word revision views.
+- `docs/hld/10-bindings-spec.md`, for checked story ownership, paired annotation markers, and document protection APIs.
+- `docs/hld/12-testing-strategy.md`, for Word differential checks, comment range and ownership controls, and comparison and revision tests.
+- `docs/hld/14-development-backlog.md`, for the F-291 through F-296 scope, dependencies, and test gates.
 
 ## The wave
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X219 | Qualify full-range text watermark interoperability | M | pending | - |
-| F-X192 | Complete the remaining Word bibliography catalogue | L | pending | - |
-| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L | done | - |
-| F-X423 | Qualify seven header and footer frame cases in Word | M | done | - |
-| F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
-| F-X426 | Verify comparison on the original reported document pair | S | pending | - |
-| F-X427 | Correct Word document-grid character pitch units | S | done | - |
-| F-X428 | Render Chinese counting numbering formats | M | done | - |
+| F-291 | Tracked insertion and deletion authoring | L | done | - |
+| F-292 | Property revisions and move ranges | L | done | - |
+| F-293 | Complete comments and modern comment metadata | L | done | - |
+| F-294 | Permission ranges and protection integration | M | done | - |
+| F-295 | Comparison output as complete revisions | L | done | - |
+| F-296 | Collaboration identity and deterministic time policy | M | done | - |
 
 ## Sequencing note
 
-The stories have no in-sprint implementation dependencies. The user approved starting independent approved designs while unrelated native evidence remains open. F-X269 and F-X423 have approved bounded designs from new native controls. Preserve historical worker state and failed evidence. The user added PRs #460 and #461 as distinct stories. Stage affected layout test binaries and the shared hash harness in separate waves where their changes overlap.
+F-291 establishes revision ownership for F-292 and F-293. F-295 depends on all three revision and comment stories. F-296 depends on F-291 and F-293 and can proceed independently of F-295 after those prerequisites complete. F-294 uses the completed cross-story range and form-authoring work from F-275 and F-289 and has no in-sprint implementation dependency.
 
-## Carried to S113
-
-The user carried F-X192, F-X219, F-X424 and F-X426 to S113. The four pending rows remain above as the original S98 wave record. Carry reasons and entry conditions are in the [sprint plan](SPRINT_PLAN.md#sprint-s113-deferred-word-interoperability-and-bibliography-recovery).
+F-291, F-292, and F-293 have completed their approved local provider checkpoints
+on `sprint/s99`, unblocking F-295. The user narrowed F-296 to ordinary document
+identity, time, and metadata and excluded the signing-specific work. The integrated verification and the scoped Word observations are recorded in
+AS_BUILT. Independent sprint review determines closure readiness.
 
 ## Definition of done for this sprint
 
-- F-X269 verifies native static shadow geometry and falloff, the wipe paint domain and held entrance-wipe composition on the regenerated controls. F-X429 in S113 retains original-file qualification with the same thresholds.
-- F-X423 verifies legacy footer flow on the reconstructed cases and the mode-only Word controls. F-X430 in S113 retains the original seven inputs, 0.5 pt frame-edge and following-flow limits, and physical font verification. Keep the tall-header control.
-- F-X427 applies the signed 1/4096 pt character pitch delta to eligible character-grid runs. A synthetic negative-pitch source retains its text and horizontal flow after the fix. Run opt-out and direct paragraph controls distinguish their observed horizontal behavior.
-- F-X428 renders both Chinese counting markers through the existing numbering consumers and qualifies Word-specific value boundaries, legal numbering overrides, and heading/navigation agreement.
-- Use the Word build installed on the implementing machine and record its version and build with the exact test inputs. Finish the applicable scoped checks, deterministic hash verification and independent review.
+The user waived the final Word accept and reject comparison and Open XML SDK
+validation for F-292 on December 19, 2026. Its reviewed implementation and
+passing local tests satisfy the S99 acceptance scope. Those two checks remain
+unverified.
+
+- Authored insertion, deletion, property, and move revisions match pinned Word structure and produce the expected accepted and original views after save, reopen, accept, and reject.
+- Comment threads preserve their anchors, people identities, replies, and resolved state across save and reopen and unrelated story edits.
+- Protected documents reopen in Word without repair and expose only the declared editable ranges under the supported protection and form-filling policies.
+- Pinned document pairs match Word for representable revisions and their resolved views. rdocx independently restores the edited comment graph on acceptance and the original comment graph on rejection.
+- Repeated deterministic runs with identical explicit identity and time produce byte-identical collaboration packages.
+
+## GitHub intake
+
+The December 19 refresh found no new issues or newly assigned S99 items.
+[PR 462](https://github.com/tensorbee/rdocx/pull/462) is open at
+`b4945d7df8361e9aa155a05aeb6f3608e0a3a2e6`. The submitted body SHA-256 is
+`90d3193d6d9d81f3c35ab7d5cea8582bf804d20ee2aa733d2a15d443277aaca8`.
+The additive RGB page rendering API goes to F-X438 in S100. It requires
+independent pixel parity, boundary and performance qualification. The S99
+verification remains scoped to collaboration authoring.
+
+The latest [PR 460 comment](https://github.com/tensorbee/rdocx/pull/460#issuecomment-7858456892)
+and [PR 461 comment](https://github.com/tensorbee/rdocx/pull/461#issuecomment-7858457907)
+are the S98 maintainer responses. Both describe bundled-font verification
+and how to compare with system fonts or an explicit font directory.

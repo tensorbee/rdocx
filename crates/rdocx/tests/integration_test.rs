@@ -26181,6 +26181,61 @@ fn oversized_endnote_continuation_separator_does_not_stall_flow() {
     assert!(layout.layout.pages.len() < 12);
 }
 
+fn f275_comment_fixture(
+    document: &mut Document,
+    range: rdocx::StoryRunRange,
+    suffix: &str,
+    message: &str,
+) -> i32 {
+    let story = range.start.location.story();
+    let (id, text) = match story.kind() {
+        StoryKind::TextBox => (101, "text box"),
+        StoryKind::Header => (102, "header"),
+        StoryKind::Footer => (103, "footer"),
+        StoryKind::Footnote => (104, "footnote"),
+        _ => {
+            return document
+                .add_story_comment(range, "Ada", None, message)
+                .unwrap();
+        }
+    };
+    let part = story.part_name().to_owned();
+    let before = document.to_bytes().unwrap();
+    let result = document.add_story_comment(range, "Ada", None, message);
+    assert!(matches!(result, Err(rdocx::Error::Other(message))
+        if message == "new comments are unavailable in this physical story"));
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    // Preserve projection and round-trip coverage with a deliberately imported anchor.
+    let mut package = OpcPackage::from_reader(std::io::Cursor::new(before)).unwrap();
+    let xml = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    let (prefix, run) = ["w", "a"]
+        .into_iter()
+        .find_map(|prefix| {
+            let run = format!("<{prefix}:r><{prefix}:t>{text}{suffix}</{prefix}:t></{prefix}:r>");
+            (xml.matches(&run).count() == 1).then_some((prefix, run))
+        })
+        .unwrap();
+    let anchored = format!(
+        r#"<{prefix}:commentRangeStart {prefix}:id="{id}"/>{run}<{prefix}:commentRangeEnd {prefix}:id="{id}"/><{prefix}:r><{prefix}:commentReference {prefix}:id="{id}"/></{prefix}:r>"#
+    );
+    let xml = xml.replacen(&run, &anchored, 1);
+    package.set_part(&part, xml.into_bytes());
+
+    let comments_part = "/word/comments-story.xml";
+    let comments = std::str::from_utf8(package.get_part(comments_part).unwrap()).unwrap();
+    let definition = format!(
+        r#"<w:comment w:id="{id}" w:author="Ada"><w:p><w:r><w:t>{message}</w:t></w:r></w:p></w:comment></w:comments>"#
+    );
+    assert_eq!(comments.matches("</w:comments>").count(), 1);
+    let comments = comments.replacen("</w:comments>", &definition, 1);
+    package.set_part(comments_part, comments.into_bytes());
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    *document = Document::from_bytes(bytes.get_ref()).unwrap();
+    id
+}
+
 #[test]
 fn cross_story_ranges_reopen_with_exact_endpoints() {
     let mut document = container_neutral_story_fixture();
@@ -26251,9 +26306,8 @@ fn cross_story_ranges_reopen_with_exact_endpoints() {
             matches!(entry.kind(), rdocx::StoryRangeKind::Proofing { kind: proof } if proof == "spell")
                 && entry.range().start.location.story().kind() == kind
         }), "proofing {kind:?}");
-        let comment = document
-            .add_story_comment(range_for(&document), "Ada", None, "annotation")
-            .unwrap();
+        let range = range_for(&document);
+        let comment = f275_comment_fixture(&mut document, range, "", "annotation");
         document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
         assert!(
             document.story_ranges().unwrap().iter().any(|entry| {
@@ -26442,9 +26496,8 @@ fn related_story_block_controls_reopen_with_all_range_families() {
                         && entry.range().end.location.index_path().len() == 2
                 )
         );
-        let comment = document
-            .add_story_comment(range_for(&document), "Ada", None, "nested annotation")
-            .unwrap();
+        let range = range_for(&document);
+        let comment = f275_comment_fixture(&mut document, range, " control", "nested annotation");
         document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
         assert!(document.story_ranges().unwrap().iter().any(
             |entry| matches!(entry.kind(), rdocx::StoryRangeKind::Comment { id } if *id == comment)
@@ -26709,31 +26762,39 @@ fn story_comment_endpoint_move_keeps_one_reference_and_its_definition() {
         .into_iter()
         .find(|entry| matches!(entry.kind(), rdocx::StoryRangeKind::Comment { id: found } if *found == id))
         .unwrap();
-    let header = document
-        .stories()
-        .unwrap()
-        .into_iter()
-        .find(|story| story.kind() == StoryKind::Header)
-        .unwrap();
-    let location = document
-        .story_items(&header)
-        .unwrap()
-        .into_iter()
-        .find(|item| item.kind() == StoryItemKind::Paragraph)
-        .unwrap()
-        .location()
-        .clone();
-    let target = rdocx::StoryRunRange {
-        start: rdocx::StoryRunPosition {
-            location: location.clone(),
-            run_index: 0,
-        },
-        end: rdocx::StoryRunPosition {
-            location,
-            run_index: 1,
-        },
+    let target_for = |document: &Document, kind| {
+        let story = document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == kind)
+            .unwrap();
+        let location = document
+            .story_items(&story)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.kind() == StoryItemKind::Paragraph)
+            .unwrap()
+            .location()
+            .clone();
+        rdocx::StoryRunRange {
+            start: rdocx::StoryRunPosition {
+                location: location.clone(),
+                run_index: 0,
+            },
+            end: rdocx::StoryRunPosition {
+                location,
+                run_index: 1,
+            },
+        }
     };
-    document.move_story_range(&selected, target).unwrap();
+    let before = document.to_bytes().unwrap();
+    let header = target_for(&document, StoryKind::Header);
+    assert!(document.move_story_range(&selected, header).is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    let endnote = target_for(&document, StoryKind::Endnote);
+    document.move_story_range(&selected, endnote).unwrap();
     assert!(
         document
             .move_story_range(&selected, selected.range().clone())
@@ -26745,20 +26806,21 @@ fn story_comment_endpoint_move_keeps_one_reference_and_its_definition() {
     let bytes = document.to_bytes().unwrap();
     let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
     let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
-    let header = std::str::from_utf8(package.get_part("/word/header-story.xml").unwrap()).unwrap();
+    let endnote =
+        std::str::from_utf8(package.get_part("/word/endnotes-story.xml").unwrap()).unwrap();
     let comments =
         std::str::from_utf8(package.get_part("/word/comments-story.xml").unwrap()).unwrap();
     assert!(!body.contains(&format!("commentRangeStart w:id=\"{id}\"")));
     assert!(body.contains("<x:keep x:flag=\"exact\"><x:child/></x:keep>"));
-    assert!(header.contains("<x:header x:flag=\"exact\"/>"));
-    assert!(header.contains(&format!("commentRangeStart w:id=\"{id}\"")));
+    assert!(endnote.contains("<x:endnote x:flag=\"exact\"/>"));
+    assert!(endnote.contains(&format!("commentRangeStart w:id=\"{id}\"")));
     assert_eq!(
         body.matches(&format!("commentReference w:id=\"{id}\""))
             .count(),
         0
     );
     assert_eq!(
-        header
+        endnote
             .matches(&format!("commentReference w:id=\"{id}\""))
             .count(),
         1
@@ -26773,13 +26835,14 @@ fn story_comment_endpoint_move_keeps_one_reference_and_its_definition() {
     assert!(document.remove_story_range(&moved).unwrap());
     let package =
         OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
-    let header = std::str::from_utf8(package.get_part("/word/header-story.xml").unwrap()).unwrap();
+    let endnote =
+        std::str::from_utf8(package.get_part("/word/endnotes-story.xml").unwrap()).unwrap();
     let comments =
         std::str::from_utf8(package.get_part("/word/comments-story.xml").unwrap()).unwrap();
-    assert!(!header.contains(&format!("commentRangeStart w:id=\"{id}\"")));
-    assert!(!header.contains(&format!("commentRangeEnd w:id=\"{id}\"")));
+    assert!(!endnote.contains(&format!("commentRangeStart w:id=\"{id}\"")));
+    assert!(!endnote.contains(&format!("commentRangeEnd w:id=\"{id}\"")));
     assert_eq!(
-        header
+        endnote
             .matches(&format!("commentReference w:id=\"{id}\""))
             .count(),
         1
@@ -38607,7 +38670,6 @@ fn check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(
     reverse: bool,
     route: &str,
 ) {
-    use rdocx::{StoryRunPosition, StoryRunRange};
     use rdocx_oxml::comments::CT_Comments;
     use rdocx_oxml::footnotes::CT_Footnotes;
     use rdocx_oxml::text::{CT_P, RunContent};
@@ -38668,51 +38730,48 @@ fn check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(
     }
     seed.add_paragraph("{% endfor %}");
 
-    // The original normal notes remain in the package and keep both root
-    // anchors alive, including when their visible Body references are copied.
-    let add_anchor = |document: &mut Document, id, text| {
-        let location = note_paragraph(document, id);
-        document
-            .add_story_comment(
-                StoryRunRange {
-                    start: StoryRunPosition {
-                        location: location.clone(),
-                        run_index: 2,
-                    },
-                    end: StoryRunPosition {
-                        location,
-                        run_index: 3,
-                    },
-                },
-                "F-X339",
-                None,
-                text,
-            )
-            .unwrap()
-    };
-    let left_parent = add_anchor(&mut seed, carrier_left, LEFT);
-    let right_parent = add_anchor(&mut seed, carrier_right, RIGHT);
+    let left_parent = seed
+        .add_comment_on_text("left body", 0, "F-X339", None, LEFT, None)
+        .unwrap();
+    let right_parent = seed
+        .add_comment_on_text("right body", 0, "F-X339", None, RIGHT, None)
+        .unwrap();
     let reply = seed.reply_to(left_parent, "F-X339", REPLY).unwrap();
 
     let mut package = package_of(&mut seed);
     let notes_part = related_part(&package, rel_types::FOOTNOTES);
     let comments_part = related_part(&package, rel_types::COMMENTS);
-    let mut note_xml = String::from_utf8(package.get_part(&notes_part).unwrap().to_vec()).unwrap();
-    // Keep the real commentsExtended parent link. Only the left root
-    // has physical markers, so the selected reply must be reached through it.
-    for tag in ["commentRangeStart", "commentRangeEnd"] {
-        let marker = format!(r#"<w:{tag} w:id="{reply}"/>"#);
-        assert_eq!(note_xml.matches(&marker).count(), 1);
-        note_xml = note_xml.replacen(&marker, "", 1);
+    let mut body_xml = String::from_utf8(package.get_part(MAIN).unwrap().to_vec()).unwrap();
+    // Import the two physical note anchors while keeping the reply's modern parent link.
+    for id in [left_parent, right_parent, reply] {
+        for tag in ["commentRangeStart", "commentRangeEnd"] {
+            let marker = format!(r#"<w:{tag} w:id="{id}"/>"#);
+            assert_eq!(body_xml.matches(&marker).count(), 1);
+            body_xml = body_xml.replacen(&marker, "", 1);
+        }
+        let marker = format!(r#"<w:commentReference w:id="{id}"/>"#);
+        let at = body_xml.find(&marker).unwrap();
+        let start = body_xml[..at]
+            .rfind("<w:r>")
+            .max(body_xml[..at].rfind("<w:r "))
+            .unwrap();
+        let end = at + body_xml[at..].find("</w:r>").unwrap() + "</w:r>".len();
+        body_xml.replace_range(start..end, "");
     }
-    let marker = format!(r#"<w:commentReference w:id="{reply}"/>"#);
-    let at = note_xml.find(&marker).unwrap();
-    let start = note_xml[..at]
-        .rfind("<w:r>")
-        .max(note_xml[..at].rfind("<w:r "))
-        .unwrap();
-    let end = at + note_xml[at..].find("</w:r>").unwrap() + "</w:r>".len();
-    note_xml.replace_range(start..end, "");
+    package.set_part(MAIN, body_xml.into_bytes());
+
+    let mut note_xml = String::from_utf8(package.get_part(&notes_part).unwrap().to_vec()).unwrap();
+    for (text, id) in [
+        ("left carrier", left_parent),
+        ("right carrier", right_parent),
+    ] {
+        let run = format!("<w:r><w:t>{text}</w:t></w:r>");
+        assert_eq!(note_xml.matches(&run).count(), 1);
+        let anchor = format!(
+            r#"<w:commentRangeStart w:id="{id}"/>{run}<w:commentRangeEnd w:id="{id}"/><w:r><w:commentReference w:id="{id}"/></w:r>"#
+        );
+        note_xml = note_xml.replacen(&run, &anchor, 1);
+    }
     package.set_part(&notes_part, note_xml.into_bytes());
 
     let mut comments = CT_Comments::from_xml(package.get_part(&comments_part).unwrap()).unwrap();
@@ -47873,13 +47932,17 @@ fn fx314_refusals() {
         seed.add_paragraph("held text");
         seed.add_comment_on_text("held", 0, "SeedAuthor", None, "c", None)
             .unwrap();
-        let mut opened = fx314_rewritten(
-            &mut seed,
-            &[
-                (r#""SeedStyle""#, r#""a&#1;b""#),
-                (r#""SeedAuthor""#, r#""a&#1;b""#),
-            ],
+        let mut edited_style = fx314_rewritten(&mut seed, &[(r#""SeedStyle""#, r#""a&#1;b""#)]);
+        let mut package = package_of(&mut edited_style);
+        let comments = package.get_part("/word/comments.xml").unwrap();
+        assert!(fx314_contains(comments, br#""SeedAuthor""#));
+        package.set_part(
+            "/word/comments.xml",
+            fx314_replace(comments, br#""SeedAuthor""#, br#""a&#1;b""#),
         );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
         assert_eq!(
             fx314_style_name(&opened, "SeedStyleId").as_deref(),
             Some("a\u{1}b")

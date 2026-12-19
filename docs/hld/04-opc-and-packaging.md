@@ -836,6 +836,17 @@ Word `Document` and the layout engine context it holds twice keep the model
 behind a `Box`, so the larger model does not grow `Document` against the debug
 test-thread stack budget that `CT_PPr` boxing also protects.
 
+An explicit Word collaboration metadata update fills an absent creator and
+creation timestamp and sets the last modifier and modification timestamp from
+the supplied context. Dates use canonical UTC with no fraction for whole
+seconds, three digits through milliseconds, six through microseconds, and
+exact finer precision. The update uses the normal staged core-property owner
+and retains the existing relationship target. It splices qualified direct-child
+values into imported core XML while retaining unrelated physical bytes.
+Foreign or nested elements with a matching local name do not provide
+collaboration values. Multiple qualified fields of the same kind or an
+unrepresentable modification value refuse before publication.
+
 The Word facade applies the same package-level ownership rule to application
 and custom properties. New property families reserve collision-safe part and
 relationship identities before publishing typed state. Removing a whole
@@ -1193,6 +1204,16 @@ unsupported markers. Invalid owner paths, crossing or unmatched pairs, stale
 snapshots, duplicate names and exhausted identifiers reject the staged edit
 without changing the live package.
 
+A permission endpoint belongs to a modeled story paragraph or an admitted
+inline container in that paragraph. Word-named markers inside opaque XML
+retain their source bytes during unrelated edits and do not reserve IDs or
+become editable ranges. A checked move keeps the qualified payload of each
+endpoint, including imported editor and group attributes and optional range
+metadata. The destination is checked before either endpoint is published.
+Column-qualified payloads require compatible geometry in the destination row.
+A raw marker that carries a relationship reference stays in its source part.
+Editing an exception preserves the owning settings XML and form fields.
+
 The Word facade resolves an existing settings part through the main document's
 `SETTINGS` relationship and retains the normalized target instead of assuming
 `/word/settings.xml`. `rdocx-oxml` projects valid document protection metadata
@@ -1351,6 +1372,25 @@ commentsExtensible. Actual internal relationship targets remain authoritative.
 Ambiguous linkage, a surviving endpoint or reference, or unrelated anchors
 inside a removed comment definition refuse atomically. Unknown root and entry
 payload remains unchanged outside the selected owned rows.
+
+New explicitly authored comments publish a checked main-owner graph. The legacy
+comment ID selects the definition. The last paragraph's identity selects the
+CommentEx entry and joins to a distinct durable ID in commentsIds.
+CommentsExtensible selects that durable ID and stores a supplied timestamp in UTC.
+A display author selects its separate people entry and carries no fabricated
+presence. Use the actual relationship targets for existing companion parts.
+Append and identity assignment preserve opaque XML and qualified namespace scope.
+An unrelated edit leaves imported legacy and modern representations intact.
+When a supported content edit changes a comment's final paragraph, the staged
+publisher updates its qualified CommentEx paragraph and parent links and its
+commentsIds paragraph link. The durable ID, extensible data, people record and
+unrelated bytes retain their existing ownership. The edited definition's
+exact author must have a unique people association when one is present.
+Unrelated people rows retain their source bytes. An ambiguous selected graph
+refuses the entire mutation, including related media. Resolution needs one
+qualified root path. A missing CommentEx target may be published only through
+its exact locally reserved relationship. A legacy document without the
+relationship can allocate it normally.
 
 Selected modern comment import transports qualified commentsIds and
 commentsExtensible entries through their actual main-owner relationships.
@@ -3070,10 +3110,13 @@ markers across body and copied stories, normal note definitions, selected
 header/footer owners and owner-local relationships use the actual completed
 allocation maps. Imported normal and extended comment entries inherit missing
 namespace declarations and resolved `mc:Ignorable` grants from their source
-roots while keeping destination roots immutable. Unsupported selected modern
-comment entries (`commentsIds` and `commentsExtensible`), opaque comment root
-payload, incomplete or unprojected marker ownership, missing parts and exhausted
-allocations refuse atomically before the outer live commit. Append retains its
+roots while keeping destination roots immutable. F-293 admits selected
+`commentsIds` and `commentsExtensible` rows through the existing selected
+transport and imports people records for the selected exact authors. Reuse a
+compatible existing author identity and retain unrelated destination records.
+Conflicting supplied identities, unproved opaque people context, opaque
+comment root payload, incomplete or unprojected marker ownership, missing
+parts and exhausted allocations refuse before the outer live commit. Append retains its
 mandatory dependency-bundle and style-graph prefix plus destination-wins style
 merging, and `append_with_break` commits its section break and imported content
 in the same outer transaction.

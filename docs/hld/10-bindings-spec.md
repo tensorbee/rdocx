@@ -792,6 +792,21 @@ cells advances the revision once, because later cell indexes move, while a
 vertical merge keeps live handles valid. `Cell.grid_span` reads the span with
 the python-docx default of 1 and `Cell.vertical_merge` reads the merge state.
 
+`Document.insert_tracked_cell(table, row_index, index, cell, author, timestamp)`
+uses a checked table location and a source cell from the same document. An
+insertion first uses an adjacent span when the requested boundary can split
+one. An ordinary full row instead splits one adjacent grid column into two
+positive widths. It uses a representable explicit width in twips or divides
+the original width evenly, assigning the remaining twip to the existing cell.
+The group retains the prior row, grid and affected cell geometry. Its
+revision IDs are returned in document order. Accepting or rejecting any member
+resolves the group. Competing table property, row or cell revisions in that
+table refuse the structural edit. Ordinary scalar edits to either copied row remain with
+that row when its side resolves. Checked tracked edits inside those two rows
+refuse until the group resolves. Unrelated inline revisions keep their
+existing scope. An unproven copy, merge or geometry refuses before an ID or
+new table contents are published.
+
 Grid-span growth accepts a sole empty paragraph with direct ordinary alignment,
 spacing, indentation, keep/direction or qualified paragraph-mark formatting.
 It preserves the origin text and formatting, including leading whitespace.
@@ -826,13 +841,14 @@ paragraph keeps its properties and the attributes of `w:p`, while its runs,
 hyperlinks, fields, pictures, content controls, tracked changes and other
 inline children give way to one run without direct formatting. A tab becomes
 `w:tab`, and a line feed or a carriage return becomes `w:br`. Empty text or
-`None` leaves no run, as `add_paragraph("")` does. Unlike python-docx, comment
-ranges, bookmarks and permission ranges found anywhere in the paragraph are
-kept. Their starts move before the new run, their ends after it, and each
-comment reference follows in its own run, so a range over part of the old text
-covers the new text and no anchor loses its partner. Bookmarks are rebuilt from
-their ID and name, and permission markers keep their source XML. Assignment to
-a body paragraph, direct or one level inside a block content control, refuses a
+`None` leaves no run, as `add_paragraph("")` does. Assignment keeps comment
+ranges and bookmarks, and retains permission endpoints in admitted inline
+owners. Their starts move before the new run, their ends after it, and each
+comment reference follows in its own run. Bookmarks are rebuilt from their ID
+and name, and permission markers keep their source XML. When a permission
+endpoint participates, assignment requires the staged replacement to preserve
+the paragraph's checked endpoint sequence before publication. Assignment to a
+body paragraph, direct or one level inside a block content control, refuses a
 character XML 1.0 cannot carry with `XmlError` before the edit, as
 `add_paragraph` does. That refusal precedes the unbalanced field and lone range
 refusals below and leaves the document unchanged. Two kinds of paragraph are
@@ -1918,6 +1934,25 @@ type when the document has none. It changes no content, so the revision and
 every handle stay valid. A value of the wrong type raises `TypeError` and an
 out-of-range one `ValueError`, both before any change.
 
+`CollaborationContext(author, timestamp, *, initials=None)` is immutable and
+caller-owned. It validates the author, optional initials and RFC 3339 clock, and
+exposes `author`, `initials` and the canonical UTC `timestamp` as read-only
+properties. Pass it explicitly to `Document.add_comment_with_context`,
+`add_story_comment_with_context`, `reply_to_with_context`,
+`compare_with_context` or `set_collaboration_metadata`. The compare method
+keeps the existing keyword options and diagnostic tuples. Context comments
+and replies write the same canonical UTC value into their primary date and
+modern DateUtc records. Tracked edits consume the context's author and
+timestamp through their existing explicit arguments.
+
+For date-derived fields, `Document.update_fields(now=context.field_now())`
+supplies UTC calendar components through the existing argument. `field_now()`
+returns an aware UTC `datetime` with Python's microsecond precision. The
+canonical timestamp retains its exact instant. Fractions use millisecond or
+microsecond groups through six digits and keep exact finer precision. Core
+property date getters still expose their established whole-second projection.
+Explicit dates and undated calls on existing methods keep their behavior.
+
 Native Word mutations share one private document identifier owner. Existing
 method signatures stay unchanged, but fallible operations can report imported,
 preserved, overflow, and pending-collision errors before publication. Save and
@@ -2963,6 +2998,23 @@ lists. `comment add --anchor TEXT`, with an optional zero-based
 its refusals. Every mutation publishes a complete validated document
 to an explicit output. Python and WASM keep their package-preserving owners.
 
+F-293 keeps explicit comment, reply and resolution operations. The physical
+destination admits body and ordinary body table cells, as well as existing
+supported owners outside Q-S99-05. Direct new anchors in text boxes, headers,
+footers and footnotes refuse atomically, including nested tables in those
+stories. Imported anchors remain readable and may retain their metadata
+through unrelated edits. A move may publish an existing thread at a supported
+destination. `Document.comment_person(id)` returns the shared Annotation Author
+identity as `tuple[str, str] | None` in Python and
+`Result<Option<(String, String)>>` in Rust. `set_comment_person(id, provider_id,
+user_id)` takes a nonempty XML-valid pair. An identical pair is a no-op and a
+conflict or ambiguous people mapping refuses atomically. Every comment with
+that exact author sees the same pair after reopen. Successful changes to the
+last paragraph of a comment or reply rebind its qualified CommentEx and
+commentsIds links while preserving the durable identity, timestamps, people
+entry and resolution. The Native picture and content writers and Python
+`insert_content` use the same checked publisher.
+
 Native Word callers remove one exact non-empty literal with
 `Document::redact_text`. The returned `RedactionReport` separates Word story,
 metadata, chart-cache, and embedded-workbook replacement counts. The method is
@@ -2997,11 +3049,15 @@ The additive native pre-1.0 story range API exposes `StoryRangeKind`,
 `StoryRunRange` endpoints. `add_story_bookmark`,
 `add_story_permission_range`, `add_story_proofing_range`,
 `move_story_range` and `remove_story_range` validate one physical owner,
-accepted run boundaries and pair order before committing. Permission starts
-retain an editor or group, while proofing pairs use `spell` or `gram` and no
-numeric id. Removing a comment pair retains its reference and definition as
-a point comment. Moving the pair relocates the reference with it. Existing
-Python, WASM and CLI APIs remain source compatible and preserve these markers.
+accepted run boundaries and pair order before committing. Rust
+`Document::add_permission_range(range, editor, group)` and Python
+`Document.add_permission_range(range, *, editor=None, group=None)` require
+one editor or canonical Word editing group. The established
+`add_story_permission_range` continues to admit arbitrary nonempty XML-valid
+groups. Read projections retain both principals when both exist in an
+imported start. Proofing uses `spell` or `gram` without a numeric id. Removing
+a comment pair retains its reference and definition as a point comment.
+Moving the pair relocates the reference with it.
 
 Native Word callers author captions with `CaptionOptions` and `CaptionTarget`,
 sequence fields with `SequenceOptions`, and REF fields with
@@ -3997,8 +4053,11 @@ part retains the original comment graph for rejection. Acceptance keeps the
 edited graph, rejection restores the original graph, and either resolution
 removes the private part. The package change appears as one selectable revision
 in `story_revisions` and in Python and CLI revision listings. Compatible
-comment text edits continue as ordinary comment-story revisions. This changes
-no public Rust, Python, or CLI signature and adds no semver break.
+comment text edits continue as ordinary comment-story revisions. Changes to
+the selected modern paragraph and durable ID records, UTC extensions or people
+records also travel with the appropriate comment graph. Ignoring comments
+retains the original graph. The existing Rust, Python and CLI signatures and
+options apply to qualified row and cell property history and its resolution.
 Detached inline and anchor wrappers retain only the inherited namespace
 bindings they use and that are not already carried by the story root. Dirty
 typed inputs recover matching package drawing payloads before serialization.
@@ -5874,17 +5933,19 @@ sources and retain their existing empty-source handling (including adding the
 requested break on empty `append_with_break`). Native caller modes accept
 supported imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`,
 `[1,1,1]`) when proved against the complete selected physical source union and
-intentionally refuse selected modern comment metadata (`commentsIds` and
-`commentsExtensible`) or opaque comment root payload. General `import_fragment`,
-Python `Document.insert_document` and rich merge retain their separate strict
-cardinality and modern-comment policies.
+admit qualified selected modern comment metadata (`commentsIds` and
+`commentsExtensible`) and selected people joins under F-293 after that proof. Opaque
+comment root payload and incompatible or unproved people joins still refuse.
+General `import_fragment`, Python `Document.insert_document` and rich merge
+retain their separate strict cardinality and modern-comment policies.
 General import, Python `insert_document` and rich merge preserve selected modern
 comment rows using the same actual comment, paragraph and durable maps. They
 resolve implicit modern parts through the physical main owner, including
 relocated targets. Legacy absence remains absence. Incomplete or ambiguous
 selected linkage and unmergeable retained envelopes refuse before public
 publication, after mandatory earlier errors. Rich external-edge policy remains
-unchanged. Native selected-modern refusal does not extend to these callers.
+unchanged. These import modes leave the people part outside the transported
+graph.
 No Python export or public Source API is added. The actual production Bytes continuation uses
 the same evaluation and current comments owner after ordinary preparation,
 with a complete writer/read handoff only when that owner changes. A fresh
@@ -5914,7 +5975,7 @@ boundary refusals retain their existing policy and error text.
 
 PictureOptions exposes checked metadata, crop and the supported inline and floating placement vocabulary. Document.add_picture, Run.add_picture and Cell.add_picture import path or bytes and return frozen factory-created Picture snapshots. Document.pictures returns physical source order across admitted stories. Snapshots carry document origin, revision, physical owner and unchanged source identity. Document.set_picture_size accepts one snapshot and resizes that occurrence only. The former relationship-wide Python operation is explicitly named set_picture_sizes_for_relationship. Native relationship-wide sizing and replace_image retain their separate compatibility contracts. Foreign, stale, malformed and unsupported inputs refuse before publication.
 
-Python Document.insert_document(other, at=..., policy=...) publishes through native import_fragment and preserves its companion and complete relationship closure. Native Document.insert_document(index, other) uses the same importer for selected body, supported media and ordinary companion dependencies. Native append and append_with_break use the shared closure with their legacy destination-wins style policy, mandatory preflight order and distinct numbering. Selected modern comment metadata refuses atomically in all three Native caller modes. Both preserve source-effective ASCII and high-ANSI fonts and half-point size on ordinary body and table-cell paragraphs, including typed row and cell content controls and modeled hyperlink runs. Source defaults precede bounded nonconditional table, paragraph and character styles, with direct components strongest. Inline run controls, revised raw payload and conditional table formatting are outside this font-materialization contract. Prepared body bytes remain authoritative through import and save/reopen. Destination paragraphs keep their existing default style. Omitted Python policy and the native default allocate distinct numbering instances, while explicit reuse_equivalent and direct import_fragment keep reuse. Native FragmentConflictPolicy::for_insert_document selects this behavior without changing Default. Boolean at values raise TypeError. Empty-source insertion is a no-op. Success publishes once and stales prior handles, while refusal retains bytes and handles. Native insertion keeps its infallible signature and panics on a staged preflight failure before publication. Its media control uses a source and destination that already share the intended media graph. Python inserted picture bytes stay with their drawings for both orders, default policy and related-part reuse turned off, through save and reopen.
+Python Document.insert_document(other, at=..., policy=...) publishes through native import_fragment and preserves its companion and complete relationship closure. Native Document.insert_document(index, other) uses the same importer for selected body, supported media and ordinary companion dependencies. Native append and append_with_break use the shared closure with their legacy destination-wins style policy, mandatory preflight order and distinct numbering. Qualified selected modern comment metadata and compatible people records use the same staged Native transaction. Both preserve source-effective ASCII and high-ANSI fonts and half-point size on ordinary body and table-cell paragraphs, including typed row and cell content controls and modeled hyperlink runs. Source defaults precede bounded nonconditional table, paragraph and character styles, with direct components strongest. Inline run controls, revised raw payload and conditional table formatting are outside this font-materialization contract. Prepared body bytes remain authoritative through import and save/reopen. Destination paragraphs keep their existing default style. Omitted Python policy and the native default allocate distinct numbering instances, while explicit reuse_equivalent and direct import_fragment keep reuse. Native FragmentConflictPolicy::for_insert_document selects this behavior without changing Default. Boolean at values raise TypeError. Empty-source insertion is a no-op. Success publishes once and stales prior handles, while refusal retains bytes and handles. Native insertion keeps its infallible signature and panics on a staged preflight failure before publication. Its media control uses a source and destination that already share the intended media graph. Python inserted picture bytes stay with their drawings for both orders, default policy and related-part reuse turned off, through save and reopen.
 
 Public template rendering refuses atomically when its final candidate would
 leave a retained comment root without an anchor. The same rule applies to
@@ -6194,6 +6255,32 @@ generated `> ` prefix. An inserted hard break resets the line column and the
 digit count.
 
 ## Word checked XML owner authority
+
+Rust and Python accept per-operation author and RFC 3339 timestamp values for
+tracked text and structural authoring. The Word `trackRevisions` setting
+controls the saved setting. Ordinary mutation APIs keep their current
+behavior. Tracked text uses checked accepted-run positions and ranges, and
+interior replacement counts Unicode scalar values. Tracked fragment edits
+use checked physical story locations. The returned revision IDs identify newly
+published revisions in physical order. Python resolves owner provenance before
+opening the candidate transaction. Relationship-bearing row and cell copies
+require a checked source in the destination part. Grid-preserving insertion
+can divide a larger adjacent span. A successful empty edit preserves live
+state and returns an empty list.
+
+`Document::revise_story_properties` accepts checked `StoryPropertyLocation`
+owners (`Item`, `TableRow`, `TableCell`, and `MainSection`) and typed
+`StoryPropertyChange` payloads (`Paragraph`, `Run`, `Table`, `Row`, `Cell`,
+`Numbering`, and `Section`), returning `Ok(None)` for unchanged typed values
+and refusing mismatched owner pairs, competing grid or property history,
+invalid geometry, or altered independent paragraph-mark and section children.
+`Document::move_tracked_runs` and `Document::move_tracked_content` stage paired
+inline and whole-paragraph moves within one checked story and return newly
+published revision IDs in physical document order. Python exposes
+`revise_story_properties` with same-document `ContentLocation` or
+`SectionHandle` sources and strict keyword-only index validation per property
+kind, alongside `move_tracked_runs` and `move_tracked_content` over checked
+handles. Existing ordinary replace and move paths keep their ordinary behavior.
 
 Word retains a finite current physical-owner inventory prepared before handle
 capture and candidate publication. Paragraph, table, cell and section handles

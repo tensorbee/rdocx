@@ -125,6 +125,8 @@ defended.
 | S97 | X | 7 | 4 | 3 | 17 to 23 planned, 12 to 16 retained | 3 | Delivered opt-in fillable PDF export and qualified moved Word comment threads. F-X423, F-X424 and F-X426 carry to S98 for the original frame inputs, a Word-saved duplicate-reference footnote, and the original comparison pair or equivalent reporter evidence, respectively. Worked dates 2026-12-16 through 2026-12-18 measure calendar throughput. Integrated acceptance is recorded in AS_BUILT. [Hosted CI](https://github.com/tensorbee/rdocx/actions/runs/50258305852/attempts/2) |
 | S98 | X | 8 | 4 | 4 | 18 to 24 planned, 9 to 12 retained | 2 | Delivered four PowerPoint and Word fixes. F-X192, F-X219, F-X424 and F-X426 carry to S113. F-X429 and F-X430 in S113 retain original PowerPoint and Word frame qualification. Worked dates December 18 and 19 measure calendar throughput. Individual effort was unrecorded. [Hosted CI](https://github.com/tensorbee/rdocx/actions/runs/50356928017/attempts/4) |
 
+| S99 | M24 | 6 | 6 | 0 | 20 to 26 | 1 | Six collaboration stories delivered. The user waived final Word and Open XML SDK checks for F-292. Signing-specific F-296 work was excluded. December 19 measures calendar throughput. Individual effort was unrecorded. |
+
 ## Completed features
 
 | F-ID | Sprint | Size | Est. days | Actual days | Completed | Notes |
@@ -811,6 +813,13 @@ defended.
 | F-X427 | S98 | S | 1 | not recorded | 2026-12-19 | Corrected signed Word document-grid character pitch units. Commit `e1ed6fecf`. See AS_BUILT |
 | F-X428 | S98 | M | 2 to 3 | not recorded | 2026-12-19 | Rendered both Chinese counting number formats. Commit `7154ef00a`. See AS_BUILT |
 
+| F-291 | S99 | L | 4 to 5 | not recorded | 2026-12-19 | Tracked insertion and deletion authoring. Integration `381e77c24`. See AS_BUILT. |
+| F-292 | S99 | L | 4 to 5 | not recorded | 2026-12-19 | Property revisions and move ranges. Integration `a72768c06`. See AS_BUILT. |
+| F-293 | S99 | L | 4 to 5 | not recorded | 2026-12-19 | Complete comments and modern comment metadata. Integration `25443afaa`. See AS_BUILT. |
+| F-294 | S99 | M | 2 to 3 | not recorded | 2026-12-19 | Permission ranges and protection integration. Integration `927674d34`. See AS_BUILT. |
+| F-295 | S99 | L | 4 to 5 | not recorded | 2026-12-19 | Comparison output as complete revisions. Integration `8f83a3a9f`. See AS_BUILT. |
+| F-296 | S99 | M | 2 to 3 | not recorded | 2026-12-19 | Collaboration identity and deterministic time policy. Integration `efa13928e`. See AS_BUILT. |
+
 ## Velocity
 
 Recalculated at each sprint close. The backlog assumes about 2 stories per week
@@ -930,6 +939,7 @@ five working days.
 | S96.2 | 37 | 5 | 37.00 |
 | S97 | 4 | 3 | 6.67 |
 | S98 | 4 | 2 | 10.00 |
+| S99 | 6 | 1 | 30.00 |
 
 S95.2 records two worked dates, 2026-10-17 and 2026-10-18. Its 5.00 stories per week counts two completed stories over those dates. It is calendar throughput, not person effort. F-X192 remains carried and is not counted as completed.
 
