@@ -35,9 +35,12 @@ and whenever a tool or worker reports a result. Exclude identified
 cybersecurity-specific requirements and tests from mixed work before dispatch.
 Record the skipped items in the approved plan and continue the independent
 ordinary implementation and verification. When a result reports
-`possible cybersecurity risk`, stop the affected F-ID and record it as
-`blocked`. Skip it on resume and leave its dependents unstarted. The ordinary
-retry, remediation, review and handoff paths do not apply.
+`possible cybersecurity risk`, stop the affected task. Record an isolated
+flagged check as skipped and continue only work independent of that task.
+If the alert cannot be isolated below the F-ID, or the skipped check remains
+necessary for approved acceptance, record the F-ID as `blocked`, skip it on
+resume and leave its dependents unstarted. The ordinary retry, remediation,
+review and handoff paths do not apply to flagged work.
 
 **This command never merges to `main` or creates a release tag.** It ends by
 telling you the exact `/close-sprint` invocation. Release preparation F-IDs

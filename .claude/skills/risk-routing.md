@@ -18,7 +18,9 @@ publication, documentation, WASM or font riders per story.
 Apply the cybersecurity scope and stop rule in `.claude/WORKFLOW.md` before
 routing. In mixed work, record and skip the cybersecurity-specific cases and
 route the independent in-scope work normally. If a tool reports an actual
-risk alert, stop its affected task under the workflow rule.
+risk alert, stop its affected task under the workflow rule. Record a known
+isolated flagged check as skipped and apply feature-level blocking when the
+trigger cannot be isolated or approved acceptance depends on it.
 
 ## The table
 

@@ -7,6 +7,6 @@ description: "Route a design plan to the mandatory reading and the extra verific
 
 Canonical source: `.claude/skills/risk-routing.md`.
 
-Source SHA-256: `25fe66037772c4db20f0c7906e2d15c6da6a30d054b5184997e0080341dd2ef0`.
+Source SHA-256: `691a250fe10dc18b1425468ba5871ab6eb022390b6b212692cf90a04dbe40b11`.
 
 Read the canonical source in full before acting, and follow it with whatever tools this host provides. Treat any invocation arguments as arguments to that workflow. Where it names another slash command, follow the repository skill of the same name. Where it says to ask with `AskUserQuestion`, ask through this host's own question mechanism. `.claude/WORKFLOW.md` wins on any process question. Do not edit this generated adapter.

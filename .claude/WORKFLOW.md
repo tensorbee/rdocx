@@ -21,10 +21,12 @@ ordinary functional test. Do not retry, rephrase, reproduce, investigate,
 delegate or move the task to a different tool, model, environment or workflow.
 Do not change or disable the platform safeguard. Keep existing changes and
 evidence in place, record the stop in the task's existing progress record and
-tell the user what was skipped. For a sprint feature, mark the F-ID `blocked`
-and skip it on resume. Its dependents stay blocked and its work cannot be
-integrated or counted as complete. Only separately scoped, unrelated work may
-continue.
+tell the user what was skipped. When the alert identifies an isolated check,
+record that check as skipped. Continue only separately scoped work that does
+not rely on the flagged task. If the alert cannot be isolated below the
+sprint feature, or the flagged work remains necessary to meet its approved
+acceptance, mark the F-ID `blocked` and skip it on resume. Its dependents stay
+blocked and its work cannot be integrated or counted as complete.
 
 ## Atomic feature rhythm
 

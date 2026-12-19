@@ -74,6 +74,9 @@ For mixed suites, record the identified cybersecurity-specific cases as
 skipped and select commands that run the remaining applicable cases.
 Report the exact selection and skipped cases with the results.
 An actual risk alert stops the affected task under the workflow rule.
+Record the isolated flagged check as skipped when its identity is known.
+Continue only checks independent of the flagged task. Leave affected
+acceptance pending if its required evidence remains unavailable.
 
 For scoped Python checks, select the A-ID tests and their affected controls
 before launching a broad file. Preflight only their required dependencies,
