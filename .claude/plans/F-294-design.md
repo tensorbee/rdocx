@@ -29,6 +29,10 @@ Propose `Document::add_permission_range(&mut self, range: StoryRunRange, editor:
 
 Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
 
+Word 16.115.3 build 26112915 opened both synthetic enforcement controls without repair. Under read-only enforcement, Word blocked typing in the ordinary paragraph and allowed typing inside the `everyone` range. Its saved package retains the range pair and enforcement setting, with text `LockedSample` and `RangexSample`. SHA-256 `6fd2839f01183b8a5f568900c8b95e708211f327482013728aeff20e424849fe`.
+
+Under forms enforcement, targeting either ordinary text or the `everyone` range left both unchanged and directed typing into the legacy form text field. Targeting the field directly also edited it. Word retained both permission markers and the forms enforcement setting. SHA-256 `05b0f0b20b8f42ef256ed2c9034bc9fdf05a3da35a238a4fa85a12c92f59b72d`. Word regenerated the paired IDs on both saves. The final differential still requires library-authored packages and the named-principal control.
+
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | New versus imported principals | Emit one `w:ed` or one supported canonical `w:edGrp` on `w:permStart`. `w:permEnd` repeats the ID. Word gives `ed` precedence when both attributes exist. Preserve imported both-present data and optional imported column and range metadata on untouched reads. Refuse zero or two supplied principals, bad XML text, unknown new group and unmatched or cross-owner endpoints before mutation. | MS-OI29500 §17.13.7.2 and SDK PermEnd | `s99_permission_ranges_validate_principals_and_pair_owners` |
