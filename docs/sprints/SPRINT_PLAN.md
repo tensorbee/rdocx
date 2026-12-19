@@ -761,7 +761,7 @@ S45 leaves one chart engine serving both families. Stopping after S51 leaves a
 document-automation product. S69 closes the first Word-depth programme. S73
 closes from-scratch generation for the five private business documents, and S99
 closes the broader modern DOCX authoring boundary. The advanced spreadsheet
-programme starts only after the S100 benchmark sprint and only if its feasibility gate confirms a gap
+programme starts at S103 after the S102 benchmark follow-up and only if its feasibility gate confirms a gap
 worth filling in the Rust ecosystem.
 
 | Sprints | Milestone | Stories | Days |
@@ -776,8 +776,9 @@ worth filling in the Rust ecosystem.
 | S65 to S69 | M22, Word depth | 12 | 44 |
 | S70 to S73 | M23, from-scratch business documents | 24 | 112 |
 | S74 to S75, S86, S89 to S91, S95.2 to S95.4, S97 to S99 | M24, modern DOCX authoring completeness | 47 | 219 |
-| S100 | M20, external Word benchmark fidelity | 6 | 21 |
-| S101 to S110 | M19, advanced spreadsheets | 21 | 85 |
+| S99.1 | X, Issue 456 Word benchmark leaderboard | 7 | Estimate at design |
+| S102 | M20, external Word benchmark fidelity | 6 | 21 |
+| S103 to S112 | M19, advanced spreadsheets | 21 | 85 |
 
 The table counts milestone stories only. S70 also carries four cross-cutting
 Issue 67 and Issue 69 stories estimated at 12 developer-days. S76 through
@@ -3984,6 +3985,56 @@ protection surface. F-295 composes complete comparison revisions, and F-296
 closes identity and clock inputs. The sprint gate covers Word differential
 results, accept and reject views, and byte-identical output in deterministic
 mode.
+
+#### Sprint S99.1, Issue 456 Word benchmark leaderboard
+
+**Goal**: reach the top DOCX-to-PDF lane on both Word platforms and raise the
+Word-rendered redline score with verified Accept All and Reject All behavior.
+Run this sprint immediately after S99 and before S100. Freeze the benchmark
+edition and baselines before selecting fixes.
+
+| F-ID | Title | Size | Depends on |
+|------|-------|------|------------|
+| F-X431 | Reproduce the 2026-12 Word benchmark lanes | M | F-X413a, F-X413e |
+| F-X432 | Resolve Office font discovery and family matching | L | F-X431 |
+| F-X433 | Fix remaining conversion failures and clean pagination | L | F-X432 |
+| F-X434 | Improve tracked PDF markup fidelity | L | F-X432 |
+| F-X435 | Produce redlines that reopen in Word | L | F-X431 |
+| F-X436 | Expand comparison coverage with verified custody | L | F-X435 |
+| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M | F-X433, F-X434, F-X436 |
+
+The [December 18 maintainer comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
+reports 0.18.0 accepted-view ITT means of 51.98 on Mac and 51.11 on Windows,
+and tracked-view means of 60.75 and 59.13. Missing outputs count as zero.
+The [Mac edition table](https://jandira-tech.github.io/neurotic_docx_bench/edition-2026-12/#conversion)
+shows a lead of 79.43, and the [Windows report](https://github.com/jandira-tech/neurotic_docx_bench/blob/edition/2026-12/results/edition_2612_winword/REPORT.md)
+shows a lead of 74.76. The best rdocx lane trails those snapshot leaders by
+18.68 and 15.63 points. The existing above-80 conversion objective remains the
+target on both platforms. F-X437 checks the actual winning eligible lanes at
+qualification, including any new results with the same corpus and oracle.
+
+The 442 clean documents have 92 and 109 page-count mismatches on Mac and
+Windows. The 436 tracked documents without comments score 45.02 and 44.55 in
+accepted view and 60.22 and 58.88 in tracked view. Font matches are 30% and 42%.
+Prioritize verifying the macOS Office font inventory and the Windows Arial and
+Symbol substitutions before attributing page-break differences to layout.
+The release comparison changed both the binary and font mode. Measure bundled
+and system font modes on the same binary before attributing the gain to fonts.
+
+Strict compare writes 200 of 1,000 redlines, with 176 scored and 10.98 ITT on
+each platform. Best effort writes 956, with 923 and 927 scored and ITT means
+of 40.77 and 40.96. The ordinary redline reopen failures and the high-volume
+strict refusal classes get separate owners. Preserve strict defaults and
+verified revision semantics across both modes. Stop and skip any affected work
+under the workflow stop rule. The sprint covers ordinary document conversion
+and revision interoperability only.
+
+Keep one scorecard in the existing sprint records. Rank the next fixes by
+measured impact and cohort breadth, one causal delta at a time. Compare each
+candidate against a reserved validation cohort and the existing deterministic
+render gates. Schedule another measured wave if the integrated score misses
+the goal. S102 retains Issue 377's historical comparison and uses S99.1's
+evidence for follow-up and publication rather than repeating qualified work.
 
 #### Sprint S100, Drawings, diagrams, and embedded content
 

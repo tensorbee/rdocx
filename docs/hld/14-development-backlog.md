@@ -19489,6 +19489,117 @@ Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29
 
 **Test gate**: regression. Use exact glyph sequences and positioned markers, including nested/overridden levels, an unsupported-format control, and matching heading/navigation values. Run independent Word marker and boundary comparisons in the final qualification.
 
+### S99.1 Issue 456 Word benchmark leaderboard
+
+#### F-X431, Reproduce the 2026-12 Word benchmark lanes (M)
+
+Pin the edition revision, both 1,000-input manifests, Word builds and PDFs,
+the scorer and backend, native CLI versions and flags, and per-platform font
+inventories. Reconcile the [latest Issue 456 comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
+with the edition and Windows reports. Replay 0.18.0 and the start-of-sprint
+candidate in accepted and tracked views and in strict and best-effort compare.
+Record per-input outcomes, page counts, font substitutions, ITT mean and
+median, and Word-rendered, Accept All and Reject All outcomes. Track the clean,
+tracked-without-comments and comment cohorts separately. Keep public corpus
+copies outside the repository and reserve validation inputs before fixing.
+
+**Depends on**: F-X413a, F-X413e.
+
+**Test gate**: reproduce the published denominators and controls, with any
+score discrepancy attributed to a recorded input, setting or scorer difference.
+Pair bundled and system font runs on the same executable. Keep ordinary
+conversion and redline inputs in scope under the workflow stop rule.
+
+#### F-X432, Resolve Office font discovery and family matching (L)
+
+Separate installed-face discovery from selection and glyph-level fallback.
+Verify discovery of Office-supplied Calibri and Cambria on Mac. Trace available
+Arial, Times New Roman and Symbol requests to the actual embedded PDF faces on
+both systems. Match an installed requested face when it covers the text and
+preserve fallback for genuinely missing families or glyphs. Use locally
+available licensed fonts in the system-font runs.
+
+**Depends on**: F-X431.
+
+**Test gate**: prove the reported mis-selections on controlled ordinary inputs,
+then verify expected families and fallback across both platforms. Improve
+published per-platform family match rates with a full-corpus comparison and
+report layout changes separately. Keep deterministic bundled-font hashes.
+
+#### F-X433, Fix remaining conversion failures and clean pagination (L)
+
+Identify the distinct ordinary documents missing PDFs in either 0.18.0 lane.
+After font qualification, group the remaining clean page-count errors by the
+first differing break. Reduce and fix the largest measured independent
+layout causes. Include unchanged-page-count controls for each fix.
+
+**Depends on**: F-X432.
+
+**Test gate**: aim for 1,000 valid PDFs in each lane on both platforms and
+report every residual separately. Reduce clean page-count mismatches below
+92 on Mac and 109 on Windows and improve clean ITT above 62.95 and 61.57.
+Require a corresponding held-out or independent Word differential gain.
+
+#### F-X434, Improve tracked PDF markup fidelity (L)
+
+Measure the remaining mismatch on tracked inputs after font fixes. Isolate
+revision presentation, line width, balloon placement and pagination where
+each independently affects Word PDF output. Fix the largest measured causes
+with revisions-only, comments and accepted-view control documents.
+
+**Depends on**: F-X432.
+
+**Test gate**: beat the tracked-without-comments ITT of 60.22 on Mac and
+58.88 on Windows using the same cohort. Improve full tracked-view ITT with
+separate evidence for comments and markup without comments. Preserve accepted
+and rejected projections and deterministic output in unaffected cases.
+
+#### F-X435, Produce redlines that reopen in Word (L)
+
+Partition the published strict and best-effort output-open failures by shared
+input and output cause. Use ordinary document reductions and check OOXML
+placement and relationship custody through Word interoperability controls.
+Use publisher evidence or safe reduced controls for reported non-opening
+outputs. Treat Word reopening and emitting a comparable PDF as separate gates.
+
+**Depends on**: F-X431.
+
+**Test gate**: improve the Word-scored counts of 176 strict on both platforms
+and 923 Mac and 927 Windows best effort while retaining valid outputs. Verify
+successful Word open, render and repair-free save/reopen on new controls.
+Accept All and Reject All must recover the intended changed and original stories.
+
+#### F-X436, Expand comparison coverage with verified custody (L)
+
+Start with the reported strict refusal classes involving differing related
+story shells, acceptance mismatch and ordinary OOXML parse failures. Count
+distinct pairs before ranking causes. Extend only proven supported cases.
+Measure visual quality separately from the count of files written in both modes.
+
+**Depends on**: F-X435.
+
+**Test gate**: increase strict's 200 written and 176 scored redlines on each
+platform, with a positive ITT change and verified forward and reverse
+semantics. Raise best-effort visual ITT above 40.77 and 40.96 without loss of
+logical story content. Preserve checked refusal for unsupported strict inputs.
+Any case requiring a separate unfinished S99 provider waits for that provider.
+
+#### F-X437, Qualify the integrated benchmark candidate and leaderboard rank (M)
+
+Run all four lanes on the frozen corpus and retain cross-platform receipts at
+the integrated candidate SHA. Compare the best published eligible conversion
+lane on each platform using ITT and the identical platform oracle. Report
+redline rank separately, with scored coverage, visual ITT and Accept All and
+Reject All results. Rank remaining causes for another measured wave as needed.
+
+**Depends on**: F-X433, F-X434, F-X436.
+
+**Test gate**: the conversion objective requires an ITT mean above 80 and
+first place on both comparable leaderboards. Report any shortfall and retain
+per-document changes and deterministic harness results. An independent rerun
+must confirm any claimed published rank. Record the proposed upstream rerun
+settings for the maintainer and revisit the badge after published results.
+
 ### S113 original-file qualification carried from S98
 
 #### F-X429, Qualify the original PowerPoint shadow sources (S)
