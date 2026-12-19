@@ -29,6 +29,12 @@ Propose `Document::insert_tracked_text(&mut self, at: StoryRunPosition, text: &s
 
 Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
 
+Word 16.115.3 build 26112915 kept the required final body paragraph when tracking deletion of all its text. Its saved package contains the deleted text under `w:delText` with no deleted mark on that paragraph. SHA-256 `2d0a7e93528fb937644fab72ab8d254a3a1c80bfb77df0ff97a91fc490126584`.
+
+Word opened qualified `w:cellIns` and `w:cellDel` inputs without repair. To keep the cell, it cleared its marker and retained its geometry. To remove a cell, it increased the preceding survivor's span and width, or the following survivor's when removing the first cell. Removing the only cell removed its row. Removing the last row removed the table and kept the required body paragraph. For matched fixed-width inputs, unchanged rows and grid widths survived resolution. The 4900-twip middle-cell control preserved grid widths 1100, 1900 and 1900, and the first survivor covered the first two columns with a 3000-twip width. Its resolved package SHA-256 is `d489a1cf0cbae1b033968e5761b3fac0dda6ad5a06d51faba9806c278f70baf6`. Check the same owner, cell occupancy and geometry in the pending accepted projection and after explicit resolution.
+
+Word's Shift Cells Right command emitted table, row and cell property changes in compatibility mode 15. Its Shift Cells Left command warned that deletion would be untracked. The explicit cell-marker lifecycle controls and the two Word UI command observations establish separate behavior. The final differential also requires library-authored packages reopened and resolved by Word.
+
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | Text and paragraph | Run insertion/deletion wrappers stay in the admitted inline owner. Deleted run text uses `w:delText`. Whole paragraph change uses the admitted paragraph mark under its paragraph run properties and marks contents independently of mark existence. Same empty or stale-location checks occur before mutation. | Word SDK revision example | `s99_tracked_text_and_paragraph_marks_resolve_in_both_views` |
