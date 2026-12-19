@@ -2325,7 +2325,10 @@ The tracked view retains both paragraphs. Accepted table layout leaves out
 deleted or moved-away rows, including nested rows and rows inside controls,
 and leaves out a table whose rows are all removed. Remaining row source paths
 keep their model indices. Warm layout does not reuse a table cache when a row
-is removed from its accepted projection.
+is removed from its accepted projection. A qualified full-grid cell insertion
+uses the active split grid and inserted row in the pending accepted view.
+Rejecting the complete group restores the previous grid and corresponding
+row and cell spans. The tracked view continues to show the revision rows.
 
 A compared picture replacement holds deleted and inserted drawings in the
 tracked view. The accepted view shows the edited media and the rejected

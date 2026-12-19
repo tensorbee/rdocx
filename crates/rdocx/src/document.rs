@@ -2095,9 +2095,12 @@ impl<'a> TrackedMarkup<'a> {
             .ok_or_else(|| Error::Other("tracked edit revision ID space is exhausted".into()))?;
         self.highest = id;
         self.ids.push(id);
-        let author = crate::escape_word_attribute(self.author);
-        let timestamp = crate::escape_word_attribute(self.timestamp);
-        let mut xml = format!(r#"<w:{kind} xmlns:w="{WORD_NAMESPACE}" w:id="{id}" w:author="{author}" w:date="{timestamp}""#).into_bytes();
+        let mut xml = format!(r#"<w:{kind} xmlns:w="{WORD_NAMESPACE}" w:id="{id}""#).into_bytes();
+        if kind != "tblGridChange" {
+            let author = crate::escape_word_attribute(self.author);
+            let timestamp = crate::escape_word_attribute(self.timestamp);
+            xml.extend(format!(r#" w:author="{author}" w:date="{timestamp}""#).bytes());
+        }
         if let Some(content) = content {
             xml.push(b'>');
             xml.extend_from_slice(content);
@@ -2128,6 +2131,11 @@ fn check_tracked_owner_is_editable(
             .map_err(|_| Error::Other("tracked edit lost its checked physical owner".into()))?,
     );
     while let Some(index) = node {
+        if tree.is_pending_full_grid_copy_row(index) {
+            return Err(Error::Other(
+                "checked tracked editing overlaps an unresolved full-grid row copy".into(),
+            ));
+        }
         let element = &tree.elements[index];
         if element.word
             && element.local == "sdt"
@@ -2311,12 +2319,210 @@ fn tracked_property_insertion(
     }
 }
 
-fn tracked_structural_mark(
+fn tracked_full_grid_insert(
     source: &[u8],
-    owner_local: &str,
-    kind: &str,
+    tree: &crate::revision::XmlTree<'_>,
+    table: &CT_Tbl,
+    (row, at): (usize, usize),
+    payload: &[u8],
+    requested_width: Option<&rdocx_oxml::table::CT_TblWidth>,
     marks: &mut TrackedMarkup<'_>,
 ) -> Result<Vec<u8>> {
+    let unsupported = || {
+        Error::Other(
+            "full-grid insertion needs an unambiguous reversible table and row copy".into(),
+        )
+    };
+    let grid = table.grid.as_ref().ok_or_else(unsupported)?;
+    if grid.grid_change_xml.is_some()
+        || !grid.extra_xml.is_empty()
+        || !table.content_controls.is_empty()
+        || !tree.full_grid_structure_uncontested(tree.root, &[])
+        || table.rows.iter().any(|row| {
+            !row.content_controls.is_empty()
+                || row.cells.iter().any(|cell| {
+                    cell.properties
+                        .as_ref()
+                        .is_some_and(|p| p.h_merge.is_some() || p.v_merge.is_some())
+                })
+        })
+    {
+        return Err(unsupported());
+    }
+    let table_node = &tree.elements[tree.root];
+    let rows = tracked_word_children(tree, table_node, "tr");
+    tree.require_full_grid_copy(rows[row].start)?;
+    let payload_tree = crate::revision::XmlTree::parse(payload)?;
+    if payload_tree.full_grid_payload_has_revisions(payload_tree.root, None) {
+        return Err(Error::Other(
+            "full-grid cell payload has competing revision history".into(),
+        ));
+    }
+    let donor = at.saturating_sub(1);
+    let split = row_cell_ranges(&table.rows[row], grid.columns.len())?[donor].0;
+    let width = u32::try_from(grid.columns[split].width.0).map_err(|_| unsupported())?;
+    let inserted_width = match requested_width {
+        None => width / 2,
+        Some(value) if value.width_type == "dxa" => {
+            u32::try_from(value.w).map_err(|_| unsupported())?
+        }
+        Some(value) if value.width_type == "auto" && value.w == 0 => width / 2,
+        Some(_) => return Err(unsupported()),
+    };
+    let remainder = width
+        .checked_sub(inserted_width)
+        .filter(|width| *width != 0)
+        .ok_or_else(unsupported)?;
+    if inserted_width == 0 {
+        return Err(unsupported());
+    }
+
+    let [grid_node] = tracked_word_children(tree, table_node, "tblGrid")
+        .try_into()
+        .map_err(|_| unsupported())?;
+    tree.require_full_grid_source(grid_node.start)?;
+    let columns = tracked_word_children(tree, grid_node, "gridCol");
+    if columns.len() != grid.columns.len() || grid_node.children.len() != columns.len() {
+        return Err(unsupported());
+    }
+    let donor_column = columns[split];
+    let prior_grid = close_content_fragment_namespaces(
+        &source[grid_node.start..grid_node.end],
+        &story_namespace_scope_at(source, grid_node.start)?,
+    )?;
+    let mut updated_grid = source[grid_node.start..grid_node.end].to_vec();
+    updated_grid.splice(
+        grid_node.close_start - grid_node.start..grid_node.close_start - grid_node.start,
+        marks.mark("tblGridChange", Some(&prior_grid))?,
+    );
+    let (first, second) = if at == 0 {
+        (inserted_width, remainder)
+    } else {
+        (remainder, inserted_width)
+    };
+    updated_grid.splice(
+        donor_column.start - grid_node.start..donor_column.end - grid_node.start,
+        format!(r#"<w:gridCol xmlns:w="{WORD_NAMESPACE}" w:w="{first}"/><w:gridCol xmlns:w="{WORD_NAMESPACE}" w:w="{second}"/>"#).bytes(),
+    );
+    let mut edits = vec![(grid_node.start..grid_node.end, updated_grid)];
+
+    for (index, (physical, modeled)) in rows.into_iter().zip(&table.rows).enumerate() {
+        let cells = tracked_word_children(tree, physical, "tc");
+        let ranges = row_cell_ranges(modeled, grid.columns.len())?;
+        if cells.len() != ranges.len() {
+            return Err(unsupported());
+        }
+        let (changed, &(left, right)) = ranges
+            .iter()
+            .enumerate()
+            .find(|(_, (left, right))| *left <= split && split < *right)
+            .ok_or_else(unsupported)?;
+        let cell = cells[changed];
+        let cell_scope = story_namespace_scope_at(source, cell.start)?;
+        let original_cell =
+            close_content_fragment_namespaces(&source[cell.start..cell.end], &cell_scope)?;
+        let span = u32::try_from(right - left + 1).map_err(|_| unsupported())?;
+        if index != row {
+            let expanded = tracked_full_grid_cell_snapshot(&original_cell, span, marks)?;
+            edits.push((cell.start..cell.end, expanded));
+            continue;
+        }
+        let row_scope = story_namespace_scope_at(source, physical.start)?;
+        let row_xml = &source[physical.start..physical.end];
+        let cell_range = cell.start - physical.start..cell.end - physical.start;
+        let deletion = marks.mark("del", None)?;
+        let mut deleted = row_xml.to_vec();
+        deleted.splice(
+            cell_range.clone(),
+            tracked_full_grid_cell_snapshot(&original_cell, span, marks)?,
+        );
+        let deleted = close_content_fragment_namespaces(&deleted, &row_scope)?;
+        let deleted = tracked_structural_mark(&deleted, "tr", deletion)?;
+
+        let insertion = marks.mark("ins", None)?;
+        let donor_xml = crate::revision::resize_tracked_cell_grid(
+            &original_cell,
+            &cell_scope.into_iter().collect(),
+            1,
+            Some(remainder),
+        )?;
+        let inserted_cell = crate::revision::resize_tracked_cell_grid(
+            payload,
+            &HashMap::new(),
+            1,
+            Some(inserted_width),
+        )?;
+        let inserted_cell =
+            tracked_structural_mark(&inserted_cell, "tc", marks.mark("cellIns", None)?)?;
+        let pair = if at == 0 {
+            [inserted_cell, donor_xml]
+        } else {
+            [donor_xml, inserted_cell]
+        };
+        let mut inserted = row_xml.to_vec();
+        inserted.splice(cell_range, pair.into_iter().flatten());
+        let inserted = close_content_fragment_namespaces(&inserted, &row_scope)?;
+        let inserted = tracked_structural_mark(&inserted, "tr", insertion)?;
+        edits.push((physical.start..physical.end, [deleted, inserted].concat()));
+    }
+    edits.sort_by_key(|(span, _)| span.start);
+    let mut updated = source.to_vec();
+    for (span, replacement) in edits.into_iter().rev() {
+        updated.splice(span, replacement);
+    }
+    Ok(updated)
+}
+
+fn tracked_full_grid_cell_snapshot(
+    original: &[u8],
+    span: u32,
+    marks: &mut TrackedMarkup<'_>,
+) -> Result<Vec<u8>> {
+    let old_tree = crate::revision::XmlTree::parse(original)?;
+    let old_cell = &old_tree.elements[old_tree.root];
+    let old_properties = match tracked_word_children(&old_tree, old_cell, "tcPr").as_slice() {
+        [properties] => {
+            if properties.children.iter().any(|index| {
+                let child = &old_tree.elements[*index];
+                child.word
+                    && matches!(
+                        child.local.as_str(),
+                        "tcPrChange" | "cellIns" | "cellDel" | "cellMerge"
+                    )
+            }) {
+                return Err(Error::Other(
+                    "full-grid cell has competing property history".into(),
+                ));
+            }
+            old_tree.require_full_grid_copy(properties.start)?;
+            close_content_fragment_namespaces(
+                &original[properties.start..properties.end],
+                &story_namespace_scope_at(original, properties.start)?,
+            )?
+        }
+        [] => format!(r#"<w:tcPr xmlns:w="{WORD_NAMESPACE}"/>"#).into_bytes(),
+        _ => {
+            return Err(Error::Other(
+                "full-grid cell has ambiguous properties".into(),
+            ));
+        }
+    };
+    let mut updated =
+        crate::revision::resize_tracked_cell_grid(original, &HashMap::new(), span, None)?;
+    let tree = crate::revision::XmlTree::parse(&updated)?;
+    let [properties] = tracked_word_children(&tree, &tree.elements[tree.root], "tcPr")
+        .try_into()
+        .map_err(|_| Error::Other("full-grid resize lost its cell properties".into()))?;
+    let (range, marker) = tracked_property_insertion(
+        properties,
+        properties.close_start,
+        marks.mark("tcPrChange", Some(&old_properties))?,
+    );
+    updated.splice(range, marker);
+    Ok(updated)
+}
+
+fn tracked_structural_mark(source: &[u8], owner_local: &str, marker: Vec<u8>) -> Result<Vec<u8>> {
     let tree = crate::revision::XmlTree::parse(source)?;
     let owner = &tree.elements[tree.root];
     if !owner.word || owner.local != owner_local {
@@ -2324,7 +2530,7 @@ fn tracked_structural_mark(
             "tracked structural XML owner does not match its requested kind".into(),
         ));
     }
-    let (span, marker) = tracked_structural_edit(&tree, owner, kind, marks)?;
+    let (span, marker) = tracked_structural_edit(&tree, owner, marker)?;
     let mut updated = source.to_vec();
     updated.splice(span, marker);
     Ok(updated)
@@ -2333,8 +2539,7 @@ fn tracked_structural_mark(
 fn tracked_structural_edit(
     tree: &crate::revision::XmlTree<'_>,
     owner: &crate::revision::XmlElement,
-    kind: &str,
-    marks: &mut TrackedMarkup<'_>,
+    mut marker: Vec<u8>,
 ) -> Result<(Range<usize>, Vec<u8>)> {
     let owner_local = owner.local.as_str();
     let (property, later, after) = match owner_local {
@@ -2351,7 +2556,6 @@ fn tracked_structural_edit(
         ]
         .concat()
     };
-    let mut marker = marks.mark(kind, None)?;
     let props = tracked_word_children(tree, owner, property);
     match props.as_slice() {
         [props] => {
@@ -2429,7 +2633,7 @@ fn tracked_paragraph_payload(
 ) -> Result<Vec<u8>> {
     let kind = if deleted { "del" } else { "ins" };
     let source = if include_mark {
-        tracked_structural_mark(source, "p", kind, marks)?
+        tracked_structural_mark(source, "p", marks.mark(kind, None)?)?
     } else {
         source.to_vec()
     };
@@ -2492,7 +2696,7 @@ fn tracked_table_payload(
         )?;
         edits.push((
             span,
-            tracked_structural_mark(&qualified, "tr", kind, marks)?,
+            tracked_structural_mark(&qualified, "tr", marks.mark(kind, None)?)?,
         ));
     }
     let mut updated = source.to_vec();
@@ -61451,7 +61655,9 @@ impl Document {
                             return Err(Error::Other("a tracked deletion can cross only adjacent paragraphs in the same physical owner".into()));
                         }
                         edits.push(tracked_structural_edit(
-                            &tree, paragraph, "del", &mut marks,
+                            &tree,
+                            paragraph,
+                            marks.mark("del", None)?,
                         )?);
                     }
                     let start = if *span == first.full {
@@ -61585,7 +61791,7 @@ impl Document {
                     if prior_model.properties != incoming_model.properties {
                         return Err(Error::Other("tracked terminal paragraph insertion requires matching inherited paragraph properties".into()));
                     }
-                    let changed = tracked_structural_mark(&prior, "p", "ins", &mut marks)?;
+                    let changed = tracked_structural_mark(&prior, "p", marks.mark("ins", None)?)?;
                     let inserted = tracked_paragraph_payload(&qualified, false, false, &mut marks)?;
                     insert_story_fragment(&mut xml, &owner, boundary, inserted)?;
                     xml.splice(preceding.full, changed);
@@ -61672,7 +61878,7 @@ impl Document {
         self.edit_tracked_table(table, TrackedTableEdit::DeleteRow(index), author, timestamp)
     }
 
-    /// Insert a tracked cell by splitting an adjacent cell's existing grid span.
+    /// Insert a tracked cell at a checked boundary, reshaping a full grid when needed.
     pub fn insert_tracked_cell(
         &mut self,
         table: &ContentLocation,
@@ -61775,7 +61981,13 @@ impl Document {
         }
         let part = source.part_name.clone();
         let mut xml = source.xml.into_owned();
-        check_tracked_owner_is_editable(&crate::revision::XmlTree::parse(&xml)?, item.full.start)?;
+        let source_tree = crate::revision::XmlTree::parse(&xml)?;
+        check_tracked_owner_is_editable(&source_tree, item.full.start)?;
+        if source_tree.has_full_grid_group_at(item.full.start) {
+            return Err(Error::Other(
+                "tracked table structure overlaps an unresolved full-grid edit".into(),
+            ));
+        }
         let table_model = candidate.story_table_model(table)?;
         let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
         let scope = story_namespace_scope_at(&xml, item.full.start)?;
@@ -61812,7 +62024,7 @@ impl Document {
                     &bytes,
                     &BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]),
                 )?;
-                let payload = tracked_structural_mark(&qualified, "tr", "ins", &mut marks)?;
+                let payload = tracked_structural_mark(&qualified, "tr", marks.mark("ins", None)?)?;
                 let at = rows.get(index).map_or(owner.close_start, |row| row.start);
                 updated.splice(at..at, payload);
             }
@@ -61831,7 +62043,7 @@ impl Document {
                     &story_namespace_scope_at(&closed, row.start)?,
                 )?;
                 Self::refuse_commented_fragment(&qualified)?;
-                let payload = tracked_structural_mark(&qualified, "tr", "del", &mut marks)?;
+                let payload = tracked_structural_mark(&qualified, "tr", marks.mark("del", None)?)?;
                 updated.splice(span, payload);
             }
             TrackedTableEdit::InsertCell(row, index, cell, payload_source) => {
@@ -61879,6 +62091,24 @@ impl Document {
                     .as_ref()
                     .and_then(|p| p.grid_span)
                     .unwrap_or(1) as usize;
+                if inserted_span == 1 && right - left == 1 {
+                    return self.edit_tracked_full_grid_cell(
+                        table,
+                        (row, index),
+                        cell,
+                        payload_source,
+                        author,
+                        timestamp,
+                    );
+                }
+                let mut payload_row = rdocx_oxml::table::CT_Row::new();
+                payload_row.cells.push(cell.clone());
+                let payload = candidate.fresh_table_row_copy(payload_row)?.cells.remove(0);
+                let mut bytes = Vec::new();
+                payload.to_xml(&mut Writer::new(&mut bytes))?;
+                require_tracked_payload_custody(&bytes, payload_source, &table.story)?;
+                let scope = BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]);
+                let closed_cell = close_content_fragment_namespaces(&bytes, &scope)?;
                 if inserted_span == 0 || inserted_span >= right - left {
                     return Err(Error::Other(
                         "tracked cell insertion needs a larger adjacent grid span".into(),
@@ -61905,21 +62135,14 @@ impl Document {
                     (donor_right - donor_left) as u32,
                     Some(width(donor_left, donor_right)?),
                 )?;
-                let mut row = rdocx_oxml::table::CT_Row::new();
-                row.cells.push(cell.clone());
-                let payload = candidate.fresh_table_row_copy(row)?.cells.remove(0);
-                let mut bytes = Vec::new();
-                payload.to_xml(&mut Writer::new(&mut bytes))?;
-                require_tracked_payload_custody(&bytes, payload_source, &table.story)?;
-                let scope = BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]);
-                let closed_cell = close_content_fragment_namespaces(&bytes, &scope)?;
                 let cell_xml = crate::revision::resize_tracked_cell_grid(
                     &closed_cell,
                     &scope.into_iter().collect(),
                     inserted_span as u32,
                     Some(width(insert_left, insert_right)?),
                 )?;
-                let payload = tracked_structural_mark(&cell_xml, "tc", "cellIns", &mut marks)?;
+                let payload =
+                    tracked_structural_mark(&cell_xml, "tc", marks.mark("cellIns", None)?)?;
                 if index == 0 {
                     updated.splice(donor_range, donor_xml);
                     updated.splice(donor.start..donor.start, payload);
@@ -61945,12 +62168,132 @@ impl Document {
                     &story_namespace_scope_at(&closed, cell.start)?,
                 )?;
                 Self::refuse_commented_fragment(&qualified)?;
-                let payload = tracked_structural_mark(&qualified, "tc", "cellDel", &mut marks)?;
+                let payload =
+                    tracked_structural_mark(&qualified, "tc", marks.mark("cellDel", None)?)?;
                 updated.splice(span, payload);
             }
         }
         let updated = place_content_fragment_namespaces(&xml, item.full.start, &updated)?;
         xml.splice(item.full, updated);
+        self.publish_tracked_story(candidate, &part, xml, marks.ids)
+    }
+
+    fn edit_tracked_full_grid_cell(
+        &mut self,
+        table: &ContentLocation,
+        boundary: (usize, usize),
+        cell: &CT_Tc,
+        payload_source: Option<&StoryId>,
+        author: &str,
+        timestamp: &str,
+    ) -> Result<Vec<i32>> {
+        // Use the same raw retained source that a public save would publish.
+        // The canonical story view can omit raw events even when the model is
+        // current, so it only identifies the target and proves correspondence.
+        let (mut candidate, _) = self.staged_current_output(None, None, None)?;
+        let read = candidate.prepared_main_read()?;
+        let related = candidate.related_story_sources()?;
+        let (canonical, checked_owner, layout) =
+            read.owner_and_layout(&table.story, true, &related)?;
+        let (source, actual_owner, actual_owners) =
+            candidate.fragment_story_source_from_canonical(&table.story, &canonical)?;
+        let checked_owners = match &layout {
+            Some(layout) => layout.owner_kinds(),
+            None => scan_story_owners(&canonical.xml, canonical.root_kind, false, None)?
+                .into_iter()
+                .map(|owner| owner.kind)
+                .collect(),
+        };
+        if !checked_owners
+            .into_iter()
+            .eq(actual_owners.iter().map(|owner| owner.kind))
+        {
+            return Err(Error::Other(
+                "full-grid table has no equivalent physical story owner".into(),
+            ));
+        }
+        let checked =
+            Self::story_item_span(&canonical.xml, &checked_owner, layout.as_ref(), table)?;
+        let checked_direct = direct_story_content_items(&canonical.xml, &checked_owner, None)?;
+        let position = checked_direct
+            .iter()
+            .position(|item| item.full == checked.full)
+            .ok_or_else(|| {
+                Error::Other("full-grid insertion needs a direct physical table".into())
+            })?;
+        let actual_direct = direct_story_content_items(&source.xml, &actual_owner, None)?;
+        if !checked_direct
+            .iter()
+            .map(|item| item.kind)
+            .eq(actual_direct.iter().map(|item| item.kind))
+        {
+            return Err(Error::Other(
+                "full-grid table roster changed at its physical owner".into(),
+            ));
+        }
+        let actual = &actual_direct[position];
+        let span = actual.full.clone();
+        if source.part_name == candidate.doc_part_name {
+            read.prove_scoped_main_source(&canonical.xml, checked.full, &source.xml, span.clone())?;
+        } else if canonical.xml.as_ref() != source.xml.as_ref() || checked.full != span {
+            return Err(Error::Other(
+                "full-grid related story changed its physical table source".into(),
+            ));
+        }
+
+        let part = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        let source_tree = crate::revision::XmlTree::parse(&xml)?;
+        check_tracked_owner_is_editable(&source_tree, span.start)?;
+        if source_tree.has_full_grid_group_at(span.start) {
+            return Err(Error::Other(
+                "tracked table structure overlaps an unresolved full-grid edit".into(),
+            ));
+        }
+        let scope = story_namespace_scope_at(&xml, span.start)?;
+        let closed = close_content_fragment_namespaces(&xml[span.clone()], &scope)?;
+        let tree = crate::revision::XmlTree::parse(&closed)?;
+        let model = CT_Tbl::from_xml_fragment_checked(&closed)?;
+        let rows = tracked_word_children(&tree, &tree.elements[tree.root], "tr");
+        if rows.len() != model.rows.len() {
+            return Err(Error::Other(
+                "full-grid insertion could not correlate physical rows".into(),
+            ));
+        }
+        let (row, at) = boundary;
+        let (row, _) = tracked_table_cell_row(&model, &rows, row)?;
+        if at > row.cells.len() {
+            return Err(Error::Other(
+                "full-grid insertion lost its checked cell boundary".into(),
+            ));
+        }
+
+        validate_element_owner_relationships(&candidate, &table.story, WordXmlOwner::Cell(cell))?;
+        let mut marks = TrackedMarkup::new(&candidate, author, timestamp)?;
+        if let Some(id) = source_tree.highest_opaque_grid_id() {
+            marks.highest = marks.highest.max(id);
+        }
+        let mut payload_row = CT_Row::new();
+        payload_row.cells.push(cell.clone());
+        let payload = candidate.fresh_table_row_copy(payload_row)?.cells.remove(0);
+        let mut payload_xml = Vec::new();
+        payload.to_xml(&mut Writer::new(&mut payload_xml))?;
+        require_tracked_payload_custody(&payload_xml, payload_source, &table.story)?;
+        let payload = close_content_fragment_namespaces(
+            &payload_xml,
+            &BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]),
+        )?;
+        let updated = tracked_full_grid_insert(
+            &closed,
+            &tree,
+            &model,
+            boundary,
+            &payload,
+            cell.properties.as_ref().and_then(|p| p.width.as_ref()),
+            &mut marks,
+        )?;
+        let updated = place_content_fragment_namespaces(&xml, span.start, &updated)?;
+        xml.splice(span, updated);
         self.publish_tracked_story(candidate, &part, xml, marks.ids)
     }
 

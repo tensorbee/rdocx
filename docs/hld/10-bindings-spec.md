@@ -792,6 +792,21 @@ cells advances the revision once, because later cell indexes move, while a
 vertical merge keeps live handles valid. `Cell.grid_span` reads the span with
 the python-docx default of 1 and `Cell.vertical_merge` reads the merge state.
 
+`Document.insert_tracked_cell(table, row_index, index, cell, author, timestamp)`
+uses a checked table location and a source cell from the same document. An
+insertion first uses an adjacent span when the requested boundary can split
+one. An ordinary full row instead splits one adjacent grid column into two
+positive widths. It uses a representable explicit width in twips or divides
+the original width evenly, assigning the remaining twip to the existing cell.
+The group retains the prior row, grid and affected cell geometry. Its
+revision IDs are returned in document order. Accepting or rejecting any member
+resolves the group. Competing table property, row or cell revisions in that
+table refuse the structural edit. Ordinary scalar edits to either copied row remain with
+that row when its side resolves. Checked tracked edits inside those two rows
+refuse until the group resolves. Unrelated inline revisions keep their
+existing scope. An unproven copy, merge or geometry refuses before an ID or
+new table contents are published.
+
 Grid-span growth accepts a sole empty paragraph with direct ordinary alignment,
 spacing, indentation, keep/direction or qualified paragraph-mark formatting.
 It preserves the origin text and formatting, including leading whitespace.

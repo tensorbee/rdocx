@@ -29007,7 +29007,7 @@ def test_fillable_pdf_signature_admission_tracks_rendered_stories(story):
 
 
 def test_s99_explicit_tracked_text_and_owned_row_handles():
-    from rdocx import ContentLocation, Document, StoryRunPosition
+    from rdocx import ContentLocation, Document, RdocxError, StoryRunPosition
 
     stamp = '2026-12-19T01:02:03Z'
     document = Document()
@@ -29058,6 +29058,50 @@ def test_s99_explicit_tracked_text_and_owned_row_handles():
     assert cells.delete_tracked_cell(at, 0, 0, 'Owner', stamp) == [0]
     assert cells.accept_all() == 1
     assert [cell.text for cell in cells.tables[0].rows[0].cells] == ['payload']
+
+    full = Document()
+    grid = full.add_table(rows=2, cols=2)
+    grid.cell(0, 0).text = 'left'
+    grid.cell(0, 1).text = 'right'
+    grid.cell(1, 0).text = 'neighbor'
+    payload = full.add_table(rows=1, cols=1).cell(0, 0)
+    payload.width = 254000
+    payload.text = 'added'
+    story = next(story for story in full.stories if story.kind == 'body')
+    at = ContentLocation(story, 'table', [0])
+    foreign_cell = Document().add_table(rows=1, cols=1).cell(0, 0)
+    before = full.to_bytes()
+    with pytest.raises(ValueError, match='different document'):
+        full.insert_tracked_cell(at, 0, 1, foreign_cell, 'Owner', stamp)
+    assert full.to_bytes() == before
+    ids = full.insert_tracked_cell(at, 0, 1, payload, 'Owner', stamp)
+    assert len(ids) == 6
+    assert [revision.id for revision in full.revisions] == ids
+    pending = full.to_bytes()
+    for member in ids:
+        accepted = Document.from_bytes(pending)
+        rejected = Document.from_bytes(pending)
+        assert accepted.accept_revision_id(member) == rejected.reject_revision_id(member) == 6
+        assert [cell.text for cell in accepted.tables[0].rows[0].cells] == ['left', 'added', 'right']
+        assert [cell.text for cell in rejected.tables[0].rows[0].cells] == ['left', 'right']
+        assert not accepted.revisions and not rejected.revisions
+
+    edited = Document.from_bytes(pending)
+    prior = edited.tables[0].rows[0].cells[0].paragraphs[0]
+    prior.text = 'ordinary prior edit'
+    current = edited.tables[0].rows[1].cells[0].paragraphs[0]
+    current.text = 'ordinary current edit'
+    assert [revision.id for revision in edited.revisions] == ids
+    changed = edited.to_bytes()
+    for label in ('ordinary prior edit', 'ordinary current edit'):
+        item = next(item for item in edited.story_items if item.text == label)
+        with pytest.raises(RdocxError, match='unresolved full-grid row copy'):
+            edited.insert_tracked_text(StoryRunPosition(item=item, run_index=0), 'blocked', 'Owner', stamp)
+        assert edited.to_bytes() == changed
+    original = Document.from_bytes(changed)
+    assert edited.accept_revision_id(ids[0]) == original.reject_revision_id(ids[0]) == 6
+    assert edited.tables[0].rows[0].cells[0].text == 'ordinary current edit'
+    assert original.tables[0].rows[0].cells[0].text == 'ordinary prior edit'
 
 
 

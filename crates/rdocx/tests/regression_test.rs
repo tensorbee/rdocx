@@ -436799,6 +436799,477 @@ fn s99_tracked_text_and_paragraph_marks_resolve_in_both_views() {
 
 #[test]
 fn s99_structural_revisions_keep_table_and_cell_grammar() {
+    let paint = |page: &oxml_layout::PageFrame| {
+        let mut runs = Vec::new();
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element {
+                runs.push((
+                    run.text.clone(),
+                    run.origin,
+                    run.font_size,
+                    run.advances.clone(),
+                ));
+            }
+        });
+        runs
+    };
+    let full_source = r#"<w:tbl><w:tblPr><w:tblW w:w="3000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>ALPHA RED</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>BRAVO BLUE</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>DELTA GOLD</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:ins w:id="90" w:author="Other"><w:r><w:t>unrelated pending change</w:t></w:r></w:ins></w:p>"#;
+    let mut full = hyperlink_story_document(full_source, None);
+    let full_original = full.to_bytes().unwrap();
+    let stamp = "2026-12-19T01:00:00Z";
+    let owner = f254_story(&full, StoryKind::Body);
+    let location = f254_item(&full, &owner, 0);
+    let cell = format!(
+        r#"<w:tc xmlns:w="{W_NS}"><w:tcPr><w:tcW w:w="400" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>ADDED CELL</w:t></w:r></w:p></w:tc>"#
+    );
+    let cell = rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(cell.as_bytes()).unwrap();
+    let ids = full
+        .insert_tracked_cell(
+            &location,
+            0,
+            1,
+            cell.clone(),
+            "Synthetic Grid Reviewer",
+            stamp,
+        )
+        .expect("an ordinary full-grid row admits a reversible cell insertion");
+    assert_eq!(ids.len(), 6);
+    let pending = full.to_bytes().unwrap();
+    let members: Vec<_> = full
+        .story_revisions()
+        .unwrap()
+        .into_iter()
+        .filter(|revision| revision.id() != 90)
+        .collect();
+    assert_eq!(
+        members
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        ids
+    );
+    assert_eq!(
+        members
+            .iter()
+            .filter(|revision| revision.kind() == rdocx::RevisionKind::TablePropertyChange)
+            .count(),
+        3
+    );
+    let pending_layout = full.layout_deterministic().unwrap();
+    let grid_widths = |doc: &Document| {
+        doc.table(0)
+            .unwrap()
+            .grid_widths()
+            .into_iter()
+            .map(Length::to_twips)
+            .collect::<Vec<_>>()
+    };
+    for id in ids.into_iter().map(Some).chain([None]) {
+        for accept in [true, false] {
+            let mut document = Document::from_bytes(&pending).unwrap();
+            let resolved = match (id, accept) {
+                (Some(id), true) => document.accept_revision_id(id),
+                (Some(id), false) => document.reject_revision_id(id),
+                (None, true) => document.accept_all(),
+                (None, false) => document.reject_all(),
+            };
+            assert_eq!(resolved.unwrap(), if id.is_some() { 6 } else { 7 });
+            let actual = document_xml(&mut document);
+            let wanted = if accept {
+                [700, 400, 1900].as_slice()
+            } else {
+                [1100, 1900].as_slice()
+            };
+            assert_eq!(grid_widths(&document), wanted);
+            let table = document.table(0).unwrap();
+            assert_eq!(
+                table.cell(0, 0).unwrap().width(),
+                Some(Length::twips(if accept { 700 } else { 1100 }))
+            );
+            assert_eq!(table.cell(1, 0).unwrap().width(), Some(Length::twips(1100)));
+            assert_eq!(table.cell(1, 0).unwrap().grid_span(), accept.then_some(2));
+            if accept {
+                let layout = document.layout_deterministic().unwrap();
+                assert_eq!(
+                    paint(&pending_layout.layout.pages[0]),
+                    paint(&layout.layout.pages[0])
+                );
+            }
+            assert_eq!(actual.contains(">ADDED CELL<"), accept);
+            assert!(actual.contains(">ALPHA RED<") && actual.contains(">CHARLIE GREEN<"));
+            assert!(!actual.contains("<w:tblGridChange") && !actual.contains("<w:tcPrChange"));
+            let remaining = document.story_revisions().unwrap();
+            assert_eq!(
+                remaining
+                    .iter()
+                    .map(|revision| revision.id())
+                    .collect::<Vec<_>>(),
+                if id.is_some() { &[90][..] } else { &[] }
+            );
+        }
+    }
+    let mut pending_document = Document::from_bytes(&pending).unwrap();
+    let owner = f254_story(&pending_document, StoryKind::Body);
+    let table = f254_item(&pending_document, &owner, 0);
+    let error = pending_document
+        .delete_tracked_row(&table, 2, "Owner", stamp)
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("overlaps an unresolved full-grid")
+    );
+    assert_eq!(pending_document.to_bytes().unwrap(), pending);
+
+    let neighbor = r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN</w:t>"#;
+    let marked_neighbor = neighbor.replacen(
+        "<w:tr>",
+        r#"<w:tr><w:trPr><w:ins w:id="91" w:author="Other"/></w:trPr>"#,
+        1,
+    );
+    let mut overlapping =
+        hyperlink_story_document(&full_source.replace(neighbor, &marked_neighbor), None);
+    assert_eq!(overlapping.story_revisions().unwrap().len(), 2);
+    let owner = f254_story(&overlapping, StoryKind::Body);
+    let table = f254_item(&overlapping, &owner, 0);
+    let before = overlapping.to_bytes().unwrap();
+    assert!(
+        overlapping
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(overlapping.to_bytes().unwrap(), before);
+
+    let mut inline_neighbor = hyperlink_story_document(
+        &full_source.replace(
+            "<w:r><w:t>CHARLIE GREEN</w:t></w:r>",
+            r#"<w:ins w:id="91" w:author="Other"><w:r><w:t>CHARLIE GREEN</w:t></w:r></w:ins>"#,
+        ),
+        None,
+    );
+    let owner = f254_story(&inline_neighbor, StoryKind::Body);
+    let table = f254_item(&inline_neighbor, &owner, 0);
+    let group = inline_neighbor
+        .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+        .unwrap();
+    assert_eq!(inline_neighbor.accept_revision_id(group[0]).unwrap(), 6);
+    assert_eq!(
+        inline_neighbor
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [91, 90]
+    );
+
+    let property_history = r#"<w:tblPrChange w:id="901" w:author="Other"><w:tblPr><w:tblW w:w="2800" w:type="dxa"/></w:tblPr></w:tblPrChange>"#;
+    let add_property_history =
+        |xml: &str| xml.replacen("</w:tblPr>", &format!("{property_history}</w:tblPr>"), 1);
+    let mut competing = hyperlink_story_document(&add_property_history(full_source), None);
+    let owner = f254_story(&competing, StoryKind::Body);
+    let table = f254_item(&competing, &owner, 0);
+    let before = competing.to_bytes().unwrap();
+    assert!(
+        competing
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(competing.to_bytes().unwrap(), before);
+
+    let saved = document_xml(&mut Document::from_bytes(&pending).unwrap());
+    let body = saved
+        .split_once("<w:body>")
+        .unwrap()
+        .1
+        .rsplit_once("</w:body>")
+        .unwrap()
+        .0;
+    let body = body
+        .split_once("<w:sectPr")
+        .map_or(body, |(content, _)| content);
+    let mut competing = hyperlink_story_document(&add_property_history(body), None);
+    let revisions = competing.story_revisions().unwrap();
+    assert_eq!(
+        revisions
+            .iter()
+            .filter(|revision| revision.kind() == rdocx::RevisionKind::TablePropertyChange)
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [901]
+    );
+    let before = competing.to_bytes().unwrap();
+    assert_eq!(competing.reject_revision_id(901).unwrap(), 1);
+    assert_ne!(competing.to_bytes().unwrap(), before);
+    let after = document_xml(&mut competing);
+    assert!(after.contains("<w:tblGridChange") && after.contains("<w:tcPrChange"));
+    assert!(after.contains(">ADDED CELL<"));
+
+    let opening_end = |at: usize| at + body[at..].find('>').unwrap() + 1;
+    let active_grid = body.find("<w:tblGrid").unwrap();
+    let grid_history = body.find("<w:tblGridChange").unwrap();
+    let prior_grid = opening_end(grid_history)
+        + body[opening_end(grid_history)..]
+            .find("<w:tblGrid")
+            .unwrap();
+    let cell_history = body.rfind("<w:tcPrChange").unwrap();
+    for at in [active_grid, grid_history, prior_grid, cell_history] {
+        for token in ["<!--opaque grid event-->", "<?opaqueGrid preserved?>"] {
+            let mut changed = body.to_owned();
+            changed.insert_str(opening_end(at), token);
+            let mut imported = hyperlink_story_document(&changed, None);
+            assert!(document_xml(&mut imported).contains(token));
+            let before = imported.to_bytes().unwrap();
+            assert_eq!(imported.accept_revision_id(91).unwrap(), 0);
+            assert_eq!(imported.reject_revision_id(91).unwrap(), 0);
+            assert_eq!(imported.to_bytes().unwrap(), before);
+            assert_eq!(imported.accept_revision_id(90).unwrap(), 1);
+            assert!(document_xml(&mut imported).contains(token));
+        }
+    }
+
+    let outside = r#"<w:tblGridChange w:id="909"><!--outside group--></w:tblGridChange>"#;
+    let mut changed = body.to_owned();
+    changed.insert_str(active_grid, outside);
+    changed.insert_str(
+        opening_end(prior_grid) + outside.len(),
+        "
+	",
+    );
+    let mut imported = hyperlink_story_document(&changed, None);
+    assert_eq!(imported.reject_revision_id(91).unwrap(), 6);
+    assert_eq!(grid_widths(&imported), [1100, 1900]);
+    assert!(document_xml(&mut imported).contains(outside));
+
+    for changed in [
+        full_source.replacen("<w:tblGrid>", "<w:tblGrid><!--opaque grid event-->", 1),
+        full_source.replace(
+            r#"<w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN"#,
+            r#"<w:tcPr><!--opaque grid event--><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>CHARLIE GREEN"#,
+        ),
+    ] {
+        let mut blocked = hyperlink_story_document(&changed, None);
+        let owner = f254_story(&blocked, StoryKind::Body);
+        let table = f254_item(&blocked, &owner, 0);
+        assert!(document_xml(&mut blocked).contains("<!--opaque grid event-->"));
+        let before = blocked.to_bytes().unwrap();
+        assert!(blocked.insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp).is_err());
+        assert_eq!(blocked.to_bytes().unwrap(), before);
+    }
+
+    let ordinary = "<w:p><w:r><w:t>ALPHA RED</w:t></w:r></w:p>";
+    let formatted = r#"<w:p>
+            <k:pPr><k:jc k:val="center"/></k:pPr>
+            <w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> ALPHA RED </w:t></w:r>
+        </w:p>"#;
+    let local_formatted = formatted.replacen("<w:p>", &format!(r#"<w:p xmlns:k="{W_NS}">"#), 1);
+    let mut local =
+        hyperlink_story_document(&full_source.replace(ordinary, &local_formatted), None);
+    let owner = f254_story(&local, StoryKind::Body);
+    let table = f254_item(&local, &owner, 0);
+    let before = local.to_bytes().unwrap();
+    let error = local
+        .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("nested namespace owner"),
+        "{error}"
+    );
+    assert_eq!(local.to_bytes().unwrap(), before);
+
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(full_original.clone())).unwrap();
+    let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let styled = xml
+        .replacen(
+            "<w:document ",
+            &format!(r#"<w:document xmlns:k="{W_NS}" "#),
+            1,
+        )
+        .replace(ordinary, formatted);
+    package.set_part("/word/document.xml", styled.into_bytes());
+    let mut styled = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let owner = f254_story(&styled, StoryKind::Body);
+    let table = f254_item(&styled, &owner, 0);
+    let ids = styled
+        .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+        .unwrap();
+    let patched = styled.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&patched).unwrap();
+    assert_eq!(accepted.accept_revision_id(ids[0]).unwrap(), 6);
+    assert_eq!(
+        accepted.table(0).unwrap().cell(0, 0).unwrap().text(),
+        " ALPHA RED "
+    );
+    let xml = document_xml(&mut accepted);
+    assert!(xml.contains("<w:b/>"));
+    assert!(xml.contains("center"));
+
+    for opaque in [
+        r#"<w:opaqueGridProof/>"#,
+        r#"<x:opaqueGridProof xmlns:x="urn:s99:opaque"/>"#,
+    ] {
+        let changed = ordinary.replace("</w:p>", &format!("{opaque}</w:p>"));
+        let mut blocked = hyperlink_story_document(&full_source.replace(ordinary, &changed), None);
+        let owner = f254_story(&blocked, StoryKind::Body);
+        let table = f254_item(&blocked, &owner, 0);
+        let before = blocked.to_bytes().unwrap();
+        assert!(document_xml(&mut blocked).contains(opaque));
+        assert!(
+            blocked
+                .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+                .is_err()
+        );
+        assert_eq!(blocked.to_bytes().unwrap(), before);
+
+        let saved = document_xml(&mut Document::from_bytes(&pending).unwrap());
+        let body = saved
+            .split_once("<w:body>")
+            .unwrap()
+            .1
+            .rsplit_once("</w:body>")
+            .unwrap()
+            .0;
+        let body = body
+            .split_once("<w:sectPr")
+            .map_or(body, |(content, _)| content);
+        let body = body.replace(ordinary, &changed);
+        let mut imported = hyperlink_story_document(&body, None);
+        assert_eq!(document_xml(&mut imported).matches(opaque).count(), 2);
+        assert_eq!(
+            imported
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .filter(|revision| revision.kind() == rdocx::RevisionKind::TablePropertyChange)
+                .count(),
+            0
+        );
+        let before = imported.to_bytes().unwrap();
+        assert_eq!(imported.reject_revision_id(91).unwrap(), 0);
+        assert_eq!(imported.to_bytes().unwrap(), before);
+    }
+
+    let fixed_table = full_source.split_once("</w:tbl>").unwrap().0.to_owned() + "</w:tbl>";
+    let nested_body = format!(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p/>{fixed_table}<w:p/></w:tc></w:tr></w:tbl><w:p/>"#
+    );
+    for (mut checked, kind, index) in [
+        (
+            hyperlink_story_document(&nested_body, None),
+            StoryKind::TableCell,
+            1,
+        ),
+        (
+            hyperlink_story_document("<w:p/>", Some(&fixed_table)),
+            StoryKind::Header,
+            0,
+        ),
+    ] {
+        let owner = f254_story(&checked, kind);
+        let table = f254_item(&checked, &owner, index);
+        let ids = checked
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .unwrap();
+        assert_eq!(ids.len(), 6);
+        let saved = checked.to_bytes().unwrap();
+        let mut rejected = Document::from_bytes(&saved).unwrap();
+        assert_eq!(rejected.reject_revision_id(ids[0]).unwrap(), 6);
+        assert_eq!(checked.accept_revision_id(ids[0]).unwrap(), 6);
+        let accepted_owner = f254_story(&checked, kind);
+        let rejected_owner = f254_story(&rejected, kind);
+        let inserted = checked.story_items(&accepted_owner).unwrap();
+        let original = rejected.story_items(&rejected_owner).unwrap();
+        assert!(String::from_utf8_lossy(&inserted[index].xml().unwrap()).contains("ADDED CELL"));
+        assert!(!String::from_utf8_lossy(&original[index].xml().unwrap()).contains("ADDED CELL"));
+    }
+
+    let mut no_width = cell.clone();
+    no_width.properties = None;
+    for (at, expected) in [(0, [550, 550, 1900]), (2, [1100, 950, 950])] {
+        let mut document = Document::from_bytes(&full_original).unwrap();
+        let owner = f254_story(&document, StoryKind::Body);
+        let table = f254_item(&document, &owner, 0);
+        let group = document
+            .insert_tracked_cell(&table, 0, at, no_width.clone(), "Owner", stamp)
+            .unwrap();
+        assert_eq!(grid_widths(&document), expected);
+        assert_eq!(document.accept_revision_id(group[0]).unwrap(), 6);
+        assert_eq!(grid_widths(&document), expected);
+        assert_eq!(
+            document.table(0).unwrap().cell(0, at).unwrap().text(),
+            "ADDED CELL"
+        );
+    }
+
+    let with_bookmark = full_source.replace(
+        "<w:p><w:r><w:t>ALPHA RED</w:t></w:r></w:p>",
+        r#"<w:p><w:bookmarkStart w:id="41" w:name="Keep"/><w:r><w:t>ALPHA RED</w:t></w:r><w:bookmarkEnd w:id="41"/></w:p>"#,
+    );
+    let mut guarded = hyperlink_story_document(&with_bookmark, None);
+    let owner = f254_story(&guarded, StoryKind::Body);
+    let table = f254_item(&guarded, &owner, 0);
+    let before = guarded.to_bytes().unwrap();
+    assert!(
+        guarded
+            .insert_tracked_cell(&table, 0, 1, cell.clone(), "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(guarded.to_bytes().unwrap(), before);
+
+    let pending_payload = format!(
+        r#"<w:tc xmlns:w="{W_NS}"><w:p><w:ins w:id="90" w:author="Other"><w:r><w:t>owned pending copy</w:t></w:r></w:ins></w:p></w:tc>"#
+    );
+    let pending_payload =
+        rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(pending_payload.as_bytes()).unwrap();
+    let mut guarded = Document::from_bytes(&full_original).unwrap();
+    let owner = f254_story(&guarded, StoryKind::Body);
+    let table = f254_item(&guarded, &owner, 0);
+    let before = guarded.to_bytes().unwrap();
+    assert!(
+        guarded
+            .insert_tracked_cell(&table, 0, 1, pending_payload, "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(guarded.to_bytes().unwrap(), before);
+
+    let mut guarded = Document::from_bytes(&full_original).unwrap();
+    let owner = f254_story(&guarded, StoryKind::Body);
+    let table = f254_item(&guarded, &owner, 0);
+    let before = guarded.to_bytes().unwrap();
+    let mut too_wide = cell;
+    too_wide.properties.as_mut().unwrap().width = Some(rdocx_oxml::table::CT_TblWidth::dxa(1100));
+    assert!(
+        guarded
+            .insert_tracked_cell(&table, 0, 1, too_wide, "Owner", stamp)
+            .is_err()
+    );
+    assert_eq!(guarded.to_bytes().unwrap(), before);
+
+    let opaque_table = r#"<w:tbl><w:tblPr><w:tblPrChange w:id="88" w:author="Other"><w:tblPr/></w:tblPrChange></w:tblPr><w:tblGrid><w:gridCol w:w="500"/><w:tblGridChange w:id="1000"><w:tblGrid><w:gridCol w:w="600"/></w:tblGrid></w:tblGridChange></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/><w:tcPrChange w:id="1001" w:author="Other"><w:tcPr><w:tcW w:w="600" w:type="dxa"/></w:tcPr></w:tcPrChange></w:tcPr><w:p><w:r><w:t>opaque geometry</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let input = format!("{full_source}{opaque_table}");
+    let mut opaque = hyperlink_story_document(&input, None);
+    assert_eq!(opaque.story_revisions().unwrap().len(), 2);
+    let owner = f254_story(&opaque, StoryKind::Body);
+    let table = f254_item(&opaque, &owner, 0);
+    let ids = opaque
+        .insert_tracked_cell(&table, 0, 1, no_width, "Owner", stamp)
+        .unwrap();
+    assert_eq!(ids[0], 1002);
+    assert_eq!(opaque.reject_revision_id(1000).unwrap(), 0);
+    assert_eq!(opaque.reject_revision_id(1001).unwrap(), 0);
+    assert_eq!(opaque.accept_revision_id(ids[0]).unwrap(), 6);
+    assert!(
+        opaque
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|revision| revision.id() == 88)
+    );
+    let xml = document_xml(&mut opaque);
+    assert!(xml.contains(r#"<w:tblGridChange w:id="1000">"#));
+    assert!(xml.contains(r#"<w:tcPrChange w:id="1001" w:author="Other">"#));
+
     let mut doc = hyperlink_story_document(
         r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="1200"/><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>old</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:cellIns w:id="32" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>new</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>keep</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#,
         None,
@@ -436893,12 +437364,6 @@ fn s99_structural_revisions_keep_table_and_cell_grammar() {
         r#"<w:tc xmlns:w="{W_NS}"><w:p><w:r><w:t>tracked-cell long-content layout witness</w:t></w:r></w:p></w:tc>"#
     );
     let cell = rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(payload.as_bytes()).unwrap();
-    let original = grid.to_bytes().unwrap();
-    assert!(
-        grid.insert_tracked_cell(&target, 1, 1, cell.clone(), author, timestamp)
-            .is_err()
-    );
-    assert_eq!(grid.to_bytes().unwrap(), original);
     assert_eq!(
         grid.insert_tracked_cell(&target, 0, 1, cell, author, timestamp)
             .unwrap(),
@@ -436925,20 +437390,6 @@ fn s99_structural_revisions_keep_table_and_cell_grammar() {
     assert!(pending_text.contains("tracked-cell") && !pending_text.contains("donor"));
     grid.accept_all().unwrap();
     let resolved_layout = grid.layout_deterministic().unwrap();
-    let paint = |page: &oxml_layout::PageFrame| {
-        let mut runs = Vec::new();
-        oxml_layout::walk(&page.elements, &mut |element, _| {
-            if let oxml_layout::PositionedElement::Text(run) = element {
-                runs.push((
-                    run.text.clone(),
-                    run.origin,
-                    run.font_size,
-                    run.advances.clone(),
-                ));
-            }
-        });
-        runs
-    };
     assert_eq!(
         paint(&pending_layout.layout.pages[0]),
         paint(&resolved_layout.layout.pages[0])

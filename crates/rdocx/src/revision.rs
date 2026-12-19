@@ -2067,6 +2067,701 @@ pub(crate) struct XmlTree<'a> {
     note_admission: Option<Vec<bool>>,
     drawing_debt: Vec<(usize, std::result::Result<String, String>)>,
     drawing_debt_allocation_failed: bool,
+    full_grid_groups: Vec<Vec<i32>>,
+    full_grid_copy_rows: HashSet<usize>,
+    full_grid_snapshots: HashMap<usize, (usize, usize)>,
+}
+
+fn full_grid_xml_whitespace(bytes: &[u8]) -> bool {
+    bytes
+        .iter()
+        .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+}
+
+fn full_grid_revision_local(local: &str) -> bool {
+    is_revision_local(local)
+        || matches!(
+            local,
+            "cellMerge" | "tblGridChange" | "tcPrChange" | "trPrChange"
+        )
+}
+
+struct FullGridRowPair {
+    rows: Vec<usize>,
+    row: usize,
+    column: usize,
+    marks: [usize; 3],
+}
+
+struct FullGridRevision {
+    members: Vec<usize>,
+    copied_rows: [usize; 2],
+    snapshots: Vec<(usize, usize, usize)>,
+}
+
+impl XmlTree<'_> {
+    fn grid_fragment(&self, index: usize) -> Result<Vec<u8>> {
+        let node = &self.elements[index];
+        crate::document::close_content_fragment_namespaces(
+            &self.source[node.start..node.end],
+            &self.source_scope(index).into_iter().collect(),
+        )
+    }
+
+    pub(crate) fn require_full_grid_copy(&self, offset: usize) -> Result<()> {
+        let row = self
+            .elements
+            .binary_search_by_key(&offset, |node| node.start)
+            .map_err(|_| Error::Other("full-grid row has no physical owner".into()))?;
+        if !self.full_grid_copy_safe(row, &[])? {
+            return Err(Error::Other(
+                "full-grid row copy cannot duplicate annotations, drawings or other owned payload"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn full_grid_copy_safe(&self, root: usize, omit: &[usize]) -> Result<bool> {
+        let mut todo = vec![root];
+        let mut omitted = Vec::new();
+        while let Some(index) = todo.pop() {
+            let node = &self.elements[index];
+            if omit.contains(&index) {
+                omitted.push(node.start..node.end);
+                continue;
+            }
+            if !node.word
+                || full_grid_revision_local(&node.local)
+                || matches!(
+                    node.local.as_str(),
+                    "sdt"
+                        | "hyperlink"
+                        | "customXml"
+                        | "smartTag"
+                        | "fldSimple"
+                        | "fldChar"
+                        | "bookmarkStart"
+                        | "bookmarkEnd"
+                        | "permStart"
+                        | "permEnd"
+                        | "proofErr"
+                        | "commentRangeStart"
+                        | "commentRangeEnd"
+                        | "commentReference"
+                        | "footnoteReference"
+                        | "endnoteReference"
+                        | "footnoteRef"
+                        | "endnoteRef"
+                        | "drawing"
+                        | "pict"
+                        | "object"
+                        | "sectPr"
+                )
+            {
+                return Ok(false);
+            }
+            let Some(attributes) = self.ordinary_note_attributes(index)? else {
+                return Ok(false);
+            };
+            if attributes.iter().any(|(ns, local, _)| {
+                (ns != WORD_NS
+                    && !(ns == "http://www.w3.org/XML/1998/namespace" && local == "space"))
+                    || matches!(local.as_str(), "id" | "paraId" | "textId")
+            }) {
+                return Ok(false);
+            }
+            // Formatting whitespace is immaterial to admission, but the writer
+            // still copies it from the original row. Text inside a run stays exact.
+            if node.local != "t" {
+                let mut cursor = node.open_end;
+                for &child in &node.children {
+                    let child = &self.elements[child];
+                    if cursor < child.start
+                        && full_grid_xml_whitespace(&self.source[cursor..child.start])
+                    {
+                        omitted.push(cursor..child.start);
+                    }
+                    cursor = child.end;
+                }
+                if cursor < node.close_start
+                    && full_grid_xml_whitespace(&self.source[cursor..node.close_start])
+                {
+                    omitted.push(cursor..node.close_start);
+                }
+            }
+            todo.extend(node.children.iter().copied());
+        }
+        omitted.sort_unstable_by_key(|range| range.start);
+        let row = &self.elements[root];
+        let mut proof = Vec::new();
+        let mut cursor = row.start;
+        for range in omitted {
+            proof.extend_from_slice(&self.source[cursor..range.start]);
+            cursor = range.end;
+        }
+        proof.extend_from_slice(&self.source[cursor..row.end]);
+        Ok(
+            rdocx_oxml::properties::protected_source_residual(&proof, &self.source_scope(root))?
+                .is_empty(),
+        )
+    }
+
+    pub(crate) fn full_grid_payload_has_revisions(
+        &self,
+        root: usize,
+        allowed: Option<usize>,
+    ) -> bool {
+        self.elements[root..]
+            .iter()
+            .enumerate()
+            .take_while(|(_, node)| node.start < self.elements[root].end)
+            .any(|(relative, node)| {
+                Some(root + relative) != allowed
+                    && node.word
+                    && full_grid_revision_local(&node.local)
+            })
+    }
+
+    fn grid_cells(&self, row: usize) -> Option<Vec<usize>> {
+        let mut cells = Vec::new();
+        for index in self.elements[row].children.iter().copied() {
+            let child = &self.elements[index];
+            match (child.word, child.local.as_str()) {
+                (true, "tc") => cells.push(index),
+                (true, "trPr" | "tblPrEx") => (),
+                _ => return None,
+            }
+        }
+        (!cells.is_empty()).then_some(cells)
+    }
+
+    pub(crate) fn full_grid_structure_uncontested(&self, table: usize, allowed: &[usize]) -> bool {
+        let allowed: HashSet<_> = allowed.iter().copied().collect();
+        let marked = |owner: usize, property: &str| {
+            self.elements[owner].children.iter().any(|&index| {
+                let node = &self.elements[index];
+                node.word
+                    && node.local == property
+                    && node.children.iter().any(|&child| {
+                        let marker = &self.elements[child];
+                        marker.word
+                            && full_grid_revision_local(&marker.local)
+                            && !allowed.contains(&child)
+                    })
+            })
+        };
+        !marked(table, "tblPr")
+            && self.elements[table].children.iter().all(|&row| {
+                let node = &self.elements[row];
+                if !node.word || node.local != "tr" {
+                    return true;
+                }
+                !marked(row, "trPr")
+                    && self
+                        .grid_cells(row)
+                        .is_some_and(|cells| cells.into_iter().all(|cell| !marked(cell, "tcPr")))
+            })
+    }
+
+    pub(crate) fn is_pending_full_grid_copy_row(&self, index: usize) -> bool {
+        self.full_grid_copy_rows.contains(&index)
+    }
+
+    pub(crate) fn has_full_grid_group_at(&self, offset: usize) -> bool {
+        self.elements
+            .binary_search_by_key(&offset, |element| element.start)
+            .ok()
+            .and_then(|table| self.direct_word_child(table, "tblGrid").ok())
+            .is_some_and(|grid| self.full_grid_snapshots.contains_key(&grid))
+    }
+
+    // The element tree does not record processing instructions, comments or
+    // other source events. Account for the raw gaps before retiring an owner.
+    fn full_grid_child_gaps_clear(&self, index: usize) -> bool {
+        let node = &self.elements[index];
+        let mut cursor = node.open_end;
+        for &child in &node.children {
+            let child = &self.elements[child];
+            if !full_grid_xml_whitespace(&self.source[cursor..child.start]) {
+                return false;
+            }
+            cursor = child.end;
+        }
+        full_grid_xml_whitespace(&self.source[cursor..node.close_start])
+    }
+
+    pub(crate) fn require_full_grid_source(&self, offset: usize) -> Result<()> {
+        let index = self
+            .elements
+            .binary_search_by_key(&offset, |node| node.start)
+            .map_err(|_| Error::Other("full-grid history has no physical source grid".into()))?;
+        if self.checked_grid_widths(index, None).is_none() {
+            return Err(Error::Other(
+                "full-grid source has unmodeled grid content".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn full_grid_plain_mark(&self, index: usize) -> bool {
+        let node = &self.elements[index];
+        node.revision.is_some()
+            && node.children.is_empty()
+            && self.full_grid_child_gaps_clear(index)
+            && self
+                .ordinary_note_attributes(index)
+                .ok()
+                .flatten()
+                .is_some_and(|attrs| {
+                    attrs.iter().all(|(ns, name, _)| {
+                        ns == WORD_NS && matches!(name.as_str(), "id" | "author" | "date")
+                    })
+                })
+    }
+
+    fn checked_grid_widths(&self, grid: usize, except: Option<usize>) -> Option<Vec<i32>> {
+        let mut widths = Vec::new();
+        if !self.full_grid_child_gaps_clear(grid)
+            || !self.ordinary_note_attributes(grid).ok()??.is_empty()
+        {
+            return None;
+        }
+        for index in self.elements[grid]
+            .children
+            .iter()
+            .copied()
+            .filter(|&child| Some(child) != except)
+        {
+            let node = &self.elements[index];
+            if !node.word
+                || node.local != "gridCol"
+                || !node.children.is_empty()
+                || !self.full_grid_child_gaps_clear(index)
+            {
+                return None;
+            }
+            let attrs = self.ordinary_note_attributes(index).ok()??;
+            let [(ns, name, value)] = attrs.as_slice() else {
+                return None;
+            };
+            let width = value.parse().ok()?;
+            if ns != WORD_NS || name != "w" || width <= 0 {
+                return None;
+            }
+            widths.push(width);
+        }
+        (!widths.is_empty()).then_some(widths)
+    }
+
+    fn full_grid_history(
+        &self,
+        parent: usize,
+        marker: usize,
+        local: &str,
+    ) -> Option<(usize, usize, usize)> {
+        let &[prior] = self.elements[marker].children.as_slice() else {
+            return None;
+        };
+        let prior_node = &self.elements[prior];
+        (self.elements[parent].children.last() == Some(&marker)
+            && self.full_grid_child_gaps_clear(marker)
+            && prior_node.word
+            && prior_node.local == local)
+            .then_some((parent, marker, prior))
+    }
+
+    fn full_grid_pair(&self, table: usize) -> Option<FullGridRowPair> {
+        let rows = self.elements[table]
+            .children
+            .iter()
+            .copied()
+            .filter(|&index| self.elements[index].word && self.elements[index].local == "tr")
+            .collect::<Vec<_>>();
+        let mark = |row, local: &str| {
+            let props = self.direct_word_child(row, "trPr").ok()?;
+            let index = self.direct_word_child(props, local).ok()?;
+            self.full_grid_plain_mark(index).then_some(index)
+        };
+        let mut pairs = rows.windows(2).enumerate().filter_map(|(row, pair)| {
+            let deletion = mark(pair[0], "del")?;
+            let insertion = mark(pair[1], "ins")?;
+            if !full_grid_xml_whitespace(
+                &self.source[self.elements[pair[0]].end..self.elements[pair[1]].start],
+            ) {
+                return None;
+            }
+            let cells = self.grid_cells(pair[1])?;
+            let mut inserted = cells.iter().enumerate().filter_map(|(column, &cell)| {
+                let props = self.direct_word_child(cell, "tcPr").ok()?;
+                let index = self.direct_word_child(props, "cellIns").ok()?;
+                self.full_grid_plain_mark(index).then_some((column, index))
+            });
+            let (column, cell) = inserted.next()?;
+            inserted
+                .next()
+                .is_none()
+                .then_some((row, column, deletion, insertion, cell))
+        });
+        let (row, column, deletion, insertion, cell) = pairs.next()?;
+        pairs.next().is_none().then_some(FullGridRowPair {
+            rows,
+            row,
+            column,
+            marks: [deletion, insertion, cell],
+        })
+    }
+
+    fn full_grid_table_projection(
+        &self,
+        table: usize,
+        discarded: usize,
+        row_marks: &[usize],
+        snapshots: &[(usize, usize, usize)],
+        reject: bool,
+    ) -> Result<rdocx_oxml::table::CT_Tbl> {
+        let span = |index: usize| self.elements[index].start..self.elements[index].end;
+        let mut edits = vec![(span(discarded), Vec::new())];
+        edits.extend(row_marks.iter().map(|&index| (span(index), Vec::new())));
+        for &(owner, mark, before) in snapshots {
+            edits.push(if reject {
+                (span(owner), self.grid_fragment(before)?)
+            } else {
+                (span(mark), Vec::new())
+            });
+        }
+        edits.sort_by_key(|(range, _)| (range.start, std::cmp::Reverse(range.end)));
+        let mut bytes = Vec::new();
+        let mut cursor = self.elements[table].start;
+        for (range, replacement) in edits {
+            if range.end <= cursor {
+                continue;
+            }
+            if range.start < cursor {
+                return Err(Error::Other("full-grid snapshots overlap".into()));
+            }
+            bytes.extend_from_slice(&self.source[cursor..range.start]);
+            bytes.extend_from_slice(&replacement);
+            cursor = range.end;
+        }
+        bytes.extend_from_slice(&self.source[cursor..self.elements[table].end]);
+        let closed = crate::document::close_content_fragment_namespaces(
+            &bytes,
+            &self.source_scope(table).into_iter().collect(),
+        )?;
+        Ok(rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+            &closed,
+        )?)
+    }
+
+    fn qualify_full_grid(&self, grid_marker: usize) -> Option<FullGridRevision> {
+        let grid = self.elements[grid_marker].parent?;
+        let table = self.elements[grid].parent?;
+        if !self.elements[grid].word
+            || self.elements[grid].local != "tblGrid"
+            || !self.elements[table].word
+            || self.elements[table].local != "tbl"
+            || !self.elements[table].modeled
+            || self.direct_word_child(table, "tblGrid").ok()? != grid
+        {
+            return None;
+        }
+        let attrs = self.ordinary_note_attributes(grid_marker).ok()??;
+        let [(ns, name, value)] = attrs.as_slice() else {
+            return None;
+        };
+        if ns != WORD_NS || name != "id" || value.parse::<i32>().ok()? < 0 {
+            return None;
+        }
+        let grid_history = self.full_grid_history(grid, grid_marker, "tblGrid")?;
+        let before = self.checked_grid_widths(grid_history.2, None)?;
+        let after = self.checked_grid_widths(grid, Some(grid_marker))?;
+        if after.len() != before.len() + 1 {
+            return None;
+        }
+        let FullGridRowPair {
+            rows,
+            row,
+            column,
+            marks: [deletion, insertion, cell_mark],
+        } = self.full_grid_pair(table)?;
+        let metadata = self.elements[deletion].revision.as_ref()?;
+        let same_author = |index: usize| {
+            let item = self.elements[index].revision.as_ref()?;
+            (item.author == metadata.author && item.timestamp == metadata.timestamp).then_some(())
+        };
+        same_author(insertion)?;
+        same_author(cell_mark)?;
+        let old_row = rows[row];
+        let new_row = rows[row + 1];
+        let new_cells = self.grid_cells(new_row)?;
+        if self.full_grid_payload_has_revisions(new_cells[column], Some(cell_mark)) {
+            return None;
+        }
+        let mut snapshots = vec![grid_history];
+        let mut copied_snapshot = None;
+        for &old in rows.iter().filter(|&&index| index != new_row) {
+            let mut histories = Vec::new();
+            for owner in self.grid_cells(old)? {
+                let Ok(props) = self.direct_word_child(owner, "tcPr") else {
+                    continue;
+                };
+                if let Ok(marker) = self.direct_word_child(props, "tcPrChange") {
+                    let history = self.full_grid_history(props, marker, "tcPr")?;
+                    if !self.full_grid_copy_safe(props, &[marker]).ok()?
+                        || !self.full_grid_copy_safe(history.2, &[]).ok()?
+                    {
+                        return None;
+                    }
+                    if self
+                        .ordinary_note_attributes(marker)
+                        .ok()??
+                        .iter()
+                        .any(|(ns, name, _)| {
+                            ns != WORD_NS || !matches!(name.as_str(), "id" | "author" | "date")
+                        })
+                        || self.word_attribute(marker, "author").ok()?? != metadata.author
+                        || self.word_attribute(marker, "date").ok()? != metadata.timestamp
+                    {
+                        return None;
+                    }
+                    if old == old_row {
+                        copied_snapshot = Some(marker);
+                    }
+                    histories.push(history);
+                }
+            }
+            if histories.len() != 1 {
+                return None;
+            }
+            snapshots.extend(histories);
+        }
+        let copy_marks = [deletion, insertion, new_cells[column], copied_snapshot?];
+        if !self.full_grid_copy_safe(old_row, &copy_marks).ok()?
+            || !self.full_grid_copy_safe(new_row, &copy_marks).ok()?
+        {
+            return None;
+        }
+        let mut members = vec![deletion, insertion, cell_mark];
+        members.extend(snapshots.iter().map(|(_, mark, _)| *mark));
+        if !self.full_grid_structure_uncontested(table, &members) {
+            return None;
+        }
+        let a = self
+            .full_grid_table_projection(
+                table,
+                old_row,
+                &[deletion, insertion, cell_mark],
+                &snapshots,
+                false,
+            )
+            .ok()?;
+        let b = self
+            .full_grid_table_projection(
+                table,
+                new_row,
+                &[deletion, insertion, cell_mark],
+                &snapshots,
+                true,
+            )
+            .ok()?;
+        full_grid_geometry_matches(a, b, row, column, &before, &after).then_some(FullGridRevision {
+            members,
+            copied_rows: [old_row, new_row],
+            snapshots,
+        })
+    }
+
+    fn add_full_grid_revisions(&mut self) {
+        let candidates = self
+            .elements
+            .iter()
+            .enumerate()
+            .filter_map(|(index, node)| {
+                (node.word && node.local == "tblGridChange").then_some(index)
+            })
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
+            return;
+        }
+        let mut counts = HashMap::new();
+        for (index, node) in self.elements.iter().enumerate() {
+            if node.word
+                && (is_revision_local(&node.local)
+                    || matches!(node.local.as_str(), "tcPrChange" | "tblGridChange"))
+                && let Ok(Some(id)) = self.word_attribute(index, "id")
+                && let Ok(id) = id.parse::<i32>()
+            {
+                *counts.entry(id).or_insert(0) += 1;
+            }
+        }
+        for candidate in candidates {
+            let Some(group) = self.qualify_full_grid(candidate) else {
+                continue;
+            };
+            let Some(ids) = group
+                .members
+                .iter()
+                .map(|&index| {
+                    let id = self.word_attribute(index, "id").ok()??.parse().ok()?;
+                    (id >= 0 && counts.get(&id) == Some(&1)).then_some(id)
+                })
+                .collect::<Option<Vec<i32>>>()
+            else {
+                continue;
+            };
+            let Some(metadata) = self.elements[group.members[0]].revision.clone() else {
+                continue;
+            };
+            for (&(owner, marker, prior), &id) in group.snapshots.iter().zip(&ids[3..]) {
+                self.elements[marker].modeled = true;
+                self.elements[marker].revision = Some(RevisionMetadata {
+                    kind: RevisionKind::TablePropertyChange,
+                    id,
+                    author: metadata.author.clone(),
+                    timestamp: metadata.timestamp.clone(),
+                });
+                self.full_grid_snapshots.insert(owner, (marker, prior));
+            }
+            self.full_grid_copy_rows.extend(group.copied_rows);
+            self.full_grid_groups.push(ids);
+        }
+    }
+
+    pub(crate) fn highest_opaque_grid_id(&self) -> Option<i32> {
+        self.elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.revision.is_none()
+                    && matches!(node.local.as_str(), "tblGridChange" | "tcPrChange")
+            })
+            .filter_map(|(index, _)| {
+                self.word_attribute(index, "id")
+                    .ok()?
+                    .and_then(|id| id.parse::<i32>().ok())
+            })
+            .max()
+    }
+
+    fn expand_grid_selection(&self, scope: &RevisionScope<'_>) -> Option<HashSet<i32>> {
+        if self.full_grid_groups.is_empty() {
+            return None;
+        }
+        let mut ids = match scope {
+            RevisionScope::Id(id) => HashSet::from([*id]),
+            RevisionScope::Ids(ids) => (*ids).clone(),
+            _ => return None,
+        };
+        for group in &self.full_grid_groups {
+            if group.iter().any(|id| ids.contains(id)) {
+                ids.extend(group);
+            }
+        }
+        Some(ids)
+    }
+}
+
+fn full_grid_geometry_matches(
+    mut accepted: rdocx_oxml::table::CT_Tbl,
+    mut original: rdocx_oxml::table::CT_Tbl,
+    row: usize,
+    cell: usize,
+    before: &[i32],
+    after: &[i32],
+) -> bool {
+    if crate::table::validate_table_topology(&accepted).is_err()
+        || crate::table::validate_table_topology(&original).is_err()
+        || !accepted.content_controls.is_empty()
+        || !original.content_controls.is_empty()
+        || accepted.rows.len() != original.rows.len()
+        || accepted.rows.get(row).is_none_or(|r| cell >= r.cells.len())
+    {
+        return false;
+    }
+    let Ok(positions) = crate::table::row_cell_ranges(&accepted.rows[row], after.len()) else {
+        return false;
+    };
+    let (left, right) = positions[cell];
+    if right - left != 1 {
+        return false;
+    }
+    let split = if cell == 0 {
+        left
+    } else {
+        left.saturating_sub(1)
+    };
+    if split >= before.len()
+        || before[split] != after[split].checked_add(after[split + 1]).unwrap_or(0)
+        || before[..split] != after[..split]
+        || before[split + 1..] != after[split + 2..]
+    {
+        return false;
+    }
+    let donor = cell.saturating_sub(1);
+    let inserted = accepted.rows[row].cells.remove(cell);
+    let Some(inserted_width) = inserted.properties.as_ref().and_then(|p| p.width.as_ref()) else {
+        return false;
+    };
+    if inserted_width.width_type != "dxa" || inserted_width.w != after[left] {
+        return false;
+    }
+    for (index, (active, prior)) in accepted.rows.iter_mut().zip(&mut original.rows).enumerate() {
+        let Ok(ranges) = crate::table::row_cell_ranges(prior, before.len()) else {
+            return false;
+        };
+        let Some((affected, &(left, right))) = ranges
+            .iter()
+            .enumerate()
+            .find(|(_, (left, right))| *left <= split && split < *right)
+        else {
+            return false;
+        };
+        if active.cells.len() != prior.cells.len() {
+            return false;
+        }
+        let Some(props) = active.cells[affected].properties.as_mut() else {
+            return false;
+        };
+        let prior_props = prior.cells[affected].properties.as_ref();
+        if index == row {
+            let width = if cell == 0 {
+                after[split + 1]
+            } else {
+                after[split]
+            };
+            if affected != donor
+                || right - left != 1
+                || props.grid_span.unwrap_or(1) != 1
+                || props
+                    .width
+                    .as_ref()
+                    .is_none_or(|p| p.width_type != "dxa" || p.w != width)
+            {
+                return false;
+            }
+            props.width = prior_props.and_then(|p| p.width.clone());
+        } else if props.grid_span.map(|span| span as usize) != Some(right - left + 1) {
+            return false;
+        }
+        props.grid_span = prior_props.and_then(|p| p.grid_span);
+        if prior_props.is_none() && *props == rdocx_oxml::table::CT_TcPr::default() {
+            active.cells[affected].properties = None;
+        }
+        if index == row {
+            // The physical pair and its property snapshots establish the
+            // transition. Ordinary edits may change either copy's safe content.
+            for (active, prior) in active.cells.iter_mut().zip(&mut prior.cells) {
+                active.content.clear();
+                prior.content.clear();
+            }
+        }
+        if active != prior {
+            return false;
+        }
+    }
+    true
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2768,9 +3463,13 @@ impl Document {
             && tree.has_complete_author_selection(&scope);
         let move_drawing_elements =
             drawing_debt.prepared_move_elements(&candidate.doc_part_name, &drawing_runs);
+        let expanded_grid = tree.expand_grid_selection(&scope);
+        let main_scope = expanded_grid
+            .as_ref()
+            .map_or_else(|| scope.clone(), RevisionScope::Ids);
         let mut state = RenderState {
             resolution,
-            scope: scope.clone(),
+            scope: main_scope,
             resolved: HashSet::new(),
             discarded: false,
             leaf_elements: drawing_runs,
@@ -3325,6 +4024,8 @@ fn render_with_source_ranges(
     selected: Vec<usize>,
     move_drawing_elements: HashSet<usize>,
 ) -> Result<ResolvedStoryLeaves> {
+    let expanded_grid = tree.expand_grid_selection(&scope);
+    let scope = expanded_grid.as_ref().map_or(scope, RevisionScope::Ids);
     let mut state = RenderState {
         resolution,
         scope,
@@ -6229,14 +6930,19 @@ impl<'a> XmlTree<'a> {
         crate::revision::f392_observe!(w, stage, {
             crate::revision::f392_add(&mut w.parse_ok[stage], 1, &mut w.invalid);
         });
-        Ok(Self {
+        let mut tree = Self {
             source,
             elements,
             root,
             note_admission: None,
             drawing_debt,
             drawing_debt_allocation_failed,
-        })
+            full_grid_groups: Vec::new(),
+            full_grid_copy_rows: HashSet::new(),
+            full_grid_snapshots: HashMap::new(),
+        };
+        tree.add_full_grid_revisions();
+        Ok(tree)
     }
 
     /// Read a selected custody attribute in this tree's actual ancestor scope.
@@ -6621,6 +7327,17 @@ impl<'a> XmlTree<'a> {
             self.validate_selected_descendants(index, state)?;
             return Ok(Vec::new());
         }
+        if semantic
+            && matches!(state.resolution, Resolution::Reject)
+            && let Some(&(marker, prior)) = self.full_grid_snapshots.get(&index)
+            && self.elements[marker]
+                .revision
+                .as_ref()
+                .is_some_and(|metadata| state.scope.matches(metadata))
+        {
+            state.resolved.insert(marker);
+            return self.render_with_namespaces(prior, state, false, destination);
+        }
         if let Some(metadata) = &element.revision
             && semantic
             && state.scope.matches(metadata)
@@ -6699,6 +7416,12 @@ impl<'a> XmlTree<'a> {
         state: &mut RenderState<'_>,
         destination: &[(String, String)],
     ) -> Result<Vec<u8>> {
+        if matches!(
+            self.elements[index].local.as_str(),
+            "tblGridChange" | "tcPrChange"
+        ) {
+            return Ok(Vec::new());
+        }
         if is_property_change(kind) {
             let prior = self.prior_property(index, kind)?;
             if matches!(state.resolution, Resolution::Accept) {
