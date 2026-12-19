@@ -19,7 +19,7 @@
 |------|-------|------|--------|-------|
 | F-291 | Tracked insertion and deletion authoring | L | done | - |
 | F-292 | Property revisions and move ranges | L | in-progress | codex |
-| F-293 | Complete comments and modern comment metadata | L | pending | - |
+| F-293 | Complete comments and modern comment metadata | L | in-progress | codex |
 | F-294 | Permission ranges and protection integration | M | in-progress | codex |
 | F-295 | Comparison output as complete revisions | L | pending | - |
 | F-296 | Collaboration identity and deterministic time policy | M | pending | - |
