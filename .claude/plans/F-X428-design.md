@@ -1,6 +1,6 @@
 # F-X428, Render Chinese counting numbering formats
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S98
 **Size**: M
 **Depends on**: F-247
@@ -86,7 +86,7 @@ Measure existing numbered documents. Any change outside inputs selecting these t
 - [x] Pin Word format boundaries and reconcile all existing consumers.
 - [x] Add focused RED/GREEN cases and apply the smallest matching policy.
 - [x] Pass scoped checks and independent microscope.
-- [ ] Run the integrated full gate, deterministic hashes and pixels, and the same-input Word and product marker and note comparisons.
+- [x] Run the integrated full gate, deterministic hashes and pixels, and the same-input Word and product marker and note comparisons.
 
 ## Open questions
 

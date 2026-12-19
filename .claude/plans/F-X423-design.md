@@ -1,6 +1,6 @@
 # F-X423, Qualify seven header and footer frame cases in Word
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S98
 **Size**: M
 **Depends on**: F-X288
@@ -105,7 +105,7 @@ Only qualified legacy explicit-text footer flow should change. Identify any affe
 
 - [x] Reproduce the legacy position difference at Base, fix the one prepared reservation policy and pass the compatibility, modern and lifecycle controls.
 - [x] Apply the two HLD sections and obtain scoped verification and independent microscope.
-- [ ] Verify the bounded footer-flow repair on the rebuilt inputs, compatibility pair and existing installed-binding and Rust controls. Run the integrated deterministic and full sprint checks. F-X430 retains original source and physical font authentication, the 0.5 pt frame-edge and following-flow measurements, and the 0.787291 pt text-box diagnostic.
+- [x] Verify the bounded footer-flow repair on the rebuilt inputs, compatibility pair and existing installed-binding and Rust controls. Run the integrated deterministic and full sprint checks. F-X430 retains original source and physical font authentication, the 0.5 pt frame-edge and following-flow measurements, and the 0.787291 pt text-box diagnostic.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

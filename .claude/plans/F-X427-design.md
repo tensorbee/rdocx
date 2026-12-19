@@ -1,6 +1,6 @@
 # F-X427, Correct Word document-grid character pitch units
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S98
 **Size**: S
 **Depends on**: F-266c
@@ -78,7 +78,7 @@ Measure during implementation. Any intentional geometry delta must be limited to
 - [x] Confirm F-266c, build a pinned source and demonstrate the actual Base difference.
 - [x] Reconcile the donor conversion, documentation, scoped regressions and HLD.
 - [x] Obtain the independent microscope, pass 1, with zero defects and zero smells.
-- [ ] Run final same-input deterministic CLI and Word PDF comparison, integrated deterministic harness and the full sprint verification union.
+- [x] Run final same-input deterministic CLI and Word PDF comparison, integrated deterministic harness and the full sprint verification union.
 
 ## Open questions
 

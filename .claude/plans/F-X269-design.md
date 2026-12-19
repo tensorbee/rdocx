@@ -1,6 +1,6 @@
 # F-X269, Qualify PowerPoint shadow falloff and wipe paint domains
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S98
 **Size**: L
 **Depends on**: F-X267
@@ -116,7 +116,7 @@ No harness change is assumed at design intake. Identify affected ordinary and an
 - Original source and native static, wipe and held/remove authentication carries to F-X429 in S113.
 - [x] Establish the exact paint and timing contract and scope and size the implementation.
 - [x] Approve the revised plan and run scoped RED/GREEN and independent microscope against the implementation.
-- [ ] Run the final integrated deterministic, native and publication verification gates.
+- [x] Run the final integrated deterministic, native and publication verification gates.
 
 ## Open questions
 

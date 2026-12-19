@@ -24510,3 +24510,51 @@ Local full workspace testing with the pinned LibreOffice oracle passed 9,805 tes
 The deterministic-font `python3 scripts/hash_harness.py --check` run matched all 49 entries without a baseline update. The Poppler 26.01.0 `python3 scripts/golden_png_harness.py --check` run matched all seven images. The reviewed source-availability and SemVer fixes preserve those product inputs. At the final workflow source, the policy suite ran 266 tests with two skips and zero failures, and prose, diff hygiene and generated skill checks passed. Local scoped receipts and command logs are retained in the S97 gate archive.
 
 The independent local `release-semver all --check-evidence ... --refresh-registry` check authenticated 47 rows per host, 141 total, from the three signed packets for attempt 2. The refreshed authority catalog SHA-256 is `4e6402d4c62910e2e46d1398020d8ea490047a141234e81f56c713c719014385`. The receipt records compatibility qualification. Publication approval is a separate release step.
+
+### F-X269, Qualify PowerPoint shadow falloff and wipe paint domains
+
+**Sprint.** S98
+**Completed.** 2026-12-19
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Integration `81a7fef74` corrected Gaussian outer-shadow geometry and composition, expanded the directional entrance wipe to its full paint domain, and used the paint bounds for the timing transform pivot. The held and removed entrance effects preserve the subsequent opacity and exit behavior.
+
+**Acceptance.** Exact-time comparisons against PowerPoint passed on 10 primary and 17 expanded regenerated samples. The deciding cutoff of 240 produced at most 0.96 pt geometry error and at least 0.999438 SSIM. Static foreground boxes matched, and static shadow bounds were within 0.48 pt. F-X429 in S113 retains the original-file qualification and the cutoff 250 sensitivity diagnostic.
+
+### F-X423, Qualify seven header and footer frame cases in Word
+
+**Sprint.** S98
+**Completed.** 2026-12-19
+**Size.** M, estimated 2 to 3 days. Individual effort was unrecorded.
+
+**What was built.** Integration `0f15849f3` corrected the own-story flow reservation for legacy Word footer frames. The compatibility controls also cover frame placement, body obstacles and the existing issue #424 tall-header case.
+
+**Acceptance.** The same-input Word and CLI comparisons covered seven rebuilt cases. In the settings-only explicit-text pair, following text started at 72 pt in legacy mode and 216 pt in mode 15, as in Word. The frame appeared once and remained on the page, and the body and frame placement controls passed. F-X430 in S113 retains the original seven inputs, physical font authentication, the 0.5 pt frame-edge and following-flow thresholds, and the text-box residual diagnostic. Issue #424 remains open for that evidence.
+
+### F-X427, Correct Word document-grid character pitch units
+
+**Sprint.** S98
+**Completed.** 2026-12-19
+**Size.** S, estimated 1 day. Individual effort was unrecorded.
+
+**What was built.** Integration `e1ed6fecf` interprets the signed section grid character pitch delta in units of 1/4096 pt for eligible runs. The focused controls cover raw value retention, line pitch, paragraph and run opt-outs, and mixed text consumers.
+
+**Acceptance.** The signed negative and positive same-input advances were -3.0835 pt and +15 pt in the CLI path and -3.083112 pt and +14.999520 pt in Word. The negative-pitch case retained visible text and horizontal flow. Qualification used the deterministic bundled-font configuration. The CLI also accepted the system-font and explicit-font-directory options for alternate font testing.
+
+### F-X428, Render Chinese counting numbering formats
+
+**Sprint.** S98
+**Completed.** 2026-12-19
+**Size.** M, estimated 2 to 3 days. Individual effort was unrecorded.
+
+**What was built.** Integration `7154ef00a` implemented Word's `chineseCounting` and `chineseCountingThousand` formatting across list labels, numbering-aware heading navigation, and automatic footnote and endnote labels. Coverage includes Word's format boundaries, nested levels, legal overrides and custom note marks.
+
+**Acceptance.** All 57 comparisons against Word matched using the same Heiti SC face. The deterministic bundled-font checks also passed. The bundled font set has incomplete coverage for some Chinese list glyphs. The exact-face receipt has SHA-256 `77ae5d79187e4710ba2dba49c2922e229b209d0300e3a494330b91409d436b45`.
+
+## S98 final integrated acceptance
+
+The verified sprint producer is `cc5200c1de79b212f6160a8bf4449d0b038acb5e`, with protected SemVer source identity `f533395f1d2cb524e821625825d09a417c758c8f3dfab75f23f8e63bc5dfdc5b`. S98 delivered F-X269, F-X423, F-X427 and F-X428. F-X192, F-X219, F-X424 and F-X426 carry to S113 under their existing acceptance contracts. F-X429 and F-X430 own the original-file qualification retained under the approved S98 scope.
+
+The locked local workspace run passed 9,823 tests across 57 suites, with 92 ignored and zero failures, using pinned LibreOffice 26.2.5.2 and Poppler 26.01.0. Formatting, strict Clippy, repository policy, README examples and inventories, documentation, both WASM checks, no-default-features coverage and local supply-chain checks passed. The 49 deterministic hashes and all seven pixel samples matched. The local workspace publication dry run verified 22 archives, with the largest at 9,725,230 bytes.
+
+All required ordinary CI jobs passed in [attempt 4](https://github.com/tensorbee/rdocx/actions/runs/50356928017/attempts/4), including 1,706 installed Word binding tests and 1,052 installed PowerPoint binding tests, Word and PowerPoint fidelity, the hosted workspace suite and publication dry run. The preceding three attempts lost required macOS arm64 runners before execution. The controlling attempt includes all three native compatibility hosts and signers. The local strict compatibility consumer independently authenticated 47 current rows per host, 141 total, against the registry on December 19. Its authority catalog digest is `1b72506064ca59c71c32d65e05c7f85308cbdc0f022f3cc542c039aebede0c05`.
