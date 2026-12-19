@@ -15,7 +15,21 @@ The reporter observes Mac Office Calibri/Cambria fallbacks and many Arial and Sy
 
 ## Approach
 
-Trace FontManager::new, resolve_font_inner, resolve_font_for_text and Word symbol lookup in crates/oxml-layout/src/font.rs. Isolate source discovery, family candidate choice and glyph coverage. Restrict the change to the ordinary Word system-font path while auditing shared manager callers. Treat installed Office font access and visible Windows substitutions as separate measured causes. Use licensed fonts only on local hosts. Keep immutable font base and the caller-owned directory precedence. No public signature additions.
+Trace FontManager::new, resolve_font_inner, resolve_font_for_text and Word symbol lookup in crates/oxml-layout/src/font.rs. Isolate source discovery, family candidate choice and glyph coverage. Restrict the change to the ordinary Word system-font path while auditing shared manager callers. Treat installed Office font access and visible Windows substitutions as separate measured causes. Use licensed fonts only on local hosts. Keep the immutable font base and the caller-owned directory precedence.
+
+For the isolated macOS discovery change, add the doc-hidden cross-crate
+constructor `oxml_layout::FontManager::new_for_word() -> Self`, called by
+`rdocx_layout::Engine::new()`. All existing public signatures and the
+CLI interface stay compatible. On macOS with system fonts enabled, cache a
+Word system font database cloned from the existing normal database. Load
+the known Calibri and Cambria faces from Microsoft Word's installed bundle
+in the system tier, checking the standard application location and the
+user Applications location in that order. Missing or unreadable files
+leave normal system and bundled fallback available. No font bytes are
+copied into the release. Keep caller and document-embedded font precedence,
+deterministic constructors and the shared PowerPoint system manager
+unchanged. Other platforms use the existing database path. Windows
+selection requires its own runtime evidence before changing policy.
 
 Local Word 16.115.3 (16.115.26112915) supplies `Calibri.ttf` and
 `Cambria.ttc` in its app bundle's `Contents/Resources/DFonts`. The
@@ -67,7 +81,10 @@ were removed after recording their results.
 
 ## Dependency readiness
 
-F-X431 is pending. Require its completed local checkpoint, pinned fonts and accepted/tracked physical-face diagnostics before selecting policy changes.
+F-X431 passed its reviewed local benchmark checkpoint at `c783d8dae`.
+Its accepted and tracked diagnostics and explicit Office directory control
+isolate macOS bundle discovery. Full Windows Word and font evidence remains
+pending.
 
 ## Acceptance criteria
 
@@ -91,7 +108,7 @@ Preserve the published measurements and independent Word checks. A synthetic red
 
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
-| local scoped | regression | A1 Stable licensed or bundled alias stand-ins for deterministic logic | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
+| local scoped | regression | A1 `word_office_bundle_fonts_use_a_separate_system_database` and paired native CLI face control | Exercise an absent bundle and a synthetic bundle with an existing licensed fallback as test input. Actual Mac Word bundle faces appear in Word CLI rendering without selecting them in bundled mode. |
 | final sprint | differential | A1 Mac and Windows office inventory and actual PDF traces | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
 | local scoped | regression | A2 Known Latin plus Word symbol character with separate negative control | Expected covered face remains selected, with genuine missing glyph control. Compare rdocx and Word use rates with each pinned platform corpus. |
 | final sprint | differential | A2 Improve 30% Mac and 42% Windows published family match rates, report layout separately | Expected covered face remains selected, with genuine missing glyph control. Compare rdocx and Word use rates with each pinned platform corpus. |
@@ -104,7 +121,11 @@ Preserve the published measurements and independent Word checks. A synthetic red
 
 ## Risk routing
 
-Layout and text shaping, shared semantic behavior and external oracle. Bundled digest check, oxml-layout without defaults and paired native physical-face checks.
+Layout and text shaping, shared semantic behavior, the additive doc-hidden
+entry on a published crate and external oracle. Bundled digest check,
+`cargo test -p oxml-layout --no-default-features`, paired native physical-face
+checks, and final oxml-layout release dry run and archive size verification
+cover the applicable riders.
 
 ## Hash harness
 

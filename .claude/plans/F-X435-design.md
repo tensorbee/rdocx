@@ -38,7 +38,11 @@ candidates with a Word reference. Record absent references separately.
 
 ## Dependency readiness
 
-F-X431 is pending. Require identified ordinary case groups and analyzed controls in the completed baseline checkpoint. Use publisher evidence for reported non-opening originals. Native evidence for new ordinary controls remains due.
+F-X431 passed its reviewed local benchmark checkpoint at `c783d8dae`.
+Its case-keyed publisher receipts separate generation and comparable native
+PDF gaps, and its ordinary control opened and exported through Word.
+Use publisher evidence for reported non-opening originals. Native evidence
+for new ordinary controls remains due.
 
 ## Acceptance criteria
 
