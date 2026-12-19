@@ -21,7 +21,7 @@
 | F-292 | Property revisions and move ranges | L | done | - |
 | F-293 | Complete comments and modern comment metadata | L | done | - |
 | F-294 | Permission ranges and protection integration | M | in-progress | codex |
-| F-295 | Comparison output as complete revisions | L | pending | - |
+| F-295 | Comparison output as complete revisions | L | in-progress | codex |
 | F-296 | Collaboration identity and deterministic time policy | M | in-progress | codex |
 
 ## Sequencing note

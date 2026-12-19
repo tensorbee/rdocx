@@ -11,7 +11,7 @@
 
 ## Spec reference
 
-- HLD03, Comparison source and analysis ownership. HLD08, Word revision views. HLD12, External Word redline and hostile comparison qualification. HLD14, F-295.
+- HLD03, Comparison source and analysis ownership. HLD08, Word revision views. HLD12, External Word redline qualification. HLD14, F-295.
 - [Word Application.CompareDocuments options](https://learn.microsoft.com/en-us/office/vba/api/word.application.comparedocuments).
 
 ## Approach
@@ -48,7 +48,7 @@ Word Compare ran the same table pair at word granularity, with formatting, table
 
 ## Dependency readiness
 
-F-234 and F-235 are done. F-291, F-292 and F-293 are pending. Start only after each genuine local provider gate is approved, passed on the integrated prefix, and recorded. Issues #430 and #453 retain their approved S113 original-file acceptance under F-X424 and F-X426. Their existing reduced controls may guard compatibility without discharging the outstanding reporter evidence.
+F-234 and F-235 are done. The canonical sprint records completed local provider checkpoints for F-291, F-292 and F-293. F-295 uses the committed provider interfaces and ordinary Word document comparison cases. Exclude security-specific tests and retain the existing stop rule. Issues #430 and #453 retain their approved S113 original-file acceptance under F-X424 and F-X426. Their existing reduced controls may guard compatibility without discharging the outstanding reporter evidence.
 
 ## Related issue intake
 
