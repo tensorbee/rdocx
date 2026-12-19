@@ -20,7 +20,7 @@ Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://g
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
 | F-X431 | Reproduce the 2026-12 Word benchmark lanes | M | done | - |
-| F-X432 | Resolve Office font discovery and family matching | L | pending | - |
+| F-X432 | Resolve Office font discovery and family matching | L | in-progress | codex |
 | F-X433 | Fix remaining conversion failures and clean pagination | L | pending | - |
 | F-X434 | Improve tracked PDF markup fidelity | L | pending | - |
 | F-X435 | Produce redlines that reopen in Word | L | pending | - |

@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 468 | 450 | 0 | 14 |
-| **Total** | 799 | 738 | 0 | 57 |
+| X, Cross-cutting | 468 | 450 | 1 | 13 |
+| **Total** | 799 | 738 | 1 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1041,7 +1041,7 @@ HLD14 contract before adopting contributor changes.
 | F-X429 | Qualify the original PowerPoint shadow sources | S113 | S | pending |
 | F-X430 | Qualify the original Word furniture frame sources | S113 | M | pending |
 | F-X431 | Reproduce the 2026-12 Word benchmark lanes | S99.1 | M | done |
-| F-X432 | Resolve Office font discovery and family matching | S99.1 | L | pending |
+| F-X432 | Resolve Office font discovery and family matching | S99.1 | L | in-progress |
 | F-X433 | Fix remaining conversion failures and clean pagination | S99.1 | L | pending |
 | F-X434 | Improve tracked PDF markup fidelity | S99.1 | L | pending |
 | F-X435 | Produce redlines that reopen in Word | S99.1 | L | pending |
