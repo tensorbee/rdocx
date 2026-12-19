@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 468 | 449 | 0 | 15 |
-| **Total** | 799 | 737 | 0 | 58 |
+| X, Cross-cutting | 468 | 449 | 1 | 14 |
+| **Total** | 799 | 737 | 1 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1040,7 +1040,7 @@ HLD14 contract before adopting contributor changes.
 | F-X428 | Render Chinese counting numbering formats | S98 | M | done |
 | F-X429 | Qualify the original PowerPoint shadow sources | S113 | S | pending |
 | F-X430 | Qualify the original Word furniture frame sources | S113 | M | pending |
-| F-X431 | Reproduce the 2026-12 Word benchmark lanes | S99.1 | M | pending |
+| F-X431 | Reproduce the 2026-12 Word benchmark lanes | S99.1 | M | in-progress |
 | F-X432 | Resolve Office font discovery and family matching | S99.1 | L | pending |
 | F-X433 | Fix remaining conversion failures and clean pagination | S99.1 | L | pending |
 | F-X434 | Improve tracked PDF markup fidelity | S99.1 | L | pending |
