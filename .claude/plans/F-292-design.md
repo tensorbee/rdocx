@@ -1,6 +1,6 @@
 # F-292, Property revisions and move ranges
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99
 **Size**: L
 **Depends on**: F-275, F-291

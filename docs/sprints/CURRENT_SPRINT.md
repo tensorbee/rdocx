@@ -20,9 +20,9 @@
 | F-291 | Tracked insertion and deletion authoring | L | done | - |
 | F-292 | Property revisions and move ranges | L | done | - |
 | F-293 | Complete comments and modern comment metadata | L | done | - |
-| F-294 | Permission ranges and protection integration | M | in-progress | codex |
-| F-295 | Comparison output as complete revisions | L | in-progress | codex |
-| F-296 | Collaboration identity and deterministic time policy | M | in-progress | codex |
+| F-294 | Permission ranges and protection integration | M | done | - |
+| F-295 | Comparison output as complete revisions | L | done | - |
+| F-296 | Collaboration identity and deterministic time policy | M | done | - |
 
 ## Sequencing note
 
@@ -30,9 +30,8 @@ F-291 establishes revision ownership for F-292 and F-293. F-295 depends on all t
 
 F-291, F-292, and F-293 have completed their approved local provider checkpoints
 on `sprint/s99`, unblocking F-295. The user narrowed F-296 to ordinary document
-identity, time, and metadata and excluded the signing-specific work. Final
-integrated workspace, hash, and native Microsoft Word qualification remain due
-before sprint closure.
+identity, time, and metadata and excluded the signing-specific work. The integrated verification and the scoped Word observations are recorded in
+AS_BUILT. Independent sprint review determines closure readiness.
 
 ## Definition of done for this sprint
 

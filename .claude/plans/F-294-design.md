@@ -1,6 +1,6 @@
 # F-294, Permission ranges and protection integration
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99
 **Size**: M
 **Depends on**: F-275, F-289

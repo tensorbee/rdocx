@@ -1,6 +1,6 @@
 # F-291, Tracked insertion and deletion authoring
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99
 **Size**: L
 **Depends on**: F-253, F-254

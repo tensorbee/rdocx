@@ -1,6 +1,6 @@
 # F-293, Complete comments and modern comment metadata
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99
 **Size**: L
 **Depends on**: F-275, F-291, F-X374, F-X381

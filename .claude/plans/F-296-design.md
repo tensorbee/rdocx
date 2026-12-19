@@ -1,6 +1,6 @@
 # F-296, Collaboration identity and deterministic time policy
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99
 **Size**: M
 **Depends on**: F-244, F-249, F-291, F-293

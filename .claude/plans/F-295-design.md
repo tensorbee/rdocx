@@ -1,6 +1,6 @@
 # F-295, Comparison output as complete revisions
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99
 **Size**: L
 **Depends on**: F-234, F-235, F-291 through F-293
