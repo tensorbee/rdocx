@@ -836,6 +836,17 @@ Word `Document` and the layout engine context it holds twice keep the model
 behind a `Box`, so the larger model does not grow `Document` against the debug
 test-thread stack budget that `CT_PPr` boxing also protects.
 
+An explicit Word collaboration metadata update fills an absent creator and
+creation timestamp and sets the last modifier and modification timestamp from
+the supplied context. Dates use canonical UTC with no fraction for whole
+seconds, three digits through milliseconds, six through microseconds, and
+exact finer precision. The update uses the normal staged core-property owner
+and retains the existing relationship target. It splices qualified direct-child
+values into imported core XML while retaining unrelated physical bytes.
+Foreign or nested elements with a matching local name do not provide
+collaboration values. Multiple qualified fields of the same kind or an
+unrepresentable modification value refuse before publication.
+
 The Word facade applies the same package-level ownership rule to application
 and custom properties. New property families reserve collision-safe part and
 relationship identities before publishing typed state. Removing a whole

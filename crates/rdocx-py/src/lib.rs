@@ -138,6 +138,7 @@ pub(crate) fn rdocx_to_pyerr(py: Python<'_>, error: rdocx::Error) -> PyErr {
 #[pymodule]
 fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyDocument>()?;
+    module.add_class::<document::PyCollaborationContext>()?;
     #[cfg(debug_assertions)]
     module.add_function(wrap_pyfunction!(document::word_whole_body_work, module)?)?;
     #[cfg(debug_assertions)]

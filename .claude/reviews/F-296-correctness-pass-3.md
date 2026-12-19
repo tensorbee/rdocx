@@ -1,0 +1,15 @@
+# F-296, correctness, pass 3
+
+**Reviewed**: `work/f-296-codex` working diff against `788252e76e690c4063297794a15c38bbfe280ff3`. Fourteen files, 1,441 insertions and 82 deletions, SHA-256 `637a1c43746d99fdecf3a539c3dbb2242561ffcbd88953d468b2979f24a7f9e9`.
+**Reviewer**: Codex, independent review agent.
+**Verdict**: PASS for ordinary scoped correctness. Zero defects, zero smells, zero nitpicks. A296-3 remains excluded and was skipped.
+
+## Findings closed
+
+- D3 resolved. The new core author emitter escapes normal XML text and encodes carriage return as a character reference before adding or replacing the qualified value. On exact installed wheel `a7db31410c16ec10b6c9d02c4251848c1e66f1faebd66f879b74b5ff3ca449d1`, I used an independent XML parser to check both core author elements and both root and reply author attributes. It preserved CR, CRLF, carriage returns at both text boundaries, tab, LF, Unicode, XML metacharacters and literal character-reference text. The values remained exact after reopen and repeat publication. Tests preserve the old complete core-property setter's policy. `crates/oxml-core/src/core_properties.rs:125`, `crates/rdocx-py/tests/test_core.py:29557`.
+- D1 and D2 remain closed. The qualified core selector and retained source path are unchanged by the escaping adjustment. I reran four exact-wheel relocated core-property controls for the preserved relationship and raw XML, BOM and self-closing forms, plus byte-identical refusal for duplicates and opaque non-scalar modification fields. In all seven author probes, both context-authored modern comment dates retained the exact canonical UTC spelling. An explicit legacy comment with the matching instant kept its established trimmed DateUtc spelling. `crates/oxml-core/src/core_properties.rs:98`, `crates/rdocx/src/document.rs:74778`, `crates/rdocx/src/comments.rs:100`, `crates/rdocx/tests/regression_test.rs:439760`, `crates/rdocx/tests/regression_test.rs:439857`.
+
+## Evidence and pending gates
+
+- Exact pass-2 RED recorded the literal CR failure and matched non-CR successes. The new Rust character-fidelity unit and three core-property units passed. Ten installed F-296 cases, seven ordinary installed compatibility cases, strict typing and three-crate strict Clippy passed on the latest candidate. The ordinary field and timestamp receipts record matching date cache `2025-12-31` and package SHA-256 `98e97eb0a834f916017fb08fbe389900a372debf69d44bc0bd91231b76b73f18` in UTC/C and Auckland/fr_FR.UTF-8. `/private/tmp/rdocx-s99-f296-pass2/rust-red.log:1`, `/private/tmp/rdocx-s99-f296-pass2/rust-green.log:5`, `/private/tmp/rdocx-s99-f296-pass2/final-python.log:1`, `/private/tmp/rdocx-s99-f296-pass2/final-determinism-compare.log:1`.
+- No other finding in the ordinary reviewed scope. The frozen diff matched the captured patch and passed `git diff --check`. Independent probes used in-memory packages. Integrated verification and sprint acceptance remain pending. `.claude/plans/F-296-design.md:67`, `.claude/plans/F-296-design.md:99`.

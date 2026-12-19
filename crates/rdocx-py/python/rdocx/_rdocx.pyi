@@ -94,7 +94,7 @@ __all__ = [
     "validate_bytes",
     "validate_file",
     "Bookmark", "BoundingBox", "Cell", "CellCollection", "CellParagraphCollection",
-    "Chart", "Comment", "ComparisonDiagnostic", "ContentFragment", "CoreProperties", "DefaultParagraphFormat", "Document", "Font", "ColorFormat",
+    "Chart", "CollaborationContext", "Comment", "ComparisonDiagnostic", "ContentFragment", "CoreProperties", "DefaultParagraphFormat", "Document", "Font", "ColorFormat",
     "FootnoteEndnote", "HeaderFooter", "SectionHandle", "Settings",
     "HeaderFooterVariant", "Hyperlink", "FieldEvaluation", "FieldsUpdateReport", "LayoutBackedFieldUpdateReport", "LayoutFragment", "LayoutPage", "ListLevel", "Paragraph", "ParagraphCollection",
     "ParagraphFormat", "Revision", "Row", "RowCollection", "Run", "RunCollection", "RunPosition",
@@ -1065,6 +1065,16 @@ class MailMergePreparedData:
     def diagnostics(self) -> tuple[MailMergePackageDiagnostic, ...]: ...
 
 @_final
+class CollaborationContext:
+    def __init__(self, author: str, timestamp: str, *, initials: str | None = None) -> None: ...
+    @property
+    def author(self) -> str: ...
+    @property
+    def initials(self) -> str | None: ...
+    @property
+    def timestamp(self) -> str: ...
+    def field_now(self) -> _datetime.datetime: ...
+
 class Document:
     def sign(self, private_key: bytes, certificate: bytes) -> _SignatureReport: ...
     def set_mail_merge_package(self, options: MailMergePackageOptions) -> None: ...
@@ -1258,6 +1268,20 @@ class Document:
         unchanged. Section properties holding revisions must also stay
         unchanged in both inputs. Changing them raises ``RdocxError``.
         """
+    def compare_with_context(
+        self,
+        edited: Document,
+        context: CollaborationContext,
+        *,
+        granularity: _Literal["run", "word", "character"] = "run",
+        ignore_formatting: bool = False,
+        ignore_whitespace: bool = False,
+        ignore_fields: bool = False,
+        ignore_comments: bool = False,
+        ignored_stories: _Sequence[
+            _Literal["body", "header", "footer", "comment", "text_box", "footnote", "endnote"]
+        ] | None = None,
+    ) -> tuple[ComparisonDiagnostic, ...]: ...
     @property
     def comments(self) -> tuple[Comment, ...]: ...
     @property
@@ -1448,6 +1472,7 @@ class Document:
     def app_properties(self) -> AppProperties: ...
     @property
     def core_properties(self) -> CoreProperties: ...
+    def set_collaboration_metadata(self, context: CollaborationContext) -> None: ...
     @property
     def update_fields_on_open(self) -> bool | None: ...
     @update_fields_on_open.setter
@@ -1460,6 +1485,12 @@ class Document:
         text: str,
         initials: str | None = None,
         date: str | None = None,
+    ) -> int: ...
+    def add_comment_with_context(
+        self, range: RunRange | StoryRunRange, text: str, context: CollaborationContext,
+    ) -> int: ...
+    def add_story_comment_with_context(
+        self, range: StoryRunRange, text: str, context: CollaborationContext,
     ) -> int: ...
     def add_comment_on_text(
         self,
@@ -1480,6 +1511,7 @@ class Document:
     def reply_to(
         self, parent_id: int, *, author: str, text: str, date: str | None = None, initials: str | None = None
     ) -> int: ...
+    def reply_to_with_context(self, parent_id: int, text: str, context: CollaborationContext) -> int: ...
     def comment_person(self, id: int) -> tuple[str, str] | None: ...
     def set_comment_person(self, id: int, provider_id: str, user_id: str) -> None: ...
     def resolve_comment(self, id: int, *, resolved: bool = True) -> bool: ...

@@ -10740,7 +10740,21 @@ impl Instant {
             .ok_or_else(|| Error::Other(format!("invalid RFC 3339 revision timestamp: {value}")))
     }
 
-    pub(crate) fn utc_xml_value(&self) -> Result<String> {
+    pub(crate) fn collaboration_utc_value(mut self) -> Result<(String, crate::FieldDateTime)> {
+        let digits = self.fraction.len();
+        // Keep whole seconds, milliseconds and microseconds readable by the
+        // established core property date readers. Retain finer precision.
+        let width = match digits {
+            1..=3 => 3,
+            4..=6 => 6,
+            _ => digits,
+        };
+        self.fraction
+            .extend(std::iter::repeat_n('0', width - digits));
+        self.utc_xml_value()
+    }
+
+    pub(crate) fn utc_xml_value(&self) -> Result<(String, crate::FieldDateTime)> {
         // Invert days_from_civil on the UTC day, independent of the local offset.
         let days = self.seconds.div_euclid(86_400) + 719_468;
         let era = days.div_euclid(146_097);
@@ -10767,7 +10781,15 @@ impl Instant {
             utc.push_str(&self.fraction);
         }
         utc.push('Z');
-        Ok(utc)
+        let civil = crate::FieldDateTime {
+            year: year as i32,
+            month: month as u8,
+            day: day as u8,
+            hour: hour as u8,
+            minute: minute as u8,
+            second: second as u8,
+        };
+        Ok((utc, civil))
     }
 }
 

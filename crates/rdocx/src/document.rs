@@ -66,9 +66,11 @@ use oxml_core::custom_properties::{CustomProperties, CustomProperty};
 use rdocx_oxml::core_properties::CoreProperties;
 
 use crate::Length;
-use crate::comments::{StoryRunPosition, StoryRunRange};
+use crate::comments::{CommentDate, StoryRunPosition, StoryRunRange};
+use crate::comparison::{ComparisonDiagnostic, ComparisonOptions};
 use crate::content_control::ContentControlRef;
 use crate::error::{Error, Result};
+use crate::field::{FieldDateTime, FieldEvaluationContext};
 use crate::paragraph::{Paragraph, ParagraphRef};
 use crate::revision::{RevisionRef, StoryRevision};
 use crate::run::{FieldDisplaySegmentRef, RunRef};
@@ -13831,6 +13833,72 @@ impl OpenedSectionReferenceOrder {
                 work.reference_supplier_pairs.saturating_add(supplier_pairs);
         });
         current.is_some()
+    }
+}
+
+/// Caller-owned identity and clock for explicit collaboration operations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollaborationContext {
+    author: String,
+    initials: Option<String>,
+    timestamp: String,
+    now: FieldDateTime,
+}
+
+impl CollaborationContext {
+    /// Validate identity text and normalize the supplied RFC 3339 instant to UTC.
+    pub fn new(author: &str, initials: Option<&str>, timestamp: &str) -> Result<Self> {
+        if author.is_empty() {
+            return Err(Error::Other(
+                "collaboration author must not be empty".into(),
+            ));
+        }
+        oxml_core::xml::reject_non_xml_characters("collaboration author", author)?;
+        if let Some(initials) = initials {
+            oxml_core::xml::reject_non_xml_characters("collaboration initials", initials)?;
+        }
+        let instant = crate::revision::parse_rfc3339(timestamp).ok_or_else(|| {
+            Error::Other(format!(
+                "invalid RFC 3339 collaboration timestamp: {timestamp}"
+            ))
+        })?;
+        let (timestamp, now) = instant.collaboration_utc_value().map_err(|_| {
+            Error::Other(
+                "collaboration timestamp falls outside the supported UTC date range".into(),
+            )
+        })?;
+        Ok(Self {
+            author: author.to_owned(),
+            initials: initials.map(str::to_owned),
+            timestamp,
+            now,
+        })
+    }
+
+    /// Return the exact supplied author.
+    pub fn author(&self) -> &str {
+        &self.author
+    }
+
+    /// Return the supplied initials, if any.
+    pub fn initials(&self) -> Option<&str> {
+        self.initials.as_deref()
+    }
+
+    /// Return the normalized UTC timestamp.
+    pub fn timestamp(&self) -> &str {
+        &self.timestamp
+    }
+
+    /// Copy the field inputs and replace the evaluation clock with this UTC instant.
+    pub fn field_evaluation_context(
+        &self,
+        base: &FieldEvaluationContext,
+    ) -> FieldEvaluationContext {
+        FieldEvaluationContext {
+            now: Some(self.now),
+            ..base.clone()
+        }
     }
 }
 
@@ -44991,21 +45059,47 @@ impl Document {
         text: &str,
         date: Option<&str>,
     ) -> Result<(Self, i32)> {
-        let (candidate, id) =
-            self.prepare_reply_candidate(parent_id, author, initials, text, date)?;
+        let (candidate, id) = self.prepare_reply_candidate(
+            parent_id,
+            author,
+            initials,
+            text,
+            CommentDate::Explicit(date),
+        )?;
+        Ok((self.prepare_reply_for_binding(candidate), id))
+    }
+
+    /// Prepare a context-authored reply for binding publication.
+    #[doc(hidden)]
+    pub fn staged_reply_with_context(
+        &self,
+        parent_id: i32,
+        text: &str,
+        context: &CollaborationContext,
+    ) -> Result<(Self, i32)> {
+        let (candidate, id) = self.prepare_reply_candidate(
+            parent_id,
+            context.author(),
+            context.initials(),
+            text,
+            CommentDate::CanonicalUtc(context.timestamp()),
+        )?;
+        Ok((self.prepare_reply_for_binding(candidate), id))
+    }
+
+    fn prepare_reply_for_binding(&self, candidate: Self) -> Self {
         // The binding's outer staging clone previously supplied cold engines.
         let mut normal_engine = Mutex::new(None);
         let mut deterministic_engine = Mutex::new(None);
         let mut bundled_engine = Mutex::new(None);
-        let candidate = Self::finish_staged_candidate(
+        Self::finish_staged_candidate(
             &self.package,
             self.package_signatures_invalidated,
             &mut normal_engine,
             &mut deterministic_engine,
             &mut bundled_engine,
             candidate,
-        );
-        Ok((candidate, id))
+        )
     }
 
     pub(crate) fn commit_staged_mutation(&mut self, candidate: Self) {
@@ -45972,7 +46066,7 @@ impl Document {
                     .as_ref()
                     .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
             })
-            .and_then(|xml| CoreProperties::from_xml(xml).ok())
+            .and_then(|xml| CoreProperties::from_word_xml(xml).ok())
             .map(Box::new);
 
         let application_properties_part_name = package
@@ -50905,7 +50999,7 @@ impl Document {
             let changed = self
                 .package
                 .get_part(&core_part)
-                .and_then(|xml| CoreProperties::from_xml(xml).ok())
+                .and_then(|xml| CoreProperties::from_word_xml(xml).ok())
                 .as_ref()
                 != self.core_properties.as_deref();
             if changed {
@@ -74669,6 +74763,43 @@ impl Document {
     }
 
     // ---- Metadata access ----
+
+    /// Compare with the supplied options and record changes with this context.
+    pub fn compare_with_context(
+        &mut self,
+        edited: &Document,
+        options: &ComparisonOptions,
+        context: &CollaborationContext,
+    ) -> Result<Vec<ComparisonDiagnostic>> {
+        self.compare_with_options(edited, context.author(), context.timestamp(), options)
+    }
+
+    /// Set modification metadata and fill in creation metadata when absent.
+    pub fn set_collaboration_metadata(&mut self, context: &CollaborationContext) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        let part = candidate.reserve_core_properties_bundle()?;
+        let source = match candidate.package.get_part(&part) {
+            Some(xml)
+                if CoreProperties::from_word_xml(xml).ok().as_ref()
+                    == candidate.core_properties.as_deref() =>
+            {
+                Cow::Borrowed(xml)
+            }
+            // A preexisting explicit setter may already have staged a new model.
+            _ => Cow::Owned(
+                candidate
+                    .core_properties()
+                    .unwrap_or(&CoreProperties::default())
+                    .to_xml()?,
+            ),
+        };
+        let xml =
+            CoreProperties::collaboration_xml(&source, context.author(), context.timestamp())?;
+        candidate.core_properties = Some(Box::new(CoreProperties::from_word_xml(&xml)?));
+        candidate.package.set_part(&part, xml);
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
 
     /// Return the complete core-properties model.
     pub fn core_properties(&self) -> Option<&CoreProperties> {

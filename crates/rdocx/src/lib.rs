@@ -67,6 +67,7 @@ pub use content_control::{
     ContentControlSpec, ContentControlTypePayload, FormFieldAssignment, FormFieldRule,
     FormFieldTarget, FormFieldValue, FormResetValue, FormValidationIssue,
 };
+pub use document::CollaborationContext;
 #[cfg(debug_assertions)]
 pub use document::take_reopen_work;
 pub use document::{

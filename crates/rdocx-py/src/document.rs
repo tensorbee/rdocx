@@ -917,6 +917,58 @@ impl PyPicture {
     }
 }
 
+/// Caller-owned identity and clock for explicit collaboration operations.
+#[pyclass(name = "CollaborationContext", frozen, skip_from_py_object)]
+pub(crate) struct PyCollaborationContext {
+    inner: rdocx::CollaborationContext,
+}
+
+#[pymethods]
+impl PyCollaborationContext {
+    #[new]
+    #[pyo3(signature = (author, timestamp, *, initials = None))]
+    fn new(
+        author: &str,
+        timestamp: &str,
+        initials: Option<&str>,
+        py: Python<'_>,
+    ) -> PyResult<Self> {
+        let inner = rdocx::CollaborationContext::new(author, initials, timestamp)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        Ok(Self { inner })
+    }
+
+    #[getter]
+    fn author(&self) -> &str {
+        self.inner.author()
+    }
+
+    #[getter]
+    fn initials(&self) -> Option<&str> {
+        self.inner.initials()
+    }
+
+    #[getter]
+    fn timestamp(&self) -> &str {
+        self.inner.timestamp()
+    }
+
+    /// Return the supplied instant as a timezone-aware UTC datetime.
+    fn field_now(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let datetime = py.import("datetime")?.getattr("datetime")?;
+        let timestamp = self.inner.timestamp();
+        // Older supported Python versions require an explicit offset and
+        // accept only fixed-width fractional seconds.
+        let utc = timestamp.trim_end_matches('Z');
+        let (clock, fraction) = utc.split_once('.').unwrap_or((utc, ""));
+        let fraction = &fraction[..fraction.len().min(6)];
+        let iso = format!("{clock}.{fraction:0<6}+00:00");
+        datetime
+            .call_method1("fromisoformat", (iso,))
+            .map(Bound::unbind)
+    }
+}
+
 #[pyclass(name = "RunPosition", frozen, get_all, eq, skip_from_py_object)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PyRunPosition {
@@ -16564,6 +16616,70 @@ fn style_snapshot(style: rdocx::style::Style<'_>) -> PyStyle {
     }
 }
 
+impl PyDocument {
+    fn add_comment_for_range(
+        &mut self,
+        range: &Bound<'_, PyAny>,
+        py: Python<'_>,
+        add_body: impl FnOnce(&mut rdocx::Document, rdocx::RunRange) -> rdocx::Result<i32>,
+        add_story: impl FnOnce(&mut rdocx::Document, rdocx::StoryRunRange) -> rdocx::Result<i32>,
+    ) -> PyResult<i32> {
+        let mut candidate = self.inner.clone_for_staging();
+        let id = if let Ok(range) = range.cast::<PyRunRange>() {
+            add_body(&mut candidate, (*range.borrow()).into())
+        } else if let Ok(range) = range.cast::<PyStoryRunRange>() {
+            let range = range.borrow();
+            let start = rdocx::StoryRunPosition {
+                location: self.native_location(py, &range.start.item)?,
+                run_index: range.start.run_index,
+            };
+            let end = rdocx::StoryRunPosition {
+                location: self.native_location(py, &range.end.item)?,
+                run_index: range.end.run_index,
+            };
+            add_story(&mut candidate, rdocx::StoryRunRange { start, end })
+        } else {
+            return Err(PyTypeError::new_err(
+                "range must be a RunRange or StoryRunRange",
+            ));
+        }
+        .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if self.snapshot_scope.is_none() {
+            candidate
+                .validate_open_document_stories()
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            self.commit_dormant_replacement(candidate, "Document.add_comment")?;
+            return Ok(id);
+        }
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.add_comment",
+            crate::document::WordPublication::Conservative,
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(id)
+    }
+
+    fn publish_comment_reply(
+        &mut self,
+        candidate: rdocx::Document,
+        id: i32,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.reply_to",
+            crate::document::WordPublication::Conservative,
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(id)
+    }
+}
+
 #[pymethods]
 impl PyDocument {
     #[getter]
@@ -17660,6 +17776,16 @@ impl PyDocument {
         Py::new(py, PyCoreProperties { document: slf })
     }
 
+    fn set_collaboration_metadata(
+        &mut self,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<()> {
+        self.inner
+            .set_collaboration_metadata(&context.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))
+    }
+
     #[getter]
     fn update_fields_on_open(&self) -> Option<bool> {
         self.inner.update_fields_on_open()
@@ -18499,6 +18625,44 @@ impl PyDocument {
             self.install_inner(candidate);
         }
         Ok(result)
+    }
+
+    #[pyo3(signature = (
+        edited,
+        context,
+        *,
+        granularity = "run",
+        ignore_formatting = false,
+        ignore_whitespace = false,
+        ignore_fields = false,
+        ignore_comments = false,
+        ignored_stories = None,
+    ))]
+    #[allow(clippy::too_many_arguments)]
+    fn compare_with_context<'py>(
+        &mut self,
+        edited: &PyDocument,
+        context: &PyCollaborationContext,
+        py: Python<'py>,
+        granularity: &str,
+        ignore_formatting: bool,
+        ignore_whitespace: bool,
+        ignore_fields: bool,
+        ignore_comments: bool,
+        ignored_stories: Option<Vec<String>>,
+    ) -> PyResult<Bound<'py, PyTuple>> {
+        self.compare(
+            edited,
+            context.author(),
+            context.timestamp(),
+            py,
+            granularity,
+            ignore_formatting,
+            ignore_whitespace,
+            ignore_fields,
+            ignore_comments,
+            ignored_stories,
+        )
     }
 
     #[getter]
@@ -20144,48 +20308,41 @@ impl PyDocument {
         date: Option<&str>,
         py: Python<'_>,
     ) -> PyResult<i32> {
-        let mut candidate = self.inner.clone_for_staging();
-        let id = if let Ok(range) = range.cast::<PyRunRange>() {
-            candidate.add_comment_with_date((*range.borrow()).into(), author, initials, text, date)
-        } else if let Ok(range) = range.cast::<PyStoryRunRange>() {
-            let range = range.borrow();
-            let start = rdocx::StoryRunPosition {
-                location: self.native_location(py, &range.start.item)?,
-                run_index: range.start.run_index,
-            };
-            let end = rdocx::StoryRunPosition {
-                location: self.native_location(py, &range.end.item)?,
-                run_index: range.end.run_index,
-            };
-            candidate.add_story_comment_with_date(
-                rdocx::StoryRunRange { start, end },
-                author,
-                initials,
-                text,
-                date,
-            )
-        } else {
-            return Err(PyTypeError::new_err(
-                "range must be a RunRange or StoryRunRange",
-            ));
-        }
-        .map_err(|error| rdocx_to_pyerr(py, error))?;
-        if self.snapshot_scope.is_none() {
-            candidate
-                .validate_open_document_stories()
-                .map_err(|error| rdocx_to_pyerr(py, error))?;
-            self.commit_dormant_replacement(candidate, "Document.add_comment")?;
-            return Ok(id);
-        }
-        let prepared = self.prepare_word_revision(
+        self.add_comment_for_range(
+            range,
             py,
-            &candidate,
-            "Document.add_comment",
-            crate::document::WordPublication::Conservative,
-        )?;
-        self.commit_word_revision(prepared)?;
-        self.install_inner(candidate);
-        Ok(id)
+            |candidate, range| candidate.add_comment_with_date(range, author, initials, text, date),
+            |candidate, range| {
+                candidate.add_story_comment_with_date(range, author, initials, text, date)
+            },
+        )
+    }
+
+    fn add_comment_with_context(
+        &mut self,
+        range: &Bound<'_, PyAny>,
+        text: &str,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        self.add_comment_for_range(
+            range,
+            py,
+            |candidate, range| candidate.add_comment_with_context(range, text, &context.inner),
+            |candidate, range| {
+                candidate.add_story_comment_with_context(range, text, &context.inner)
+            },
+        )
+    }
+
+    fn add_story_comment_with_context(
+        &mut self,
+        range: &Bound<'_, PyStoryRunRange>,
+        text: &str,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        self.add_comment_with_context(range.as_any(), text, context, py)
     }
 
     /// Comment on the `occurrence`-th match of `anchor`, counted from zero,
@@ -20292,15 +20449,21 @@ impl PyDocument {
             .inner
             .staged_reply_with_initials(parent_id, author, initials, text, date)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
-        let prepared = self.prepare_word_revision(
-            py,
-            &candidate,
-            "Document.reply_to",
-            crate::document::WordPublication::Conservative,
-        )?;
-        self.commit_word_revision(prepared)?;
-        self.install_inner(candidate);
-        Ok(id)
+        self.publish_comment_reply(candidate, id, py)
+    }
+
+    fn reply_to_with_context(
+        &mut self,
+        parent_id: i32,
+        text: &str,
+        context: &PyCollaborationContext,
+        py: Python<'_>,
+    ) -> PyResult<i32> {
+        let (candidate, id) = self
+            .inner
+            .staged_reply_with_context(parent_id, text, &context.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_comment_reply(candidate, id, py)
     }
 
     /// Return the provider and user identity associated with the comment's author.

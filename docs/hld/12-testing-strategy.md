@@ -5275,6 +5275,28 @@ Stated plainly, because they are why two shipped defects went unnoticed:
 - **PDF and PNG output is only checked for non-emptiness**, so layout
   regressions are invisible. The hash harness closes this.
 
+### Explicit collaboration identity and time
+
+The F-296 native and installed Python regressions compare published metadata
+after reopen across comment roots, replies, tracked text, comparison and core
+properties. Equivalent UTC and offset instants, including a date rollover,
+must yield the same stored identity and canonical timestamp through the
+context. Existing explicit publishers retain the supplied lexical date and
+undated comments omit it. Invalid context values and refused publications
+leave package bytes unchanged.
+
+The deterministic context regression compares actual date-field output and
+whole package bytes for equivalent instants, checks a different instant
+changes the result, and verifies that the clock adapter retains the other
+explicit field inputs. Core metadata controls cover absent creator and creation
+date, existing imported creator and creation date, and unrelated properties.
+Fraction spellings such as `0.1234` and `0.123400` produce identical packages.
+The installed binding checks both exact core XML and the existing date getter.
+Related regressions retain raw imported comments and foreign same-name nodes
+while resolving only qualified direct fields. They compare context-authored
+root, checked story and reply DateUtc spelling with the existing explicit-date
+writer after reopen.
+
 ### Checked Word comment anchor projections
 
 The existing native regression entrypoint exercises exact accepted-view comment

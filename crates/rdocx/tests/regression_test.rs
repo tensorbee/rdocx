@@ -439517,3 +439517,406 @@ fn s99_comment_story_edits_rebind_modern_paragraph_links() {
     );
     assert_eq!(ambiguous.to_bytes().unwrap(), before);
 }
+
+#[test]
+fn s99_explicit_collaboration_metadata_round_trips_identically() {
+    let author = "Ada & Co";
+    let offset = "2026-01-01T00:30:00.1250+01:00";
+    let utc = "2025-12-31T23:30:00.125Z";
+    let context = rdocx::CollaborationContext::new(author, Some("AC"), offset).unwrap();
+    let no_initials = rdocx::CollaborationContext::new(author, None, utc).unwrap();
+    assert_eq!(
+        (context.author(), context.initials(), context.timestamp()),
+        (author, Some("AC"), utc)
+    );
+    let mut commented = Document::new();
+    commented.add_paragraph("first");
+    commented.add_paragraph("second");
+    commented.add_paragraph("third");
+    let range = RunRange {
+        start: RunPosition {
+            body_index: 0,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index: 0,
+            run_index: 1,
+        },
+    };
+    let root = commented
+        .add_comment_with_context(range, "root", &context)
+        .unwrap();
+    commented
+        .reply_to_with_context(root, "reply", &context)
+        .unwrap();
+    let story = f254_story(&commented, StoryKind::Body);
+    let position = f254_item(&commented, &story, 1);
+    let story_range = StoryRunRange {
+        start: StoryRunPosition {
+            location: position.clone(),
+            run_index: 0,
+        },
+        end: StoryRunPosition {
+            location: position,
+            run_index: 1,
+        },
+    };
+    commented
+        .add_story_comment_with_context(story_range, "story", &no_initials)
+        .unwrap();
+    let legacy_range = RunRange {
+        start: RunPosition {
+            body_index: 2,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index: 2,
+            run_index: 1,
+        },
+    };
+    commented
+        .add_comment(legacy_range, "Legacy", None, "undated")
+        .unwrap();
+    let before = commented.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&before).unwrap();
+    let comments = reopened.comments();
+    assert_eq!(comments.len(), 4);
+    assert_eq!(comments[1].parent_id(), Some(root));
+    assert!(
+        comments[..2]
+            .iter()
+            .all(|item| item.author() == Some(author) && item.initials() == Some("AC"))
+    );
+    assert_eq!(
+        (
+            comments[2].author(),
+            comments[2].date(),
+            comments[2].initials()
+        ),
+        (Some(author), Some(utc), None)
+    );
+    assert_eq!(
+        (comments[3].author(), comments[3].date()),
+        (Some("Legacy"), None)
+    );
+    let parts = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+    let extensible =
+        std::str::from_utf8(parts.get_part("/word/commentsExtensible.xml").unwrap()).unwrap();
+    assert_eq!(extensible.matches(utc).count(), 3);
+    for (bad_author, bad_initials, bad_date) in [
+        ("", None, offset),
+        ("bad\0author", None, offset),
+        (author, Some("bad\0initials"), offset),
+        (author, None, "2025-02-29T00:00:00Z"),
+        (author, None, "2026-01-01T00:00:00"),
+        (author, None, "0001-01-01T00:00:00+01:00"),
+        (author, None, "9999-12-31T23:59:59-01:00"),
+    ] {
+        assert!(rdocx::CollaborationContext::new(bad_author, bad_initials, bad_date).is_err());
+    }
+    assert!(
+        commented
+            .add_comment_with_context(legacy_range, "bad\0comment", &context)
+            .is_err()
+    );
+    assert_eq!(commented.to_bytes().unwrap(), before);
+
+    let mut original = Document::new();
+    original.add_paragraph("old text");
+    let mut edited = Document::new();
+    edited.add_paragraph("new text");
+    let options = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Character,
+        ..Default::default()
+    };
+    let mut explicit = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+    explicit
+        .compare_with_options(&edited, author, offset, &options)
+        .unwrap();
+    assert!(
+        explicit
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .all(|item| item.timestamp() == Some(offset))
+    );
+    original
+        .compare_with_context(&edited, &options, &context)
+        .unwrap();
+    let compared = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+    let revisions = compared.story_revisions().unwrap();
+    assert!(!revisions.is_empty());
+    assert!(revisions.iter().all(|item| item.author() == author));
+
+    assert_eq!(
+        (
+            comments[0].date(),
+            comments[1].date(),
+            revisions[0].timestamp()
+        ),
+        (Some(utc), Some(utc), Some(utc)),
+    );
+
+    let mut tracked = Document::new();
+    tracked.add_paragraph("text");
+    let story = f254_story(&tracked, StoryKind::Body);
+    let at = StoryRunPosition {
+        location: f254_item(&tracked, &story, 0),
+        run_index: 0,
+    };
+    assert!(
+        !tracked
+            .insert_tracked_text(at, "prefix ", context.author(), context.timestamp())
+            .unwrap()
+            .is_empty()
+    );
+    let tracked = Document::from_bytes(&tracked.to_bytes().unwrap()).unwrap();
+    let revisions = tracked.story_revisions().unwrap();
+    assert!(!revisions.is_empty());
+    assert!(
+        revisions
+            .iter()
+            .all(|item| item.author() == author && item.timestamp() == Some(utc))
+    );
+}
+
+#[test]
+fn s99_deterministic_context_avoids_ambient_time_at_every_publisher() {
+    let generate = |timestamp| {
+        let context = rdocx::CollaborationContext::new("Ada & Co", None, timestamp).unwrap();
+        let body = r#"
+            <w:p><w:fldSimple w:instr="DATE \@ &quot;yyyy-MM-dd&quot;"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>
+            <w:p><w:fldSimple w:instr="TIME \@ &quot;HH:mm:ss&quot;"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>
+            <w:p><w:fldSimple w:instr="FILENAME"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>
+        "#;
+        let mut document = document_with_field_parts(&wrap_word_body(body), None, None);
+        let core = rdocx::CoreProperties {
+            title: Some("Retained title".into()),
+            creator: Some("Original author".into()),
+            category: Some("Original category".into()),
+            ..Default::default()
+        };
+        document.set_core_properties(core).unwrap();
+        let before = document.to_bytes().unwrap();
+        document.set_collaboration_metadata(&context).unwrap();
+        assert_ne!(document.to_bytes().unwrap(), before);
+        let base_fields = FieldEvaluationContext {
+            now: Some(FieldDateTime {
+                year: 1995,
+                month: 1,
+                day: 1,
+                hour: 0,
+                minute: 0,
+                second: 0,
+            }),
+            file_name: Some("steady.docx".into()),
+            ..Default::default()
+        };
+        let fields = context.field_evaluation_context(&base_fields);
+        assert_eq!(base_fields.now.unwrap().year, 1995);
+        assert_eq!(fields.file_name, base_fields.file_name);
+        assert_eq!(document.update_fields(&fields).unwrap(), 3);
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let core = reopened.core_properties().unwrap();
+        assert_eq!(core.title.as_deref(), Some("Retained title"));
+        assert_eq!(core.category.as_deref(), Some("Original category"));
+        assert_eq!(core.creator.as_deref(), Some("Original author"));
+        assert_eq!(core.created.as_deref(), Some(context.timestamp()));
+        assert_eq!(core.modified.as_deref(), Some(context.timestamp()));
+        assert_eq!(core.last_modified_by.as_deref(), Some(context.author()));
+        let paragraphs = reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>();
+        (paragraphs, bytes)
+    };
+    let canonical = generate("2025-12-31T23:30:00.125Z");
+    assert_eq!(canonical.0, ["2025-12-31", "23:30:00", "steady.docx"]);
+    assert!(generate("2026-01-01T00:30:00.1250+01:00") == canonical);
+    assert!(generate("2025-12-31T23:31:00.125Z") != canonical);
+    let fractional =
+        rdocx::CollaborationContext::new("Ada & Co", None, "2025-12-31T23:30:00.1234Z").unwrap();
+    assert_eq!(fractional.timestamp(), "2025-12-31T23:30:00.123400Z");
+    assert!(generate("2025-12-31T23:30:00.1234Z") == generate("2025-12-31T23:30:00.123400Z"));
+
+    let mut fresh = Document::new();
+    fresh.remove_core_properties().unwrap();
+    let creator = rdocx::CollaborationContext::new("First", None, "2025-12-31T23:30:00Z").unwrap();
+    fresh.set_collaboration_metadata(&creator).unwrap();
+    let mut reopened = Document::from_bytes(&fresh.to_bytes().unwrap()).unwrap();
+    let editor = rdocx::CollaborationContext::new("Later", None, "2026-01-01T23:45:00Z").unwrap();
+    reopened.set_collaboration_metadata(&editor).unwrap();
+    let reopened = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    let core = reopened.core_properties().unwrap();
+    assert_eq!(core.creator.as_deref(), Some(creator.author()));
+    assert_eq!(core.created.as_deref(), Some(creator.timestamp()));
+    assert_eq!(core.last_modified_by.as_deref(), Some(editor.author()));
+    assert_eq!(core.modified.as_deref(), Some(editor.timestamp()));
+}
+
+#[test]
+fn s99_collaboration_metadata_preserves_imported_core_xml_and_qualified_values() {
+    let mut seed = Document::new();
+    seed.add_paragraph("kept");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let context =
+        rdocx::CollaborationContext::new("Ada & Co", None, "2026-01-01T00:30:00.1234+01:00")
+            .unwrap();
+    let opaque = [
+        "<c:contentType>Opaque &amp; exact</c:contentType>",
+        "<!-- audit comment -->",
+        "<alias:creator>Foreign author</alias:creator>",
+        "<alias:created>Foreign time</alias:created>",
+        "<alias:lastModifiedBy>Foreign editor</alias:lastModifiedBy>",
+        "<alias:modified>Foreign clock</alias:modified>",
+        "<alias:wrapper><d:creator>Nested creator</d:creator></alias:wrapper>",
+    ];
+    for existing in [false, true] {
+        let creator = if existing {
+            "<d:creator>Established &amp; exact</d:creator><dt:created xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"dt:W3CDTF\">2000-01-02T01:02:03Z</dt:created>"
+        } else {
+            ""
+        };
+        let last_modifier =
+            "<c:lastModifiedBy alias:marker=\"exact\">Prior editor</c:lastModifiedBy>";
+        let source = format!(
+            r#"<?xml version="1.0"?>
+<c:coreProperties xmlns:c="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:d="http://purl.org/dc/elements/1.1/" xmlns:dt="http://purl.org/dc/terms/" xmlns:alias="urn:foreign" xmlns:dc="urn:shadow">
+  {creator}
+  {}
+  {last_modifier}
+</c:coreProperties>"#,
+            opaque.join("\n  ")
+        );
+        package.set_part("/docProps/core.xml", source.as_bytes().to_vec());
+        let mut packet = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut packet).unwrap();
+        let mut document = Document::from_bytes(packet.get_ref()).unwrap();
+        let unchanged =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                .unwrap();
+        assert_eq!(
+            unchanged.get_part("/docProps/core.xml"),
+            Some(source.as_bytes())
+        );
+
+        document.set_collaboration_metadata(&context).unwrap();
+        let bytes = document.to_bytes().unwrap();
+        let saved = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let retained = std::str::from_utf8(saved.get_part("/docProps/core.xml").unwrap()).unwrap();
+        let untouched = source
+            .strip_suffix("</c:coreProperties>")
+            .unwrap()
+            .replace("Prior editor", "Ada &amp; Co");
+        assert!(retained.starts_with(&untouched));
+        assert!(retained.ends_with("</c:coreProperties>"));
+        for selection in opaque {
+            assert!(
+                retained.contains(selection),
+                "lost imported content {selection}"
+            );
+        }
+        assert!(
+            retained.contains(
+                "<c:lastModifiedBy alias:marker=\"exact\">Ada &amp; Co</c:lastModifiedBy>"
+            )
+        );
+        assert!(retained.contains("xmlns:dc=\"urn:shadow\""));
+        if existing {
+            assert!(retained.contains(creator));
+        }
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        reopened.set_collaboration_metadata(&context).unwrap();
+        assert_eq!(reopened.to_bytes().unwrap(), bytes);
+        let core = reopened.core_properties().unwrap();
+        assert_eq!(
+            core.creator.as_deref(),
+            Some(if existing {
+                "Established & exact"
+            } else {
+                context.author()
+            })
+        );
+        assert_eq!(
+            core.created.as_deref(),
+            Some(if existing {
+                "2000-01-02T01:02:03Z"
+            } else {
+                context.timestamp()
+            })
+        );
+        assert_eq!(core.last_modified_by.as_deref(), Some(context.author()));
+        assert_eq!(core.modified.as_deref(), Some(context.timestamp()));
+    }
+}
+
+#[test]
+fn s99_collaboration_comment_dateutc_keeps_context_spelling() {
+    let context =
+        rdocx::CollaborationContext::new("Editor", None, "2026-01-01T00:30:00.1234+01:00").unwrap();
+    let mut document = Document::new();
+    document.add_paragraph("first");
+    document.add_paragraph("second");
+    document.add_paragraph("third");
+    let span = |body_index| RunRange {
+        start: RunPosition {
+            body_index,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index,
+            run_index: 1,
+        },
+    };
+    let root = document
+        .add_comment_with_context(span(0), "context root", &context)
+        .unwrap();
+    document
+        .reply_to_with_context(root, "context reply", &context)
+        .unwrap();
+    let story = f254_story(&document, StoryKind::Body);
+    let location = f254_item(&document, &story, 1);
+    let story_span = StoryRunRange {
+        start: StoryRunPosition {
+            location: location.clone(),
+            run_index: 0,
+        },
+        end: StoryRunPosition {
+            location,
+            run_index: 1,
+        },
+    };
+    document
+        .add_story_comment_with_context(story_span, "context story", &context)
+        .unwrap();
+    document
+        .add_comment_with_date(
+            span(2),
+            "Explicit",
+            None,
+            "explicit date",
+            Some("2026-01-01T00:30:00.123400+01:00"),
+        )
+        .unwrap();
+    let packet = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&packet).unwrap();
+    assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+    assert_eq!(
+        reopened.comments()[3].date(),
+        Some("2026-01-01T00:30:00.123400+01:00")
+    );
+    let parts = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&packet)).unwrap();
+    let xml = std::str::from_utf8(parts.get_part("/word/commentsExtensible.xml").unwrap()).unwrap();
+    assert_eq!(
+        xml.matches(&format!("dateUtc=\"{}\"", context.timestamp()))
+            .count(),
+        3
+    );
+    assert_eq!(
+        xml.matches("dateUtc=\"2025-12-31T23:30:00.1234Z\"").count(),
+        1
+    );
+}

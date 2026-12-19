@@ -1934,6 +1934,25 @@ type when the document has none. It changes no content, so the revision and
 every handle stay valid. A value of the wrong type raises `TypeError` and an
 out-of-range one `ValueError`, both before any change.
 
+`CollaborationContext(author, timestamp, *, initials=None)` is immutable and
+caller-owned. It validates the author, optional initials and RFC 3339 clock, and
+exposes `author`, `initials` and the canonical UTC `timestamp` as read-only
+properties. Pass it explicitly to `Document.add_comment_with_context`,
+`add_story_comment_with_context`, `reply_to_with_context`,
+`compare_with_context` or `set_collaboration_metadata`. The compare method
+keeps the existing keyword options and diagnostic tuples. Context comments
+and replies write the same canonical UTC value into their primary date and
+modern DateUtc records. Tracked edits consume the context's author and
+timestamp through their existing explicit arguments.
+
+For date-derived fields, `Document.update_fields(now=context.field_now())`
+supplies UTC calendar components through the existing argument. `field_now()`
+returns an aware UTC `datetime` with Python's microsecond precision. The
+canonical timestamp retains its exact instant. Fractions use millisecond or
+microsecond groups through six digits and keep exact finer precision. Core
+property date getters still expose their established whole-second projection.
+Explicit dates and undated calls on existing methods keep their behavior.
+
 Native Word mutations share one private document identifier owner. Existing
 method signatures stay unchanged, but fallible operations can report imported,
 preserved, overflow, and pending-collision errors before publication. Save and

@@ -83,6 +83,32 @@ impl CommentParentReadPass {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum CommentDate<'a> {
+    Explicit(Option<&'a str>),
+    CanonicalUtc(&'a str),
+}
+
+impl<'a> CommentDate<'a> {
+    fn primary(self) -> Option<&'a str> {
+        match self {
+            Self::Explicit(date) => date,
+            Self::CanonicalUtc(date) => Some(date),
+        }
+    }
+
+    fn extension(self) -> Result<Option<std::borrow::Cow<'a, str>>> {
+        use std::borrow::Cow;
+        match self {
+            Self::CanonicalUtc(date) => Ok(Some(Cow::Borrowed(date))),
+            Self::Explicit(date) => date
+                .and_then(crate::revision::parse_rfc3339)
+                .map(|instant| instant.utc_xml_value().map(|(value, _)| Cow::Owned(value)))
+                .transpose(),
+        }
+    }
+}
+
 /// Refuses comment fields holding a character XML 1.0 cannot carry, as
 /// python-docx refuses such text.
 fn reject_non_xml_comment(author: &str, initials: Option<&str>, text: &str) -> Result<()> {
@@ -2488,6 +2514,54 @@ impl Document {
         self.add_comment_with_date(range, author, initials, text, None)
     }
 
+    /// Author a body comment with the supplied collaboration identity and UTC date.
+    pub fn add_comment_with_context(
+        &mut self,
+        range: RunRange,
+        text: &str,
+        context: &crate::CollaborationContext,
+    ) -> Result<i32> {
+        self.add_comment_authoring(
+            range,
+            context.author(),
+            context.initials(),
+            text,
+            CommentDate::CanonicalUtc(context.timestamp()),
+        )
+    }
+
+    /// Author a checked story comment with the supplied collaboration context.
+    pub fn add_story_comment_with_context(
+        &mut self,
+        range: StoryRunRange,
+        text: &str,
+        context: &crate::CollaborationContext,
+    ) -> Result<i32> {
+        self.add_story_comment_authoring(
+            range,
+            context.author(),
+            context.initials(),
+            text,
+            CommentDate::CanonicalUtc(context.timestamp()),
+        )
+    }
+
+    /// Reply to a comment with the supplied collaboration context.
+    pub fn reply_to_with_context(
+        &mut self,
+        parent_id: i32,
+        text: &str,
+        context: &crate::CollaborationContext,
+    ) -> Result<i32> {
+        self.reply_to_authoring(
+            parent_id,
+            context.author(),
+            context.initials(),
+            text,
+            CommentDate::CanonicalUtc(context.timestamp()),
+        )
+    }
+
     /// Add a dated comment over a half-open range of body paragraph runs.
     ///
     /// `date`, when present, must be an RFC 3339 timestamp. No date is the
@@ -2500,6 +2574,17 @@ impl Document {
         initials: Option<&str>,
         text: &str,
         date: Option<&str>,
+    ) -> Result<i32> {
+        self.add_comment_authoring(range, author, initials, text, CommentDate::Explicit(date))
+    }
+
+    fn add_comment_authoring(
+        &mut self,
+        range: RunRange,
+        author: &str,
+        initials: Option<&str>,
+        text: &str,
+        date: CommentDate<'_>,
     ) -> Result<i32> {
         reject_non_xml_comment(author, initials, text)?;
         let mut candidate = self.clone_for_staging();
@@ -2526,6 +2611,17 @@ impl Document {
         initials: Option<&str>,
         text: &str,
         date: Option<&str>,
+    ) -> Result<i32> {
+        self.add_story_comment_authoring(range, author, initials, text, CommentDate::Explicit(date))
+    }
+
+    fn add_story_comment_authoring(
+        &mut self,
+        range: StoryRunRange,
+        author: &str,
+        initials: Option<&str>,
+        text: &str,
+        date: CommentDate<'_>,
     ) -> Result<i32> {
         reject_non_xml_comment(author, initials, text)?;
         let mut candidate = self.clone_for_staging();
@@ -2562,9 +2658,9 @@ impl Document {
         author: &str,
         initials: Option<&str>,
         text: &str,
-        date: Option<&str>,
+        date: CommentDate<'_>,
     ) -> Result<i32> {
-        validate_comment_date(date)?;
+        validate_comment_date(date.primary())?;
         if range.start.location.story() != range.end.location.story() {
             return Err(Error::Other(
                 "comment story range must stay in one story owner".to_owned(),
@@ -2656,9 +2752,9 @@ impl Document {
         author: &str,
         initials: Option<&str>,
         text: &str,
-        date: Option<&str>,
+        date: CommentDate<'_>,
     ) -> Result<i32> {
-        validate_comment_date(date)?;
+        validate_comment_date(date.primary())?;
         self.validate_run_range(range)?;
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
@@ -2727,7 +2823,7 @@ impl Document {
         self.ensure_comment_relationships()?;
         let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
         self.anchor_existing_comment_on_text(id, anchor, occurrence)?;
-        self.push_comment_definition(id, author, initials, text, date)?;
+        self.push_comment_definition(id, author, initials, text, CommentDate::Explicit(date))?;
         self.comments_dirty = true;
         self.invalidate_layout();
         Ok(id)
@@ -2883,7 +2979,7 @@ impl Document {
         author: &str,
         initials: Option<&str>,
         text: &str,
-        date: Option<&str>,
+        date: CommentDate<'_>,
     ) -> Result<()> {
         self.prepare_comment_authoring()?;
         let mut occupied = self.comment_authoring_para_ids()?;
@@ -2896,7 +2992,7 @@ impl Document {
             .push(CT_Comment {
                 id,
                 author: Some(author.to_owned()),
-                date: date.map(str::to_owned),
+                date: date.primary().map(str::to_owned),
                 initials: initials.map(str::to_owned),
                 paragraphs,
                 paragraph_ids,
@@ -3045,6 +3141,23 @@ impl Document {
         text: &str,
         date: Option<&str>,
     ) -> Result<i32> {
+        self.reply_to_authoring(
+            parent_id,
+            author,
+            initials,
+            text,
+            CommentDate::Explicit(date),
+        )
+    }
+
+    fn reply_to_authoring(
+        &mut self,
+        parent_id: i32,
+        author: &str,
+        initials: Option<&str>,
+        text: &str,
+        date: CommentDate<'_>,
+    ) -> Result<i32> {
         let (candidate, id) =
             self.prepare_reply_candidate(parent_id, author, initials, text, date)?;
         self.commit_staged_mutation(candidate);
@@ -3057,7 +3170,7 @@ impl Document {
         author: &str,
         initials: Option<&str>,
         text: &str,
-        date: Option<&str>,
+        date: CommentDate<'_>,
     ) -> Result<(Self, i32)> {
         reject_non_xml_comment(author, initials, text)?;
         let mut candidate = self.clone_for_staging();
@@ -3072,9 +3185,9 @@ impl Document {
         author: &str,
         initials: Option<&str>,
         text: &str,
-        date: Option<&str>,
+        date: CommentDate<'_>,
     ) -> Result<i32> {
-        validate_comment_date(date)?;
+        validate_comment_date(date.primary())?;
         let (parent_index, parent) = self.comment_definition(parent_id)?;
         let parent_author = parent.author.clone();
         let parent_date = parent.date.clone();
@@ -3114,7 +3227,7 @@ impl Document {
         self.ensure_modern_comment(
             &parent_para_id,
             parent_author.as_deref(),
-            parent_date.as_deref(),
+            CommentDate::Explicit(parent_date.as_deref()),
         )?;
         self.ensure_modern_comment(&para_id, Some(author), date)?;
 
@@ -3134,7 +3247,7 @@ impl Document {
         comments.comments.push(CT_Comment {
             id,
             author: Some(author.to_owned()),
-            date: date.map(str::to_owned),
+            date: date.primary().map(str::to_owned),
             initials: initials.map(str::to_owned),
             paragraphs,
             paragraph_ids,
@@ -3377,7 +3490,7 @@ impl Document {
         &mut self,
         para_id: &str,
         author: Option<&str>,
-        date: Option<&str>,
+        date: CommentDate<'_>,
     ) -> Result<()> {
         if parse_para_id(para_id).is_none() {
             return Err(Error::Other(
@@ -3421,11 +3534,8 @@ impl Document {
             }
         };
         if comment_identity_row(&extensions, "durableId", &durable, true)?.is_none() {
-            let date_utc = date
-                .and_then(crate::revision::parse_rfc3339)
-                .map(|instant| instant.utc_xml_value())
-                .transpose()?;
-            let date_attribute = date_utc
+            let date_attribute = date
+                .extension()?
                 .map(|value| format!(" m:dateUtc=\"{value}\""))
                 .unwrap_or_default();
             let row = format!(

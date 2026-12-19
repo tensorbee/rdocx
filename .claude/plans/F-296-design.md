@@ -83,9 +83,9 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 
 ## Implementation checklist
 
-- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
-- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
-- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [x] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [x] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [x] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
 - [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
 
 ## Open questions

@@ -29388,3 +29388,195 @@ def test_s99_comment_terminal_edit_checks_only_affected_people(affected):
         assert reopened.comments[1].parent_id == root
         with pytest.raises(rdocx.RdocxError, match="author is ambiguous"):
             reopened.comment_person(reply)
+
+
+def test_s99_collaboration_context_unifies_explicit_metadata():
+    from rdocx import (CollaborationContext, Document, RdocxError, RunPosition, RunRange,
+                       StoryRunPosition, StoryRunRange)
+
+    offset = "2026-01-01T00:30:00.1250+01:00"
+    utc = "2025-12-31T23:30:00.125Z"
+    context = CollaborationContext("Ada & Co", offset, initials="AC")
+    assert (context.author, context.initials, context.timestamp) == ("Ada & Co", "AC", utc)
+    with pytest.raises(AttributeError):
+        context.author = "other"
+    document = Document()
+    document.add_paragraph("first")
+    document.add_paragraph("second")
+    document.add_paragraph("third")
+    span = RunRange(start=RunPosition(body_index=0, run_index=0),
+                    end=RunPosition(body_index=0, run_index=1))
+    root = document.add_comment_with_context(span, "root", context)
+    document.reply_to_with_context(root, "reply", context)
+    second = document.paragraphs[1]
+    story = StoryRunRange(start=StoryRunPosition(paragraph=second, run_index=0),
+                          end=StoryRunPosition(paragraph=second, run_index=1))
+    without_initials = CollaborationContext("Ada & Co", utc)
+    document.add_story_comment_with_context(story, "story", without_initials)
+    legacy = RunRange(start=RunPosition(body_index=2, run_index=0),
+                      end=RunPosition(body_index=2, run_index=1))
+    document.add_comment(legacy, author="Legacy", text="undated")
+    before = document.to_bytes()
+    comments = Document.from_bytes(before).comments
+    assert [(item.author, item.initials, item.parent_id, item.date) for item in comments] == [
+        ("Ada & Co", "AC", None, utc), ("Ada & Co", "AC", root, utc),
+        ("Ada & Co", None, None, utc), ("Legacy", None, None, None),
+    ]
+    for author, stamp in [("", offset), ("bad\0author", offset),
+                          ("Ada & Co", "2025-02-29T00:00:00Z"),
+                          ("Ada & Co", "0001-01-01T00:00:00+01:00")]:
+        with pytest.raises(RdocxError):
+            CollaborationContext(author, stamp)
+    with pytest.raises(RdocxError):
+        document.add_comment_with_context(legacy, "bad\0comment", context)
+    assert document.to_bytes() == before
+    edited = Document()
+    edited.add_paragraph("new text")
+    original = Document()
+    original.add_paragraph("old text")
+    explicit = Document.from_bytes(original.to_bytes())
+    explicit.compare(edited, "Ada & Co", offset, granularity="character")
+    assert explicit.revisions and all(item.timestamp == offset for item in explicit.revisions)
+    assert original.compare_with_context(
+        edited, context, granularity="character", ignored_stories=["footer"],
+    ) == ()
+    revisions = Document.from_bytes(original.to_bytes()).revisions
+    assert revisions and all(item.author == "Ada & Co" for item in revisions)
+    assert all(item.timestamp == utc for item in revisions)
+
+    tracked = Document()
+    paragraph = tracked.add_paragraph("text")
+    at = StoryRunPosition(paragraph=paragraph, run_index=0)
+    assert tracked.insert_tracked_text(at, "prefix ", context.author, context.timestamp)
+    revisions = Document.from_bytes(tracked.to_bytes()).revisions
+    assert revisions and all((item.author, item.timestamp) == (context.author, utc)
+                             for item in revisions)
+
+
+def test_s99_collaboration_context_deterministic_field_bytes():
+    from datetime import datetime, timezone
+    from rdocx import CollaborationContext, Document
+
+    def generate(timestamp):
+        context = CollaborationContext("Editor", timestamp)
+        document = Document()
+        properties = document.core_properties
+        properties.author = "Original"
+        properties.created = datetime(2000, 1, 2, tzinfo=timezone.utc)
+        properties.title = "Retained"
+        document.set_collaboration_metadata(context)
+        assert properties.last_modified_by == "Editor"
+        assert f">{context.timestamp}</dcterms:modified>" in _package_part(document, "docProps/core.xml")
+        run = document.add_paragraph("").add_run("")
+        run.add_field('DATE \\@ "yyyy-MM-dd"', "stored")
+        assert document.update_fields(now=context.field_now()) == 1
+        packet = document.to_bytes()
+        reopened = Document.from_bytes(packet)
+        properties = reopened.core_properties
+        assert (properties.author, properties.created, properties.title, properties.last_modified_by) == (
+            "Original", datetime(2000, 1, 2, tzinfo=timezone.utc), "Retained", "Editor",
+        )
+        assert properties.modified == context.field_now().replace(microsecond=0)
+        return reopened.paragraphs[0].text, packet
+
+    canonical = generate("2025-12-31T23:30:00.125Z")
+    assert canonical[0] == "2025-12-31"
+    assert generate("2026-01-01T00:30:00.1250+01:00") == canonical
+    assert generate("2026-01-01T00:30:00Z") != canonical
+    assert generate("2025-12-31T23:30:00.1234Z") == generate("2025-12-31T23:30:00.123400Z")
+    microseconds = CollaborationContext("Editor", "2025-12-31T23:30:00.1234Z")
+    assert microseconds.timestamp == "2025-12-31T23:30:00.123400Z"
+    assert microseconds.field_now().microsecond == 123400
+    fractional = CollaborationContext("Editor", "2026-01-01T00:30:00.1252349+01:00")
+    assert fractional.field_now() == datetime(2025, 12, 31, 23, 30, microsecond=125234,
+                                              tzinfo=timezone.utc)
+    assert fractional.timestamp == "2025-12-31T23:30:00.1252349Z"
+    assert CollaborationContext("Editor", "2025-12-31T23:30:00.1Z").field_now().microsecond == 100000
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_s99_collaboration_metadata_preserves_imported_core_xml(existing):
+    from datetime import datetime, timezone
+    from rdocx import CollaborationContext, Document
+
+    context = CollaborationContext("Ada & Co", "2026-01-01T00:30:00.1234+01:00")
+    opaque = (
+        "<c:contentType>Opaque &amp; exact</c:contentType>",
+        "<!-- comment with original spacing -->",
+        "<alias:creator>Foreign author</alias:creator>",
+        "<alias:created>Foreign clock</alias:created>",
+        "<alias:wrapper><d:creator>Nested author</d:creator></alias:wrapper>",
+    )
+    creator = '<d:creator>Established</d:creator><dt:created>2000-01-02T01:02:03Z</dt:created>' if existing else ""
+    xml = ('<c:coreProperties xmlns:c="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+           'xmlns:d="http://purl.org/dc/elements/1.1/" xmlns:dt="http://purl.org/dc/terms/" '
+           'xmlns:alias="urn:foreign" xmlns:dc="urn:shadow">'
+           + creator + '\n'.join(opaque) + '</c:coreProperties>')
+    document = _rewrite_package(Document(), lambda name, data: xml.encode() if name == "docProps/core.xml" else data)
+    assert _package_part(document, "docProps/core.xml") == xml
+    document.set_collaboration_metadata(context)
+    result = _package_part(document, "docProps/core.xml")
+    assert all(part in result for part in opaque)
+    assert 'xmlns:dc="urn:shadow"' in result
+    reopened = Document.from_bytes(document.to_bytes())
+    assert reopened.core_properties.author == ("Established" if existing else context.author)
+    assert reopened.core_properties.created == (
+        datetime(2000, 1, 2, 1, 2, 3, tzinfo=timezone.utc) if existing
+        else context.field_now().replace(microsecond=0)
+    )
+    assert reopened.core_properties.modified == context.field_now().replace(microsecond=0)
+    assert reopened.core_properties.last_modified_by == context.author
+
+
+def test_s99_collaboration_comment_dateutc_keeps_context_spelling():
+    from rdocx import CollaborationContext, Document, RunPosition, RunRange
+
+    context = CollaborationContext("Editor", "2026-01-01T00:30:00.1234+01:00")
+    document = Document()
+    document.add_paragraph("first")
+    document.add_paragraph("second")
+    def span(index):
+        return RunRange(start=RunPosition(body_index=index, run_index=0),
+                        end=RunPosition(body_index=index, run_index=1))
+    root = document.add_comment_with_context(span(0), "context root", context)
+    document.reply_to_with_context(root, "context reply", context)
+    document.add_comment(span(1), author="Explicit", text="legacy date",
+                         date="2026-01-01T00:30:00.123400+01:00")
+    rendered = _package_part(Document.from_bytes(document.to_bytes()), "word/commentsExtensible.xml")
+    assert rendered.count(f'dateUtc="{context.timestamp}"') == 2
+    assert rendered.count('dateUtc="2025-12-31T23:30:00.1234Z"') == 1
+
+
+@pytest.mark.parametrize("author", [
+    "Ada\rBéta & Co",
+    "Ada\r\nBéta & Co",
+    "Ada\nBéta & Co",
+    "Ada\tBéta & Co",
+    "Ada 🙂 & Béta",
+])
+def test_s99_collaboration_context_preserves_author_across_xml_nodes(author):
+    import xml.etree.ElementTree as ET
+    from rdocx import CollaborationContext, Document, RunPosition, RunRange
+
+    context = CollaborationContext(author, "2025-12-31T23:30:00Z")
+    document = Document()
+    document.add_paragraph("anchor")
+    span = RunRange(start=RunPosition(body_index=0, run_index=0),
+                    end=RunPosition(body_index=0, run_index=1))
+    root = document.add_comment_with_context(span, "root", context)
+    document.reply_to_with_context(root, "reply", context)
+    document.set_collaboration_metadata(context)
+    document = Document.from_bytes(document.to_bytes())
+    document.set_collaboration_metadata(context)
+
+    core = ET.fromstring(_package_part(document, "docProps/core.xml"))
+    comments = ET.fromstring(_package_part(document, "word/comments.xml"))
+    creator = core.findtext("{http://purl.org/dc/elements/1.1/}creator")
+    last_modifier = core.findtext(
+        "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}lastModifiedBy"
+    )
+    comment_authors = [entry.attrib[
+        "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}author"
+    ] for entry in comments]
+    assert comment_authors == [author, author]
+    assert (creator, last_modifier) == (author, author)
