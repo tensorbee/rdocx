@@ -1664,6 +1664,34 @@ class Document:
     def delete_tracked_cell(
         self, table: ContentLocation, row_index: int, index: int, author: str, timestamp: str,
     ) -> list[int]: ...
+    def revise_story_properties(
+        self,
+        at: ContentLocation | SectionHandle,
+        source: ContentLocation | SectionHandle,
+        property_kind: _Literal["paragraph", "run", "table", "row", "cell", "numbering", "section"],
+        author: str,
+        timestamp: str,
+        *,
+        run_index: int | None = None,
+        row_index: int | None = None,
+        cell_index: int | None = None,
+        source_row_index: int | None = None,
+        source_cell_index: int | None = None,
+    ) -> int | None: ...
+    def move_tracked_runs(
+        self,
+        source: StoryRunRange,
+        destination: StoryRunPosition,
+        author: str,
+        timestamp: str,
+    ) -> list[int]: ...
+    def move_tracked_content(
+        self,
+        source: ContentLocation,
+        destination: ContentLocation,
+        author: str,
+        timestamp: str,
+    ) -> list[int]: ...
     def clone_content(self, source: Paragraph | Table, destination: int) -> None: ...
     def move_content(self, source: Paragraph | Table, destination: int) -> None: ...
 

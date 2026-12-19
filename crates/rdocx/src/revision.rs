@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::{Document, Error, ParagraphRef, Result, StoryId};
 
 const WORD_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+pub(crate) const TRACKED_MOVE_NAME_PREFIX: &str = "rdocx-move-";
 
 type NamespaceScope = HashMap<String, String>;
 type NamespaceDeclarations = Vec<(String, String)>;
@@ -2276,6 +2277,14 @@ impl XmlTree<'_> {
             .is_some_and(|grid| self.full_grid_snapshots.contains_key(&grid))
     }
 
+    pub(crate) fn has_table_grid_change_at(&self, offset: usize) -> bool {
+        self.elements
+            .binary_search_by_key(&offset, |element| element.start)
+            .ok()
+            .and_then(|table| self.direct_word_child(table, "tblGrid").ok())
+            .is_some_and(|grid| self.direct_word_child(grid, "tblGridChange").is_ok())
+    }
+
     // The element tree does not record processing instructions, comments or
     // other source events. Account for the raw gaps before retiring an owner.
     fn full_grid_child_gaps_clear(&self, index: usize) -> bool {
@@ -2628,6 +2637,185 @@ impl XmlTree<'_> {
         }
     }
 
+    fn mask_unqualified_grid_cell_changes(&mut self) {
+        let mut opaque_tables = HashSet::new();
+        for node in &self.elements {
+            if node.word
+                && node.local == "tblGridChange"
+                && node.revision.is_none()
+                && let Some(grid) = node.parent
+                && self.elements[grid].word
+                && self.elements[grid].local == "tblGrid"
+                && let Some(table) = self.elements[grid].parent
+                && self.elements[table].word
+                && self.elements[table].local == "tbl"
+            {
+                opaque_tables.insert(table);
+            }
+        }
+        if opaque_tables.is_empty() {
+            return;
+        }
+        for index in 0..self.elements.len() {
+            let node = &self.elements[index];
+            if !node.word || node.local != "tcPrChange" || node.revision.is_none() {
+                continue;
+            }
+            if node
+                .parent
+                .is_some_and(|parent| self.full_grid_snapshots.contains_key(&parent))
+            {
+                continue;
+            }
+            let mut ancestor = node.parent;
+            while let Some(current) = ancestor {
+                let el = &self.elements[current];
+                if el.word && el.local == "tbl" {
+                    if opaque_tables.contains(&current) {
+                        self.elements[index].revision = None;
+                    }
+                    break;
+                }
+                ancestor = el.parent;
+            }
+        }
+    }
+
+    pub(crate) fn highest_tracked_annotation_id(&self) -> Option<i32> {
+        self.elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && matches!(
+                        node.local.as_str(),
+                        "moveFromRangeStart"
+                            | "moveFromRangeEnd"
+                            | "moveToRangeStart"
+                            | "moveToRangeEnd"
+                            | "bookmarkStart"
+                            | "bookmarkEnd"
+                            | "tblGridChange"
+                            | "tcPrChange"
+                            | "trPrChange"
+                    )
+            })
+            .filter_map(|(index, _)| {
+                self.word_attribute(index, "id")
+                    .ok()?
+                    .and_then(|id| id.parse::<i32>().ok())
+            })
+            .max()
+    }
+
+    pub(crate) fn used_move_range_names(&self) -> Result<HashSet<String>> {
+        let mut names = HashSet::new();
+        for (index, node) in self.elements.iter().enumerate() {
+            if node.word
+                && matches!(
+                    node.local.as_str(),
+                    "moveFromRangeStart" | "moveToRangeStart"
+                )
+                && let Some(name) = self.word_attribute(index, "name")?
+            {
+                names.insert(name);
+            }
+        }
+        Ok(names)
+    }
+
+    pub(crate) fn has_move_range_overlap(
+        &self,
+        owner_start: usize,
+        span: Range<usize>,
+    ) -> Result<bool> {
+        let owner = self
+            .elements
+            .binary_search_by_key(&owner_start, |node| node.start)
+            .map_err(|_| Error::Other("tracked move lost its physical story owner".into()))?;
+        let Some(story) = self.owning_story_root(owner) else {
+            return Ok(false);
+        };
+        let story_start = self.elements[story].start;
+        let story_end = self.elements[story].end;
+        let mut stories = vec![None; self.elements.len()];
+        let mut starts = HashMap::<(bool, i32), Vec<usize>>::new();
+        let mut ends = HashMap::<(bool, i32), Vec<usize>>::new();
+        let mut endpoints = Vec::new();
+        for (index, element) in self.elements.iter().enumerate() {
+            stories[index] = element.parent.and_then(|parent| stories[parent]);
+            if element.word
+                && element.modeled
+                && matches!(
+                    element.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                stories[index] = Some(index);
+            }
+            if element.start < story_start || element.end > story_end {
+                continue;
+            }
+            if stories[index] != Some(story)
+                || !element.word
+                || !matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+            {
+                continue;
+            }
+            endpoints.push(index);
+            let from = element.local.starts_with("moveFrom");
+            let is_start = element.local.ends_with("Start");
+            if let Some(id) = self
+                .word_attribute(index, "id")?
+                .and_then(|v| v.parse::<i32>().ok())
+            {
+                if is_start {
+                    starts.entry((from, id)).or_default().push(index);
+                } else {
+                    ends.entry((from, id)).or_default().push(index);
+                }
+            }
+        }
+        for &ep in &endpoints {
+            let el = &self.elements[ep];
+            if span.start < el.end && el.start < span.end {
+                return Ok(true);
+            }
+            if span.start == span.end && el.start < span.start && span.start < el.end {
+                return Ok(true);
+            }
+        }
+        for ((from, id), start_list) in &starts {
+            let Some(end_list) = ends.get(&(*from, *id)) else {
+                continue;
+            };
+            for &s in start_list {
+                for &e in end_list {
+                    if e > s {
+                        let range_start = self.elements[s].start;
+                        let range_end = self.elements[e].end;
+                        if span.start < range_end && range_start < span.end {
+                            return Ok(true);
+                        }
+                        if span.start == span.end
+                            && range_start < span.start
+                            && span.start < range_end
+                        {
+                            return Ok(true);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
     pub(crate) fn highest_opaque_grid_id(&self) -> Option<i32> {
         self.elements
             .iter()
@@ -2660,6 +2848,611 @@ impl XmlTree<'_> {
             }
         }
         Some(ids)
+    }
+
+    fn expand_tracked_selection(
+        &self,
+        scope: &RevisionScope<'_>,
+        pairs: &[TrackedMovePair],
+    ) -> Option<HashSet<i32>> {
+        if pairs.is_empty() {
+            return self.expand_grid_selection(scope);
+        }
+        let mut ids = match scope {
+            RevisionScope::All => return None,
+            RevisionScope::Id(id) => HashSet::from([*id]),
+            RevisionScope::Ids(ids) => (*ids).clone(),
+            RevisionScope::Author(_) | RevisionScope::DateRange { .. } => {
+                let any_partial = pairs.iter().any(|pair| {
+                    let matched = pair
+                        .member_nodes
+                        .iter()
+                        .filter(|&&node| {
+                            self.elements[node]
+                                .revision
+                                .as_ref()
+                                .is_some_and(|meta| scope.matches(meta))
+                        })
+                        .count();
+                    matched > 0 && matched < pair.member_nodes.len()
+                });
+                if !any_partial {
+                    return None;
+                }
+                self.elements
+                    .iter()
+                    .filter_map(|el| el.revision.as_ref())
+                    .filter(|meta| scope.matches(meta))
+                    .map(|meta| meta.id)
+                    .collect()
+            }
+        };
+        loop {
+            let before = ids.len();
+            for group in &self.full_grid_groups {
+                if group.iter().any(|id| ids.contains(id)) {
+                    ids.extend(group);
+                }
+            }
+            for pair in pairs {
+                if pair.member_ids.iter().any(|id| ids.contains(id)) {
+                    ids.extend(&pair.member_ids);
+                }
+            }
+            if ids.len() == before {
+                break;
+            }
+        }
+        Some(ids)
+    }
+
+    fn owning_story_root(&self, index: usize) -> Option<usize> {
+        let mut current = Some(index);
+        while let Some(node) = current {
+            let el = &self.elements[node];
+            if el.word
+                && el.modeled
+                && matches!(
+                    el.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                return Some(node);
+            }
+            current = el.parent;
+        }
+        None
+    }
+
+    fn is_inline_or_tracked_move_endpoint(&self, endpoint: usize) -> bool {
+        if self
+            .word_attribute(endpoint, "name")
+            .ok()
+            .flatten()
+            .is_some_and(|name| name.starts_with(TRACKED_MOVE_NAME_PREFIX))
+        {
+            return true;
+        }
+        let Some(parent) = self.elements[endpoint].parent else {
+            return false;
+        };
+        let parent_el = &self.elements[parent];
+        if !parent_el.word || parent_el.local != "p" {
+            return false;
+        }
+        // A paragraph with a moveFrom/moveTo paragraph-mark revision belongs to a block-level
+        // paragraph move; an endpoint inside a paragraph without such a mark is an inline move.
+        let has_paragraph_move_mark = parent_el
+            .children
+            .first()
+            .copied()
+            .filter(|&c| self.elements[c].word && self.elements[c].local == "pPr")
+            .and_then(|ppr| {
+                self.elements[ppr]
+                    .children
+                    .iter()
+                    .copied()
+                    .find(|&c| self.elements[c].word && self.elements[c].local == "rPr")
+            })
+            .is_some_and(|rpr| {
+                self.elements[rpr].children.iter().any(|&c| {
+                    self.elements[c].revision.as_ref().is_some_and(|m| {
+                        matches!(m.kind, RevisionKind::MoveFrom | RevisionKind::MoveTo)
+                    })
+                })
+            });
+        !has_paragraph_move_mark
+    }
+
+    fn collect_move_revisions_in(&self, root: usize, target: &mut HashSet<usize>) {
+        let end = self.elements[root].end;
+        let mut current = root;
+        while current < self.elements.len() && self.elements[current].start < end {
+            if self.elements[current].revision.is_some() {
+                target.insert(current);
+            }
+            current += 1;
+        }
+    }
+
+    fn populate_move_state(
+        &self,
+        resolution: Resolution,
+        tracked_pairs: &[TrackedMovePair],
+        all_move_endpoints: &[(usize, usize)],
+        state: &mut RenderState<'_>,
+    ) {
+        let mut owned_move_endpoints = HashSet::new();
+        for pair in tracked_pairs {
+            owned_move_endpoints.extend(pair.ranges);
+            if pair.all_selected(self, &state.scope) {
+                state.completed_move_ranges.extend(pair.ranges);
+                state.qualified_move_revisions.extend(&pair.member_nodes);
+                if let Some((source_para, dest_para)) = pair.paragraph_move {
+                    let (removed, retained) = if matches!(resolution, Resolution::Accept) {
+                        (source_para, dest_para)
+                    } else {
+                        (dest_para, source_para)
+                    };
+                    state.paragraph_moves.insert(
+                        removed,
+                        ParagraphMove {
+                            removed,
+                            retained,
+                            ranges: pair.ranges,
+                            revision_count: pair.member_nodes.len(),
+                        },
+                    );
+                }
+            }
+        }
+        for movement in self.qualified_paragraph_moves(resolution, &state.scope) {
+            debug_assert_ne!(movement.removed, movement.retained);
+            debug_assert!(movement.revision_count >= 4);
+            owned_move_endpoints.extend(movement.ranges);
+            if state.paragraph_moves.contains_key(&movement.removed) {
+                continue;
+            }
+            state.completed_move_ranges.extend(movement.ranges);
+            self.collect_move_revisions_in(movement.removed, &mut state.qualified_move_revisions);
+            self.collect_move_revisions_in(movement.retained, &mut state.qualified_move_revisions);
+            state.paragraph_moves.insert(movement.removed, movement);
+        }
+        for &(story, endpoint) in all_move_endpoints {
+            if !owned_move_endpoints.contains(&endpoint)
+                && self.is_inline_or_tracked_move_endpoint(endpoint)
+            {
+                state.malformed_move_stories.insert(story);
+            }
+        }
+    }
+
+    fn qualified_tracked_move_pairs(&self) -> (Vec<TrackedMovePair>, Vec<(usize, usize)>) {
+        let is_endpoint = |element: &XmlElement| {
+            element.word
+                && matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+        };
+        if !self.elements.iter().any(is_endpoint) {
+            return (Vec::new(), Vec::new());
+        }
+        const W16DU: &str = "http://schemas.microsoft.com/office/word/2023/wordml/word16du";
+        let mut stories = vec![None; self.elements.len()];
+        let mut child_slots = vec![0usize; self.elements.len()];
+        let mut boundaries = vec![0usize; self.elements.len() + 1];
+        let mut all_endpoints = Vec::new();
+        let mut all_starts_by_id = HashMap::<(usize, bool, i32), Vec<usize>>::new();
+        let mut all_ends_by_id = HashMap::<(usize, bool, i32), Vec<usize>>::new();
+        let mut all_starts_by_name = HashMap::<(usize, bool, String), Vec<usize>>::new();
+        let mut headers = HashMap::<usize, (usize, bool, i32, Option<String>, bool)>::new();
+        let mut start_order = Vec::new();
+
+        for (index, element) in self.elements.iter().enumerate() {
+            stories[index] = element.parent.and_then(|parent| stories[parent]);
+            if element.word
+                && element.modeled
+                && matches!(
+                    element.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                stories[index] = Some(index);
+            }
+            for (slot, &child) in element.children.iter().enumerate() {
+                child_slots[child] = slot;
+            }
+            let endpoint = is_endpoint(element);
+            boundaries[index + 1] = boundaries[index] + usize::from(endpoint);
+            if !endpoint {
+                continue;
+            }
+            let Some(story) = stories[index] else {
+                continue;
+            };
+            all_endpoints.push((story, index));
+            let from = element.local.starts_with("moveFrom");
+            let is_start = element.local.ends_with("Start");
+            // Count every endpoint's decoded id/name even if malformed so duplicates always disqualify.
+            if let Ok(Some(raw_id)) = self.word_attribute(index, "id")
+                && let Ok(parsed_id) = raw_id.parse::<i32>()
+            {
+                if is_start {
+                    all_starts_by_id
+                        .entry((story, from, parsed_id))
+                        .or_default()
+                        .push(index);
+                } else {
+                    all_ends_by_id
+                        .entry((story, from, parsed_id))
+                        .or_default()
+                        .push(index);
+                }
+            }
+            if is_start && let Ok(Some(decoded_name)) = self.word_attribute(index, "name") {
+                all_starts_by_name
+                    .entry((story, from, decoded_name))
+                    .or_default()
+                    .push(index);
+            }
+            let Some(attributes) = self.ordinary_note_attributes(index).ok().flatten() else {
+                continue;
+            };
+            let id = attributes
+                .iter()
+                .find(|(ns, key, _)| ns == WORD_NS && key == "id")
+                .and_then(|(_, _, value)| value.parse::<i32>().ok());
+            let name = attributes
+                .iter()
+                .find(|(ns, key, _)| ns == WORD_NS && key == "name")
+                .map(|(_, _, value)| value.clone());
+            let Some(id) = id else {
+                continue;
+            };
+            let valid = attributes.iter().all(|(ns, key, value)| {
+                (ns == WORD_NS
+                    && (matches!(key.as_str(), "id" | "author")
+                        || is_start && key == "name"
+                        || key == "date" && Instant::parse(value).is_ok()))
+                    || (ns == W16DU && key == "dateUtc" && Instant::parse(value).is_ok())
+            }) && element.children.is_empty()
+                && (element.empty
+                    || self.source[element.open_end..element.close_start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace));
+            headers.insert(index, (story, from, id, name, valid));
+            if is_start {
+                start_order.push(index);
+            }
+        }
+
+        // Sweep-line overlap detection per story across all valid matched start/end ranges.
+        let mut components = HashMap::<usize, (usize, Vec<usize>)>::new();
+        let mut overlapping = HashSet::new();
+        for &start in &start_order {
+            let (story, from, id, _, _) = &headers[&start];
+            let key = (*story, *from, *id);
+            let Some(end) = all_ends_by_id
+                .get(&key)
+                .filter(|items| items.len() == 1)
+                .and_then(|items| items.first())
+                .copied()
+            else {
+                continue;
+            };
+            if all_starts_by_id.get(&key).is_none_or(|v| v.len() != 1) || end <= start {
+                continue;
+            }
+            let entry = components.entry(*story).or_insert((0, Vec::new()));
+            if self.elements[start].start >= entry.0 {
+                if entry.1.len() > 1 {
+                    overlapping.extend(entry.1.iter().copied());
+                }
+                entry.1.clear();
+            }
+            entry.0 = entry.0.max(self.elements[end].end);
+            entry.1.push(start);
+        }
+        for (_, members) in components.values() {
+            if members.len() > 1 {
+                overlapping.extend(members.iter().copied());
+            }
+        }
+
+        let whitespace = |from: usize, to: usize| {
+            self.source
+                .get(from..to)
+                .is_some_and(|bytes| bytes.iter().all(u8::is_ascii_whitespace))
+        };
+
+        let inline_side =
+            |start: usize, end: usize, from: bool| -> Option<(Vec<usize>, Vec<i32>)> {
+                if end <= start || boundaries[end + 1] - boundaries[start] != 2 {
+                    return None;
+                }
+                let parent = self.elements[start].parent?;
+                if self.elements[end].parent != Some(parent) {
+                    return None;
+                }
+                let parent_el = &self.elements[parent];
+                if !parent_el.word
+                    || !parent_el.modeled
+                    || parent_el.local != "p"
+                    || !self.semantic_element(parent)
+                {
+                    return None;
+                }
+                let s_slot = child_slots[start];
+                let e_slot = child_slots[end];
+                if e_slot <= s_slot + 1 {
+                    return None;
+                }
+                let expected_kind = if from {
+                    RevisionKind::MoveFrom
+                } else {
+                    RevisionKind::MoveTo
+                };
+                let mut nodes = Vec::new();
+                let mut ids = Vec::new();
+                let mut cursor = self.elements[start].end;
+                for &child in &parent_el.children[s_slot + 1..e_slot] {
+                    let child_el = &self.elements[child];
+                    if !whitespace(cursor, child_el.start) || !self.semantic_element(child) {
+                        return None;
+                    }
+                    let meta = child_el.revision.as_ref()?;
+                    if meta.kind != expected_kind {
+                        return None;
+                    }
+                    nodes.push(child);
+                    ids.push(meta.id);
+                    cursor = child_el.end;
+                }
+                if !whitespace(cursor, self.elements[end].start) || nodes.is_empty() {
+                    return None;
+                }
+                Some((nodes, ids))
+            };
+
+        let paragraph_side = |start: usize,
+                              end: usize,
+                              from: bool|
+         -> Option<(usize, usize, Vec<usize>, Vec<i32>)> {
+            if end <= start || boundaries[end + 1] - boundaries[start] != 2 {
+                return None;
+            }
+            let start_parent = self.elements[start].parent?;
+            let paragraph =
+                if self.elements[start_parent].word && self.elements[start_parent].local == "p" {
+                    start_parent
+                } else {
+                    *self.elements[start_parent]
+                        .children
+                        .get(child_slots[start] + 1)?
+                };
+            let p_el = &self.elements[paragraph];
+            if !p_el.word || !p_el.modeled || p_el.local != "p" || !self.semantic_element(paragraph)
+            {
+                return None;
+            }
+            let container = p_el.parent?;
+            if self.elements[end].parent != Some(container)
+                || self.elements[container]
+                    .children
+                    .get(child_slots[paragraph] + 1)
+                    != Some(&end)
+                || !whitespace(p_el.end, self.elements[end].start)
+            {
+                return None;
+            }
+            if start_parent != paragraph
+                && (start_parent != container || !whitespace(self.elements[start].end, p_el.start))
+            {
+                return None;
+            }
+            // Check block container chain.
+            let mut block = container;
+            loop {
+                let owner = &self.elements[block];
+                if !owner.word || !owner.modeled || !self.semantic_element(block) {
+                    return None;
+                }
+                match owner.local.as_str() {
+                    "sdtContent" => {
+                        let sdt = owner.parent?;
+                        if !self.elements[sdt].word
+                            || !self.elements[sdt].modeled
+                            || self.elements[sdt].local != "sdt"
+                        {
+                            return None;
+                        }
+                        block = self.elements[sdt].parent?;
+                    }
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                    | "tc" => break,
+                    _ => return None,
+                }
+            }
+            let ppr = *p_el.children.first()?;
+            if !self.elements[ppr].word || self.elements[ppr].local != "pPr" {
+                return None;
+            }
+            if start_parent == paragraph && child_slots[start] != 1 {
+                return None;
+            }
+            // Disallow sectPr or pPrChange inside moved paragraph pPr.
+            let mut mark_node = None;
+            let expected_kind = if from {
+                RevisionKind::MoveFrom
+            } else {
+                RevisionKind::MoveTo
+            };
+            for &prop_child in &self.elements[ppr].children {
+                let prop = &self.elements[prop_child];
+                if prop.word && matches!(prop.local.as_str(), "sectPr" | "pPrChange") {
+                    return None;
+                }
+                if prop.word && prop.local == "rPr" {
+                    for &rpr_child in &prop.children {
+                        let item = &self.elements[rpr_child];
+                        if let Some(meta) = &item.revision
+                            && (meta.kind != expected_kind
+                                || mark_node.replace(rpr_child).is_some())
+                        {
+                            return None;
+                        }
+                    }
+                }
+            }
+            let mark_node = mark_node?;
+            let mut nodes = vec![mark_node];
+            let mut ids = vec![self.elements[mark_node].revision.as_ref()?.id];
+            for &child in &p_el.children {
+                if child == ppr || child == start {
+                    continue;
+                }
+                let el = &self.elements[child];
+                let meta = el.revision.as_ref()?;
+                if meta.kind != expected_kind || !self.semantic_element(child) {
+                    return None;
+                }
+                nodes.push(child);
+                ids.push(meta.id);
+            }
+            // Check no unexpected nested revisions inside P.
+            let mut cursor = paragraph;
+            let expected_set: HashSet<usize> = nodes.iter().copied().collect();
+            while cursor < self.elements.len() && self.elements[cursor].start < p_el.end {
+                if self.elements[cursor].revision.is_some() && !expected_set.contains(&cursor) {
+                    return None;
+                }
+                cursor += 1;
+            }
+            Some((paragraph, container, nodes, ids))
+        };
+
+        let mut pairs = Vec::new();
+        for start in start_order {
+            let (story, from, id, name, valid) = &headers[&start];
+            if !from || !valid || overlapping.contains(&start) {
+                continue;
+            }
+            let Some(name) = name.as_ref().filter(|n| !n.is_empty()) else {
+                continue;
+            };
+            if all_starts_by_name
+                .get(&(*story, true, name.clone()))
+                .is_none_or(|v| v.len() != 1)
+            {
+                continue;
+            }
+            let Some(opposite) = all_starts_by_name
+                .get(&(*story, false, name.clone()))
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.first())
+                .copied()
+            else {
+                continue;
+            };
+            let Some((_, _, other_id, _, other_valid)) = headers.get(&opposite) else {
+                continue;
+            };
+            if !other_valid || overlapping.contains(&opposite) {
+                continue;
+            }
+            let key = (*story, true, *id);
+            let other_key = (*story, false, *other_id);
+            if all_starts_by_id.get(&key).is_none_or(|v| v.len() != 1)
+                || all_starts_by_id
+                    .get(&other_key)
+                    .is_none_or(|v| v.len() != 1)
+            {
+                continue;
+            }
+            let Some(end) = all_ends_by_id
+                .get(&key)
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.first())
+                .copied()
+            else {
+                continue;
+            };
+            let Some(other_end) = all_ends_by_id
+                .get(&other_key)
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.first())
+                .copied()
+            else {
+                continue;
+            };
+            if !headers.get(&end).is_some_and(|h| h.4)
+                || !headers.get(&other_end).is_some_and(|h| h.4)
+            {
+                continue;
+            }
+            if let (Some((from_nodes, from_ids)), Some((to_nodes, to_ids))) = (
+                inline_side(start, end, true),
+                inline_side(opposite, other_end, false),
+            ) {
+                let mut member_nodes = from_nodes;
+                member_nodes.extend(to_nodes);
+                let mut member_ids = from_ids;
+                member_ids.extend(to_ids);
+                pairs.push(TrackedMovePair {
+                    ranges: [start, end, opposite, other_end],
+                    member_nodes,
+                    member_ids,
+                    paragraph_move: None,
+                });
+                continue;
+            }
+            if name.starts_with(TRACKED_MOVE_NAME_PREFIX)
+                && let (
+                    Some((from_para, from_container, from_nodes, from_ids)),
+                    Some((to_para, to_container, to_nodes, to_ids)),
+                ) = (
+                    paragraph_side(start, end, true),
+                    paragraph_side(opposite, other_end, false),
+                )
+                && from_para != to_para
+                && from_container == to_container
+            {
+                let mut member_nodes = from_nodes;
+                member_nodes.extend(to_nodes);
+                let mut member_ids = from_ids;
+                member_ids.extend(to_ids);
+                pairs.push(TrackedMovePair {
+                    ranges: [start, end, opposite, other_end],
+                    member_nodes,
+                    member_ids,
+                    paragraph_move: Some((from_para, to_para)),
+                });
+            }
+        }
+        (pairs, all_endpoints)
+    }
+}
+
+struct TrackedMovePair {
+    ranges: [usize; 4],
+    member_nodes: Vec<usize>,
+    member_ids: Vec<i32>,
+    paragraph_move: Option<(usize, usize)>,
+}
+
+impl TrackedMovePair {
+    fn all_selected(&self, tree: &XmlTree<'_>, scope: &RevisionScope<'_>) -> bool {
+        !self.member_nodes.is_empty()
+            && self.member_nodes.iter().all(|&node| {
+                tree.elements[node]
+                    .revision
+                    .as_ref()
+                    .is_some_and(|meta| scope.matches(meta))
+            })
     }
 }
 
@@ -3095,6 +3888,8 @@ struct RenderState<'a> {
     accepted_run_property_states: HashMap<usize, RunPropertyState>,
     paragraph_moves: HashMap<usize, ParagraphMove>,
     completed_move_ranges: HashSet<usize>,
+    qualified_move_revisions: HashSet<usize>,
+    malformed_move_stories: HashSet<usize>,
     /// True for elements that hold or enclose any revision, move, retiring
     /// field, or observed comparison leaf. Inactive subtrees copy verbatim.
     subtree_active: Vec<bool>,
@@ -3463,8 +4258,9 @@ impl Document {
             && tree.has_complete_author_selection(&scope);
         let move_drawing_elements =
             drawing_debt.prepared_move_elements(&candidate.doc_part_name, &drawing_runs);
-        let expanded_grid = tree.expand_grid_selection(&scope);
-        let main_scope = expanded_grid
+        let (tracked_pairs, all_move_endpoints) = tree.qualified_tracked_move_pairs();
+        let expanded_scope = tree.expand_tracked_selection(&scope, &tracked_pairs);
+        let main_scope = expanded_scope
             .as_ref()
             .map_or_else(|| scope.clone(), RevisionScope::Ids);
         let mut state = RenderState {
@@ -3481,16 +4277,13 @@ impl Document {
             accepted_run_property_states: HashMap::new(),
             paragraph_moves: HashMap::new(),
             completed_move_ranges: HashSet::new(),
+            qualified_move_revisions: HashSet::new(),
+            malformed_move_stories: HashSet::new(),
             subtree_active: Vec::new(),
             cell_grid_changes: BTreeMap::new(),
         };
         state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
-        for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
-            debug_assert_ne!(movement.removed, movement.retained);
-            debug_assert!(movement.revision_count >= 4);
-            state.completed_move_ranges.extend(movement.ranges);
-            state.paragraph_moves.insert(movement.removed, movement);
-        }
+        tree.populate_move_state(resolution, &tracked_pairs, &all_move_endpoints, &mut state);
         state.subtree_active = tree.compute_subtree_activity(&state);
         let mut output = Vec::with_capacity(source.len());
         output.extend_from_slice(&source[..tree.elements[tree.root].start]);
@@ -4024,8 +4817,9 @@ fn render_with_source_ranges(
     selected: Vec<usize>,
     move_drawing_elements: HashSet<usize>,
 ) -> Result<ResolvedStoryLeaves> {
-    let expanded_grid = tree.expand_grid_selection(&scope);
-    let scope = expanded_grid.as_ref().map_or(scope, RevisionScope::Ids);
+    let (tracked_pairs, all_move_endpoints) = tree.qualified_tracked_move_pairs();
+    let expanded_scope = tree.expand_tracked_selection(&scope, &tracked_pairs);
+    let scope = expanded_scope.as_ref().map_or(scope, RevisionScope::Ids);
     let mut state = RenderState {
         resolution,
         scope,
@@ -4040,16 +4834,13 @@ fn render_with_source_ranges(
         accepted_run_property_states: HashMap::new(),
         paragraph_moves: HashMap::new(),
         completed_move_ranges: HashSet::new(),
+        qualified_move_revisions: HashSet::new(),
+        malformed_move_stories: HashSet::new(),
         subtree_active: Vec::new(),
         cell_grid_changes: BTreeMap::new(),
     };
     state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
-    for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
-        debug_assert_ne!(movement.removed, movement.retained);
-        debug_assert!(movement.revision_count >= 4);
-        state.completed_move_ranges.extend(movement.ranges);
-        state.paragraph_moves.insert(movement.removed, movement);
-    }
+    tree.populate_move_state(resolution, &tracked_pairs, &all_move_endpoints, &mut state);
     state.subtree_active = tree.compute_subtree_activity(&state);
     let mut output = Vec::with_capacity(tree.source.len());
     output.extend_from_slice(&tree.source[..tree.elements[tree.root].start]);
@@ -6942,6 +7733,7 @@ impl<'a> XmlTree<'a> {
             full_grid_snapshots: HashMap::new(),
         };
         tree.add_full_grid_revisions();
+        tree.mask_unqualified_grid_cell_changes();
         Ok(tree)
     }
 
@@ -7416,11 +8208,20 @@ impl<'a> XmlTree<'a> {
         state: &mut RenderState<'_>,
         destination: &[(String, String)],
     ) -> Result<Vec<u8>> {
-        if matches!(
-            self.elements[index].local.as_str(),
-            "tblGridChange" | "tcPrChange"
-        ) {
+        if self.elements[index].local == "tblGridChange" {
             return Ok(Vec::new());
+        }
+        if matches!(kind, RevisionKind::MoveFrom | RevisionKind::MoveTo)
+            && !state.discarded
+            && !state.qualified_move_revisions.contains(&index)
+            && !state.malformed_move_stories.is_empty()
+            && self
+                .owning_story_root(index)
+                .is_some_and(|story| state.malformed_move_stories.contains(&story))
+        {
+            return Err(Error::Other(
+                "unmatched or malformed move range cannot be resolved".into(),
+            ));
         }
         if is_property_change(kind) {
             let prior = self.prior_property(index, kind)?;
@@ -7515,9 +8316,9 @@ impl<'a> XmlTree<'a> {
             return Ok(output);
         }
 
-        let resolves_paragraph_property_change = semantic
+        let resolves_property_change = semantic
             && element.word
-            && element.local == "pPr"
+            && matches!(element.local.as_str(), "pPr" | "trPr" | "tcPr")
             && !self.selected_property_changes(index, state)?.is_empty();
         let removes_empty_property_shell = semantic
             && element.word
@@ -7525,7 +8326,7 @@ impl<'a> XmlTree<'a> {
                 element.local.as_str(),
                 "pPr" | "rPr" | "trPr" | "tcPr" | "numPr"
             )
-            && (resolves_paragraph_property_change
+            && (resolves_property_change
                 || self.subtree_contains_selected_contextual_marker(index, state));
         let inner =
             self.render_inner_with_namespaces(index, state, convert_deleted_text, &current_scope)?;
@@ -8818,22 +9619,29 @@ impl<'a> XmlTree<'a> {
         state: &RenderState<'_>,
     ) -> Result<Vec<(usize, usize)>> {
         let element = &self.elements[index];
-        let expected = match element.local.as_str() {
-            "rPr" => RevisionKind::RunPropertyChange,
-            "pPr" => RevisionKind::ParagraphPropertyChange,
-            "tblPr" => RevisionKind::TablePropertyChange,
-            "sectPr" => RevisionKind::SectionPropertyChange,
+        let (expected_kind, expected_local) = match element.local.as_str() {
+            "rPr" => (RevisionKind::RunPropertyChange, "rPrChange"),
+            "pPr" => (RevisionKind::ParagraphPropertyChange, "pPrChange"),
+            "tblPr" => (RevisionKind::TablePropertyChange, "tblPrChange"),
+            "trPr" => (RevisionKind::TablePropertyChange, "trPrChange"),
+            "tcPr" => (RevisionKind::TablePropertyChange, "tcPrChange"),
+            "sectPr" => (RevisionKind::SectionPropertyChange, "sectPrChange"),
             _ => return Ok(Vec::new()),
         };
         element
             .children
             .iter()
             .filter_map(|child| {
-                let metadata = self.elements[*child].revision.as_ref()?;
-                (metadata.kind == expected && state.scope.matches(metadata)).then_some(*child)
+                let child_el = &self.elements[*child];
+                let metadata = child_el.revision.as_ref()?;
+                (child_el.word
+                    && child_el.local == expected_local
+                    && metadata.kind == expected_kind
+                    && state.scope.matches(metadata))
+                .then_some(*child)
             })
             .map(|change| {
-                self.prior_property(change, expected)
+                self.prior_property(change, expected_kind)
                     .map(|prior| (change, prior))
             })
             .collect()
@@ -8930,7 +9738,7 @@ impl<'a> XmlTree<'a> {
         }
         let prior_element = &self.elements[prior];
         if prior_element.word
-            && matches!(prior_element.local.as_str(), "pPr" | "tblPr")
+            && matches!(prior_element.local.as_str(), "pPr" | "trPr" | "tcPr")
             && retained.is_empty()
             && !self.element_has_attributes(prior)?
             && (prior_element.empty
@@ -9561,11 +10369,13 @@ impl<'a> XmlTree<'a> {
     }
 
     fn prior_property(&self, change: usize, kind: RevisionKind) -> Result<usize> {
-        let expected = match kind {
-            RevisionKind::RunPropertyChange => "rPr",
-            RevisionKind::ParagraphPropertyChange => "pPr",
-            RevisionKind::TablePropertyChange => "tblPr",
-            RevisionKind::SectionPropertyChange => "sectPr",
+        let expected = match (kind, self.elements[change].local.as_str()) {
+            (RevisionKind::RunPropertyChange, "rPrChange") => "rPr",
+            (RevisionKind::ParagraphPropertyChange, "pPrChange") => "pPr",
+            (RevisionKind::TablePropertyChange, "tblPrChange") => "tblPr",
+            (RevisionKind::TablePropertyChange, "trPrChange") => "trPr",
+            (RevisionKind::TablePropertyChange, "tcPrChange") => "tcPr",
+            (RevisionKind::SectionPropertyChange, "sectPrChange") => "sectPr",
             _ => {
                 return Err(Error::Other(
                     "selected revision is not a property change".to_owned(),
@@ -10248,9 +11058,9 @@ fn modeled_child(parent: &XmlElement, word: bool, local: &str) -> bool {
         "tbl" => matches!(local, "tblPr" | "tblGrid" | "tr" | "sdt"),
         "tblPr" => local == "tblPrChange",
         "tr" => matches!(local, "trPr" | "tc" | "sdt"),
-        "trPr" => matches!(local, "ins" | "del" | "moveFrom" | "moveTo"),
+        "trPr" => matches!(local, "ins" | "del" | "moveFrom" | "moveTo" | "trPrChange"),
         "tc" => matches!(local, "tcPr" | "p" | "tbl" | "sdt"),
-        "tcPr" => matches!(local, "cellIns" | "cellDel"),
+        "tcPr" => matches!(local, "cellIns" | "cellDel" | "tcPrChange"),
         "sdt" => matches!(local, "sdtPr" | "sdtContent"),
         "sdtContent" => matches!(
             local,
@@ -10274,7 +11084,8 @@ fn modeled_child(parent: &XmlElement, word: bool, local: &str) -> bool {
             local,
             "r" | "hyperlink" | "ins" | "del" | "moveFrom" | "moveTo"
         ),
-        "rPrChange" | "pPrChange" | "tblPrChange" | "sectPrChange" => false,
+        "rPrChange" | "pPrChange" | "tblPrChange" | "trPrChange" | "tcPrChange"
+        | "sectPrChange" => false,
         _ => false,
     }
 }
@@ -10542,6 +11353,8 @@ fn retained_revision_local(owner: &str, child: &str) -> bool {
         "pPr" => child == "pPrChange",
         "rPr" => matches!(child, "rPrChange" | "ins" | "del"),
         "tblPr" => child == "tblPrChange",
+        "trPr" => matches!(child, "trPrChange" | "ins" | "del" | "moveFrom" | "moveTo"),
+        "tcPr" => matches!(child, "tcPrChange" | "cellIns" | "cellDel"),
         "sectPr" => child == "sectPrChange",
         "numPr" => child == "ins",
         _ => false,
@@ -10620,7 +11433,7 @@ fn revision_metadata(
         "moveTo" => RevisionKind::MoveTo,
         "rPrChange" => RevisionKind::RunPropertyChange,
         "pPrChange" => RevisionKind::ParagraphPropertyChange,
-        "tblPrChange" => RevisionKind::TablePropertyChange,
+        "tblPrChange" | "trPrChange" | "tcPrChange" => RevisionKind::TablePropertyChange,
         "sectPrChange" => RevisionKind::SectionPropertyChange,
         _ => return Ok(None),
     };
@@ -10679,6 +11492,8 @@ fn is_revision_local(local: &str) -> bool {
             | "rPrChange"
             | "pPrChange"
             | "tblPrChange"
+            | "trPrChange"
+            | "tcPrChange"
             | "sectPrChange"
             | "cellIns"
             | "cellDel"

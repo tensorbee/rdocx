@@ -13397,6 +13397,12 @@ Pedro Assumpcao and the rdocx maintainers.
                 # F-291 supplies the checked DOCX-058 lifecycle and reversible
                 # full-grid insertion. Final qualification remains in its plan.
                 291,
+                # F-292 supplies the checked DOCX-059 property revisions and
+                # DOCX-042 paired move ranges. Final qualification remains in its plan.
+                292,
+                # F-293 supplies DOCX-060 modern comments and metadata. Final
+                # qualification remains in its plan.
+                293,
             }
         } | {"F-X192"}
         self.assertEqual(

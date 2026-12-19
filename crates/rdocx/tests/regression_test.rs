@@ -439920,3 +439920,1804 @@ fn s99_collaboration_comment_dateutc_keeps_context_spelling() {
         1
     );
 }
+
+#[test]
+fn s99_property_changes_restore_each_physical_owner() {
+    use rdocx::{
+        Alignment, CT_PPr, CT_RPr, CT_TblPr, CT_TcPr, CT_TrPr, RevisionKind, StoryPropertyChange,
+        StoryPropertyLocation, Twips, VerticalAlignment,
+    };
+    use rdocx_oxml::ST_Jc;
+    use rdocx_oxml::table::ST_VerticalJc;
+
+    let stamp = "2026-12-19T02:03:04Z";
+
+    // 1. Direct body paragraph with independent paragraph-mark rPr + rPrChange,
+    //    plus a second paragraph owning section 0, plus a 2x2 table, plus a final section 1,
+    //    plus a related header story.
+    let mut doc = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:pPr><w:rPr><w:b/><w:rPrChange w:id="50" w:author="Prior" w:date="2026-01-01T00:00:00Z"><w:rPr/></w:rPrChange></w:rPr></w:pPr><w:r><w:t>alpha </w:t></w:r><w:r><w:t>beta</w:t></w:r></w:p>"#,
+            r#"<w:p><w:pPr><w:jc w:val="left"/><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:pPr><w:r><w:t>sec0</w:t></w:r></w:p>"#,
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>r0c0</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>r0c1</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>r1c0</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>r1c1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+            r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+        ),
+        Some("<w:p><w:r><w:t>hdr0</w:t></w:r><w:r><w:t>hdr1</w:t></w:r></w:p>"),
+    );
+    {
+        let mut s1 = doc.section_mut(1).unwrap();
+        let inch = rdocx::Length::twips(1440);
+        s1.set_margins(inch, inch, inch, inch).unwrap();
+    }
+
+    // Rust paragraph payload changing independent paragraph-mark rPr must refuse atomically.
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    let before = doc.to_bytes().unwrap();
+    let bad_ppr = CT_PPr {
+        jc: Some(ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Paragraph(bad_ppr),
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "changing or dropping independent paragraph-mark rPr must refuse"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // Rust paragraph payload changing independent sectPr on p1 must refuse atomically.
+    let p1 = f254_item(&doc, &body, 1);
+    let bad_sec_ppr = CT_PPr {
+        jc: Some(ST_Jc::Right),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p1.clone()),
+            StoryPropertyChange::Paragraph(bad_sec_ppr),
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "dropping independent paragraph sectPr must refuse"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // Matching independent rPr succeeds and preserves paragraph-mark rPr + rPrChange.
+    let p0_ppr = CT_PPr {
+        jc: Some(ST_Jc::Center),
+        rpr: Some(CT_RPr {
+            bold: Some(true),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let p0_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Paragraph(p0_ppr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("paragraph property change should publish a revision ID");
+
+    // Unchanged paragraph payload returns Ok(None) without mutating.
+    let after_p0 = doc.to_bytes().unwrap();
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Paragraph(p0_ppr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+    assert_eq!(doc.to_bytes().unwrap(), after_p0);
+
+    // Run property change targets run 1 only (run 0 remains plain).
+    let bold_red = CT_RPr {
+        bold: Some(true),
+        color: Some("CC0000".to_owned()),
+        ..Default::default()
+    };
+    let run_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: bold_red.clone(),
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("run property change should publish");
+    // Reusing the pre-mutation ContentLocation must refuse as stale.
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: bold_red.clone(),
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: bold_red,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    // Table, Row 0, and Cell (0, 1) property changes target distinct physical owners.
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    let tbl_pr = CT_TblPr {
+        jc: Some(ST_Jc::Center),
+        ..Default::default()
+    };
+    let tbl_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(tbl),
+            StoryPropertyChange::Table(tbl_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("table property change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(tbl.clone()),
+            StoryPropertyChange::Table(tbl_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    let tr_pr = CT_TrPr {
+        cant_split: Some(true),
+        height: Some(Twips(1276)),
+        ..Default::default()
+    };
+    let row_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::TableRow { table: tbl, row: 0 },
+            StoryPropertyChange::Row(tr_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("row property change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableRow {
+                table: tbl.clone(),
+                row: 0,
+            },
+            StoryPropertyChange::Row(tr_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    let tc_pr = CT_TcPr {
+        v_align: Some(ST_VerticalJc::Bottom),
+        ..Default::default()
+    };
+    let cell_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::TableCell {
+                table: tbl,
+                row: 0,
+                cell: 1,
+            },
+            StoryPropertyChange::Cell(tc_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("cell property change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    let tbl = f254_item(&doc, &body, 2);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableCell {
+                table: tbl,
+                row: 0,
+                cell: 1,
+            },
+            StoryPropertyChange::Cell(tc_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    // First (paragraph-owned) and final (body-owned) section property revisions.
+    let mut sec0_pr = doc.section(0).unwrap().properties().clone();
+    sec0_pr.margin_left = Some(Twips(720));
+    sec0_pr.margin_right = Some(Twips(720));
+    let sec0_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::MainSection { body, index: 0 },
+            StoryPropertyChange::Section(sec0_pr.clone()),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("first section change should publish");
+    let body = f254_story(&doc, StoryKind::Body);
+    assert_eq!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::MainSection {
+                body: body.clone(),
+                index: 0,
+            },
+            StoryPropertyChange::Section(sec0_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap(),
+        None
+    );
+
+    let mut sec1_pr = doc.section(1).unwrap().properties().clone();
+    sec1_pr.margin_top = Some(Twips(1080));
+    let sec1_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::MainSection { body, index: 1 },
+            StoryPropertyChange::Section(sec1_pr),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("final section change should publish");
+
+    // Related header story paragraph and run revisions.
+    let header = f254_story(&doc, StoryKind::Header);
+    let hdr_p0 = f254_item(&doc, &header, 0);
+    let hdr_ppr = CT_PPr {
+        jc: Some(ST_Jc::Right),
+        ..Default::default()
+    };
+    let hdr_p_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(hdr_p0),
+            StoryPropertyChange::Paragraph(hdr_ppr),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("header paragraph change should publish");
+    let header = f254_story(&doc, StoryKind::Header);
+    let hdr_p0 = f254_item(&doc, &header, 0);
+    let hdr_rpr = CT_RPr {
+        italic: Some(true),
+        ..Default::default()
+    };
+    let hdr_r_rev = doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(hdr_p0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: hdr_rpr,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("header run change should publish");
+
+    // Verify pending XML, story_revisions inventory, save/reopen, selective reject, accept_all, and reject_all.
+    let pending_bytes = doc.to_bytes().unwrap();
+    let pending = Document::from_bytes(&pending_bytes).unwrap();
+    let pending_revs = pending.story_revisions().unwrap();
+    for expected_id in [
+        p0_rev, run_rev, tbl_rev, row_rev, cell_rev, sec0_rev, sec1_rev, hdr_p_rev, hdr_r_rev,
+    ] {
+        assert!(
+            pending_revs.iter().any(|rev| rev.id() == expected_id),
+            "missing revision id {expected_id} in story_revisions"
+        );
+    }
+    assert!(
+        pending_revs
+            .iter()
+            .any(|rev| rev.id() == hdr_p_rev && rev.story().kind() == StoryKind::Header)
+    );
+    assert!(
+        pending_revs
+            .iter()
+            .any(|rev| rev.id() == row_rev && rev.kind() == RevisionKind::TablePropertyChange)
+    );
+    assert!(
+        pending_revs
+            .iter()
+            .any(|rev| rev.id() == cell_rev && rev.kind() == RevisionKind::TablePropertyChange)
+    );
+
+    // Rejecting ONLY p0_rev restores base paragraph alignment while preserving independent mark rPr + rPrChange (id 50).
+    let mut only_p0_rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(only_p0_rejected.reject_revision_id(p0_rev).unwrap(), 1);
+    assert_eq!(only_p0_rejected.paragraph(0).unwrap().alignment(), None);
+    assert!(
+        only_p0_rejected
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|rev| rev.id() == 50),
+        "independent paragraph-mark rPrChange must survive pPrChange rejection"
+    );
+
+    // Rejecting ONLY row_rev restores row 0 while leaving table and cell changes pending.
+    let mut only_row_rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(only_row_rejected.reject_revision_id(row_rev).unwrap(), 1);
+    assert_eq!(
+        only_row_rejected.table(0).unwrap().row(0).unwrap().height(),
+        None
+    );
+    assert!(
+        only_row_rejected
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|rev| rev.id() == cell_rev)
+    );
+
+    // Accept All retains all revised values and clears all property change markers.
+    let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(accepted.accept_all().unwrap(), 10);
+    assert!(accepted.story_revisions().unwrap().is_empty());
+    assert_eq!(
+        accepted.paragraph(0).unwrap().alignment(),
+        Some(Alignment::Center)
+    );
+    assert!(!accepted.paragraph(0).unwrap().run(0).unwrap().is_bold());
+    assert!(accepted.paragraph(0).unwrap().run(1).unwrap().is_bold());
+    assert_eq!(
+        accepted.paragraph(0).unwrap().run(1).unwrap().color(),
+        Some("CC0000")
+    );
+    assert_eq!(
+        accepted.table(0).unwrap().alignment(),
+        Some(Alignment::Center)
+    );
+    assert_eq!(
+        accepted
+            .table(0)
+            .unwrap()
+            .row(0)
+            .unwrap()
+            .cant_split_value(),
+        Some(true)
+    );
+    assert_eq!(
+        accepted.table(0).unwrap().row(0).unwrap().height(),
+        Some(rdocx::RowHeight::AtLeast(rdocx::Length::twips(1276)))
+    );
+    assert_eq!(accepted.table(0).unwrap().row(1).unwrap().height(), None);
+    assert_eq!(
+        accepted
+            .table(0)
+            .unwrap()
+            .cell(0, 1)
+            .unwrap()
+            .vertical_alignment(),
+        Some(VerticalAlignment::Bottom)
+    );
+    assert_eq!(
+        accepted
+            .table(0)
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .vertical_alignment(),
+        None
+    );
+    assert_eq!(
+        accepted.section(0).unwrap().properties().margin_left,
+        Some(Twips(720))
+    );
+    assert_eq!(
+        accepted.section(1).unwrap().properties().margin_top,
+        Some(Twips(1080))
+    );
+
+    // Reject All restores all prior values across every owner and clears all property change markers.
+    let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(rejected.reject_all().unwrap(), 10);
+    assert!(rejected.story_revisions().unwrap().is_empty());
+    assert_eq!(rejected.paragraph(0).unwrap().alignment(), None);
+    assert!(!rejected.paragraph(0).unwrap().run(1).unwrap().is_bold());
+    assert_eq!(rejected.paragraph(0).unwrap().run(1).unwrap().color(), None);
+    assert_eq!(rejected.table(0).unwrap().alignment(), None);
+    assert_eq!(
+        rejected
+            .table(0)
+            .unwrap()
+            .row(0)
+            .unwrap()
+            .cant_split_value(),
+        None
+    );
+    assert_eq!(rejected.table(0).unwrap().row(0).unwrap().height(), None);
+    assert_eq!(
+        rejected
+            .table(0)
+            .unwrap()
+            .cell(0, 1)
+            .unwrap()
+            .vertical_alignment(),
+        None
+    );
+    assert_eq!(
+        rejected.section(0).unwrap().properties().margin_left,
+        Some(Twips(1440))
+    );
+    assert_eq!(
+        rejected.section(1).unwrap().properties().margin_top,
+        Some(Twips(1440))
+    );
+
+    // 2. Numbering set, explicit off (Some((0, None))), clear (None), and no-op discrimination.
+    let mut num_doc = hyperlink_story_document(
+        "<w:p><w:r><w:t>item</w:t></w:r></w:p><w:p><w:r><w:t>other</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&num_doc, StoryKind::Body);
+    let np0 = f254_item(&num_doc, &body, 0);
+    assert_eq!(
+        num_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(np0.clone()),
+                StoryPropertyChange::Numbering(None),
+                "Ada",
+                stamp,
+            )
+            .unwrap(),
+        None,
+        "clearing already-absent numbering is a no-op"
+    );
+    let set_rev = num_doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(np0.clone()),
+            StoryPropertyChange::Numbering(Some((1, Some(0)))),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("setting numbering must publish a revision");
+    assert_eq!(num_doc.paragraph(0).unwrap().numbering(), Some((1, 0)));
+    assert_eq!(num_doc.paragraph(1).unwrap().numbering(), None);
+    let mut rej_set = Document::from_bytes(&num_doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(rej_set.reject_revision_id(set_rev).unwrap(), 1);
+    assert_eq!(rej_set.paragraph(0).unwrap().numbering(), None);
+    assert_eq!(num_doc.accept_all().unwrap(), 1);
+
+    // Explicit off Some((0, None)) is distinct from both Some((1, Some(0))) and None.
+    let body = f254_story(&num_doc, StoryKind::Body);
+    let np0 = f254_item(&num_doc, &body, 0);
+    assert_eq!(
+        num_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(np0.clone()),
+                StoryPropertyChange::Numbering(Some((1, Some(0)))),
+                "Ada",
+                stamp,
+            )
+            .unwrap(),
+        None
+    );
+    let mut off_doc = Document::from_bytes(&num_doc.to_bytes().unwrap()).unwrap();
+    let off_body = f254_story(&off_doc, StoryKind::Body);
+    let off_p0 = f254_item(&off_doc, &off_body, 0);
+    let off_rev = off_doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(off_p0),
+            StoryPropertyChange::Numbering(Some((0, None))),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("explicit off numbering must publish");
+    let mut off_rejected = Document::from_bytes(&off_doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(off_rejected.reject_revision_id(off_rev).unwrap(), 1);
+    assert_eq!(off_rejected.paragraph(0).unwrap().numbering(), Some((1, 0)));
+    assert_eq!(off_doc.accept_all().unwrap(), 1);
+    let off_xml = document_xml(&mut off_doc);
+    assert!(
+        off_xml.contains(r#"<w:numId w:val="0"/>"#),
+        "explicit off numId=0 must survive acceptance: {off_xml}"
+    );
+    assert!(!off_xml.contains("<w:ilvl"), "ilvl should remain omitted");
+
+    // Clearing numbering with None omits w:numPr on accept and restores prior numId=1 on reject.
+    let clear_rev = num_doc
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(np0),
+            StoryPropertyChange::Numbering(None),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("clearing numbering must publish");
+    let mut clear_rejected = Document::from_bytes(&num_doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(clear_rejected.reject_revision_id(clear_rev).unwrap(), 1);
+    assert_eq!(
+        clear_rejected.paragraph(0).unwrap().numbering(),
+        Some((1, 0))
+    );
+    assert_eq!(num_doc.accept_all().unwrap(), 1);
+    assert_eq!(num_doc.paragraph(0).unwrap().numbering(), None);
+    assert!(!document_xml(&mut num_doc).contains("<w:numPr"));
+
+    // Imported numbering insertion marker retains existing resolution behavior,
+    // and StoryPropertyChange::Paragraph refuses when a pending numbering revision is present (D4).
+    let mut imported_num = hyperlink_story_document(
+        r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/><w:ins w:id="7" w:author="Word" w:date="2026-01-01T00:00:00Z"/></w:numPr></w:pPr><w:r><w:t>imp</w:t></w:r></w:p>"#,
+        None,
+    );
+    let imp_before = imported_num.to_bytes().unwrap();
+    let imp_body = f254_story(&imported_num, StoryKind::Body);
+    let imp_p0 = f254_item(&imported_num, &imp_body, 0);
+    let imp_ppr = CT_PPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        imported_num
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(imp_p0),
+                StoryPropertyChange::Paragraph(imp_ppr),
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "Paragraph revision must refuse when w:numPr/w:ins is pending"
+    );
+    assert_eq!(imported_num.to_bytes().unwrap(), imp_before);
+    assert_eq!(imported_num.reject_all().unwrap(), 1);
+    assert_eq!(imported_num.paragraph(0).unwrap().numbering(), None);
+
+    // D1: Rejecting an imported w:tblPrChange with an attribute-less empty prior <w:tblPr/>
+    // must keep the required w:tblPr child before w:tblGrid (ECMA-376 CT_Tbl minOccurs="1").
+    let mut empty_prior_tbl = hyperlink_story_document(
+        concat!(
+            r#"<w:tbl><w:tblPr><w:jc w:val="center"/>"#,
+            r#"<w:tblPrChange w:id="50" w:author="Word" w:date="2026-01-01T00:00:00Z"><w:tblPr/></w:tblPrChange>"#,
+            r#"</w:tblPr><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+        ),
+        None,
+    );
+    assert_eq!(empty_prior_tbl.reject_revision_id(50).unwrap(), 1);
+    let rej_tbl_xml = document_xml(&mut empty_prior_tbl);
+    assert!(
+        rej_tbl_xml.contains("<w:tbl><w:tblPr/>") || rej_tbl_xml.contains("<w:tbl><w:tblPr "),
+        "rejecting tblPrChange must keep required w:tblPr child on w:tbl: {rej_tbl_xml}"
+    );
+    assert_eq!(empty_prior_tbl.table(0).unwrap().alignment(), None);
+
+    // S1 (A292-1): Nested owner inside a table cell + deterministic layout verification.
+    let mut nested = hyperlink_story_document(
+        concat!(
+            r#"<w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="6000"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="6000" w:type="dxa"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>celltext</w:t></w:r></w:p>"#,
+            r#"</w:tc></w:tr></w:tbl>"#,
+        ),
+        None,
+    );
+    let find_cell_para = |doc: &Document| {
+        let cell_story = f254_story(doc, StoryKind::TableCell);
+        doc.story_items(&cell_story)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.kind() == StoryItemKind::Paragraph)
+            .expect("nested cell paragraph")
+            .location()
+            .clone()
+    };
+    let cell_para_loc = find_cell_para(&nested);
+    let nested_ppr = CT_PPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    let np_rev = nested
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(cell_para_loc),
+            StoryPropertyChange::Paragraph(nested_ppr),
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("nested cell paragraph revision");
+    let cell_para_loc = find_cell_para(&nested);
+    let nested_rpr = CT_RPr {
+        bold: Some(true),
+        ..Default::default()
+    };
+    let nr_rev = nested
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(cell_para_loc),
+            StoryPropertyChange::Run {
+                index: 0,
+                value: nested_rpr,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap()
+        .expect("nested cell run revision");
+    let text_x = |doc: &Document| -> f64 {
+        let layout = doc.layout_deterministic().unwrap();
+        let mut found = None;
+        oxml_layout::walk(&layout.layout.pages[0].elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element
+                && run.text.contains("celltext")
+            {
+                found = Some(run.origin.x);
+            }
+        });
+        found.expect("celltext positioned run")
+    };
+    let nested_pending = nested.to_bytes().unwrap();
+    let pending_x = text_x(&nested);
+    let mut nested_acc = Document::from_bytes(&nested_pending).unwrap();
+    assert_eq!(nested_acc.accept_all().unwrap(), 2);
+    let accepted_x = text_x(&nested_acc);
+    assert!(
+        (pending_x - accepted_x).abs() < 0.01,
+        "pending and accepted views must align identically: {pending_x} vs {accepted_x}"
+    );
+    let mut nested_rej = Document::from_bytes(&nested_pending).unwrap();
+    assert_eq!(nested_rej.reject_revision_id(np_rev).unwrap(), 1);
+    assert_eq!(nested_rej.reject_revision_id(nr_rev).unwrap(), 1);
+    let rejected_x = text_x(&nested_rej);
+    assert!(
+        accepted_x > rejected_x + 10.0,
+        "centered accepted layout ({accepted_x}) must shift right of left-aligned rejected layout ({rejected_x})"
+    );
+}
+
+#[test]
+fn s99_move_pairs_resolve_atomically_and_preserve_unrelated_story() {
+    let stamp = "2026-12-19T03:04:05Z";
+
+    // 1. Cross-paragraph forward inline move + unrelated header + opaque sibling.
+    let mut doc = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:r><w:t>keep </w:t></w:r><w:r><w:t>moved</w:t></w:r><x:keep xmlns:x="urn:opaque"/></w:p>"#,
+            r#"<w:p><w:r><w:t>mid</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>dest </w:t></w:r></w:p>"#,
+        ),
+        Some("<w:p><w:r><w:t>unrelated-header</w:t></w:r></w:p>"),
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let p0 = f254_item(&doc, &body, 0);
+    let p2 = f254_item(&doc, &body, 2);
+    let ids = doc
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 1,
+                },
+                end: StoryRunPosition {
+                    location: p0,
+                    run_index: 2,
+                },
+            },
+            StoryRunPosition {
+                location: p2,
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    assert_eq!(ids.len(), 2);
+    let pending_xml = document_xml(&mut doc);
+    assert!(pending_xml.contains("moveFromRangeStart"));
+    assert!(pending_xml.contains("moveFromRangeEnd"));
+    assert!(pending_xml.contains("moveToRangeStart"));
+    assert!(pending_xml.contains("moveToRangeEnd"));
+    assert!(
+        !pending_xml.contains("<w:delText"),
+        "moveFrom emits ordinary w:t"
+    );
+    assert!(pending_xml.contains("urn:opaque"));
+    assert_eq!(doc.paragraph(0).unwrap().text(), "keep ");
+    assert_eq!(doc.paragraph(2).unwrap().text(), "dest moved");
+
+    let pending_bytes = doc.to_bytes().unwrap();
+    let header_xml = |bytes: &[u8]| -> String {
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        std::str::from_utf8(pkg.get_part("/word/header1.xml").unwrap())
+            .unwrap()
+            .to_owned()
+    };
+    let pending_header = header_xml(&pending_bytes);
+    assert!(
+        pending_header.contains("unrelated-header"),
+        "unrelated header must survive pending inline move: {pending_header}"
+    );
+    // Selecting EITHER side's revision ID must consume the complete pair atomically.
+    for chosen in &ids {
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_revision_id(*chosen).unwrap(), 2);
+        assert!(accepted.story_revisions().unwrap().is_empty());
+        let axml = document_xml(&mut accepted);
+        assert!(!axml.contains("moveFromRange") && !axml.contains("moveToRange"));
+        assert!(axml.contains("urn:opaque"));
+        assert_eq!(accepted.paragraph(0).unwrap().text(), "keep ");
+        assert_eq!(accepted.paragraph(2).unwrap().text(), "dest moved");
+        assert_eq!(header_xml(&accepted.to_bytes().unwrap()), pending_header);
+
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_revision_id(*chosen).unwrap(), 2);
+        assert!(rejected.story_revisions().unwrap().is_empty());
+        let rxml = document_xml(&mut rejected);
+        assert!(!rxml.contains("moveFromRange") && !rxml.contains("moveToRange"));
+        assert!(rxml.contains("urn:opaque"));
+        assert_eq!(rejected.paragraph(0).unwrap().text(), "keep moved");
+        assert_eq!(rejected.paragraph(2).unwrap().text(), "dest ");
+        assert_eq!(header_xml(&rejected.to_bytes().unwrap()), pending_header);
+    }
+
+    // Author and DateRange scopes expand paired moves atomically even when one side differs.
+    let mut mixed_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&pending_bytes)).unwrap();
+    let mixed_xml = std::str::from_utf8(mixed_pkg.get_part("/word/document.xml").unwrap())
+        .unwrap()
+        .replacen(
+            &format!(r#"w:id="{}" w:author="Ada" w:date="{stamp}""#, ids[1]),
+            &format!(
+                r#"w:id="{}" w:author="Grace" w:date="2026-12-20T00:00:00Z""#,
+                ids[1]
+            ),
+            1,
+        );
+    assert!(mixed_xml.contains(r#"w:author="Grace""#));
+    mixed_pkg.set_part("/word/document.xml", mixed_xml.into_bytes());
+    let mut mixed_buf = std::io::Cursor::new(Vec::new());
+    mixed_pkg.write_to(&mut mixed_buf).unwrap();
+    let mixed_bytes = mixed_buf.into_inner();
+
+    let mut auth_acc = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(auth_acc.accept_revisions_by_author("Ada").unwrap(), 2);
+    assert!(auth_acc.story_revisions().unwrap().is_empty());
+    assert_eq!(auth_acc.paragraph(0).unwrap().text(), "keep ");
+    assert_eq!(auth_acc.paragraph(2).unwrap().text(), "dest moved");
+
+    let mut auth_rej = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(auth_rej.reject_revisions_by_author("Grace").unwrap(), 2);
+    assert!(auth_rej.story_revisions().unwrap().is_empty());
+    assert_eq!(auth_rej.paragraph(0).unwrap().text(), "keep moved");
+    assert_eq!(auth_rej.paragraph(2).unwrap().text(), "dest ");
+
+    let mut date_acc = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(
+        date_acc
+            .accept_revisions_in_date_range("2026-12-19T00:00:00Z", "2026-12-19T23:59:59Z")
+            .unwrap(),
+        2
+    );
+    assert!(date_acc.story_revisions().unwrap().is_empty());
+    assert_eq!(date_acc.paragraph(2).unwrap().text(), "dest moved");
+
+    let mut date_rej = Document::from_bytes(&mixed_bytes).unwrap();
+    assert_eq!(
+        date_rej
+            .reject_revisions_in_date_range("2026-12-20T00:00:00Z", "2026-12-20T23:59:59Z")
+            .unwrap(),
+        2
+    );
+    assert!(date_rej.story_revisions().unwrap().is_empty());
+    assert_eq!(date_rej.paragraph(0).unwrap().text(), "keep moved");
+
+    // 2. Same-paragraph backward inline move (destination precedes source in physical order).
+    let mut back = hyperlink_story_document(
+        "<w:p><w:r><w:t>A</w:t></w:r><w:r><w:t>B</w:t></w:r><w:r><w:t>C</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&back, StoryKind::Body);
+    let p0 = f254_item(&back, &body, 0);
+    let back_ids = back
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 2,
+                },
+                end: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 3,
+                },
+            },
+            StoryRunPosition {
+                location: p0,
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    assert_eq!(back_ids.len(), 2);
+    let back_bytes = back.to_bytes().unwrap();
+    let mut back_acc = Document::from_bytes(&back_bytes).unwrap();
+    assert_eq!(back_acc.accept_revision_id(back_ids[0]).unwrap(), 2);
+    assert_eq!(back_acc.paragraph(0).unwrap().text(), "CAB");
+    let mut back_rej = Document::from_bytes(&back_bytes).unwrap();
+    assert_eq!(back_rej.reject_revision_id(back_ids[1]).unwrap(), 2);
+    assert_eq!(back_rej.paragraph(0).unwrap().text(), "ABC");
+
+    // 3. Whole-paragraph forward and backward moves, plus escaped XML move name semantics.
+    let mut para_fwd = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>first</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>second</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>third</w:t></w:r></w:p>"#,
+        ),
+        Some("<w:p><w:r><w:t>hdr-kept</w:t></w:r></w:p>"),
+    );
+    let body = f254_story(&para_fwd, StoryKind::Body);
+    let src = f254_item(&para_fwd, &body, 0);
+    let dst = ContentLocation::end(body);
+    let fwd_ids = para_fwd
+        .move_tracked_content(&src, &dst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(fwd_ids.len(), 4);
+    let fwd_bytes = para_fwd.to_bytes().unwrap();
+    let fwd_header = header_xml(&fwd_bytes);
+    assert!(
+        fwd_header.contains("hdr-kept"),
+        "unrelated header must survive pending paragraph move: {fwd_header}"
+    );
+    for chosen in &fwd_ids {
+        let mut acc = Document::from_bytes(&fwd_bytes).unwrap();
+        assert_eq!(acc.accept_revision_id(*chosen).unwrap(), 4);
+        assert!(acc.story_revisions().unwrap().is_empty());
+        let texts: Vec<_> = acc.paragraphs().into_iter().map(|p| p.text()).collect();
+        assert_eq!(texts, ["second", "third", "first"]);
+        assert_eq!(
+            acc.paragraph(2).unwrap().alignment(),
+            Some(rdocx::Alignment::Center)
+        );
+        let axml = document_xml(&mut acc);
+        assert!(!axml.contains("moveFromRange") && !axml.contains("moveToRange"));
+        assert_eq!(header_xml(&acc.to_bytes().unwrap()), fwd_header);
+
+        let mut rej = Document::from_bytes(&fwd_bytes).unwrap();
+        assert_eq!(rej.reject_revision_id(*chosen).unwrap(), 4);
+        assert!(rej.story_revisions().unwrap().is_empty());
+        let texts: Vec<_> = rej.paragraphs().into_iter().map(|p| p.text()).collect();
+        assert_eq!(texts, ["first", "second", "third"]);
+        assert_eq!(
+            rej.paragraph(0).unwrap().alignment(),
+            Some(rdocx::Alignment::Center)
+        );
+        let rxml = document_xml(&mut rej);
+        assert!(!rxml.contains("moveFromRange") && !rxml.contains("moveToRange"));
+        assert_eq!(header_xml(&rej.to_bytes().unwrap()), fwd_header);
+    }
+
+    // D6: Moving a paragraph with w14:paraId and a single-quoted attribute containing `"`
+    // must escape the retained attribute cleanly on the moveTo copy.
+    let mut quoted = hyperlink_story_document(
+        concat!(
+            r#"<w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:x="urn:q" w14:paraId="11223344" x:label='say "hi"'><w:r><w:t>q0</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>q1</w:t></w:r></w:p>"#,
+        ),
+        None,
+    );
+    let qbody = f254_story(&quoted, StoryKind::Body);
+    let qsrc = f254_item(&quoted, &qbody, 0);
+    let qdst = ContentLocation::end(qbody);
+    let qids = quoted
+        .move_tracked_content(&qsrc, &qdst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(qids.len(), 4);
+    let qbytes = quoted.to_bytes().unwrap();
+    let mut qacc = Document::from_bytes(&qbytes).unwrap();
+    assert_eq!(qacc.accept_all().unwrap(), 4);
+    assert_eq!(
+        qacc.paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["q1", "q0"]
+    );
+    let qacc_xml = document_xml(&mut qacc);
+    assert!(
+        qacc_xml.contains(r#"x:label="say &quot;hi&quot;""#),
+        "retained single-quoted attribute must be validly escaped: {qacc_xml}"
+    );
+    let mut qrej = Document::from_bytes(&qbytes).unwrap();
+    assert_eq!(qrej.reject_all().unwrap(), 4);
+    assert_eq!(
+        qrej.paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["q0", "q1"]
+    );
+
+    // Escaped XML spelling of the deterministic move name still qualifies semantically.
+    let mut escaped_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&fwd_bytes)).unwrap();
+    let escaped_xml = std::str::from_utf8(escaped_pkg.get_part("/word/document.xml").unwrap())
+        .unwrap()
+        .replacen("rdocx-move-", "&#x72;docx-move-", 1);
+    escaped_pkg.set_part("/word/document.xml", escaped_xml.into_bytes());
+    let mut buf = std::io::Cursor::new(Vec::new());
+    escaped_pkg.write_to(&mut buf).unwrap();
+    let mut escaped_doc = Document::from_bytes(&buf.into_inner()).unwrap();
+    assert_eq!(escaped_doc.accept_revision_id(fwd_ids[0]).unwrap(), 4);
+    let texts: Vec<_> = escaped_doc
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .collect();
+    assert_eq!(texts, ["second", "third", "first"]);
+
+    // Backward whole-paragraph move (paragraph 2 before paragraph 0).
+    let mut para_back = hyperlink_story_document(
+        "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&para_back, StoryKind::Body);
+    let src = f254_item(&para_back, &body, 2);
+    let dst = f254_item(&para_back, &body, 0);
+    let bwd_ids = para_back
+        .move_tracked_content(&src, &dst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(bwd_ids.len(), 4);
+    let bwd_bytes = para_back.to_bytes().unwrap();
+    let mut bwd_acc = Document::from_bytes(&bwd_bytes).unwrap();
+    assert_eq!(bwd_acc.accept_revision_id(bwd_ids[0]).unwrap(), 4);
+    assert_eq!(
+        bwd_acc
+            .paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["three", "one", "two"]
+    );
+    let mut bwd_rej = Document::from_bytes(&bwd_bytes).unwrap();
+    assert_eq!(bwd_rej.reject_revision_id(bwd_ids[3]).unwrap(), 4);
+    assert_eq!(
+        bwd_rej
+            .paragraphs()
+            .into_iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["one", "two", "three"]
+    );
+
+    // 4. Intersecting range refusal: authoring an overlapping move and resolving intersecting imported move ranges.
+    let before_overlap = doc.to_bytes().unwrap();
+    let body = f254_story(&doc, StoryKind::Body);
+    let p2 = f254_item(&doc, &body, 2);
+    let p1 = f254_item(&doc, &body, 1);
+    assert!(
+        doc.move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p2.clone(),
+                    run_index: 1,
+                },
+                end: StoryRunPosition {
+                    location: p2,
+                    run_index: 2,
+                },
+            },
+            StoryRunPosition {
+                location: p1,
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "overlapping pending move destination must refuse atomically"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before_overlap);
+
+    let mut intersecting = hyperlink_story_document(
+        concat!(
+            r#"<w:p>"#,
+            r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T03:04:05Z" w:name="rdocx-move-1"/>"#,
+            r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T03:04:05Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+            r#"<w:moveToRangeStart w:id="12" w:author="Ada" w:date="2026-12-19T03:04:05Z" w:name="rdocx-move-1"/>"#,
+            r#"<w:moveFromRangeEnd w:id="10"/>"#,
+            r#"<w:moveTo w:id="13" w:author="Ada" w:date="2026-12-19T03:04:05Z"><w:r><w:t>x</w:t></w:r></w:moveTo>"#,
+            r#"<w:moveToRangeEnd w:id="12"/>"#,
+            r#"</w:p>"#,
+        ),
+        None,
+    );
+    let before_int = intersecting.to_bytes().unwrap();
+    assert!(intersecting.accept_all().is_err());
+    assert_eq!(intersecting.to_bytes().unwrap(), before_int);
+}
+
+#[test]
+fn s99_revision_moves_reject_stale_or_invalid_owner_pairs() {
+    use rdocx::{
+        CT_PPr, CT_SectPr, CT_TblPr, CT_TcPr, CT_TrPr, StoryPropertyChange, StoryPropertyLocation,
+        Twips,
+    };
+
+    let stamp = "2026-12-19T04:05:06Z";
+
+    // 1. Valid related-story header move preserves opaque sibling, while wrong/foreign/stale owners refuse atomically.
+    let mut doc = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:r><w:t>b0</w:t></w:r><w:r><w:t>b1</w:t></w:r></w:p>"#,
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>c0</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>c1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+            r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:t>sec-owner</w:t></w:r></w:p>"#,
+            r#"<w:sdt><w:sdtPr><w:lock w:val="contentLocked"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>locked</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+            r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+        ),
+        Some(
+            r#"<w:p><w:r><w:t>h0</w:t></w:r><x:hdr xmlns:x="urn:opaque"/></w:p><x:sib xmlns:x="urn:sibling"/><w:p><w:r><w:t>h1</w:t></w:r></w:p>"#,
+        ),
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let header = f254_story(&doc, StoryKind::Header);
+    let p0 = f254_item(&doc, &body, 0);
+    let tbl = f254_item(&doc, &body, 1);
+    let sec_p = f254_item(&doc, &body, 2);
+    let hdr0 = f254_item(&doc, &header, 0);
+    let hdr1 = f254_item(&doc, &header, 2);
+
+    // Valid move inside header preserves both inner opaque child and outer opaque sibling.
+    let hdr_ids = doc
+        .move_tracked_content(&hdr0, &ContentLocation::end(header.clone()), "Ada", stamp)
+        .unwrap();
+    assert_eq!(hdr_ids.len(), 6);
+    assert_eq!(doc.accept_revision_id(hdr_ids[0]).unwrap(), 6);
+    let hdr_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(doc.to_bytes().unwrap())).unwrap();
+    let hdr_xml = std::str::from_utf8(hdr_pkg.get_part(header.part_name()).unwrap()).unwrap();
+    assert!(hdr_xml.contains("urn:opaque"));
+    assert!(hdr_xml.contains("urn:sibling"));
+
+    // Foreign document handle.
+    let foreign = Document::new();
+    let foreign_body = f254_story(&foreign, StoryKind::Body);
+    let foreign_p0 = ContentLocation::new(foreign_body.clone(), StoryItemKind::Paragraph, vec![0]);
+
+    let before = doc.to_bytes().unwrap();
+
+    // Property owner/payload mismatches and invalid geometry.
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(tbl.clone()),
+            StoryPropertyChange::Paragraph(CT_PPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(p0.clone()),
+            StoryPropertyChange::Table(CT_TblPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableRow {
+                table: tbl.clone(),
+                row: 0,
+            },
+            StoryPropertyChange::Cell(CT_TcPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::MainSection {
+                body: header.clone(),
+                index: 0,
+            },
+            StoryPropertyChange::Section(CT_SectPr::default_letter()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let bad_cell = CT_TcPr {
+        grid_span: Some(9),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableCell {
+                table: tbl.clone(),
+                row: 0,
+                cell: 0,
+            },
+            StoryPropertyChange::Cell(bad_cell),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let bad_row = CT_TrPr {
+        grid_before: Some(9),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::TableRow {
+                table: tbl.clone(),
+                row: 0,
+            },
+            StoryPropertyChange::Row(bad_row),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    let mut bad_sect = CT_SectPr::default_letter();
+    bad_sect.page_width = Some(Twips(0));
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::MainSection {
+                body: body.clone(),
+                index: 0,
+            },
+            StoryPropertyChange::Section(bad_sect),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(foreign_p0.clone()),
+            StoryPropertyChange::Paragraph(CT_PPr::default()),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+
+    // Move refusals: unsupported block (table), section-owning paragraph, cross-story, self-overlap, stale handle.
+    assert!(
+        doc.move_tracked_content(&tbl, &ContentLocation::end(body.clone()), "Ada", stamp)
+            .is_err()
+    );
+    assert!(
+        doc.move_tracked_content(&sec_p, &ContentLocation::end(body.clone()), "Ada", stamp)
+            .is_err()
+    );
+    assert!(doc.move_tracked_content(&p0, &hdr1, "Ada", stamp).is_err());
+    assert!(doc.move_tracked_content(&p0, &p0, "Ada", stamp).is_err());
+    assert!(
+        doc.move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: p0.clone(),
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "inline self-overlap at boundary must refuse"
+    );
+    assert!(
+        doc.move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: p0.clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: hdr1,
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .is_err(),
+        "cross-story inline move must refuse"
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // Locked content control refuses property revision.
+    let locked_p = ContentLocation::new(body.clone(), StoryItemKind::Paragraph, vec![3, 0]);
+    let locked_ppr = CT_PPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        doc.revise_story_properties(
+            &StoryPropertyLocation::Item(locked_p),
+            StoryPropertyChange::Paragraph(locked_ppr),
+            "Ada",
+            stamp,
+        )
+        .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), before);
+
+    // 2. Competing property revision on a table with a pending F-291 full-grid cell insertion refuses atomically.
+    let mut grid_doc = hyperlink_story_document(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>d</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+        None,
+    );
+    let gbody = f254_story(&grid_doc, StoryKind::Body);
+    let gtbl = f254_item(&grid_doc, &gbody, 0);
+    let mut added_cell = rdocx_oxml::CT_Tc::new();
+    let mut added_para = rdocx_oxml::CT_P::new();
+    added_para.runs.push(rdocx_oxml::CT_R::new("new"));
+    added_cell
+        .content
+        .push(rdocx_oxml::table::CellContent::Paragraph(added_para));
+    assert_eq!(
+        grid_doc
+            .insert_tracked_cell(&gtbl, 0, 1, added_cell, "Ada", stamp)
+            .unwrap()
+            .len(),
+        6
+    );
+    let grid_before = grid_doc.to_bytes().unwrap();
+    let grid_tbl_pr = CT_TblPr {
+        jc: Some(rdocx_oxml::ST_Jc::Center),
+        ..Default::default()
+    };
+    assert!(
+        grid_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(gtbl.clone()),
+                StoryPropertyChange::Table(grid_tbl_pr),
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "property change must refuse on a table with a pending full-grid group"
+    );
+    let grid_tc_pr = CT_TcPr {
+        v_align: Some(rdocx_oxml::table::ST_VerticalJc::Bottom),
+        ..Default::default()
+    };
+    assert!(
+        grid_doc
+            .revise_story_properties(
+                &StoryPropertyLocation::TableCell {
+                    table: gtbl,
+                    row: 0,
+                    cell: 0,
+                },
+                StoryPropertyChange::Cell(grid_tc_pr),
+                "Ada",
+                stamp,
+            )
+            .is_err()
+    );
+    assert_eq!(grid_doc.to_bytes().unwrap(), grid_before);
+
+    // D2: move_tracked_content atomically refuses a paragraph containing w:hyperlink.
+    let mut link_doc = hyperlink_story_document(
+        r#"<w:p><w:hyperlink r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:r><w:t>go</w:t></w:r></w:hyperlink></w:p><w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+        None,
+    );
+    let link_before = link_doc.to_bytes().unwrap();
+    let link_body = f254_story(&link_doc, StoryKind::Body);
+    let link_src = f254_item(&link_doc, &link_body, 0);
+    assert!(
+        link_doc
+            .move_tracked_content(&link_src, &ContentLocation::end(link_body), "Ada", stamp)
+            .is_err(),
+        "move_tracked_content must refuse hyperlink-bearing paragraphs"
+    );
+    assert_eq!(link_doc.to_bytes().unwrap(), link_before);
+
+    // D5: move_tracked_runs refuses runs with pending w:rPrChange or nested mc:AlternateContent drawings.
+    let mut rpr_move = hyperlink_story_document(
+        "<w:p><w:r><w:t>a</w:t></w:r><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p>",
+        None,
+    );
+    let rbody = f254_story(&rpr_move, StoryKind::Body);
+    let rp0 = f254_item(&rpr_move, &rbody, 0);
+    rpr_move
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(rp0),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: rdocx::CT_RPr {
+                    bold: Some(true),
+                    ..Default::default()
+                },
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    let rpr_before = rpr_move.to_bytes().unwrap();
+    let rbody = f254_story(&rpr_move, StoryKind::Body);
+    let rp0 = f254_item(&rpr_move, &rbody, 0);
+    let rp1 = f254_item(&rpr_move, &rbody, 1);
+    assert!(
+        rpr_move
+            .move_tracked_runs(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: rp0.clone(),
+                        run_index: 1,
+                    },
+                    end: StoryRunPosition {
+                        location: rp0,
+                        run_index: 2,
+                    },
+                },
+                StoryRunPosition {
+                    location: rp1,
+                    run_index: 0,
+                },
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "move_tracked_runs must refuse runs carrying pending w:rPrChange"
+    );
+    assert_eq!(rpr_move.to_bytes().unwrap(), rpr_before);
+
+    let mut ac_move = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">"#,
+            r#"<mc:Choice Requires="wps"><w:drawing/></mc:Choice><mc:Fallback><w:pict/></mc:Fallback>"#,
+            r#"</mc:AlternateContent></w:r></w:p><w:p><w:r><w:t>dst</w:t></w:r></w:p>"#,
+        ),
+        None,
+    );
+    let ac_before = ac_move.to_bytes().unwrap();
+    let ac_body = f254_story(&ac_move, StoryKind::Body);
+    let ac_p0 = f254_item(&ac_move, &ac_body, 0);
+    let ac_p1 = f254_item(&ac_move, &ac_body, 1);
+    assert!(
+        ac_move
+            .move_tracked_runs(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: ac_p0.clone(),
+                        run_index: 0,
+                    },
+                    end: StoryRunPosition {
+                        location: ac_p0,
+                        run_index: 1,
+                    },
+                },
+                StoryRunPosition {
+                    location: ac_p1,
+                    run_index: 0,
+                },
+                "Ada",
+                stamp,
+            )
+            .is_err(),
+        "move_tracked_runs must refuse runs carrying nested mc:AlternateContent drawings"
+    );
+    assert_eq!(ac_move.to_bytes().unwrap(), ac_before);
+
+    // D9: Moving a paragraph whose w:pPr/w:rPr already carries formatting places w:moveFrom/w:moveTo
+    // before EG_RPrBase (<w:b/>) per ECMA-376 CT_ParaRPr schema order.
+    let mut para_mark_rpr = hyperlink_story_document(
+        concat!(
+            r#"<w:p><w:pPr><w:rPr><w:b/></w:rPr></w:pPr><w:r><w:t>boldmark</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>other</w:t></w:r></w:p>"#,
+        ),
+        None,
+    );
+    let pm_body = f254_story(&para_mark_rpr, StoryKind::Body);
+    let pm_src = f254_item(&para_mark_rpr, &pm_body, 0);
+    let pm_dst = ContentLocation::end(pm_body);
+    let pm_ids = para_mark_rpr
+        .move_tracked_content(&pm_src, &pm_dst, "Ada", stamp)
+        .unwrap();
+    assert_eq!(pm_ids.len(), 4);
+    let pm_xml = document_xml(&mut para_mark_rpr);
+    let first_rpr = pm_xml.find("<w:rPr>").expect("source paragraph-mark rPr");
+    let first_rpr_end = first_rpr + pm_xml[first_rpr..].find("</w:rPr>").unwrap();
+    let first_rpr_slice = &pm_xml[first_rpr..first_rpr_end];
+    let mf_pos = first_rpr_slice.find("<w:moveFrom ").expect("moveFrom mark");
+    let b_pos = first_rpr_slice.find("<w:b/>").expect("preserved bold mark");
+    assert!(
+        mf_pos < b_pos,
+        "CT_ParaRPr requires w:moveFrom before w:b: {first_rpr_slice}"
+    );
+    let second_rpr_rel = pm_xml[first_rpr_end..]
+        .find("<w:rPr>")
+        .expect("dest paragraph-mark rPr");
+    let second_rpr = first_rpr_end + second_rpr_rel;
+    let second_rpr_end = second_rpr + pm_xml[second_rpr..].find("</w:rPr>").unwrap();
+    let second_rpr_slice = &pm_xml[second_rpr..second_rpr_end];
+    let mt_pos = second_rpr_slice.find("<w:moveTo ").expect("moveTo mark");
+    let b2_pos = second_rpr_slice
+        .find("<w:b/>")
+        .expect("preserved dest bold mark");
+    assert!(
+        mt_pos < b2_pos,
+        "CT_ParaRPr requires w:moveTo before w:b: {second_rpr_slice}"
+    );
+    let pm_bytes = para_mark_rpr.to_bytes().unwrap();
+    let mut pm_acc = Document::from_bytes(&pm_bytes).unwrap();
+    assert_eq!(pm_acc.accept_all().unwrap(), 4);
+    assert!(document_xml(&mut pm_acc).contains("<w:rPr><w:b/></w:rPr>"));
+    let mut pm_rej = Document::from_bytes(&pm_bytes).unwrap();
+    assert_eq!(pm_rej.reject_all().unwrap(), 4);
+    assert!(document_xml(&mut pm_rej).contains("<w:rPr><w:b/></w:rPr>"));
+
+    // D7: Overlap detection works inside a StoryKind::TableCell (non-root story owner).
+    let mut cell_move = hyperlink_story_document(
+        concat!(
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>"#,
+            r#"<w:p><w:r><w:t>c0a</w:t></w:r><w:r><w:t>c0b</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>c1</w:t></w:r></w:p>"#,
+            r#"</w:tc></w:tr></w:tbl>"#,
+        ),
+        None,
+    );
+    let find_cell_paras = |d: &Document| -> Vec<ContentLocation> {
+        let cell_story = f254_story(d, StoryKind::TableCell);
+        d.story_items(&cell_story)
+            .unwrap()
+            .into_iter()
+            .filter(|item| item.kind() == StoryItemKind::Paragraph)
+            .map(|item| item.location().clone())
+            .collect()
+    };
+    let cp = find_cell_paras(&cell_move);
+    let cell_ids = cell_move
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 1,
+                },
+                end: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 2,
+                },
+            },
+            StoryRunPosition {
+                location: cp[1].clone(),
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap();
+    assert_eq!(cell_ids.len(), 2);
+    let cell_before = cell_move.to_bytes().unwrap();
+    let cp = find_cell_paras(&cell_move);
+    let cell_overlap_err = cell_move
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: cp[0].clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: cp[1].clone(),
+                run_index: 1,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        cell_overlap_err.contains("overlaps an existing move range"),
+        "table-cell overlap must trigger has_move_range_overlap, got: {cell_overlap_err}"
+    );
+    assert_eq!(cell_move.to_bytes().unwrap(), cell_before);
+
+    // D7 (outer story): a table cell enclosed by an outer body move range must also detect overlap.
+    let mut enclosed_cell = hyperlink_story_document(
+        concat!(
+            r#"<w:moveFromRangeStart w:id="500" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="outer-move"/>"#,
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>"#,
+            r#"<w:p><w:r><w:t>e0</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>e1</w:t></w:r></w:p>"#,
+            r#"</w:tc></w:tr></w:tbl>"#,
+            r#"<w:moveFromRangeEnd w:id="500"/>"#,
+        ),
+        None,
+    );
+    let enc_before = enclosed_cell.to_bytes().unwrap();
+    let enc_cp = find_cell_paras(&enclosed_cell);
+    let enc_err = enclosed_cell
+        .move_tracked_runs(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: enc_cp[0].clone(),
+                    run_index: 0,
+                },
+                end: StoryRunPosition {
+                    location: enc_cp[0].clone(),
+                    run_index: 1,
+                },
+            },
+            StoryRunPosition {
+                location: enc_cp[1].clone(),
+                run_index: 0,
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        enc_err.contains("overlaps an existing move range"),
+        "enclosed outer-story move range must refuse table-cell move, got: {enc_err}"
+    );
+    assert_eq!(enclosed_cell.to_bytes().unwrap(), enc_before);
+    let mut cell_acc = Document::from_bytes(&cell_before).unwrap();
+    assert_eq!(cell_acc.accept_revision_id(cell_ids[0]).unwrap(), 2);
+    let mut cell_rej = Document::from_bytes(&cell_before).unwrap();
+    assert_eq!(cell_rej.reject_revision_id(cell_ids[1]).unwrap(), 2);
+
+    // D8: Property revisions refuse atomically when targeting a paragraph or run inside a pending move.
+    let pm_before = para_mark_rpr.to_bytes().unwrap();
+    let pm_body = f254_story(&para_mark_rpr, StoryKind::Body);
+    let pm_paras: Vec<ContentLocation> = para_mark_rpr
+        .story_items(&pm_body)
+        .unwrap()
+        .into_iter()
+        .filter(|item| item.kind() == StoryItemKind::Paragraph)
+        .map(|item| item.location().clone())
+        .collect();
+    assert_eq!(pm_paras.len(), 3);
+    let moved_from_loc = &pm_paras[0];
+    let moved_to_loc = &pm_paras[2];
+    for loc in [moved_from_loc, moved_to_loc] {
+        let err = para_mark_rpr
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(loc.clone()),
+                StoryPropertyChange::Paragraph(CT_PPr {
+                    jc: Some(rdocx_oxml::ST_Jc::Center),
+                    rpr: Some(rdocx::CT_RPr {
+                        bold: Some(true),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+                "Ada",
+                stamp,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("pending move"),
+            "Paragraph property revision must refuse due to pending move, got: {err}"
+        );
+        let err = para_mark_rpr
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(loc.clone()),
+                StoryPropertyChange::Numbering(Some((1, Some(0)))),
+                "Ada",
+                stamp,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("pending move"),
+            "Numbering property revision must refuse due to pending move, got: {err}"
+        );
+        let err = para_mark_rpr
+            .revise_story_properties(
+                &StoryPropertyLocation::Item(loc.clone()),
+                StoryPropertyChange::Run {
+                    index: 0,
+                    value: rdocx::CT_RPr {
+                        italic: Some(true),
+                        ..Default::default()
+                    },
+                },
+                "Ada",
+                stamp,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("pending move"),
+            "Run property revision must refuse due to pending move, got: {err}"
+        );
+    }
+    assert_eq!(para_mark_rpr.to_bytes().unwrap(), pm_before);
+    let cp_inline = find_cell_paras(&cell_move);
+    let inline_run_err = cell_move
+        .revise_story_properties(
+            &StoryPropertyLocation::Item(cp_inline[1].clone()),
+            StoryPropertyChange::Run {
+                index: 1,
+                value: rdocx::CT_RPr {
+                    bold: Some(true),
+                    ..Default::default()
+                },
+            },
+            "Ada",
+            stamp,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        inline_run_err.contains("pending move"),
+        "Run property revision on inline moved run must refuse due to pending move, got: {inline_run_err}"
+    );
+    assert_eq!(cell_move.to_bytes().unwrap(), cell_before);
+
+    // 3. Unmatched half-pair, duplicate endpoints, and malformed rdocx-move- paragraph marks refuse atomically.
+    for (label, xml, single_reject_id, single_accept_id) in [
+        (
+            "unmatched inline moveFrom half-pair",
+            concat!(
+                r#"<w:p>"#,
+                r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="orphan"/>"#,
+                r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"</w:p>"#,
+            ),
+            Some(11),
+            Some(11),
+        ),
+        (
+            "duplicate directional inline moveFromRangeEnd",
+            concat!(
+                r#"<w:p>"#,
+                r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"</w:p><w:p>"#,
+                r#"<w:moveToRangeStart w:id="12" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveTo w:id="13" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveTo>"#,
+                r#"<w:moveToRangeEnd w:id="12"/>"#,
+                r#"</w:p>"#,
+            ),
+            Some(11),
+            Some(13),
+        ),
+        (
+            "mismatched inline move names",
+            concat!(
+                r#"<w:p>"#,
+                r#"<w:moveFromRangeStart w:id="10" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveFrom w:id="11" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveFrom>"#,
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"</w:p><w:p>"#,
+                r#"<w:moveToRangeStart w:id="12" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-2"/>"#,
+                r#"<w:moveTo w:id="13" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>x</w:t></w:r></w:moveTo>"#,
+                r#"<w:moveToRangeEnd w:id="12"/>"#,
+                r#"</w:p>"#,
+            ),
+            Some(11),
+            Some(13),
+        ),
+        (
+            "D3: unmatched empty rdocx-move- whole-paragraph moveFrom half-pair",
+            concat!(
+                r#"<w:p><w:pPr><w:rPr><w:moveFrom w:id="21" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveFromRangeStart w:id="20" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/></w:p>"#,
+                r#"<w:moveFromRangeEnd w:id="20"/>"#,
+                r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+            ),
+            Some(21),
+            Some(21),
+        ),
+        (
+            "D3: unmatched empty rdocx-move- whole-paragraph moveTo half-pair",
+            concat!(
+                r#"<w:p><w:pPr><w:rPr><w:moveTo w:id="31" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveToRangeStart w:id="30" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/></w:p>"#,
+                r#"<w:moveToRangeEnd w:id="30"/>"#,
+                r#"<w:p><w:r><w:t>tail</w:t></w:r></w:p>"#,
+            ),
+            Some(31),
+            Some(31),
+        ),
+        (
+            "D3: duplicate moveFromRangeEnd on whole-paragraph rdocx-move- selected by mark ID",
+            concat!(
+                r#"<w:p><w:pPr><w:rPr><w:moveFrom w:id="41" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveFromRangeStart w:id="40" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveFrom w:id="42" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>m</w:t></w:r></w:moveFrom></w:p>"#,
+                r#"<w:moveFromRangeEnd w:id="40"/><w:moveFromRangeEnd w:id="40"/>"#,
+                r#"<w:p><w:pPr><w:rPr><w:moveTo w:id="44" w:author="Ada" w:date="2026-12-19T04:05:06Z"/></w:rPr></w:pPr>"#,
+                r#"<w:moveToRangeStart w:id="43" w:author="Ada" w:date="2026-12-19T04:05:06Z" w:name="rdocx-move-1"/>"#,
+                r#"<w:moveTo w:id="45" w:author="Ada" w:date="2026-12-19T04:05:06Z"><w:r><w:t>m</w:t></w:r></w:moveTo></w:p>"#,
+                r#"<w:moveToRangeEnd w:id="43"/>"#,
+            ),
+            Some(41),
+            Some(44),
+        ),
+    ] {
+        let mut malformed = hyperlink_story_document(xml, None);
+        let original_bytes = malformed.to_bytes().unwrap();
+        assert!(
+            malformed.accept_all().is_err(),
+            "{label}: accept_all must refuse"
+        );
+        assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        assert!(
+            malformed.reject_all().is_err(),
+            "{label}: reject_all must refuse"
+        );
+        assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        if let Some(id) = single_reject_id {
+            assert!(
+                malformed.reject_revision_id(id).is_err(),
+                "{label}: reject_revision_id({id}) must refuse"
+            );
+            assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        }
+        if let Some(id) = single_accept_id {
+            assert!(
+                malformed.accept_revision_id(id).is_err(),
+                "{label}: accept_revision_id({id}) must refuse"
+            );
+            assert_eq!(malformed.to_bytes().unwrap(), original_bytes);
+        }
+    }
+}

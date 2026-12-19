@@ -6265,6 +6265,20 @@ require a checked source in the destination part. Grid-preserving insertion
 can divide a larger adjacent span. A successful empty edit preserves live
 state and returns an empty list.
 
+`Document::revise_story_properties` accepts checked `StoryPropertyLocation`
+owners (`Item`, `TableRow`, `TableCell`, and `MainSection`) and typed
+`StoryPropertyChange` payloads (`Paragraph`, `Run`, `Table`, `Row`, `Cell`,
+`Numbering`, and `Section`), returning `Ok(None)` for unchanged typed values
+and refusing mismatched owner pairs, competing grid or property history,
+invalid geometry, or altered independent paragraph-mark and section children.
+`Document::move_tracked_runs` and `Document::move_tracked_content` stage paired
+inline and whole-paragraph moves within one checked story and return newly
+published revision IDs in physical document order. Python exposes
+`revise_story_properties` with same-document `ContentLocation` or
+`SectionHandle` sources and strict keyword-only index validation per property
+kind, alongside `move_tracked_runs` and `move_tracked_content` over checked
+handles. Existing ordinary replace and move paths keep their ordinary behavior.
+
 Word retains a finite current physical-owner inventory prepared before handle
 capture and candidate publication. Paragraph, table, cell and section handles
 bind actual owner and ancestor scopes. Supported append and owner-local

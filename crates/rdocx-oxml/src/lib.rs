@@ -46,6 +46,6 @@ pub use shared::{
     ST_Border, ST_Jc, ST_OnOff, ST_PageOrientation, ST_SectionType, ST_TabJc, ST_TabLeader,
 };
 pub use styles::{CT_DocDefaults, CT_Style, CT_Styles};
-pub use table::{CT_Row, CT_Tbl, CT_TblGrid, CT_TblPr, CT_Tc, CT_TcPr};
+pub use table::{CT_Row, CT_Tbl, CT_TblGrid, CT_TblPr, CT_Tc, CT_TcPr, CT_TrPr};
 pub use text::{CT_P, CT_R, CT_Text};
 pub use units::{Emu, HalfPoint, Twips};

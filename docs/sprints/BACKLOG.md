@@ -39,9 +39,9 @@ regenerated, never hand-edited.
 | M21, Presentation depth | 15 | 15 | 0 | 0 |
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
-| M24, Modern DOCX authoring completeness | 54 | 34 | 3 | 17 |
+| M24, Modern DOCX authoring completeness | 54 | 35 | 2 | 17 |
 | X, Cross-cutting | 467 | 449 | 0 | 14 |
-| **Total** | 798 | 733 | 3 | 58 |
+| **Total** | 798 | 734 | 2 | 58 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -522,7 +522,7 @@ regenerated, never hand-edited.
 | F-289 | Modern Word form authoring | S95.4 | L | done |
 | F-290 | Mail-merge package and data-source authoring | S95.4 | M | done |
 | F-291 | Tracked insertion and deletion authoring | S99 | L | done |
-| F-292 | Property revisions and move ranges | S99 | L | in-progress |
+| F-292 | Property revisions and move ranges | S99 | L | done |
 | F-293 | Complete comments and modern comment metadata | S99 | L | done |
 | F-294 | Permission ranges and protection integration | S99 | M | in-progress |
 | F-295 | Comparison output as complete revisions | S99 | L | pending |

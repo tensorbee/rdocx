@@ -21773,6 +21773,259 @@ impl PyDocument {
         })
     }
 
+    /// Revise typed properties at a checked physical owner from a same-document source.
+    #[pyo3(signature = (at, source, property_kind, author, timestamp, *, run_index=None, row_index=None, cell_index=None, source_row_index=None, source_cell_index=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn revise_story_properties(
+        slf: Py<Self>,
+        py: Python<'_>,
+        at: &Bound<'_, PyAny>,
+        source: &Bound<'_, PyAny>,
+        property_kind: &str,
+        author: &str,
+        timestamp: &str,
+        run_index: Option<usize>,
+        row_index: Option<usize>,
+        cell_index: Option<usize>,
+        source_row_index: Option<usize>,
+        source_cell_index: Option<usize>,
+    ) -> PyResult<Option<i32>> {
+        let (at_loc, source_loc) = {
+            let doc = slf.try_borrow(py)?;
+            match property_kind {
+                "paragraph" | "numbering" | "table" => {
+                    if run_index.is_some()
+                        || row_index.is_some()
+                        || cell_index.is_some()
+                        || source_row_index.is_some()
+                        || source_cell_index.is_some()
+                    {
+                        return Err(PyValueError::new_err(format!(
+                            "property_kind {property_kind:?} does not accept index keyword arguments"
+                        )));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::Item(at),
+                        rdocx::StoryPropertyLocation::Item(src),
+                    )
+                }
+                "run" => {
+                    if run_index.is_none() {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'run' requires run_index",
+                        ));
+                    }
+                    if row_index.is_some()
+                        || cell_index.is_some()
+                        || source_row_index.is_some()
+                        || source_cell_index.is_some()
+                    {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'run' accepts only run_index",
+                        ));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::Item(at),
+                        rdocx::StoryPropertyLocation::Item(src),
+                    )
+                }
+                "row" => {
+                    let (Some(row), Some(src_row)) = (row_index, source_row_index) else {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'row' requires row_index and source_row_index",
+                        ));
+                    };
+                    if run_index.is_some() || cell_index.is_some() || source_cell_index.is_some() {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'row' accepts only row_index and source_row_index",
+                        ));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::TableRow { table: at, row },
+                        rdocx::StoryPropertyLocation::TableRow {
+                            table: src,
+                            row: src_row,
+                        },
+                    )
+                }
+                "cell" => {
+                    let (Some(row), Some(cell), Some(src_row), Some(src_cell)) =
+                        (row_index, cell_index, source_row_index, source_cell_index)
+                    else {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'cell' requires row_index, cell_index, source_row_index, and source_cell_index",
+                        ));
+                    };
+                    if run_index.is_some() {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'cell' does not accept run_index",
+                        ));
+                    }
+                    let at = at
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("at must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    let src = source
+                        .cast::<PyContentLocation>()
+                        .map_err(|_| PyTypeError::new_err("source must be a ContentLocation"))?
+                        .borrow()
+                        .native(py, &doc)?;
+                    (
+                        rdocx::StoryPropertyLocation::TableCell {
+                            table: at,
+                            row,
+                            cell,
+                        },
+                        rdocx::StoryPropertyLocation::TableCell {
+                            table: src,
+                            row: src_row,
+                            cell: src_cell,
+                        },
+                    )
+                }
+                "section" => {
+                    if run_index.is_some()
+                        || row_index.is_some()
+                        || cell_index.is_some()
+                        || source_row_index.is_some()
+                        || source_cell_index.is_some()
+                    {
+                        return Err(PyValueError::new_err(
+                            "property_kind 'section' does not accept index keyword arguments",
+                        ));
+                    }
+                    let at_handle = at
+                        .cast::<PySectionHandle>()
+                        .map_err(|_| PyTypeError::new_err("at must be a SectionHandle"))?
+                        .borrow();
+                    let src_handle = source
+                        .cast::<PySectionHandle>()
+                        .map_err(|_| PyTypeError::new_err("source must be a SectionHandle"))?
+                        .borrow();
+                    if at_handle.document.as_ptr() != slf.as_ptr()
+                        || src_handle.document.as_ptr() != slf.as_ptr()
+                    {
+                        return Err(PyValueError::new_err(
+                            "section handle belongs to a different document",
+                        ));
+                    }
+                    at_handle.validate(py)?;
+                    src_handle.validate(py)?;
+                    let body = doc
+                        .inner
+                        .stories()
+                        .map_err(|error| rdocx_to_pyerr(py, error))?
+                        .into_iter()
+                        .find(|story| story.kind() == rdocx::StoryKind::Body)
+                        .ok_or_else(|| {
+                            PyValueError::new_err("document has no body story for section")
+                        })?;
+                    (
+                        rdocx::StoryPropertyLocation::MainSection {
+                            body: body.clone(),
+                            index: at_handle.index,
+                        },
+                        rdocx::StoryPropertyLocation::MainSection {
+                            body,
+                            index: src_handle.index,
+                        },
+                    )
+                }
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "unsupported property_kind {property_kind:?}"
+                    )));
+                }
+            }
+        };
+        let mut doc = slf.try_borrow_mut(py)?;
+        let Some((candidate, id)) = doc
+            .inner
+            .revise_story_properties_from_staged(
+                &at_loc,
+                &source_loc,
+                property_kind,
+                run_index,
+                author,
+                timestamp,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?
+        else {
+            return Ok(None);
+        };
+        doc.publish_api_candidate(py, candidate, "Document.revise_story_properties")?;
+        Ok(Some(id))
+    }
+
+    /// Author a paired inline move within one checked physical story.
+    fn move_tracked_runs(
+        &mut self,
+        py: Python<'_>,
+        source: PyRef<'_, PyStoryRunRange>,
+        destination: PyRef<'_, PyStoryRunPosition>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let start = self.native_tracked_run_position(py, &source.start)?;
+        let end = self.native_tracked_run_position(py, &source.end)?;
+        let destination = self.native_tracked_run_position(py, &destination)?;
+        self.publish_tracked_edit(py, "Document.move_tracked_runs", |document| {
+            document.move_tracked_runs(
+                rdocx::StoryRunRange { start, end },
+                destination,
+                author,
+                timestamp,
+            )
+        })
+    }
+
+    /// Author a paired whole-paragraph move within one checked physical story.
+    fn move_tracked_content(
+        &mut self,
+        py: Python<'_>,
+        source: PyRef<'_, PyContentLocation>,
+        destination: PyRef<'_, PyContentLocation>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let source = source.native(py, self)?;
+        let destination = destination.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.move_tracked_content", |document| {
+            document.move_tracked_content(&source, &destination, author, timestamp)
+        })
+    }
+
     fn insert_content(
         slf: Py<Self>,
         py: Python<'_>,

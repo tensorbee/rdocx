@@ -83,11 +83,11 @@ pub use document::{
     NumberingInstance, NumberingLevel, NumberingLevelOverride, OutlineNode, PictureAnchor,
     PictureCrop, PictureOccurrence, PictureOptions, PlainCellCandidate, PlainTableFacts,
     RenderOptions, ReplacementCountMismatch, Section, SectionRef, SectionStory, StoryError,
-    StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind, StoryText, StoryTextItem,
-    TextBoxDirection, TextBoxOptions, TextDiagnostic, TextReport, TextWatermarkOptions,
-    UnsupportedXmlRef, ValidationFinding, ValidationReport, ValidationSeverity,
-    WordCreationProfile, WordPackageClass, derive_font_key, take_direct_fragment_bytes,
-    validate_document_bytes, validate_document_file,
+    StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind, StoryPropertyChange,
+    StoryPropertyLocation, StoryText, StoryTextItem, TextBoxDirection, TextBoxOptions,
+    TextDiagnostic, TextReport, TextWatermarkOptions, UnsupportedXmlRef, ValidationFinding,
+    ValidationReport, ValidationSeverity, WordCreationProfile, WordPackageClass, derive_font_key,
+    take_direct_fragment_bytes, validate_document_bytes, validate_document_file,
 };
 #[cfg(debug_assertions)]
 pub use document::{BodyReferenceOperation, BodyReferenceOutcome};
@@ -153,7 +153,7 @@ pub use paragraph::{
     auto_line_spacing,
 };
 pub use rdocx_layout::{RevisionStyle, RevisionView};
-pub use rdocx_oxml::document::{CT_DocGrid, ST_DocGrid};
+pub use rdocx_oxml::document::{CT_DocGrid, CT_SectPr, ST_DocGrid};
 pub use rdocx_oxml::header_footer::HdrFtrType;
 pub use rdocx_oxml::math::{
     CT_OMath, CT_OMathPara, FractionType, LimitLocation, MathAccent, MathArgument, MathDelimiter,
@@ -173,6 +173,7 @@ pub use rdocx_oxml::settings::{
     ProtectionMode, SettingsDiagnostic, SettingsDiagnosticReason, ThemeFontLanguage, ZoomKind,
 };
 pub use rdocx_oxml::styles::{StyleType, TableStyleRegion};
+pub use rdocx_oxml::table::{CT_TblPr, CT_TcPr, CT_TrPr};
 pub use rdocx_oxml::text::{
     AcceptedRunPath, AcceptedRunPathSegment, ST_PTabAlignment, ST_PTabLeader, ST_PTabRelativeTo,
     SpecialCharacter,

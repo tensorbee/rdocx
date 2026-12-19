@@ -58,7 +58,7 @@ Setting only the first row's height to 1276 twips in Word wrote table, grid and 
 
 ## Dependency readiness
 
-F-275 is done. F-291 is pending. Require its approved owner/allocator and local acceptance and rejection provider before starting. F-295 must wait for a completed integrated property and move provider and an approved focused local gate.
+F-275 and F-291 are done. F-292 completes its approved local dependency-prefix provider checkpoint on `sprint/s99`, unblocking F-295 for local implementation.
 
 The sprint approves a local dependency-prefix gate for the provider contract. All named scoped cases must demonstrate actual RED and GREEN on their intended paths, pass scoped verification and independent microscope, and continue to pass any affected integrated reconciliation before the provider is recorded complete. Native Word and integrated final gates remain due.
 
@@ -111,9 +111,9 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 
 ## Implementation checklist
 
-- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
-- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
-- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [x] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [x] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [x] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
 - [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
 
 ## Open questions
@@ -121,3 +121,7 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
 |----|--------------------------|-----------------------------|--------------------------|
 | Q-S99-01 | F-291 A291-1 to A291-3, F-292 A292-1 to A292-3 | Recommend additive explicit tracked operations. Existing setters and ordinary mutation keep their current behavior, and trackRevisions remains a Word settings flag. Making that flag change every library setter is a larger compatibility commitment and changes what existing callers save. | Answered by the user in the S99 consolidated design round: use explicit tracked-edit methods. Existing ordinary mutations retain their behavior. |
+
+## Local provider checkpoint
+
+The integrated source on `sprint/s99` passed the named local RED and GREEN Rust regressions (`s99_property_changes_restore_each_physical_owner`, `s99_move_pairs_resolve_atomically_and_preserve_unrelated_story`, `s99_revision_moves_reject_stale_or_invalid_owner_pairs`), adjacent F-291 controls, all 49 `revision::` unit tests, installed Python runtime tests (`test_s99_property_revisions_cover_all_seven_families_and_arg_validation`, `test_s99_tracked_moves_resolve_atomically_and_reject_invalid_handles`, `test_s99_explicit_tracked_text_and_owned_row_handles`), `mypy --strict`, F-292 `mypy.stubtest`, Clippy, formatting, WASM checks, and independent microscope pass 4 (0 defects, 0 smells). This qualifies F-292 as a local provider for F-295. Native Microsoft Word 16.115.3 differentials, Open XML SDK validation, full workspace tests, crates.io dry run, and hash harness checks remain pending for the final integrated sprint gate.

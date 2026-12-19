@@ -18,7 +18,7 @@
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
 | F-291 | Tracked insertion and deletion authoring | L | done | - |
-| F-292 | Property revisions and move ranges | L | in-progress | codex |
+| F-292 | Property revisions and move ranges | L | done | - |
 | F-293 | Complete comments and modern comment metadata | L | done | - |
 | F-294 | Permission ranges and protection integration | M | in-progress | codex |
 | F-295 | Comparison output as complete revisions | L | pending | - |
@@ -28,11 +28,11 @@
 
 F-291 establishes revision ownership for F-292 and F-293. F-295 depends on all three revision and comment stories. F-296 depends on F-291 and F-293 and can proceed independently of F-295 after those prerequisites complete. F-294 uses the completed cross-story range and form-authoring work from F-275 and F-289 and has no in-sprint implementation dependency.
 
-The S99 run state blocks F-292 under the workflow stop rule and preserves its
-existing worker. F-295 waits on F-292. The user narrowed F-296 to ordinary document identity,
-time and metadata and excluded the signing-specific work. F-296 can proceed
-after the F-293 local provider checkpoint. F-292 and F-295 still require an
-explicit disposition before sprint closure.
+F-291, F-292, and F-293 have completed their approved local provider checkpoints
+on `sprint/s99`, unblocking F-295. The user narrowed F-296 to ordinary document
+identity, time, and metadata and excluded the signing-specific work. Final
+integrated workspace, hash, and native Microsoft Word qualification remain due
+before sprint closure.
 
 ## Definition of done for this sprint
 

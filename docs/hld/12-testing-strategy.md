@@ -5337,6 +5337,18 @@ default split, each member's selected resolutions and preservation of an
 unrelated pending revision. The installed Python control exercises the
 same-document source cell handle and grouped selection in both directions.
 
+F-292 uses the existing regression entrypoint (`s99_property_changes_restore_each_physical_owner`,
+`s99_move_pairs_resolve_atomically_and_preserve_unrelated_story`, and
+`s99_revision_moves_reject_stale_or_invalid_owner_pairs`) to verify all seven
+property families, numbering set, explicit off, and clear transitions,
+independent paragraph-mark and section preservation, forward and backward
+inline and whole-paragraph moves, escaped XML move names, atomic paired
+selection, opaque sibling retention, and refusal of stale, foreign, competing
+full-grid, intersecting, duplicate-endpoint, and half-pair inputs. Installed
+Python tests cover all seven `property_kind` routes, keyword-argument checks,
+and checked move handles. Broader native Word differentials and full integrated
+verification remain pending until the final sprint gates.
+
 `self_closing_story_paragraph_fields_evaluate` keeps the original twelve shape and story controls. The original `add_footnote` seed stays unreferenced. A fresh copy of that seed appends the same note id with `paragraph_mut(0).add_footnote_ref`, adding three referenced footnote shapes and fifteen observations in all. One `PAGE` row has cached result `9` and defers pagination. A visible ordinary update returns `1`, keeps cached `9`, and may change bytes. It is not a byte no-op. Pure evaluation and layout reads preserve bytes. The unreferenced footnote has no placement, layout-backed `page_fields` `0`, cached `9`, and the unplaced-source diagnostic. Header, footer, referenced footnote, and endnote place physical page 1 and displayed page 1 on direct child paths `[2]`, `[3]`, and `[2]`. Header and footer layout-backed update keeps `page_fields` `0` and cached `9`, with the dynamic header and footer retention diagnostic. A placed footnote or endnote writes `page_fields` `1` and cached `1`. Save and reopen check the cache and either the placement or the deliberate non-placement. Dirty state is the model flag, not an XML spelling. The endnote `PAGE` hash corpus stays final and unrun. This check claims no native Word result.
 
 

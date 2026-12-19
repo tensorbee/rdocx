@@ -29580,3 +29580,356 @@ def test_s99_collaboration_context_preserves_author_across_xml_nodes(author):
     ] for entry in comments]
     assert comment_authors == [author, author]
     assert (creator, last_modifier) == (author, author)
+
+
+def test_s99_property_revisions_cover_all_seven_families_and_arg_validation():
+    import inspect
+    from rdocx import (
+        ContentLocation,
+        Document,
+        Inches,
+        Pt,
+        WD_ALIGN_PARAGRAPH,
+        WD_CELL_VERTICAL_ALIGNMENT,
+        WD_TABLE_ALIGNMENT,
+    )
+
+    stamp = "2026-12-19T05:06:07Z"
+    sig = inspect.signature(Document.revise_story_properties)
+    for kw in (
+        "run_index",
+        "row_index",
+        "cell_index",
+        "source_row_index",
+        "source_cell_index",
+    ):
+        assert sig.parameters[kw].default is None
+        assert sig.parameters[kw].kind == inspect.Parameter.KEYWORD_ONLY
+
+    doc = Document()
+    p_dest = doc.add_paragraph("alpha ")
+    p_dest.add_run("beta")
+    p_src = doc.add_paragraph("src")
+    p_src.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_src.runs[0].bold = True
+    p_src.numbering = (1, 0)
+
+    tbl_dest = doc.add_table(rows=2, cols=2)
+    tbl_dest.cell(0, 0).text = "d00"
+    tbl_dest.cell(0, 1).text = "d01"
+    tbl_src = doc.add_table(rows=1, cols=2)
+    tbl_src.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl_src.rows[0].cant_split = True
+    tbl_src.rows[0].height = Pt(63.8)
+    tbl_src.cell(0, 1).vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+
+    def body_loc(kind: str, idx: int) -> ContentLocation:
+        story = next(s for s in doc.stories if s.kind == "body")
+        return ContentLocation(story, kind, [idx])
+
+    # Argument validation: missing and extraneous kwargs on every kind and wrong handle kinds refuse atomically.
+    before = doc.to_bytes()
+    with pytest.raises(ValueError, match="requires run_index"):
+        doc.revise_story_properties(body_loc("paragraph", 0), body_loc("paragraph", 1), "run", "Ada", stamp)
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "paragraph", "Ada", stamp, run_index=0
+        )
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "numbering", "Ada", stamp, row_index=0
+        )
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            body_loc("table", 2), body_loc("table", 3), "table", "Ada", stamp, cell_index=0
+        )
+    with pytest.raises(ValueError, match="accepts only run_index"):
+        doc.revise_story_properties(
+            body_loc("paragraph", 0),
+            body_loc("paragraph", 1),
+            "run",
+            "Ada",
+            stamp,
+            run_index=0,
+            row_index=0,
+        )
+    with pytest.raises(ValueError, match="requires row_index and source_row_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2), body_loc("table", 3), "row", "Ada", stamp, row_index=0
+        )
+    with pytest.raises(ValueError, match="accepts only row_index and source_row_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2),
+            body_loc("table", 3),
+            "row",
+            "Ada",
+            stamp,
+            row_index=0,
+            source_row_index=0,
+            cell_index=0,
+        )
+    with pytest.raises(ValueError, match="requires row_index, cell_index, source_row_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2), body_loc("table", 3), "cell", "Ada", stamp, row_index=0, cell_index=0
+        )
+    with pytest.raises(ValueError, match="does not accept run_index"):
+        doc.revise_story_properties(
+            body_loc("table", 2),
+            body_loc("table", 3),
+            "cell",
+            "Ada",
+            stamp,
+            row_index=0,
+            cell_index=0,
+            source_row_index=0,
+            source_cell_index=0,
+            run_index=0,
+        )
+    with pytest.raises(ValueError, match="does not accept index keyword"):
+        doc.revise_story_properties(
+            doc.section(0), doc.section(0), "section", "Ada", stamp, run_index=0
+        )
+    with pytest.raises(TypeError, match="SectionHandle"):
+        doc.revise_story_properties(body_loc("paragraph", 0), body_loc("paragraph", 1), "section", "Ada", stamp)
+    with pytest.raises(ValueError, match="unsupported property_kind"):
+        doc.revise_story_properties(body_loc("paragraph", 0), body_loc("paragraph", 1), "bogus", "Ada", stamp)
+    assert doc.to_bytes() == before
+
+    # Paragraph base copy + stale handle refusal + no-op.
+    from rdocx import RdocxError, StaleElementError
+
+    stale_p0 = body_loc("paragraph", 0)
+    stale_p1 = body_loc("paragraph", 1)
+    p_rev = doc.revise_story_properties(stale_p0, stale_p1, "paragraph", "Ada", stamp)
+    assert isinstance(p_rev, int)
+    with pytest.raises((ValueError, RdocxError)):
+        doc.revise_story_properties(stale_p0, stale_p1, "paragraph", "Ada", stamp)
+    assert (
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "paragraph", "Ada", stamp
+        )
+        is None
+    )
+
+    # Run property copy targeting run_index=1 (from single-run source paragraph) + no-op.
+    r_rev = doc.revise_story_properties(
+        body_loc("paragraph", 0), body_loc("paragraph", 1), "run", "Ada", stamp, run_index=1
+    )
+    assert isinstance(r_rev, int)
+    assert (
+        doc.revise_story_properties(
+            body_loc("paragraph", 0), body_loc("paragraph", 1), "run", "Ada", stamp, run_index=1
+        )
+        is None
+    )
+
+    # Table, row, cell property copies.
+    t_rev = doc.revise_story_properties(
+        body_loc("table", 2), body_loc("table", 3), "table", "Ada", stamp
+    )
+    row_rev = doc.revise_story_properties(
+        body_loc("table", 2),
+        body_loc("table", 3),
+        "row",
+        "Ada",
+        stamp,
+        row_index=0,
+        source_row_index=0,
+    )
+    cell_rev = doc.revise_story_properties(
+        body_loc("table", 2),
+        body_loc("table", 3),
+        "cell",
+        "Ada",
+        stamp,
+        row_index=0,
+        cell_index=1,
+        source_row_index=0,
+        source_cell_index=1,
+    )
+    assert all(isinstance(v, int) for v in (t_rev, row_rev, cell_rev))
+
+    pending = doc.to_bytes()
+    accepted = Document.from_bytes(pending)
+    assert accepted.accept_all() == 5
+    assert accepted.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+    assert accepted.paragraphs[0].runs[0].bold is None
+    assert accepted.paragraphs[0].runs[1].bold is True
+    assert accepted.tables[0].alignment == WD_TABLE_ALIGNMENT.CENTER
+    assert accepted.tables[0].rows[0].cant_split is True
+    assert accepted.tables[0].cell(0, 1).vertical_alignment == WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+
+    rejected = Document.from_bytes(pending)
+    assert rejected.reject_all() == 5
+    assert rejected.paragraphs[0].alignment is None
+    assert rejected.paragraphs[0].runs[1].bold is None
+    assert rejected.tables[0].alignment is None
+    assert rejected.tables[0].rows[0].cant_split is None
+    assert rejected.tables[0].cell(0, 1).vertical_alignment is None
+
+    # Numbering copy and clear via same-document paragraph sources.
+    num_doc = Document()
+    num_doc.add_paragraph("target")
+    numbered_src = num_doc.add_paragraph("numbered")
+    numbered_src.numbering = (1, 0)
+    plain_src = num_doc.add_paragraph("plain")
+    story = next(s for s in num_doc.stories if s.kind == "body")
+    n_rev = num_doc.revise_story_properties(
+        ContentLocation(story, "paragraph", [0]),
+        ContentLocation(story, "paragraph", [1]),
+        "numbering",
+        "Ada",
+        stamp,
+    )
+    assert isinstance(n_rev, int)
+    assert num_doc.paragraphs[0].numbering == (1, 0)
+    num_doc.accept_all()
+    story = next(s for s in num_doc.stories if s.kind == "body")
+    c_rev = num_doc.revise_story_properties(
+        ContentLocation(story, "paragraph", [0]),
+        ContentLocation(story, "paragraph", [2]),
+        "numbering",
+        "Ada",
+        stamp,
+    )
+    assert isinstance(c_rev, int)
+    rej_num = Document.from_bytes(num_doc.to_bytes())
+    assert rej_num.reject_all() == 1
+    assert rej_num.paragraphs[0].numbering == (1, 0)
+    assert num_doc.accept_all() == 1
+    assert num_doc.paragraphs[0].numbering is None
+
+    # Python paragraph copy preserves destination paragraph-mark w:rPr and w:sectPr (S2).
+    custody_doc = _replace_document_body(
+        Document(),
+        (
+            '<w:p><w:pPr><w:rPr><w:i/></w:rPr>'
+            '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
+            '</w:pPr><w:r><w:t>dest</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:b/></w:rPr></w:pPr>'
+            '<w:r><w:t>src</w:t></w:r></w:p>'
+            '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
+        ),
+    )
+    cstory = next(s for s in custody_doc.stories if s.kind == "body")
+    cust_rev = custody_doc.revise_story_properties(
+        ContentLocation(cstory, "paragraph", [0]),
+        ContentLocation(cstory, "paragraph", [1]),
+        "paragraph",
+        "Ada",
+        stamp,
+    )
+    assert isinstance(cust_rev, int)
+    cust_bytes = custody_doc.to_bytes()
+    cust_acc = Document.from_bytes(cust_bytes)
+    assert cust_acc.accept_all() == 1
+    assert cust_acc.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+    acc_xml = _document_xml(cust_acc).decode()
+    assert "><w:i/></w:rPr>" in acc_xml
+    assert '<w:pgSz w:w="12240" w:h="15840"/></w:sectPr>' in acc_xml
+    assert len(cust_acc.sections) == 2
+    cust_rej = Document.from_bytes(cust_bytes)
+    assert cust_rej.reject_all() == 1
+    assert cust_rej.paragraphs[0].alignment is None
+    rej_xml = _document_xml(cust_rej).decode()
+    assert "><w:i/></w:rPr>" in rej_xml
+    assert '<w:pgSz w:w="12240" w:h="15840"/></w:sectPr>' in rej_xml
+    assert len(cust_rej.sections) == 2
+
+    # Section property revision via checked SectionHandle pairs + foreign and stale handle refusal.
+    sec_doc = Document()
+    sec_doc.add_paragraph("first")
+    sec_doc.insert_section(1)
+    sec_doc.add_paragraph("second")
+    sec_doc.section(0).left_margin = Inches(1.0)
+    sec_doc.section(1).left_margin = Inches(0.5)
+    foreign_sec = Document().section(0)
+    before_sec = sec_doc.to_bytes()
+    with pytest.raises(ValueError, match="different document"):
+        sec_doc.revise_story_properties(sec_doc.section(0), foreign_sec, "section", "Ada", stamp)
+    assert sec_doc.to_bytes() == before_sec
+    stale_sec0 = sec_doc.section(0)
+    stale_sec1 = sec_doc.section(1)
+    s_rev = sec_doc.revise_story_properties(stale_sec0, stale_sec1, "section", "Ada", stamp)
+    assert isinstance(s_rev, int)
+    with pytest.raises(StaleElementError):
+        sec_doc.revise_story_properties(stale_sec0, stale_sec1, "section", "Ada", stamp)
+    assert (
+        sec_doc.revise_story_properties(
+            sec_doc.section(0), sec_doc.section(1), "section", "Ada", stamp
+        )
+        is None
+    )
+    sec_rej = Document.from_bytes(sec_doc.to_bytes())
+    assert sec_rej.reject_all() == 1
+    assert sec_rej.section(0).left_margin == Inches(1.0)
+    assert sec_doc.accept_all() == 1
+    assert sec_doc.section(0).left_margin == Inches(0.5)
+
+
+def test_s99_tracked_moves_resolve_atomically_and_reject_invalid_handles():
+    from rdocx import ContentLocation, Document, RdocxError, StoryRunPosition, StoryRunRange
+
+    stamp = "2026-12-19T06:07:08Z"
+    doc = Document()
+    p0 = doc.add_paragraph("A")
+    p0.add_run("B")
+    p0.add_run("C")
+    p1 = doc.add_paragraph("D")
+    other = Document()
+    other_p = other.add_paragraph("X")
+
+    before_inline = doc.to_bytes()
+    with pytest.raises((ValueError, RdocxError)):
+        doc.move_tracked_runs(
+            StoryRunRange(
+                start=StoryRunPosition(paragraph=p0, run_index=1),
+                end=StoryRunPosition(paragraph=p0, run_index=2),
+            ),
+            StoryRunPosition(paragraph=other_p, run_index=0),
+            "Ada",
+            stamp,
+        )
+    assert doc.to_bytes() == before_inline
+
+    # Inline move across paragraphs.
+    ids = doc.move_tracked_runs(
+        StoryRunRange(
+            start=StoryRunPosition(paragraph=p0, run_index=1),
+            end=StoryRunPosition(paragraph=p0, run_index=2),
+        ),
+        StoryRunPosition(paragraph=p1, run_index=1),
+        "Ada",
+        stamp,
+    )
+    assert len(ids) == 2
+    pending = doc.to_bytes()
+    acc = Document.from_bytes(pending)
+    assert acc.accept_revision_id(ids[0]) == 2
+    assert [p.text for p in acc.paragraphs] == ["AC", "DB"]
+    rej = Document.from_bytes(pending)
+    assert rej.reject_revision_id(ids[1]) == 2
+    assert [p.text for p in rej.paragraphs] == ["ABC", "D"]
+
+    # Whole-paragraph move forward and atomic resolution.
+    pdoc = Document()
+    pdoc.add_paragraph("one")
+    pdoc.add_paragraph("two")
+    pdoc.add_paragraph("three")
+    pstory = next(s for s in pdoc.stories if s.kind == "body")
+    src = ContentLocation(pstory, "paragraph", [0])
+    dst = ContentLocation.end(pstory)
+    before = pdoc.to_bytes()
+    with pytest.raises(RdocxError):
+        pdoc.move_tracked_content(src, src, "Ada", stamp)
+    assert pdoc.to_bytes() == before
+    pids = pdoc.move_tracked_content(src, dst, "Ada", stamp)
+    assert len(pids) == 4
+    ppending = pdoc.to_bytes()
+    pacc = Document.from_bytes(ppending)
+    assert pacc.accept_revision_id(pids[0]) == 4
+    assert [p.text for p in pacc.paragraphs] == ["two", "three", "one"]
+    prej = Document.from_bytes(ppending)
+    assert prej.reject_revision_id(pids[-1]) == 4
+    assert [p.text for p in prej.paragraphs] == ["one", "two", "three"]
+

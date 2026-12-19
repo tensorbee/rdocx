@@ -2247,6 +2247,22 @@ it supplies one empty paragraph before the section properties. Implicit row
 or table removal refuses atomically if it would discard unrelated opaque
 source from the row, table, or their containing controls.
 
+Explicit tracked property authoring records `w:pPrChange`, `w:rPrChange`,
+`w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, and `w:sectPrChange` at each
+matching physical owner with one prior-state snapshot in schema child order.
+Paragraph and numbering revisions own only base paragraph properties, keeping
+current paragraph-mark run properties and section properties in place and out
+of the prior snapshot. Standalone row and cell property changes resolve cleanly
+when their table carries no unqualified `w:tblGridChange`, while tables with
+pending grid geometry retain existing full-grid custody. Paired inline and
+whole-paragraph moves emit distinct source and destination revision IDs,
+ordinary `w:t` text inside `w:moveFrom`, matched range endpoints, and one
+deterministic move name. Whole-paragraph moves place each range start inside
+its paragraph after `w:pPr` and each range end immediately after the closing
+paragraph tag. Accepting or rejecting any selected member of a qualified pair
+consumes both sides and all four endpoints atomically, while unmatched,
+duplicate, or intersecting move ranges refuse before publication.
+
 Checked Engine entry points prepare deferred revision Fields on a layout-only
 clone before source registration and REF or SEQ planning. Existing borrowed
 resource admission precedes recursive work, and preparation errors propagate.
