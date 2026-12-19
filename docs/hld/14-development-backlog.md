@@ -3212,8 +3212,8 @@ semantics and accepted and original views as Word.
 
 ### F-296, Collaboration identity and deterministic time policy (M)
 Provide one caller-controlled identity and clock policy for comments, revisions,
-properties, signatures, fields, and generated package metadata. Deterministic
-mode never reads ambient user or wall-clock state.
+properties, fields, and generated package metadata. Deterministic mode uses
+the supplied identity and time for these operations.
 **Depends on**: F-244, F-249, F-291, F-293.
 **Test gate**: regression. Identical explicit identity and time input produces
 byte-identical collaboration packages across repeated runs.

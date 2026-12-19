@@ -156,3 +156,10 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 | Q-S99-03 | F-293 A293-2, F-295 A295-1/A295-3, F-296 A296-1 to A296-3 | Recommend an explicit reusable collaboration context passed per operation, retaining existing explicit and undated APIs. A document-wide opt-in default would reduce call-site arguments but adds persistent runtime state and needs precedence rules and clone/reopen lifetime decisions. | Answered by the user in the S99 consolidated design round: pass a reusable caller-owned context per operation. |
 | Q-S99-06 | F-293 A293-4, F-X374 and F-X381 | The modern default exposes the three Native copy methods' prior refusal on newly authored comments. Preserve their supported insertion and append behavior with the modern graph. | User approved extending all three Rust methods in S99 and preserving the metadata. |
 | Q-S99-07 | F-293 A293-5 | Newly authored modern comments refuse supported edits that change their final paragraph under the historical read-only linkage policy. Preserve the operations through checked publication of the new last-paragraph references. | User approved preserving paragraph and picture edits in S99. |
+
+## Local provider checkpoint
+
+The integrated source at `25443afaa` matches the scoped worker source. The
+A293 local RED and GREEN evidence and the zero-finding independent pass 3
+qualify F-293 as a provider for F-296. Integrated Word, workspace, package,
+WASM, hash and pixel checks remain pending.
