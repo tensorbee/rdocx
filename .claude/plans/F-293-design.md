@@ -33,6 +33,8 @@ Word 16.115.3 build 26112915 authored one body comment and a same-author reply i
 
 With the text inside a DrawingML text box selected, Word disabled New Comment. It opened two independent preauthored controls without repair, each with a body comment and a direct text-box comment. The legacy and modern controls each showed only the body thread. After an unrelated body edit, each Word save retained the body anchor and comment while removing the text-box anchor, reference and thread. Legacy input and output SHA-256 values are `0f5c3c3f97dec83f8f64cd5bcc19156368e1ff98ecc13c5781934d5701bd424e` and `94ce4914f4b0e489b55df3839ba626bf21a09864a694ba796b983d2fef8e84de`. Modern input and output SHA-256 values are `9eedb8a58d7eee4ba722253b43b28969c3b3622c9acd8b1fb568adebe9bf83ff` and `5993f85e1e769cb67851c5122040584f479a0a81543a641cffa0e7bc3521a98c`. Q-S99-05 will settle the direct text-box publication policy before implementation. This observation does not qualify other related-story placements.
 
+Word disabled New Comment with text selected in a header, a footer or a footnote. It authored a paired comment in an ordinary body table cell, with the three markers inside that cell. SHA-256 `17b4bf7d967b00d8390850c101a50688338b47d8179d95c91cb4c03c6f13564f`. A modern package with controls in those three related parts and the table cell opened without repair and showed only the table-cell thread. Word saved an unrelated body edit, keeping the table-cell anchor and thread and removing the three related-part anchors and threads. Input and output SHA-256 values are `8e934eac62340740467e60dc4f9bfa36e5fb5e130bb433a6a7384b3ad3e325fc` and `ba94d4cc8bc0f61815526fd52cde8bd3126e5e63359d72a87450bff925398718`. The updated Q-S99-05 covers these four qualified placements.
+
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | Anchors | Use half-open checked run boundaries in body, tables, notes, headers, footers and independent text boxes. Match `w:commentRangeStart`, end and reference without attaching to the drawing host. Preserve existing legacy point/orphan/reply reads and reject unrepresentable new ranges. | Existing comments.rs and SDK marker schema | `s99_comment_threads_reopen_in_each_physical_owner` |
@@ -77,6 +79,7 @@ Backlog test gate is **round-trip**. Word 16.115.3 build 26112915. Create indepe
 
 ## HLD impact
 
+- `docs/hld/02-scope-and-non-goals.md` for the integrator to reconcile the capability row before recording delivery status.
 - `docs/hld/04-opc-and-packaging.md`
 - `docs/hld/10-bindings-spec.md`
 - `docs/hld/12-testing-strategy.md`
@@ -102,5 +105,5 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
 |----|--------------------------|-----------------------------|--------------------------|
 | Q-S99-02 | F-293 A293-1 to A293-3 | Recommend emitting the complete modern graph for newly authored threads through the existing comment API, while leaving untouched imported legacy threads in their original representation. An explicit modern-authoring opt-in would retain the existing emitted package profile for clients that require it, but adds a call-site choice. | Answered by the user in the S99 consolidated design round: emit modern metadata for newly authored comments by default. Preserve untouched imported legacy threads. |
-| Q-S99-05 | F-293 A293-1 and A293-3 | Word disabled direct text-box comment authoring and removed both preauthored text-box controls on save. Choose checked refusal for new direct anchors with imported custody retained, or allow rdocx round trips with the observed Word boundary explicit. | Awaiting user decision. |
+| Q-S99-05 | F-293 A293-1 and A293-3 | Word kept the body-table control and removed the preauthored text-box, header, footer and footnote controls on save. Choose checked refusal for new direct anchors with imported custody retained, or allow rdocx round trips with the observed Word boundary explicit. | Awaiting user decision on the updated scope. |
 | Q-S99-03 | F-293 A293-2, F-295 A295-1/A295-3, F-296 A296-1 to A296-3 | Recommend an explicit reusable collaboration context passed per operation, retaining existing explicit and undated APIs. A document-wide opt-in default would reduce call-site arguments but adds persistent runtime state and needs precedence rules and clone/reopen lifetime decisions. | Answered by the user in the S99 consolidated design round: pass a reusable caller-owned context per operation. |

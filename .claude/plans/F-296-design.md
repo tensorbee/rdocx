@@ -72,6 +72,7 @@ Backlog test gate is **regression**. Use the existing signer verification path a
 
 ## HLD impact
 
+- `docs/hld/02-scope-and-non-goals.md` for the integrator to reconcile the capability row before recording delivery status.
 - `docs/hld/04-opc-and-packaging.md`
 - `docs/hld/10-bindings-spec.md`
 - `docs/hld/12-testing-strategy.md`

@@ -75,6 +75,7 @@ Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create inde
 
 ## HLD impact
 
+- `docs/hld/02-scope-and-non-goals.md` for the integrator to reconcile the capability row before recording delivery status.
 - `docs/hld/04-opc-and-packaging.md`
 - `docs/hld/10-bindings-spec.md`
 - `docs/hld/12-testing-strategy.md`
