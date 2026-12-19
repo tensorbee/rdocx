@@ -16531,7 +16531,14 @@ def test_word_attribute_values_round_trip_markup_and_whitespace_on_every_writer(
         seed.add_style("SeedStyle", "paragraph", style_id="SeedStyleId")
         seed.add_paragraph("held text")
         seed.add_comment_on_text("held", author="SeedAuthor", text="c")
-        opened = _fx314_rewritten(seed, [(b'"SeedStyle"', b'"a&#1;b"'), (b'"SeedAuthor"', b'"a&#1;b"')])
+        styled = _fx314_rewritten(seed, [(b'"SeedStyle"', b'"a&#1;b"')])
+        # SeedAuthor also appears in the modern people part. Keep that part
+        # valid so this control reaches the historical comments.xml save check.
+        opened = _fx261_replace_part(
+            styled,
+            "word/comments.xml",
+            lambda data: data.replace(b'"SeedAuthor"', b'"a&#1;b"'),
+        )
         assert next(s for s in opened.styles if s.style_id == "SeedStyleId").name == "a\x01b"
         unchanged = opened.to_bytes()
         assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
