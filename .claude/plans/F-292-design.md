@@ -1,0 +1,100 @@
+# F-292, Property revisions and move ranges
+
+**Status**: approved
+**Sprint**: S99
+**Size**: L
+**Depends on**: F-275, F-291
+
+## Problem
+
+`revision.rs` reads and resolves property and move markup, while generic story operations publish ordinary moves and property changes. This story adds checked authorship for property snapshots and paired moves, including their pending and resolved views.
+
+## Spec reference
+
+- HLD03, Comparison source and analysis ownership. HLD08, Word revision views. HLD10, Word checked XML owner authority. HLD14, F-292.
+- [Word paragraph property changes and named move ranges](https://learn.microsoft.com/en-us/office/open-xml/word/how-to-accept-all-revisions-in-a-word-processing-document).
+
+## Approach
+
+Propose `Document::revise_story_properties(&mut self, at: &ContentLocation, change: StoryPropertyChange, author: &str, timestamp: &str) -> Result<Option<i32>>` with exact typed payloads `Paragraph(CT_PPr)`, `Run { index: usize, value: CT_RPr }`, `Table(CT_TblPr)`, `Row(CT_TrPr)`, `Cell(CT_TcPr)`, `Numbering(Option<(u32, Option<u32>)>)`, and `Section(CT_SectPr)`. An unchanged typed payload returns `None`. `Document::move_tracked_runs(&mut self, source: StoryRunRange, destination: StoryRunPosition, author: &str, timestamp: &str) -> Result<Vec<i32>>` and `move_tracked_content(&mut self, source: &ContentLocation, destination: &ContentLocation, author: &str, timestamp: &str) -> Result<Vec<i32>>` stage both sides together. For Python, propose `revise_story_properties(at: ContentLocation, source: ContentLocation, property_kind: Literal['paragraph','run','table','row','cell','numbering','section'], author: str, timestamp: str, *, run_index: int | None = None) -> int | None` reading an existing typed property payload from the same document, with `run_index` required only for run properties. Checked source and destination handles provide Python move arguments. Keep existing checked replace and move paths as ordinary operations under Q-S99-01.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
+|------|--------------------------|-----------------------------------|---------------------------|
+| Property snapshots | `revise_story_properties`, Python source-backed setter, F-295 comparison publication | Extract old property as-is and stage new typed properties at the physical owner | Layout current view, rejection restores old property, related story reopen |
+| Move pairing | `move_tracked_runs`, `move_tracked_content`, revision reader/resolver, F-295 | Checked source and destination and shared move name decide both placements before publish | Pending source/destination, accept, reject and malformed half-pair refusal |
+
+## Behavior contracts and evidence
+
+Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
+
+| Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
+|----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
+| Property families | Write `pPrChange`, `rPrChange`, `tblPrChange`, `trPrChange`, `tcPrChange` and `sectPrChange` only in their matching owner properties, with one old property snapshot and schema child order. Numbering maps to the existing `CT_PPr.num_id` and `num_ilvl` fields. `None` clears direct numbering properties, while `Some((0, None))` preserves an explicit off value. A stored prior state distinguishable from either new value must return on rejection. Use the Word-qualified paragraph property history, including the existing numbering revision marker where required. Include the first/last section and row/cell distinctions. | Word SDK property example and full schema checks due | `s99_property_changes_restore_each_physical_owner` |
+| Pair integrity | Distinct run revision IDs, paired range endpoints per side and one deterministic shared move name. Reject self-overlap, foreign or stale owners and unproved relationship transfers before mutation. Consume complete paired moves atomically in selected revision operations. Unknown imported siblings remain source-owned. | Word SDK move source and destination sections | `s99_move_pairs_resolve_atomically_and_preserve_unrelated_story` |
+
+## Dependency readiness
+
+F-275 is done. F-291 is pending. Require its approved owner/allocator and local acceptance and rejection provider before starting. F-295 must wait for a completed integrated property and move provider and an approved focused local gate.
+
+The sprint approves a local dependency-prefix gate for the provider contract. All named scoped cases must demonstrate actual RED and GREEN on their intended paths, pass scoped verification and independent microscope, and continue to pass any affected integrated reconciliation before the provider is recorded complete. Native Word and integrated final gates remain due.
+
+## Acceptance criteria
+
+| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
+|----|----------------|---------------------------------|-----------|------------|--------------------------------|
+| A292-1 | Every property family and numbering set, clear and no-op across direct/nested owners | Correct typed snapshot, distinct owner, whole rejection and acceptance, stable no-op | Native, Python, renderer, resolver | s99_property_changes_restore_each_physical_owner | Word-authored property history and resolved views |
+| A292-2 | Inline and block forward/backward moves, paired endpoints and an intersecting range | One valid linked pair across source/destination, atomic selection and both views | Checked moves, revision enumeration, F-295 | s99_move_pairs_resolve_atomically_and_preserve_unrelated_story | Pinned Word move and repair-free reopen controls |
+| A292-3 | Valid related placement versus wrong parent, stale handle and unmatched imported pair | Publish only valid owner and related-part state, preserve opaque siblings and refuse without changes | Typed and Python clients | s99_revision_moves_reject_stale_or_invalid_owner_pairs | Word-related story parity and typed smoke |
+
+## Test matrix
+
+| Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
+|------|-------------------------|----------------------------------|------------------------------|
+| C1 | Every property family and numbering set, clear and no-op across direct/nested owners | Correct typed snapshot, distinct owner, whole rejection and acceptance, stable no-op | Saving the new properties as the rejection snapshot or attaching numbering to the wrong paragraph. |
+| C2 | Inline and block forward/backward moves, paired endpoints and an intersecting range | One valid linked pair across source/destination, atomic selection and both views | Writing one move side or resolving a linked move as two unrelated edits. |
+| C3 | Valid related placement versus wrong parent, stale handle and unmatched imported pair | Publish only valid owner and related-part state, preserve opaque siblings and refuse without changes | Allowing a valid source to publish into an invalid destination or crossing a stale selection. |
+
+## Rejected alternatives
+
+A broad replacement of the checked story model would lose proven owner boundaries and increase the number of publication routes. Reuse the existing typed captions, positions, owner checks and package staging where they satisfy the acceptance rows.
+
+## Test plan
+
+| Timing | Category | Test | Asserts |
+|--------|----------|------|---------|
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_property_changes_restore_each_physical_owner --exact` | Correct typed snapshot, distinct owner, whole rejection and acceptance, stable no-op |
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_move_pairs_resolve_atomically_and_preserve_unrelated_story --exact` | One valid linked pair across source/destination, atomic selection and both views |
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_revision_moves_reject_stale_or_invalid_owner_pairs --exact` | Publish only valid owner and related-part state, preserve opaque siblings and refuse without changes |
+| Final sprint | differential | Applicable acceptance rows above, installed Python coverage and integrated workspace verification | Exact named outcomes and no unexplained deterministic output delta |
+
+Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. These captures are pending. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
+
+## HLD impact
+
+- `docs/hld/08-rendering-spec.md`
+- `docs/hld/10-bindings-spec.md`
+- `docs/hld/12-testing-strategy.md`
+
+## Risk routing
+
+- Public API, PyO3 and XML creation or relocation. Run installed runtime and typing, both WASM target checks, and workspace publication dry run with archive size assertions. Check qualified XML order, unchanged opaque subtree bytes and existing parent/owner refusals.
+- External oracle, shared semantics and scope. Capture the pinned native controls, compare the accepted and original observations across named consumers, and check valid and invalid related-story ownership before and after authoring.
+
+## Hash harness
+
+Expect all existing deterministic harness entries to remain unchanged. Record intentional effects only if an existing fixture exercises the revised behavior and the exact difference is reviewed before recording a baseline.
+
+## Implementation checklist
+
+- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
+
+## Open questions
+
+| ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
+|----|--------------------------|-----------------------------|--------------------------|
+| Q-S99-01 | F-291 A291-1 to A291-3, F-292 A292-1 to A292-3 | Recommend additive explicit tracked operations. Existing setters and ordinary mutation keep their current behavior, and trackRevisions remains a Word settings flag. Making that flag change every library setter is a larger compatibility commitment and changes what existing callers save. | Answered by the user in the S99 consolidated design round: use explicit tracked-edit methods. Existing ordinary mutations retain their behavior. |

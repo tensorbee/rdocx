@@ -1,0 +1,101 @@
+# F-291, Tracked insertion and deletion authoring
+
+**Status**: approved
+**Sprint**: S99
+**Size**: L
+**Depends on**: F-253, F-254
+
+## Problem
+
+`Document::insert_content`, `remove_content_at` and `replace_story_content` publish ordinary edits. `Document::set_track_revisions` writes a Word setting. `Document::story_revisions`, `accept_all` and `reject_all` project and resolve existing revisions. The authoring path needs explicit tracked equivalents for text, paragraphs, tables, rows and cells in checked story owners.
+
+## Spec reference
+
+- HLD08, Word revision views. HLD10, Word checked XML owner authority. HLD14, F-291.
+- [WordprocessingML revision elements and paragraph-mark resolution](https://learn.microsoft.com/en-us/office/open-xml/word/how-to-accept-all-revisions-in-a-word-processing-document) and [SDK 3.0.1 cell deletion](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.celldeletion?view=openxml-3.0.1).
+
+## Approach
+
+Propose `Document::insert_tracked_text(&mut self, at: StoryRunPosition, text: &str, author: &str, timestamp: &str) -> Result<Vec<i32>>`, `delete_tracked_text(&mut self, range: StoryRunRange, author: &str, timestamp: &str) -> Result<Vec<i32>>`, `insert_tracked_content(&mut self, at: &ContentLocation, content: ContentFragment, author: &str, timestamp: &str) -> Result<Vec<i32>>`, and `delete_tracked_content(&mut self, at: &ContentLocation, author: &str, timestamp: &str) -> Result<Vec<i32>>`. Text uses the existing checked run boundaries. For a partial ordinary run, also propose `replace_tracked_run_text(&mut self, run: StoryRunPosition, start: usize, end: usize, replacement: &str, author: &str, timestamp: &str) -> Result<Vec<i32>>` with half-open Unicode scalar offsets. A zero-length insertion or deletion is a no-op. Existing checked fragment insertion supplies paragraphs, tables and the existing row/cell handle paths supply structural payloads through additive `insert_tracked_row(&mut self, table: &ContentLocation, index: usize, row: CT_Row, author: &str, timestamp: &str) -> Result<Vec<i32>>`, `delete_tracked_row(&mut self, table: &ContentLocation, index: usize, author: &str, timestamp: &str) -> Result<Vec<i32>>`, `insert_tracked_cell(&mut self, table: &ContentLocation, row: usize, index: usize, cell: CT_Tc, author: &str, timestamp: &str) -> Result<Vec<i32>>`, and `delete_tracked_cell(&mut self, table: &ContentLocation, row: usize, index: usize, author: &str, timestamp: &str) -> Result<Vec<i32>>`. Python mirrors text and fragment signatures on `Document` with `list[int]` results. Python row and cell insertion accept a destination `ContentLocation` and the existing typed row or cell handle as the source payload, cloned within the same document. The proposed Python calls are `insert_tracked_row(table, index, row, author, timestamp) -> list[int]`, `delete_tracked_row(table, index, author, timestamp) -> list[int]`, `insert_tracked_cell(table, row_index, index, cell, author, timestamp) -> list[int]`, and `delete_tracked_cell(table, row_index, index, author, timestamp) -> list[int]`. Keep namespace-qualified custody and refusal rules on imported or relational fragments. Indices are unsigned and zero-based. Explicit author and RFC 3339 time are required, and every returned ID denotes a newly published modeled revision in traversal order. Stage, validate and publish once using the existing checked mutation discipline. The approved Q-S99-01 contract keeps ordinary setters and edits on their existing publication paths even when the Word Track Changes setting is present.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
+|------|--------------------------|-----------------------------------|---------------------------|
+| Tracked publication | New Document operations, Python Document and its stub, and F-295 internal publisher | Checked owner resolution and candidate validation precede ID allocation and publish | Held locations, fresh revision list, saved and reopened package |
+| Resolution | Document::story_revisions, accept_all, reject_all, original and accepted layout | Existing resolver consumes actual WordML marker kind and physical owner | Pending, accepted, rejected, save and reopen |
+
+## Behavior contracts and evidence
+
+Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
+
+| Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
+|----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
+| Text and paragraph | Run insertion/deletion wrappers stay in the admitted inline owner. Deleted run text uses `w:delText`. Whole paragraph change uses the admitted paragraph mark under its paragraph run properties and marks contents independently of mark existence. Same empty or stale-location checks occur before mutation. | Word SDK revision example | `s99_tracked_text_and_paragraph_marks_resolve_in_both_views` |
+| Table, row and cell | Whole tables are represented through schema-admitted structural row/content revisions. Row markers belong in `w:trPr`. Cell insertion/deletion is recorded under `w:tcPr`. Empty and final-row/cell cases must retain valid table and story structure through both resolutions. Preserve existing grid widths and related part custody. | SDK 3.0.1 cell deletion and pinned Word structural output due | `s99_structural_revisions_keep_table_and_cell_grammar` |
+| Checked scope and IDs | Reserve distinct modeled revision IDs beyond admitted occupied IDs in deterministic traversal. Exhaustion, unrelated owners, protected/invalid layout placement or non-XML input refuse atomically. Use current mutable owner authority for tables, controls, furniture, comments, notes and text boxes. Imported valid revisions and opaque XML survive unrelated edits. | Source references above and existing checked owner policy | `s99_tracked_story_edits_refuse_stale_and_foreign_owners` |
+
+## Dependency readiness
+
+F-253 and F-254 are done. Before F-292, F-293, F-295 or F-296 starts, the integrated native writer and resolution contract must pass the approved scoped provider gate and independent microscope. Word differential stays due at final acceptance.
+
+The sprint approves a local dependency-prefix gate for the provider contract. All named scoped cases must demonstrate actual RED and GREEN on their intended paths, pass scoped verification and independent microscope, and continue to pass any affected integrated reconciliation before the provider is recorded complete. Native Word and integrated final gates remain due.
+
+## Acceptance criteria
+
+| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
+|----|----------------|---------------------------------|-----------|------------|--------------------------------|
+| A291-1 | Interior scalar replacement, whole paragraph insertion and deletion, and empty text | Exact author, date, distinct IDs, and accepted/original text and paragraph boundary joins | Native, Python, views | s99_tracked_text_and_paragraph_marks_resolve_in_both_views | Word-saved insert/delete original and accepted controls |
+| A291-2 | Insert and delete tables, rows and cells including nested cell tables | Valid marker placement, table grid and surrounding owners preserved, both resolutions recover the intended body | Structural editing, resolver, Python | s99_structural_revisions_keep_table_and_cell_grammar | Word structural insert, delete, accept and reject |
+| A291-3 | Body, header/footer, note and text-box edits with stale and foreign owner controls | Correct physical part, imported markup preserved, atomic refusal, repeatable IDs and bytes | Checked story APIs and revision enumeration | s99_tracked_story_edits_refuse_stale_and_foreign_owners | Word-supported related-story rows and installed Python contracts |
+
+## Test matrix
+
+| Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
+|------|-------------------------|----------------------------------|------------------------------|
+| C1 | Interior scalar replacement, whole paragraph insertion and deletion, and empty text | Exact author, date, distinct IDs, and accepted/original text and paragraph boundary joins | Treating a paragraph mark and its text as the same revision, or counting bytes as scalar offsets. |
+| C2 | Insert and delete tables, rows and cells including nested cell tables | Valid marker placement, table grid and surrounding owners preserved, both resolutions recover the intended body | Putting row or cell changes around a whole table and losing the grid or last-cell grammar. |
+| C3 | Body, header/footer, note and text-box edits with stale and foreign owner controls | Correct physical part, imported markup preserved, atomic refusal, repeatable IDs and bytes | Allocating IDs or replacing the outer drawing before validating the physical text-box owner. |
+
+## Rejected alternatives
+
+A broad replacement of the checked story model would lose proven owner boundaries and increase the number of publication routes. Reuse the existing typed captions, positions, owner checks and package staging where they satisfy the acceptance rows.
+
+## Test plan
+
+| Timing | Category | Test | Asserts |
+|--------|----------|------|---------|
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_tracked_text_and_paragraph_marks_resolve_in_both_views --exact` | Exact author, date, distinct IDs, and accepted/original text and paragraph boundary joins |
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_structural_revisions_keep_table_and_cell_grammar --exact` | Valid marker placement, table grid and surrounding owners preserved, both resolutions recover the intended body |
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_tracked_story_edits_refuse_stale_and_foreign_owners --exact` | Correct physical part, imported markup preserved, atomic refusal, repeatable IDs and bytes |
+| Final sprint | differential | Applicable acceptance rows above, installed Python coverage and integrated workspace verification | Exact named outcomes and no unexplained deterministic output delta |
+
+Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. These captures are pending. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
+
+## HLD impact
+
+- `docs/hld/08-rendering-spec.md`
+- `docs/hld/10-bindings-spec.md`
+- `docs/hld/12-testing-strategy.md`
+
+## Risk routing
+
+- Public API, PyO3 and XML creation or relocation. Run installed runtime and typing, both WASM target checks, and workspace publication dry run with archive size assertions. Check qualified XML order, unchanged opaque subtree bytes and existing parent/owner refusals.
+- External oracle, shared semantics and scope. Capture the pinned native controls, compare the accepted and original observations across named consumers, and check valid and invalid related-story ownership before and after authoring.
+
+## Hash harness
+
+Expect all existing deterministic harness entries to remain unchanged. Record intentional effects only if an existing fixture exercises the revised behavior and the exact difference is reviewed before recording a baseline.
+
+## Implementation checklist
+
+- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
+
+## Open questions
+
+| ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
+|----|--------------------------|-----------------------------|--------------------------|
+| Q-S99-01 | F-291 A291-1 to A291-3, F-292 A292-1 to A292-3 | Recommend additive explicit tracked operations. Existing setters and ordinary mutation keep their current behavior, and trackRevisions remains a Word settings flag. Making that flag change every library setter is a larger compatibility commitment and changes what existing callers save. | Answered by the user in the S99 consolidated design round: use explicit tracked-edit methods. Existing ordinary mutations retain their behavior. |

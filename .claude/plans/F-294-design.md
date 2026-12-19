@@ -1,0 +1,96 @@
+# F-294, Permission ranges and protection integration
+
+**Status**: approved
+**Sprint**: S99
+**Size**: M
+**Depends on**: F-275, F-289
+
+## Problem
+
+`comments.rs` reads `StoryRangeKind::Permission` as paired markers, and `Document::set_document_protection` already writes protection settings. Public authoring needs a checked paired range for a named editor or group and verified composition with the existing Word form and protection surface.
+
+## Spec reference
+
+- HLD10, range marker retention under Paragraph.text and Word checked XML owner authority. HLD14, F-294.
+- [Word implementation note §17.13.7.2](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/25f91d19-68a2-4190-8611-2d804a821d10), [SDK 3.0.1 PermEnd](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.permend?view=openxml-3.0.1) and [DocumentProtection](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.documentprotection?view=openxml-3.0.1).
+
+## Approach
+
+Propose `Document::add_permission_range(&mut self, range: StoryRunRange, editor: Option<&str>, group: Option<&str>) -> Result<i32>`. Python mirrors existing checked range arguments with `editor: str | None = None`, `group: str | None = None`, returning `int`. Exactly one principal is required for new ranges. Reuse the existing checked `story_ranges`, `move_story_range` and `remove_story_range` operations for qualified permission pairs. Leave existing document protection enforcement, credential and verification code untouched. The ranges are Word editing metadata. Word decides the editable-area behavior for the existing supported protection and form settings.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
+|------|--------------------------|-----------------------------------|---------------------------|
+| Permission pair | add_permission_range, story_ranges, move_story_range, remove_story_range, Python and Paragraph.text | Pair ID, order, XML namespace and actual physical story | Add, move, remove, replace text, save and reopen |
+| Settings and forms | Existing DocumentProtection and form-field APIs, Word protected editor | Existing settings select enforcement. Word applies the existing form and range policies | Before/after protected opening and editable-area checks |
+
+## Behavior contracts and evidence
+
+Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
+
+| Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
+|----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
+| New versus imported principals | Emit one `w:ed` or one supported canonical `w:edGrp` on `w:permStart`. `w:permEnd` repeats the ID. Word gives `ed` precedence when both attributes exist. Preserve imported both-present data and optional imported column and range metadata on untouched reads. Refuse zero or two supplied principals, bad XML text, unknown new group and unmatched or cross-owner endpoints before mutation. | MS-OI29500 §17.13.7.2 and SDK PermEnd | `s99_permission_ranges_validate_principals_and_pair_owners` |
+| Protection composition | Read-preserve existing enforcement and settings on an unrelated range edit, including their original credential-related metadata. Qualify read-only/edit-exception and forms documents separately under pinned Word, with a declared editable region and an adjacent ordinary region. | SDK DocumentProtection and existing form acceptance | `s99_permission_ranges_preserve_protection_and_form_settings` |
+
+## Dependency readiness
+
+F-275 and F-289 are done. This story has no in-sprint provider. Word differential remains pending until editable-area behavior is observed on pinned sources.
+
+## Acceptance criteria
+
+| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
+|----|----------------|---------------------------------|-----------|------------|--------------------------------|
+| A294-1 | Named editor and supported group in direct and nested ranges, plus crossed or mismatched endpoints | Exactly paired ID and correct authoring scope, refusal publishes nothing | Native and Python checked range APIs | s99_permission_ranges_validate_principals_and_pair_owners | Word-reopened protected authoring controls |
+| A294-2 | Protected read-only and form-filling documents with an editable range and adjacent controls | Word reopens without repair and the applicable edit surface matches declared ranges and form policy | Existing settings and form controls, Word | s99_permission_ranges_preserve_protection_and_form_settings | Pinned Word editing and permission probe |
+| A294-3 | Imported dual principal and optional metadata, move/remove/Paragraph.text replacement | Read and preserve original principal payload, no orphan starts or ends | Story ranges, checked mutation and XML | s99_permission_pairs_survive_checked_lifecycle_edits | Round trip and installed bindings |
+
+## Test matrix
+
+| Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
+|------|-------------------------|----------------------------------|------------------------------|
+| C1 | Named editor and supported group in direct and nested ranges, plus crossed or mismatched endpoints | Exactly paired ID and correct authoring scope, refusal publishes nothing | Silently accepting a missing principal, a mismatched paired ID or an endpoint in a different owner. |
+| C2 | Protected read-only and form-filling documents with an editable range and adjacent controls | Word reopens without repair and the applicable edit surface matches declared ranges and form policy | Treating field authoring or a permission marker as authority to change protection settings. |
+| C3 | Imported dual principal and optional metadata, move/remove/Paragraph.text replacement | Read and preserve original principal payload, no orphan starts or ends | Dropping an imported optional attribute when moving a valid pair or leaving one marker behind. |
+
+## Rejected alternatives
+
+A broad replacement of the checked story model would lose proven owner boundaries and increase the number of publication routes. Reuse the existing typed captions, positions, owner checks and package staging where they satisfy the acceptance rows.
+
+## Test plan
+
+| Timing | Category | Test | Asserts |
+|--------|----------|------|---------|
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_permission_ranges_validate_principals_and_pair_owners --exact` | Exactly paired ID and correct authoring scope, refusal publishes nothing |
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_permission_ranges_preserve_protection_and_form_settings --exact` | Word reopens without repair and the applicable edit surface matches declared ranges and form policy |
+| Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_permission_pairs_survive_checked_lifecycle_edits --exact` | Read and preserve original principal payload, no orphan starts or ends |
+| Final sprint | differential | Applicable acceptance rows above, installed Python coverage and integrated workspace verification | Exact named outcomes and no unexplained deterministic output delta |
+
+Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. These captures are pending. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
+
+## HLD impact
+
+- `docs/hld/04-opc-and-packaging.md`
+- `docs/hld/10-bindings-spec.md`
+- `docs/hld/12-testing-strategy.md`
+
+## Risk routing
+
+- Public API, PyO3 and XML creation or relocation. Run installed runtime and typing, both WASM target checks, and workspace publication dry run with archive size assertions. Check qualified XML order, unchanged opaque subtree bytes and existing parent/owner refusals.
+- External oracle, shared semantics and scope. Capture the pinned native controls, compare the accepted and original observations across named consumers, and check valid and invalid related-story ownership before and after authoring.
+
+## Hash harness
+
+Expect all existing deterministic harness entries to remain unchanged. Record intentional effects only if an existing fixture exercises the revised behavior and the exact difference is reviewed before recording a baseline.
+
+## Implementation checklist
+
+- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
+
+## Open questions
+
+No material product decision is open. Word evidence remains pending.
