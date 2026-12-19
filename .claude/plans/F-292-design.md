@@ -29,6 +29,10 @@ Propose `Document::revise_story_properties(&mut self, at: &ContentLocation, chan
 
 Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
 
+Word 16.115.3 build 26112915, compatibility mode 15, wrote the previous empty `w:rPr` and `w:pPr` snapshots when applying bold and center alignment under tracking. The current paragraph properties stored alignment and paragraph-mark run properties before `w:pPrChange`. The current text run stored bold with a previous empty `w:rPr` under `w:rPrChange`. SHA-256 `17c37787aee5bd784cef1b5f957552a72666962aa6a88aa16e8532888482fc13`.
+
+Cutting a selected passage and pasting it at another paragraph in the same tracked document emitted two paired move ranges with a shared name and distinct source and destination revision IDs. Word separately tracked the space it introduced at the paste boundary. SHA-256 `2d50bb6dc7e03bd9ee0ffa28a1b38c09952e77562ffeff6866e230898b398bca`. Full authoring and resolution differentials remain due.
+
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | Property families | Write `pPrChange`, `rPrChange`, `tblPrChange`, `trPrChange`, `tcPrChange` and `sectPrChange` only in their matching owner properties, with one old property snapshot and schema child order. Numbering maps to the existing `CT_PPr.num_id` and `num_ilvl` fields. `None` clears direct numbering properties, while `Some((0, None))` preserves an explicit off value. A stored prior state distinguishable from either new value must return on rejection. Use the Word-qualified paragraph property history, including the existing numbering revision marker where required. Include the first/last section and row/cell distinctions. | Word SDK property example and full schema checks due | `s99_property_changes_restore_each_physical_owner` |

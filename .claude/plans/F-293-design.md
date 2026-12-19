@@ -29,6 +29,8 @@ Extend `Document::add_story_comment_with_date(&mut self, range: StoryRunRange, a
 
 Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
 
+Word 16.115.3 build 26112915 authored one body comment and a same-author reply in a local synthetic document. After resolving the thread, Word saved `comments.xml`, `commentsExtended.xml`, `commentsIds.xml`, `commentsExtensible.xml` and `people.xml`. Both `commentEx` entries marked done. The reply's parent field matched the root paragraph ID, the two durable IDs matched their extensible entries, and one people record carried the shared author and presence. The body stored the root start, reply start, root end and reference, then reply end and reference. SHA-256 `09c3c8edd04de6405eb1ea94707351b5a413279344114037ee469a80485e9e91`. Related-story and library-authored reopen evidence remain due.
+
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | Anchors | Use half-open checked run boundaries in body, tables, notes, headers, footers and independent text boxes. Match `w:commentRangeStart`, end and reference without attaching to the drawing host. Preserve existing legacy point/orphan/reply reads and reject unrepresentable new ranges. | Existing comments.rs and SDK marker schema | `s99_comment_threads_reopen_in_each_physical_owner` |
