@@ -6195,6 +6195,18 @@ digit count.
 
 ## Word checked XML owner authority
 
+Rust and Python accept per-operation author and RFC 3339 timestamp values for
+tracked text and structural authoring. The Word `trackRevisions` setting
+controls the saved setting. Ordinary mutation APIs keep their current
+behavior. Tracked text uses checked accepted-run positions and ranges, and
+interior replacement counts Unicode scalar values. Tracked fragment edits
+use checked physical story locations. The returned revision IDs identify newly
+published revisions in physical order. Python resolves owner provenance before
+opening the candidate transaction. Relationship-bearing row and cell copies
+require a checked source in the destination part. Grid-preserving insertion
+can divide a larger adjacent span. A successful empty edit preserves live
+state and returns an empty list.
+
 Word retains a finite current physical-owner inventory prepared before handle
 capture and candidate publication. Paragraph, table, cell and section handles
 bind actual owner and ancestor scopes. Supported append and owner-local

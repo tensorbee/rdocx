@@ -15952,6 +15952,31 @@ impl PyDocument {
             })
     }
 
+    fn native_tracked_run_position(
+        &self,
+        py: Python<'_>,
+        at: &PyStoryRunPosition,
+    ) -> PyResult<rdocx::StoryRunPosition> {
+        Ok(rdocx::StoryRunPosition {
+            location: self.native_location(py, &at.item)?,
+            run_index: at.run_index,
+        })
+    }
+
+    fn publish_tracked_edit(
+        &mut self,
+        py: Python<'_>,
+        operation: &'static str,
+        edit: impl FnOnce(&mut rdocx::Document) -> rdocx::Result<Vec<i32>>,
+    ) -> PyResult<Vec<i32>> {
+        let mut candidate = self.inner.clone_for_staging();
+        let ids = edit(&mut candidate).map_err(|error| rdocx_to_pyerr(py, error))?;
+        if !ids.is_empty() {
+            self.publish_api_candidate(py, candidate, operation)?;
+        }
+        Ok(ids)
+    }
+
     fn native_location(
         &self,
         py: Python<'_>,
@@ -21381,6 +21406,161 @@ impl PyDocument {
         document.commit_word_revision(prepared)?;
         document.install_inner(candidate);
         Ok(result)
+    }
+
+    /// Insert explicitly tracked text at the selected run boundary.
+    fn insert_tracked_text(
+        &mut self,
+        py: Python<'_>,
+        at: PyRef<'_, PyStoryRunPosition>,
+        text: &str,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let at = self.native_tracked_run_position(py, &at)?;
+        self.publish_tracked_edit(py, "Document.insert_tracked_text", |document| {
+            document.insert_tracked_text(at, text, author, timestamp)
+        })
+    }
+
+    /// Mark the selected half-open run range for deletion.
+    fn delete_tracked_text(
+        &mut self,
+        py: Python<'_>,
+        range: PyRef<'_, PyStoryRunRange>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let start = self.native_tracked_run_position(py, &range.start)?;
+        let end = self.native_tracked_run_position(py, &range.end)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_text", |document| {
+            document.delete_tracked_text(rdocx::StoryRunRange { start, end }, author, timestamp)
+        })
+    }
+
+    /// Replace a half-open range of Unicode scalar values in an ordinary run.
+    #[allow(clippy::too_many_arguments)]
+    fn replace_tracked_run_text(
+        &mut self,
+        py: Python<'_>,
+        run: PyRef<'_, PyStoryRunPosition>,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let run = self.native_tracked_run_position(py, &run)?;
+        self.publish_tracked_edit(py, "Document.replace_tracked_run_text", |document| {
+            document.replace_tracked_run_text(run, start, end, replacement, author, timestamp)
+        })
+    }
+
+    /// Insert a paragraph or table with explicit revision metadata.
+    fn insert_tracked_content(
+        &mut self,
+        py: Python<'_>,
+        at: PyRef<'_, PyContentLocation>,
+        content: PyRef<'_, PyContentFragment>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let at = at.native(py, self)?;
+        let content = content.inner.clone();
+        self.publish_tracked_edit(py, "Document.insert_tracked_content", |document| {
+            document.insert_tracked_content(&at, content, author, timestamp)
+        })
+    }
+
+    /// Mark the checked paragraph or table for deletion.
+    fn delete_tracked_content(
+        &mut self,
+        py: Python<'_>,
+        at: PyRef<'_, PyContentLocation>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let at = at.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_content", |document| {
+            document.delete_tracked_content(&at, author, timestamp)
+        })
+    }
+
+    /// Insert a tracked copy of an existing row from this document.
+    fn insert_tracked_row(
+        slf: Py<Self>,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        index: usize,
+        row: PyRef<'_, crate::table::PyRow>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, &*slf.try_borrow(py)?)?;
+        let (source, row) = row.tracked_payload_location(py, &slf)?;
+        slf.try_borrow_mut(py)?.publish_tracked_edit(
+            py,
+            "Document.insert_tracked_row",
+            |document| {
+                document.insert_tracked_row_from(&table, index, &source, row, author, timestamp)
+            },
+        )
+    }
+
+    /// Mark a checked physical row for deletion.
+    fn delete_tracked_row(
+        &mut self,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        index: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_row", |document| {
+            document.delete_tracked_row(&table, index, author, timestamp)
+        })
+    }
+
+    /// Insert a tracked copy of a cell by splitting an adjacent grid span.
+    #[allow(clippy::too_many_arguments)]
+    fn insert_tracked_cell(
+        slf: Py<Self>,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        row_index: usize,
+        index: usize,
+        cell: PyRef<'_, crate::table::PyCell>,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, &*slf.try_borrow(py)?)?;
+        let (source, cell) = cell.tracked_payload_location(py, &slf)?;
+        slf.try_borrow_mut(py)?.publish_tracked_edit(
+            py,
+            "Document.insert_tracked_cell",
+            |document| {
+                document.insert_tracked_cell_from(
+                    &table, row_index, index, &source, cell, author, timestamp,
+                )
+            },
+        )
+    }
+
+    /// Mark a checked physical cell for deletion without changing the grid.
+    fn delete_tracked_cell(
+        &mut self,
+        py: Python<'_>,
+        table: PyRef<'_, PyContentLocation>,
+        row_index: usize,
+        index: usize,
+        author: &str,
+        timestamp: &str,
+    ) -> PyResult<Vec<i32>> {
+        let table = table.native(py, self)?;
+        self.publish_tracked_edit(py, "Document.delete_tracked_cell", |document| {
+            document.delete_tracked_cell(&table, row_index, index, author, timestamp)
+        })
     }
 
     fn insert_content(

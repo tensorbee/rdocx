@@ -3638,6 +3638,66 @@ fn tc_pr_raw_boundary(name: &[u8], current: usize, word_prefixes: &[String]) -> 
     }
 }
 
+/// Join removed grid spans to the preceding survivor. A leading removal joins
+/// the next survivor. An empty projected row contributes no cells.
+#[doc(hidden)]
+pub fn project_tracked_cell_spans(cells: &[(u32, bool)]) -> Option<Vec<Option<u32>>> {
+    let mut result = vec![None; cells.len()];
+    let mut previous = None;
+    let mut leading = 0_u32;
+    for (index, &(span, removed)) in cells.iter().enumerate() {
+        if span == 0 {
+            return None;
+        }
+        if removed {
+            if let Some(at) = previous {
+                let prior: Option<u32> = result[at];
+                result[at] = Some(prior?.checked_add(span)?);
+            } else {
+                leading = leading.checked_add(span)?;
+            }
+        } else {
+            result[index] = Some(span.checked_add(std::mem::take(&mut leading))?);
+            previous = Some(index);
+        }
+    }
+    Some(result)
+}
+
+fn qualified_cell_deletion(xml: &[u8]) -> bool {
+    let mut reader = Reader::from_reader(xml);
+    let (start, empty) = match reader.read_event() {
+        Ok(Event::Empty(start)) => (start, true),
+        Ok(Event::Start(start)) => (start, false),
+        _ => return false,
+    };
+    let canonical = ["w".to_owned()];
+    let Ok(prefixes) = word_prefixes_at(&start, &canonical, None) else {
+        return false;
+    };
+    if !is_word_element(start.name().as_ref(), b"cellDel", &prefixes)
+        || crate::revision::RevisionHeader::read_for_kind(
+            &start,
+            &prefixes,
+            true,
+            RevisionKind::Deletion,
+        )
+        .is_err()
+    {
+        return false;
+    }
+    if !empty {
+        loop {
+            match reader.read_event() {
+                Ok(Event::Text(text)) if text.as_ref().iter().all(u8::is_ascii_whitespace) => {}
+                Ok(Event::End(end)) if end.name() == start.name() => break,
+                _ => return false,
+            }
+        }
+    }
+    matches!(reader.read_event(), Ok(Event::Eof))
+}
+
 // ---- Table cell ----
 
 /// Content that can appear inside a table cell.
@@ -3664,6 +3724,17 @@ pub struct CT_Tc {
 
 #[allow(non_snake_case)]
 impl CT_Tc {
+    /// Whether a qualified pending deletion under this cell's properties removes it.
+    #[doc(hidden)]
+    pub fn accepted_view_removes(&self) -> bool {
+        self.properties.as_ref().is_some_and(|properties| {
+            properties
+                .extra_xml
+                .iter()
+                .any(|(position, xml)| *position == 15 && qualified_cell_deletion(xml))
+        })
+    }
+
     /// Report whether one raw cell carrier retains root attributes.
     #[doc(hidden)]
     pub fn raw_is_root_attributes(position: usize, raw: &[u8]) -> bool {
@@ -4349,7 +4420,36 @@ impl CT_Row {
                     .revision_markers
                     .iter()
                     .any(|marker| marker.kind() == RevisionKind::Deletion)
-        })
+        }) || self.all_owned_cells_removed()
+    }
+
+    fn all_owned_cells_removed(&self) -> bool {
+        if self.cells.iter().any(|cell| !cell.accepted_view_removes()) {
+            return false;
+        }
+        let mut any_cell = !self.cells.is_empty();
+        let mut controls = self
+            .content_controls
+            .iter()
+            .map(|(_, _, control)| control)
+            .collect::<Vec<_>>();
+        while let Some(control) = controls.pop() {
+            for item in &control.content {
+                match item {
+                    crate::content_control::SdtContent::Cell(cell) => {
+                        if !cell.accepted_view_removes() {
+                            return false;
+                        }
+                        any_cell = true;
+                    }
+                    crate::content_control::SdtContent::ContentControl(nested) => {
+                        controls.push(nested)
+                    }
+                    _ => {}
+                }
+            }
+        }
+        any_cell
     }
 
     /// Report whether one raw row carrier retains root attributes.

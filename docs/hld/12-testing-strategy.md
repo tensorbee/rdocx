@@ -5293,6 +5293,14 @@ text. These source-built API checks are local discriminators. They do not claim
 native Word render parity, and they are not the final installed typing, hash,
 Word, or full verify gate. Issue 289 is covered by block-control paragraph endpoints with accepted text and nonempty XML, exact two-segment paths and containing body indices before and after reopen.
 
+F-291 uses the existing regression entrypoint to distinguish scalar text
+replacement, paragraph marks, row and cell resolution, and checked owner
+refusal. Tests compare the pending revision inventory against accept and
+reject on independently reopened candidates. The terminal-body native
+control retains the required end mark while deleting its text. Record native
+table geometry separately from marker semantics, and keep broader native
+and installed binding qualification pending until the final gates.
+
 `self_closing_story_paragraph_fields_evaluate` keeps the original twelve shape and story controls. The original `add_footnote` seed stays unreferenced. A fresh copy of that seed appends the same note id with `paragraph_mut(0).add_footnote_ref`, adding three referenced footnote shapes and fifteen observations in all. One `PAGE` row has cached result `9` and defers pagination. A visible ordinary update returns `1`, keeps cached `9`, and may change bytes. It is not a byte no-op. Pure evaluation and layout reads preserve bytes. The unreferenced footnote has no placement, layout-backed `page_fields` `0`, cached `9`, and the unplaced-source diagnostic. Header, footer, referenced footnote, and endnote place physical page 1 and displayed page 1 on direct child paths `[2]`, `[3]`, and `[2]`. Header and footer layout-backed update keeps `page_fields` `0` and cached `9`, with the dynamic header and footer retention diagnostic. A placed footnote or endnote writes `page_fields` `1` and cached `1`. Save and reopen check the cache and either the placement or the deliberate non-placement. Dirty state is the model flag, not an XML spelling. The endnote `PAGE` hash corpus stays final and unrun. This check claims no native Word result.
 
 

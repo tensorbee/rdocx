@@ -436595,3 +436595,806 @@ fn fx346_template_forms_reserve_inline_control_names() {
         }
     }
 }
+
+#[test]
+fn s99_tracked_text_and_paragraph_marks_resolve_in_both_views() {
+    let mut doc = hyperlink_story_document(
+        "<w:p><w:r><w:t>Aé界D</w:t></w:r></w:p><w:p><w:r><w:t>tail</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let at = StoryRunPosition {
+        location: ContentLocation::new(body, StoryItemKind::Paragraph, vec![0]),
+        run_index: 0,
+    };
+    let timestamp = "2026-12-19T01:02:03Z";
+    let ids = doc
+        .replace_tracked_run_text(at.clone(), 1, 3, "Ω", "A & B", timestamp)
+        .unwrap();
+    assert_eq!(ids, [0, 1]);
+    let mut original = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(original.reject_all().unwrap(), 2);
+    assert_eq!(
+        original.paragraphs()[0].text(),
+        "Aé界D",
+        "the prior scalar range must survive rejection"
+    );
+    assert_eq!(doc.paragraphs()[0].text(), "AΩD");
+    for revision in doc.story_revisions().unwrap() {
+        assert_eq!(revision.author(), "A & B");
+        assert_eq!(revision.timestamp(), Some(timestamp));
+    }
+    let saved = doc.to_bytes().unwrap();
+    let body = f254_story(&doc, StoryKind::Body);
+    let empty = StoryRunPosition {
+        location: f254_item(&doc, &body, 0),
+        run_index: 0,
+    };
+    assert!(
+        doc.insert_tracked_text(empty, "", "A & B", timestamp)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), saved);
+    assert_eq!(doc.accept_all().unwrap(), 2);
+    assert_eq!(doc.paragraphs()[0].text(), "AΩD");
+
+    let mut blocks = hyperlink_story_document(
+        "<w:p><w:r><w:t>first</w:t></w:r></w:p><w:p><w:r><w:t>last</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&blocks, StoryKind::Body);
+    let next = f254_item(&blocks, &body, 1);
+    let inserted = blocks
+        .insert_tracked_content(&next, f254_paragraph("middle"), "A & B", timestamp)
+        .unwrap();
+    assert_eq!(inserted.len(), 2);
+    let pending_xml = document_xml(&mut blocks);
+    assert!(pending_xml.contains("<w:rPr"));
+    assert!(pending_xml.contains(">middle<"));
+    let mut original = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    original.reject_all().unwrap();
+    assert_eq!(
+        original
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", "last"]
+    );
+    blocks.accept_all().unwrap();
+    assert_eq!(
+        blocks
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", "middle", "last"]
+    );
+    let body = f254_story(&blocks, StoryKind::Body);
+    let middle = f254_item(&blocks, &body, 1);
+    assert_eq!(
+        blocks
+            .delete_tracked_content(&middle, "A & B", timestamp)
+            .unwrap()
+            .len(),
+        2
+    );
+    let mut rejected = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.paragraphs()[1].text(), "middle");
+    blocks.accept_all().unwrap();
+    assert_eq!(
+        blocks
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", "last"]
+    );
+    let body = f254_story(&blocks, StoryKind::Body);
+    let last = f254_item(&blocks, &body, 1);
+    assert_eq!(
+        blocks
+            .delete_tracked_content(&last, "A & B", timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    blocks.accept_all().unwrap();
+    assert_eq!(
+        blocks
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["first", ""]
+    );
+
+    let mut crossing = hyperlink_story_document(
+        "<w:p><w:r><w:t>left</w:t></w:r><w:r><w:t>old</w:t></w:r></w:p><w:p><w:r><w:t>discard</w:t></w:r><w:r><w:t>right</w:t></w:r></w:p>",
+        None,
+    );
+    let body = f254_story(&crossing, StoryKind::Body);
+    let range = StoryRunRange {
+        start: StoryRunPosition {
+            location: f254_item(&crossing, &body, 0),
+            run_index: 1,
+        },
+        end: StoryRunPosition {
+            location: f254_item(&crossing, &body, 1),
+            run_index: 1,
+        },
+    };
+    assert_eq!(
+        crossing
+            .delete_tracked_text(range, "A & B", timestamp)
+            .unwrap()
+            .len(),
+        3
+    );
+    let mut rejected = Document::from_bytes(&crossing.to_bytes().unwrap()).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(
+        rejected
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["leftold", "discardright"]
+    );
+    crossing.accept_all().unwrap();
+    assert_eq!(
+        crossing
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        ["leftright"]
+    );
+
+    for kind in ["ins", "moveTo"] {
+        let source = format!(
+            r#"<w:p><w:{kind} w:id="8" w:author="Prior"><w:r><w:t>A</w:t></w:r><w:r><w:t>C</w:t></w:r></w:{kind}><w:r><w:t>tail</w:t></w:r></w:p>"#
+        );
+        let mut imported = hyperlink_story_document(&source, None);
+        let body = f254_story(&imported, StoryKind::Body);
+        let paragraph = f254_item(&imported, &body, 0);
+        let before = imported.to_bytes().unwrap();
+        let middle = StoryRunPosition {
+            location: paragraph.clone(),
+            run_index: 1,
+        };
+        let error = imported
+            .insert_tracked_text(middle, "B", "Owner", timestamp)
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("cannot split an existing revision owner")
+        );
+        assert_eq!(imported.to_bytes().unwrap(), before);
+        let after = StoryRunPosition {
+            location: paragraph,
+            run_index: 2,
+        };
+        assert_eq!(
+            imported
+                .insert_tracked_text(after, "B", "Owner", timestamp)
+                .unwrap(),
+            [9]
+        );
+        assert_eq!(imported.paragraphs()[0].text(), "ACBtail");
+        assert_eq!(
+            imported
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>(),
+            [8, 9]
+        );
+    }
+}
+
+#[test]
+fn s99_structural_revisions_keep_table_and_cell_grammar() {
+    let mut doc = hyperlink_story_document(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="1200"/><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>old</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:cellIns w:id="32" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>new</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>keep</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#,
+        None,
+    );
+    assert_eq!(
+        doc.story_revisions()
+            .unwrap()
+            .iter()
+            .map(|r| r.id())
+            .collect::<Vec<_>>(),
+        [31, 32]
+    );
+    let mut old = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(doc.accept_all().unwrap(), 2);
+    assert_eq!(old.reject_all().unwrap(), 2);
+    let accepted = document_xml(&mut doc);
+    let rejected = document_xml(&mut old);
+    assert!(accepted.contains(">new<") && !accepted.contains(">old<"));
+    assert!(rejected.contains(">old<") && !rejected.contains(">new<"));
+    for xml in [accepted, rejected] {
+        assert_eq!(xml.matches("<w:gridCol ").count(), 3);
+        assert!(xml.contains(r#"w:val="2""#));
+        assert_eq!(xml.matches("<w:tc>").count(), 2);
+    }
+
+    let mut blocks = hyperlink_story_document("<w:p><w:r><w:t>tail</w:t></w:r></w:p>", None);
+    let body = f254_story(&blocks, StoryKind::Body);
+    let tail = f254_item(&blocks, &body, 0);
+    let source = format!(
+        r#"<w:tbl xmlns:w="{W_NS}"><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>outer</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/></w:tc></w:tr></w:tbl>"#
+    );
+    let table = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(source.as_bytes()).unwrap();
+    let author = "Owner";
+    let timestamp = "2026-12-19T01:02:03Z";
+    let inserted = blocks
+        .insert_tracked_content(
+            &tail,
+            ContentFragment::table(table.clone()).unwrap(),
+            author,
+            timestamp,
+        )
+        .unwrap();
+    assert_eq!(inserted.len(), 1);
+    let mut original = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    original.reject_all().unwrap();
+    assert!(!document_xml(&mut original).contains(">nested<"));
+    blocks.accept_all().unwrap();
+    let body = f254_story(&blocks, StoryKind::Body);
+    let location = f254_item(&blocks, &body, 0);
+    assert_eq!(
+        blocks
+            .insert_tracked_row(&location, 1, table.rows[0].clone(), author, timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    let mut original = Document::from_bytes(&blocks.to_bytes().unwrap()).unwrap();
+    original.reject_all().unwrap();
+    assert_eq!(document_xml(&mut original).matches(">nested<").count(), 1);
+    blocks.accept_all().unwrap();
+    assert_eq!(document_xml(&mut blocks).matches(">nested<").count(), 2);
+    let body = f254_story(&blocks, StoryKind::Body);
+    let location = f254_item(&blocks, &body, 0);
+    assert_eq!(
+        blocks
+            .delete_tracked_row(&location, 0, author, timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    blocks.accept_all().unwrap();
+    assert_eq!(document_xml(&mut blocks).matches(">nested<").count(), 1);
+    let body = f254_story(&blocks, StoryKind::Body);
+    let location = f254_item(&blocks, &body, 0);
+    assert_eq!(
+        blocks
+            .delete_tracked_content(&location, author, timestamp)
+            .unwrap()
+            .len(),
+        1
+    );
+    blocks.accept_all().unwrap();
+    assert!(!document_xml(&mut blocks).contains("<w:tbl"));
+
+    let mut grid = hyperlink_story_document(
+        r#"<w:tbl><w:tblPr><w:tblW w:w="3000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>donor</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>control-left</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>control-right</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#,
+        None,
+    );
+    let body = f254_story(&grid, StoryKind::Body);
+    let target = f254_item(&grid, &body, 0);
+    let payload = format!(
+        r#"<w:tc xmlns:w="{W_NS}"><w:p><w:r><w:t>tracked-cell long-content layout witness</w:t></w:r></w:p></w:tc>"#
+    );
+    let cell = rdocx_oxml::table::CT_Tc::from_xml_fragment_checked(payload.as_bytes()).unwrap();
+    let original = grid.to_bytes().unwrap();
+    assert!(
+        grid.insert_tracked_cell(&target, 1, 1, cell.clone(), author, timestamp)
+            .is_err()
+    );
+    assert_eq!(grid.to_bytes().unwrap(), original);
+    assert_eq!(
+        grid.insert_tracked_cell(&target, 0, 1, cell, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    let mut reject = Document::from_bytes(&grid.to_bytes().unwrap()).unwrap();
+    reject.reject_all().unwrap();
+    let restored = document_xml(&mut reject);
+    assert!(!restored.contains("tracked-cell"));
+    let restored_table = reject.table(0).unwrap();
+    let restored_cell = restored_table.cell(0, 0).unwrap();
+    assert_eq!(restored_cell.width(), Some(Length::pt(150.0)));
+    assert_eq!(restored_cell.grid_span(), Some(2));
+    grid.accept_all().unwrap();
+    let body = f254_story(&grid, StoryKind::Body);
+    let target = f254_item(&grid, &body, 0);
+    assert_eq!(
+        grid.delete_tracked_cell(&target, 0, 0, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    let pending_layout = grid.layout_deterministic().unwrap();
+    let pending_text = f252_page_text(&pending_layout.layout.pages[0]);
+    assert!(pending_text.contains("tracked-cell") && !pending_text.contains("donor"));
+    grid.accept_all().unwrap();
+    let resolved_layout = grid.layout_deterministic().unwrap();
+    let paint = |page: &oxml_layout::PageFrame| {
+        let mut runs = Vec::new();
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element {
+                runs.push((
+                    run.text.clone(),
+                    run.origin,
+                    run.font_size,
+                    run.advances.clone(),
+                ));
+            }
+        });
+        runs
+    };
+    assert_eq!(
+        paint(&pending_layout.layout.pages[0]),
+        paint(&resolved_layout.layout.pages[0])
+    );
+    let body = f254_story(&grid, StoryKind::Body);
+    let target = f254_item(&grid, &body, 0);
+    assert_eq!(
+        grid.delete_tracked_cell(&target, 0, 0, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    grid.accept_all().unwrap();
+    let resolved = document_xml(&mut grid);
+    assert!(!resolved.contains("tracked-cell"));
+    assert_eq!(resolved.matches("<w:tr>").count(), 1);
+    assert!(resolved.contains("control-left") && resolved.contains("control-right"));
+
+    let row_xml = r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:p><w:hyperlink r:id="rIdOwn"><w:r><w:t>owned link</w:t></w:r></w:hyperlink></w:p></w:tc></w:tr></w:tbl>"#;
+    let mut linked = hyperlink_story_document(&format!("{row_xml}<w:p/>"), None);
+    let body = f254_story(&linked, StoryKind::Body);
+    let table = f254_item(&linked, &body, 0);
+    let bare = row_xml.replacen(
+        "<w:tbl>",
+        &format!(r#"<w:tbl xmlns:w="{W_NS}" xmlns:r="{RELATIONSHIPS_NS}">"#),
+        1,
+    );
+    let payload = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(bare.as_bytes()).unwrap();
+    let before = linked.to_bytes().unwrap();
+    assert!(
+        linked
+            .insert_tracked_row(&table, 1, payload.rows[0].clone(), author, timestamp)
+            .is_err()
+    );
+    assert_eq!(linked.to_bytes().unwrap(), before);
+    assert_eq!(
+        linked
+            .insert_tracked_row_from(&table, 1, &table, 0, author, timestamp)
+            .unwrap(),
+        [0]
+    );
+    linked.accept_all().unwrap();
+    assert_eq!(document_xml(&mut linked).matches(">owned link<").count(), 2);
+
+    let cell = |label, width, deleted| {
+        let mark = if deleted {
+            r#"<w:cellDel w:id="31" w:author="Owner"/>"#
+        } else {
+            ""
+        };
+        format!(
+            r#"<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{mark}</w:tcPr><w:p><w:r><w:t>{label}</w:t></w:r></w:p></w:tc>"#
+        )
+    };
+    for remove_first in [false, true] {
+        let direct = cell("LEFT", 1100, remove_first);
+        let wrapped = cell("WRAPPED", 1900, false);
+        let last = cell("RIGHT", 1900, !remove_first);
+        let table = format!(
+            r#"<w:tbl><w:tblPr><w:tblW w:w="4900" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="1900"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr>{direct}<w:sdt><w:sdtPr/><w:sdtContent>{wrapped}</w:sdtContent></w:sdt>{last}</w:tr></w:tbl><w:p/>"#
+        );
+        let mut mixed = hyperlink_story_document(&table, None);
+        let pending = mixed.layout_deterministic().unwrap();
+        let pending_text = f252_page_text(&pending.layout.pages[0]);
+        assert!(pending_text.contains("WRAPPED"));
+        assert!(!pending_text.contains(if remove_first { "LEFT" } else { "RIGHT" }));
+        assert_eq!(mixed.accept_all().unwrap(), 1);
+        let resolved = mixed.layout_deterministic().unwrap();
+        assert_eq!(
+            paint(&pending.layout.pages[0]),
+            paint(&resolved.layout.pages[0])
+        );
+        let qualified = document_xml(&mut mixed);
+        let wrapped_properties = qualified
+            .split_once("<w:sdtContent>")
+            .unwrap()
+            .1
+            .split_once("</w:tcPr>")
+            .unwrap()
+            .0;
+        let expected = if remove_first { 3000 } else { 3800 };
+        assert!(
+            wrapped_properties.contains(&format!(r#"w:w="{expected}""#)),
+            "{wrapped_properties}"
+        );
+        assert!(
+            wrapped_properties.contains(r#"w:val="2""#),
+            "{wrapped_properties}"
+        );
+        assert!(!qualified.contains("cellDel"));
+    }
+
+    let cell = r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>visible cell</w:t></w:r></w:p></w:tc></w:tr>"#;
+    let opaque = r#"<x:opaque xmlns:x="urn:f291:opaque" x:keep="opaque bytes"><w:tr><w:tc><w:p><w:r><w:t>lookalike</w:t></w:r></w:p></w:tc></w:tr></x:opaque>"#;
+    let after = r#"</w:tbl><w:p><w:ins w:id="32" w:author="Other"><w:r><w:t>tail</w:t></w:r></w:ins></w:p>"#;
+    let mut ordinary = hyperlink_story_document(&format!("{cell}{after}"), None);
+    assert_eq!(ordinary.accept_all().unwrap(), 2);
+    assert!(ordinary.table(0).is_none());
+    assert_eq!(ordinary.paragraphs()[0].text(), "tail");
+    let mut mixed = hyperlink_story_document(&format!("{cell}{opaque}{after}"), None);
+    assert_eq!(mixed.table(0).unwrap().row_count(), 1);
+    let before = mixed.to_bytes().unwrap();
+    let error = mixed.accept_all().unwrap_err();
+    assert!(error.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(mixed.to_bytes().unwrap(), before);
+    assert_eq!(
+        mixed
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [31, 32]
+    );
+    assert_eq!(mixed.accept_revision_id(32).unwrap(), 1);
+    let preserved = document_xml(&mut mixed);
+    assert!(preserved.contains(opaque), "{preserved}");
+    assert_eq!(mixed.table(0).unwrap().row_count(), 1);
+    assert_eq!(mixed.story_revisions().unwrap().len(), 1);
+    let before = mixed.to_bytes().unwrap();
+    assert!(mixed.accept_revision_id(31).is_err());
+    assert_eq!(mixed.to_bytes().unwrap(), before);
+
+    let head = r#"<w:tblPr><w:tblW w:w="1200" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="1200"/></w:tblGrid>"#;
+    let removed_cell = r#"<w:tc><w:tcPr><w:cellDel w:id="31" w:author="Owner"/></w:tcPr><w:p><w:r><w:t>discarded cell</w:t></w:r></w:p></w:tc>"#;
+    let following_row =
+        r#"<w:tr><w:tc><w:p><w:r><w:t>following row</w:t></w:r></w:p></w:tc></w:tr>"#;
+    let foreign = r#"<x:opaque xmlns:x="urn:f291:cascade" x:keep="exact"/>"#;
+    let retained = format!("<w:tbl>{head}<w:tr>{removed_cell}</w:tr>{following_row}</w:tbl><w:p/>");
+    let mut ordinary = hyperlink_story_document(&retained, None);
+    assert_eq!(ordinary.accept_revision_id(31).unwrap(), 1);
+    assert_eq!(ordinary.table(0).unwrap().row_count(), 1);
+    assert!(ordinary.text().contains("following row"));
+    for (prefix, row, tail) in [
+        (
+            head.to_owned(),
+            format!("<w:tr>{removed_cell}{foreign}</w:tr>"),
+            following_row,
+        ),
+        (
+            head.to_owned(),
+            format!("<w:tr><w:trPr>{foreign}</w:trPr>{removed_cell}</w:tr>"),
+            following_row,
+        ),
+        (
+            head.to_owned(),
+            format!(
+                "<w:sdt><w:sdtPr>{foreign}</w:sdtPr><w:sdtContent><w:tr>{removed_cell}</w:tr></w:sdtContent></w:sdt>"
+            ),
+            "",
+        ),
+        (
+            head.replace(
+                "</w:tblPr>",
+                &format!("<w:tblBorders>{foreign}</w:tblBorders></w:tblPr>"),
+            ),
+            format!("<w:tr>{removed_cell}</w:tr>"),
+            "",
+        ),
+        (
+            head.replace("</w:tblGrid>", &format!("{foreign}</w:tblGrid>")),
+            format!("<w:tr>{removed_cell}</w:tr>"),
+            "",
+        ),
+    ] {
+        let body = format!("<w:tbl>{prefix}{row}{tail}</w:tbl><w:p/>");
+        let mut opaque = hyperlink_story_document(&body, None);
+        assert!(document_xml(&mut opaque).contains(foreign));
+        let before = opaque.to_bytes().unwrap();
+        let error = opaque.accept_revision_id(31).unwrap_err();
+        assert!(
+            error.to_string().contains("preserving an opaque sibling"),
+            "{error}"
+        );
+        assert_eq!(opaque.to_bytes().unwrap(), before);
+        assert_eq!(opaque.story_revisions().unwrap()[0].id(), 31);
+    }
+    let legitimate = format!(
+        "<w:tbl>{head}<w:sdt><w:sdtPr><w:tag w:val=\"row-owner\"/></w:sdtPr><w:sdtContent><w:tr>{removed_cell}</w:tr></w:sdtContent></w:sdt></w:tbl><w:p/>"
+    );
+    let mut controlled = hyperlink_story_document(&legitimate, None);
+    assert_eq!(controlled.accept_revision_id(31).unwrap(), 1);
+    assert!(!document_xml(&mut controlled).contains("<w:tbl"));
+
+    for (property, can_retire) in [
+        (r#"<w:shd w:val="clear" w:themeFill="accent1"/>"#, true),
+        (
+            r#"<w:tblW w:w="1200" w:type="dxa" w:themeFill="accent1"/>"#,
+            false,
+        ),
+        (
+            r#"<w:tblBorders><w:top w:val="single"/></w:tblBorders>"#,
+            true,
+        ),
+        (
+            r#"<w:tblCellMar><w:top w:val="single"/></w:tblCellMar>"#,
+            false,
+        ),
+        (
+            r#"<w:tblCellMar><w:top w:w="100" w:type="dxa"/></w:tblCellMar>"#,
+            true,
+        ),
+    ] {
+        let properties = head.replace(r#"<w:tblW w:w="1200" w:type="dxa"/>"#, property);
+        let body = format!("<w:tbl>{properties}<w:tr>{removed_cell}</w:tr></w:tbl><w:p/>");
+        let mut doc = hyperlink_story_document(&body, None);
+        assert!(document_xml(&mut doc).contains(property), "{property}");
+        let before = doc.to_bytes().unwrap();
+        if can_retire {
+            assert_eq!(doc.accept_revision_id(31).unwrap(), 1, "{property}");
+            assert!(doc.table(0).is_none(), "{property}");
+        } else {
+            let error = doc.accept_revision_id(31).unwrap_err();
+            assert!(
+                error.to_string().contains("preserving an opaque sibling"),
+                "{property}: {error}"
+            );
+            assert_eq!(doc.to_bytes().unwrap(), before);
+        }
+    }
+
+    let duplicated_width =
+        head.replace("<w:tblPr>", r#"<w:tblPr><w:tblW w:w="777" w:type="dxa"/>"#);
+    let body = format!("<w:tbl>{duplicated_width}<w:tr>{removed_cell}</w:tr></w:tbl><w:p/>");
+    let mut repeated_property = hyperlink_story_document(&body, None);
+    let source = document_xml(&mut repeated_property);
+    assert!(source.contains(r#"<w:tblW w:w="777""#));
+    assert!(source.contains(r#"<w:tblW w:w="1200""#));
+    let before = repeated_property.to_bytes().unwrap();
+    let problem = repeated_property.accept_all().unwrap_err();
+    assert!(problem.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(repeated_property.to_bytes().unwrap(), before);
+
+    let two_columns = head.replace("</w:tblGrid>", r#"<w:gridCol w:w="1200"/></w:tblGrid>"#);
+    let mut body = format!("<w:tbl>{two_columns}");
+    for row in [0, 1] {
+        let first = removed_cell.replace(r#"w:id="31""#, &format!(r#"w:id="{}""#, 31 + 2 * row));
+        let next = removed_cell.replace(r#"w:id="31""#, &format!(r#"w:id="{}""#, 32 + 2 * row));
+        body.push_str(&format!("<w:tr>{first}{next}</w:tr>"));
+    }
+    body.push_str("</w:tbl><w:p/>");
+    let mut collections = hyperlink_story_document(&body, None);
+    assert_eq!(collections.table(0).unwrap().row_count(), 2);
+    assert_eq!(collections.accept_all().unwrap(), 4);
+    assert!(collections.table(0).is_none());
+    assert_eq!(collections.paragraphs().len(), 1);
+
+    let binding = r#"<w:dataBinding w:storeItemID="{00000000-0000-4000-8000-000000000001}" w:xpath="/root/value"/>"#;
+    let row_control = format!(
+        "<w:sdt><w:sdtPr>{binding}</w:sdtPr><w:sdtContent><w:tr>{removed_cell}</w:tr></w:sdtContent></w:sdt>"
+    );
+    let body = format!(
+        r#"<w:tbl>{head}<w:sdt><w:sdtPr><w:tag w:val="outer"/></w:sdtPr><w:sdtContent>{row_control}</w:sdtContent></w:sdt></w:tbl><w:p/>"#
+    );
+    let mut controlled = hyperlink_story_document(&body, None);
+    assert!(document_xml(&mut controlled).contains(binding));
+    assert_eq!(controlled.accept_all().unwrap(), 1);
+    assert!(controlled.table(0).is_none());
+    assert_eq!(controlled.paragraphs().len(), 1);
+
+    let sole_table = format!("<w:tbl>{head}<w:tr>{removed_cell}</w:tr></w:tbl>");
+    let mut terminal = hyperlink_story_document(&sole_table, None);
+    let before = terminal.to_bytes().unwrap();
+    let mut original = Document::from_bytes(&before).unwrap();
+    assert_eq!(terminal.accept_revision_id(31).unwrap(), 1);
+    assert!(terminal.table(0).is_none());
+    assert_eq!(terminal.paragraphs().len(), 1);
+    assert!(document_xml(&mut terminal).contains("<w:body><w:p/><w:sectPr/></w:body>"));
+    assert_eq!(original.reject_revision_id(31).unwrap(), 1);
+    assert_eq!(original.table(0).unwrap().row_count(), 1);
+    assert!(original.paragraphs().is_empty());
+
+    let opaque_binding = body.replace(" w:xpath=", r#" w:themeFill="accent1" w:xpath="#);
+    let mut controlled = hyperlink_story_document(&opaque_binding, None);
+    let before = controlled.to_bytes().unwrap();
+    assert!(document_xml(&mut controlled).contains(r#"w:themeFill="accent1""#));
+    let problem = controlled.accept_all().unwrap_err();
+    assert!(problem.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(controlled.to_bytes().unwrap(), before);
+
+    let nested = format!("<w:tbl>{head}<w:tr>{removed_cell}{foreign}</w:tr></w:tbl>");
+    let body = format!(
+        r#"<w:tbl>{head}<w:tr><w:trPr><w:del w:id="30" w:author="Owner"/></w:trPr><w:tc><w:p/>{nested}<w:p/></w:tc></w:tr>{following_row}</w:tbl><w:p/>"#
+    );
+    let mut only_inner = hyperlink_story_document(&body, None);
+    assert!(document_xml(&mut only_inner).contains(foreign));
+    let original = only_inner.to_bytes().unwrap();
+    let problem = only_inner.accept_revision_id(31).unwrap_err();
+    assert!(problem.to_string().contains("preserving an opaque sibling"));
+    assert_eq!(only_inner.to_bytes().unwrap(), original);
+
+    let mut only_outer = Document::from_bytes(&original).unwrap();
+    let mut both = Document::from_bytes(&original).unwrap();
+    assert_eq!(only_outer.accept_revision_id(30).unwrap(), 1);
+    assert_eq!(both.accept_all().unwrap(), 2);
+    assert_eq!(only_outer.to_bytes().unwrap(), both.to_bytes().unwrap());
+    assert_eq!(both.table(0).unwrap().row_count(), 1);
+    assert!(both.text().contains("following row"));
+}
+
+#[test]
+fn s99_tracked_story_edits_refuse_stale_and_foreign_owners() {
+    let mut locked = hyperlink_story_document(
+        r#"<w:sdt><w:sdtPr><w:lock w:val="contentLocked"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>locked</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+        None,
+    );
+    let lock_story = f254_story(&locked, StoryKind::Body);
+    let lock_position = StoryRunPosition {
+        location: ContentLocation::new(lock_story, StoryItemKind::Paragraph, vec![0, 0]),
+        run_index: 0,
+    };
+    let before = locked.to_bytes().unwrap();
+    let error = locked
+        .insert_tracked_text(lock_position, "invalid", "Owner", "2026-12-19T01:02:03Z")
+        .unwrap_err();
+    assert!(error.to_string().contains("locked content-control owner"));
+    assert_eq!(locked.to_bytes().unwrap(), before);
+
+    let mut doc = hyperlink_story_document(
+        r#"<w:p><w:ins w:id="8" w:author="Prior"><w:r><w:t>other part</w:t></w:r></w:ins></w:p>"#,
+        Some(r#"<w:p xmlns:f="urn:s99"><w:r><w:t>header</w:t></w:r><f:keep/></w:p>"#),
+    );
+    let header = doc
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|s| s.kind() == StoryKind::Header)
+        .unwrap();
+    let at = StoryRunPosition {
+        location: ContentLocation::new(header, StoryItemKind::Paragraph, vec![0]),
+        run_index: 0,
+    };
+    let now = "2026-12-19T01:02:03Z";
+    assert_eq!(
+        doc.insert_tracked_text(at.clone(), "new ", "Owner", now)
+            .unwrap(),
+        [9]
+    );
+    let observed: Vec<_> = doc
+        .story_revisions()
+        .unwrap()
+        .iter()
+        .map(|r| r.id())
+        .collect();
+    assert_eq!(
+        observed,
+        [8, 9],
+        "a fresh new revision must follow the existing physical part's occupied ID"
+    );
+    let occupied = doc.story_revisions().unwrap();
+    assert_eq!(occupied[1].story().kind(), StoryKind::Header);
+    let parked = doc.to_bytes().unwrap();
+    let fake = StoryRunPosition {
+        location: ContentLocation::new(
+            StoryId::new(StoryKind::Header, "/word/header2.xml", 0),
+            StoryItemKind::Paragraph,
+            vec![0],
+        ),
+        run_index: 0,
+    };
+    assert!(
+        doc.insert_tracked_text(fake, "other", "Owner", now)
+            .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), parked);
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(parked)).unwrap();
+    let header = word_part_xml(&package, "/word/header1.xml");
+    assert!(header.contains("<f:keep/>") && header.contains("new "));
+
+    let stale_body = f254_story(&doc, StoryKind::Body);
+    doc.add_paragraph("anchor");
+    let body = f254_story(&doc, StoryKind::Body);
+    assert!(
+        doc.insert_tracked_text(
+            StoryRunPosition {
+                location: ContentLocation::new(stale_body, StoryItemKind::Paragraph, vec![0]),
+                run_index: 0,
+            },
+            "stale",
+            "Owner",
+            now
+        )
+        .is_err()
+    );
+    let saved = doc.to_bytes().unwrap();
+    assert!(
+        doc.insert_tracked_text(
+            StoryRunPosition {
+                location: f254_item(&doc, &body, 1),
+                run_index: 0,
+            },
+            "bad\0text",
+            "Owner",
+            now
+        )
+        .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), saved);
+
+    let id = doc.add_footnote("normal note");
+    doc.paragraph_mut(1).unwrap().add_footnote_ref(id);
+    let footnote = f254_story(&doc, StoryKind::Footnote);
+    let position = StoryRunPosition {
+        location: f254_item(&doc, &footnote, 0),
+        run_index: 1,
+    };
+    assert_eq!(
+        doc.insert_tracked_text(position, "note edit", "Owner", now)
+            .unwrap(),
+        [10]
+    );
+    let body = f254_story(&doc, StoryKind::Body);
+    let zero = Length::pt(0.0);
+    doc.add_text_box_to_story(
+        &body,
+        "box text",
+        rdocx::TextBoxOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(54.0),
+            anchor: rdocx::PictureAnchor {
+                horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Column,
+                horizontal_offset: zero,
+                horizontal_alignment: None,
+                vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+                vertical_offset: zero,
+                vertical_alignment: None,
+                wrap: rdocx::DrawingWrap::TopAndBottom,
+                distance_top: zero,
+                distance_bottom: zero,
+                distance_left: zero,
+                distance_right: zero,
+                relative_height: 1,
+                behind_text: false,
+            },
+            rotation_degrees: 0.0,
+            text_direction: rdocx::TextBoxDirection::Horizontal,
+            fill_color: None,
+        },
+    )
+    .unwrap();
+    let text_box = f254_story(&doc, StoryKind::TextBox);
+    let position = StoryRunPosition {
+        location: f254_item(&doc, &text_box, 0),
+        run_index: 0,
+    };
+    assert_eq!(
+        doc.insert_tracked_text(position, "box edit", "Owner", now)
+            .unwrap(),
+        [11]
+    );
+    let mut reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.story_revisions().unwrap().len(), 4);
+    assert_eq!(reopened.reject_all().unwrap(), 4);
+    let package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap()))
+            .unwrap();
+    assert!(!word_part_xml(&package, "/word/footnotes.xml").contains("note edit"));
+    let main = word_part_xml(&package, "/word/document.xml");
+    assert!(main.contains("box text") && !main.contains("box edit"));
+}

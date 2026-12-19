@@ -2233,6 +2233,20 @@ validated, so tracked content can add pages. Unknown view names fail before
 output is created. HTML and Markdown conversion do not accept the tracked
 rendering selector.
 
+Explicit tracked editing writes independent run and paragraph-mark revisions.
+The accepted view omits deleted text. Rejection restores it from the original
+run content. When deleting the final body paragraph's contents, the required
+end mark remains. Structural revisions use row properties for a row or all
+the rows of a table. Qualified cell markers belong to the direct cell
+properties. The accepted view and resolved package retain the authored table
+grid and transfer the removed cell's span to the preceding surviving cell, or
+to the following one for a leading removal. A row with all its cells removed
+contributes no geometry. A table with all rows removed leaves its surrounding
+story content in place. When last-cell resolution removes the sole body table,
+it supplies one empty paragraph before the section properties. Implicit row
+or table removal refuses atomically if it would discard unrelated opaque
+source from the row, table, or their containing controls.
+
 Checked Engine entry points prepare deferred revision Fields on a layout-only
 clone before source registration and REF or SEQ planning. Existing borrowed
 resource admission precedes recursive work, and preparation errors propagate.

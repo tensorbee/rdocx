@@ -585,6 +585,15 @@ impl RevisionHeader {
         let kind = revision_kind(start.name().as_ref(), prefixes).ok_or_else(|| {
             crate::OxmlError::InvalidValue("unsupported revision element".to_owned())
         })?;
+        Self::read_for_kind(start, prefixes, require_author, kind)
+    }
+
+    pub(crate) fn read_for_kind(
+        start: &quick_xml::events::BytesStart<'_>,
+        prefixes: &[String],
+        require_author: bool,
+        kind: RevisionKind,
+    ) -> crate::Result<Self> {
         let id = required_word_attribute(start, b"id", prefixes)?.parse()?;
         let author = optional_word_attribute(start, b"author", prefixes)?;
         let author = match (author, require_author) {

@@ -106,6 +106,39 @@ pub(crate) fn layout_row_cells<'a>(
     cells
 }
 
+/// Keep source paths stable while applying the accepted cell geometry.
+fn projected_row_cells<'a>(
+    row: &'a CT_Row,
+    path: &[usize],
+    view: RevisionView,
+) -> Vec<(&'a CT_Tc, Vec<usize>, Option<u32>)> {
+    let cells = layout_row_cells(row, path);
+    let authored_span = |cell: &CT_Tc| {
+        cell.properties
+            .as_ref()
+            .and_then(|p| p.grid_span)
+            .unwrap_or(1)
+    };
+    if view == RevisionView::Accepted && cells.iter().any(|(cell, _)| cell.accepted_view_removes())
+    {
+        let spans = cells
+            .iter()
+            .map(|(cell, _)| (authored_span(cell), cell.accepted_view_removes()))
+            .collect::<Vec<_>>();
+        if let Some(projected) = rdocx_oxml::table::project_tracked_cell_spans(&spans) {
+            return cells
+                .into_iter()
+                .zip(projected)
+                .map(|((cell, path), span)| (cell, path, span))
+                .collect();
+        }
+    }
+    cells
+        .into_iter()
+        .map(|(cell, path)| (cell, path, Some(authored_span(cell))))
+        .collect()
+}
+
 fn collect_control_cells<'a>(
     control: &'a CT_Sdt,
     path: &[usize],
@@ -664,13 +697,14 @@ fn layout_table_inner(
         let mut cell_semantics = Vec::new();
         let mut col_index = grid_before;
 
-        let source_cells = layout_row_cells(row, row_path);
-        for (cell, cell_path) in &source_cells {
-            let grid_span = cell
-                .properties
-                .as_ref()
-                .and_then(|p| p.grid_span)
-                .unwrap_or(1);
+        let source_cells = projected_row_cells(row, row_path, input.revision_view);
+        for (cell, cell_path, span) in &source_cells {
+            let Some(grid_span) = *span else {
+                if let Some(sources) = sources {
+                    sources.record_table_omission(story, cell_path, num_state);
+                }
+                continue;
+            };
 
             let is_vmerge_continue = cell
                 .properties
@@ -1490,7 +1524,8 @@ fn autofit_column_widths(
                 .grid_before
                 .unwrap_or(0) as usize)
                 .min(column_count);
-        for (cell, cell_path) in &layout_row_cells(row, row_path) {
+        for (cell, cell_path, span) in &projected_row_cells(row, row_path, input.revision_view) {
+            let Some(grid_span) = span else { continue };
             // Match the final pass's direct, edgewise cell overlay. A missing
             // edge inherits the table, while an explicit zero remains zero.
             let own_margin = cell
@@ -1505,13 +1540,7 @@ fn autofit_column_widths(
                     .and_then(|margin| margin.right)
                     .or_else(|| default_cell_margin.and_then(|margin| margin.right))
                     .map_or(0.0, |value| value.to_pt());
-            let grid_span = cell
-                .properties
-                .as_ref()
-                .and_then(|properties| properties.grid_span)
-                .unwrap_or(1)
-                .max(1) as usize;
-            let end = (col_index + grid_span).min(column_count);
+            let end = (col_index + (*grid_span).max(1) as usize).min(column_count);
             if col_index >= end {
                 col_index = end;
                 continue;
@@ -2084,7 +2113,8 @@ pub fn effective_table_paragraph_properties<'a>(
             columns.max(1),
         );
         let mut column = (row_properties.grid_before.unwrap_or(0) as usize).min(columns);
-        for (cell, _) in layout_row_cells(row, path) {
+        for (cell, _, span) in projected_row_cells(row, path, RevisionView::Accepted) {
+            let Some(span) = span else { continue };
             let cell_style = resolve_table_style_cell(
                 &resolved_table,
                 styles,
@@ -2129,11 +2159,7 @@ pub fn effective_table_paragraph_properties<'a>(
                     }
                 }
             }
-            column += cell
-                .properties
-                .as_ref()
-                .and_then(|properties| properties.grid_span)
-                .unwrap_or(1) as usize;
+            column = column.saturating_add(span as usize);
         }
     }
     output

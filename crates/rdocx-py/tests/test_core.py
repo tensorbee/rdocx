@@ -29004,3 +29004,57 @@ def test_fillable_pdf_signature_admission_tracks_rendered_stories(story):
         assert deleted.to_pdf(fillable=True) == deleted.to_pdf()
         with pytest.raises(rdocx.RdocxError, match="rdocx:signature:footnote-picture"):
             deleted.to_pdf(fillable=True, revision_view="tracked")
+
+
+def test_s99_explicit_tracked_text_and_owned_row_handles():
+    from rdocx import ContentLocation, Document, StoryRunPosition
+
+    stamp = '2026-12-19T01:02:03Z'
+    document = Document()
+    paragraph = document.add_paragraph('Aé界D')
+    document.settings.track_revisions = True
+    paragraph.add_run(' ordinary')
+    position = StoryRunPosition(paragraph=paragraph, run_index=0)
+    assert document.insert_tracked_text(position, '', 'Owner', stamp) == []
+    assert paragraph.text == 'Aé界D ordinary'
+    assert document.replace_tracked_run_text(position, 1, 3, 'Ω', 'Owner', stamp) == [0, 1]
+    original = Document.from_bytes(document.to_bytes())
+    assert original.reject_all() == 2
+    assert original.paragraphs[0].text == 'Aé界D ordinary'
+    assert document.accept_all() == 2
+    assert document.paragraphs[0].text == 'AΩD ordinary'
+
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = 'copy'
+    foreign = Document().add_table(rows=1, cols=1)
+    owner = next(story for story in document.stories if story.kind == 'body')
+    table_at = ContentLocation(owner, 'table', [1])
+    before = document.to_bytes()
+    with pytest.raises(ValueError, match='different document'):
+        document.insert_tracked_row(table_at, 1, foreign.rows[0], 'Owner', stamp)
+    assert document.to_bytes() == before
+    assert document.insert_tracked_row(table_at, 1, table.rows[0], 'Owner', stamp) == [0]
+    original = Document.from_bytes(document.to_bytes())
+    assert original.reject_all() == 1
+    assert len(original.tables[0].rows) == 1
+    assert document.accept_all() == 1
+    assert [row.cells[0].text for row in document.tables[0].rows] == ['copy', 'copy']
+
+
+    cells = Document()
+    grid = cells.add_table(rows=2, cols=2)
+    grid.cell(0, 0).text = 'donor'
+    grid.cell(0, 0).merge(grid.cell(0, 1))
+    grid.cell(1, 0).text = 'payload'
+    story = next(story for story in cells.stories if story.kind == 'body')
+    at = ContentLocation(story, 'table', [0])
+    assert cells.insert_tracked_cell(at, 0, 1, grid.rows[1].cells[0], 'Owner', stamp) == [0]
+    rejected = Document.from_bytes(cells.to_bytes())
+    assert rejected.reject_all() == 1
+    assert len(rejected.tables[0].rows[0].cells) == 1
+    assert cells.accept_all() == 1
+    story = next(story for story in cells.stories if story.kind == 'body')
+    at = ContentLocation(story, 'table', [0])
+    assert cells.delete_tracked_cell(at, 0, 0, 'Owner', stamp) == [0]
+    assert cells.accept_all() == 1
+    assert [cell.text for cell in cells.tables[0].rows[0].cells] == ['payload']

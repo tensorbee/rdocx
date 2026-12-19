@@ -1702,6 +1702,29 @@ impl PyRow {
         Ok((table_index(&self.path)?, row_index(&self.path)?))
     }
 
+    pub(crate) fn tracked_payload_location(
+        &self,
+        py: Python<'_>,
+        destination: &Py<PyDocument>,
+    ) -> PyResult<(rdocx::ContentLocation, usize)> {
+        if self.document.as_ptr() != destination.as_ptr() {
+            return Err(PyValueError::new_err(
+                "tracked row payload belongs to a different document",
+            ));
+        }
+        let (index, row) = self.validate(py)?;
+        let related = self.current_related(py)?;
+        let document = self.document.try_borrow(py)?;
+        let location = if let Some(owner) = &self.table_owner {
+            document.current_table_owner(owner)?
+        } else {
+            TableLocation::new(index, &related)
+                .native(&document.inner)
+                .map_err(|error| rdocx_to_pyerr(py, error))?
+        };
+        Ok((location, row))
+    }
+
     fn read<T>(&self, py: Python<'_>, read: impl FnOnce(rdocx::RowRef<'_>) -> T) -> PyResult<T> {
         let (table, row) = self.validate(py)?;
         TableLocation::new(table, &self.current_related(py)?)
@@ -2188,6 +2211,25 @@ impl PyCell {
             row_index(&self.path)?,
             cell_index(&self.path)?,
         ))
+    }
+
+    pub(crate) fn tracked_payload_location(
+        &self,
+        py: Python<'_>,
+        destination: &Py<PyDocument>,
+    ) -> PyResult<(rdocx::ContentLocation, (usize, usize))> {
+        if self.document.as_ptr() != destination.as_ptr() {
+            return Err(PyValueError::new_err(
+                "tracked cell payload belongs to a different document",
+            ));
+        }
+        self.validate(py)?;
+        let document = self.document.try_borrow(py)?;
+        let owner = self.owner.as_ref().ok_or_else(|| {
+            PyValueError::new_err("tracked cell payload needs a current physical owner")
+        })?;
+        let (location, row, cell) = document.current_cell_owner(owner)?;
+        Ok((location, (row, cell)))
     }
 
     fn read<T>(&self, py: Python<'_>, read: impl FnOnce(rdocx::CellRef<'_>) -> T) -> PyResult<T> {

@@ -41,7 +41,9 @@ Word also accepted the library-authored interior paragraph deletion, retaining b
 
 Word also opened the table-only input without repair. Accepting its single marked cell deletion removed the table and saved one empty paragraph before the original section boundary. Input SHA-256 `64be09fcf0906ac24ae5a9124af99036305980ceeb1fa5d07bf960eb6be0b848`, output SHA-256 `dd3186bbb6c20c482b091a16589c87aa08eb04298433ec9eb1872d8318a0589c`.
 
-Two copies of the consolidated authoring control have input SHA-256 `5a77750441b2b7e4b571d104e6c72fd58d51aa0c4d9262c8eee6391ab6a0d23c`. They cover 14 marker IDs across whole paragraphs, tables, rows, cells, a nested cell, headers, footers and a footnote. Word Reject All matched all compared body, table and related story values and cleared every marker. Output SHA-256 `aa048817fcc18307e1e644768537ce04f7b4d5ff3b18161d87e665b31e3e5c95`. Word Accept All cleared every marker and matched body and related story text and cell ownership. Its auto-fit inserted table changed grid widths from 4680 and 4680 to 4508 and 4852 twips and wrote two explicit zero cell widths. Its nested table collapsed the two grid columns to one 3000-twip column after removal of the first cell. The library preserves the two-column grid and its surviving cell has span 2 and width 3000. Output SHA-256 `ebbe0478edffa9ef60425fda5b989e039582f411b646ab75b1071de28db93cad`. Final acceptance still needs fixed-width and multi-row nested controls, adjudication of the observed geometry, and any remaining related-story checks.
+Two copies of the consolidated authoring control have input SHA-256 `5a77750441b2b7e4b571d104e6c72fd58d51aa0c4d9262c8eee6391ab6a0d23c`. They cover 14 marker IDs across whole paragraphs, tables, rows, cells, a nested cell, headers, footers and a footnote. Word Reject All matched all compared body, table and related story values and cleared every marker. Output SHA-256 `aa048817fcc18307e1e644768537ce04f7b4d5ff3b18161d87e665b31e3e5c95`. Word Accept All cleared every marker and matched body and related story text and cell ownership. Its auto-fit inserted table changed grid widths from 4680 and 4680 to 4508 and 4852 twips and wrote two explicit zero cell widths. Its nested table collapsed the two grid columns to one 3000-twip column after removal of the first cell. The library preserves the two-column grid and its surviving cell has span 2 and width 3000. Output SHA-256 `ebbe0478edffa9ef60425fda5b989e039582f411b646ab75b1071de28db93cad`.
+
+The fixed-width whole table and multi-row nested control has tracked input SHA-256 `7674365e410b99cd0f3bb112546ae0c8ce006bd3c0e05d682b2a879781fdf902`. Word opened both copies without repair and accepted or rejected all changes. Both resolved snapshots matched the library across body order, nested and top-level table geometry, headers, footers and notes, with all markers cleared. Output SHA-256 `9f3f08889f3b5d40938d87895eaff32f4356af071bd6dac175f7b312d96143aa` and `b7a46ea8054972141e38bef9ee6cffa4a08e05d4010a4925a451511063965c85`. Auto-fit and isolated nested-grid normalization, remaining related-story checks and integrated verification are still due.
 
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
@@ -84,7 +86,13 @@ A broad replacement of the checked story model would lose proven owner boundarie
 | Local scoped | regression | `cargo test -p rdocx --test regression_test -- s99_tracked_story_edits_refuse_stale_and_foreign_owners --exact` | Correct physical part, imported markup preserved, atomic refusal, repeatable IDs and bytes |
 | Final sprint | differential | Applicable acceptance rows above, installed Python coverage and integrated workspace verification | Exact named outcomes and no unexplained deterministic output delta |
 
-Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. These captures are pending. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
+Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create independent native Word captures, retain input and output SHA-256, native build and operation settings, and inspect initial and resolved state. Remaining native comparisons are pending. Scoped RED/GREEN gates and a clean independent microscope establish local implementation readiness. No native gate is credited by a round trip through the implementation alone.
+
+## Scoped provider checkpoint
+
+The source and test implementation passed the approved local provider checks at the claimed Base and the final scoped review. Local evidence covers the three named Rust regressions, the installed Python tracked authoring witness, affected strict Clippy and the checked owner and typing controls. The provider still requires integrated reconciliation before any downstream Base can rely on it.
+
+The retained native comparisons support the bounded outcomes recorded above. The approved writer preserves its grid. Final acceptance retains the observed Word normalization differences, remaining related-story checks and integrated obligations.
 
 ## HLD impact
 
@@ -103,9 +111,9 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 
 ## Implementation checklist
 
-- [ ] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
-- [ ] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
-- [ ] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
+- [x] Reconcile the approved signatures, supported XML owners, and provider boundaries against the integrated Base.
+- [x] Run the named local RED/GREEN regressions across native and installed Python callers where exposed.
+- [x] Update the listed HLD sections, pass scoped verification and obtain independent microscope review.
 - [ ] Retain the individual final acceptance evidence and verify the integrated sprint.
 
 ## Open questions

@@ -941,6 +941,26 @@ pub(crate) fn source_border_attributes() -> &'static [&'static [u8]] {
     &[b"val", b"sz", b"space", b"color"]
 }
 
+/// Check typed Word property ownership in a disappearing table or row shell.
+/// The caller qualifies the structural member and the attribute namespaces.
+#[doc(hidden)]
+pub fn structural_shell_property_is_modeled(
+    parent: &[u8],
+    local: &[u8],
+    attribute: Option<(&[u8], &str)>,
+) -> bool {
+    if residual_revision_root(local) {
+        return false;
+    }
+    crate::table::source_modeled_attributes(parent, local)
+        .or_else(|| crate::content_control::source_modeled_attributes(parent, local))
+        .is_some_and(|attributes| {
+            attribute.is_none_or(|(name, value)| {
+                attributes.contains(&name) && residual_owned_value(parent, local, name, value)
+            })
+        })
+}
+
 type ResidualName = (Option<String>, String);
 struct ResidualNode {
     name: ResidualName,
