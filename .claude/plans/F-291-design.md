@@ -90,12 +90,13 @@ Backlog test gate is **differential**. Word 16.115.3 build 26112915. Create inde
 
 ## Scoped provider checkpoint
 
-The source and test implementation passed the approved local provider checks at the claimed Base and the final scoped review. Local evidence covers the three named Rust regressions, the installed Python tracked authoring witness, affected strict Clippy and the checked owner and typing controls. The provider still requires integrated reconciliation before any downstream Base can rely on it.
+The source and test implementation passed the approved local provider checks and the independent scoped review. Local evidence covers the three named Rust regressions, the installed Python tracked authoring witness, affected strict Clippy and the checked owner and typing controls. Integration commit `0ff07dc8ed0161f58c6477ce3db4e63a8568e908` retains byte-identical source, tests and HLD from the reviewed worker. The integrated provider checkpoint satisfies the downstream implementation dependency.
 
 The retained native comparisons support the bounded outcomes recorded above. The approved writer preserves its grid. Final acceptance retains the observed Word normalization differences, remaining related-story checks and integrated obligations.
 
 ## HLD impact
 
+- `docs/hld/02-scope-and-non-goals.md`
 - `docs/hld/08-rendering-spec.md`
 - `docs/hld/10-bindings-spec.md`
 - `docs/hld/12-testing-strategy.md`
