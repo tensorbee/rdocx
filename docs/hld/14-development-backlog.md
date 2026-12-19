@@ -19493,9 +19493,10 @@ Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29
 
 #### F-X431, Reproduce the 2026-12 Word benchmark lanes (M)
 
-Pin the edition revision, both 1,000-input manifests, Word builds and PDFs,
-the scorer and backend, native CLI versions and flags, and per-platform font
-inventories. Reconcile the [latest Issue 456 comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
+Pin the edition revision, the `convert_1000` and `redline_1000` manifests
+documented in the [edition run notes](https://github.com/jandira-tech/neurotic_docx_bench/blob/main/results/edition_2612/RUN.md),
+Word builds and PDFs, the scorer and backend, native CLI versions and flags,
+and per-platform font inventories. Reconcile the [latest Issue 456 comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
 with the edition and Windows reports. Replay 0.18.0 and the start-of-sprint
 candidate in accepted and tracked views and in strict and best-effort compare.
 Record per-input outcomes, page counts, font substitutions, ITT mean and
