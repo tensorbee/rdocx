@@ -22,7 +22,7 @@ pub use package::PackageLookup;
 #[cfg(debug_assertions)]
 #[doc(hidden)]
 pub use package::set_reread_zip_note;
-pub use package::{OpcPackage, PackagePart, PackageReadLimits, write_atomic_file};
+pub use package::{OpcPackage, PackagePart, PackageReadLimits, part_identity, write_atomic_file};
 pub use relationship::{Relationship, Relationships};
 #[cfg(feature = "digital-signatures")]
 pub use signature::{

@@ -6949,6 +6949,27 @@ than deterministic layout placement. Deterministic bundled font mode remains
 mandatory for all workspace hash and golden PNG baselines, and every temporary
 benchmark PDF or rasterized PNG is deleted immediately on scope exit.
 
+## Ordinary Word comparison revision and graph controls
+
+F-295 exercises qualified row and cell property history, a linked paragraph
+move and a structural table row insertion. It opens the pending package and
+resolves the same source into independent accepted and rejected views, which
+must match their corresponding input semantics. Ignore formatting retains
+the original properties and equal-topology grid widths. A genuine topology
+change still produces structural revisions. Strict width-only changes use
+paired table replacement and resolve to the respective original and edited
+widths. Explicit default row offsets and cell spans still qualify ordinary
+property edits. Ignored related stories retain original bytes.
+
+Related graph cases follow body field instructions, nested controls, headers,
+footers, notes, drawings and comment owners. Modern root and reply coverage
+checks exact UTC rows and people identities at their physical relationship
+targets. A conventional-path decoy remains untouched. Inbound edges with
+case-equivalent target spelling retain their physical part. A conflicting
+descendant on reject leaves the pending document byte-identical. Ignoring comments and
+refused options retain the original graph and immutable source inputs. These
+local controls support the integrated comparison against pinned Word output.
+
 ## External Word redline and hostile comparison qualification
 
 CLI comparison and revision commands (`rdocx compare`, `rdocx revision accept`,

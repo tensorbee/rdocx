@@ -33,6 +33,25 @@ A main-story unchanged text-box pair can retain its exact supplied publication w
 
 For default Run comparison with selected revisions, an already resolved rejection can supply one staged footnote absence fact. The existing normalized rejection must finish successfully after its exact candidate custody and tombstone projection, and its actual staged footnote part lookup must return absence. The fact belongs to that candidate and its selected identifier set. The later rejection destination check consumes it once and performs the original-side physical lookup at its original point. Note-bearing, empty selection, altered policy and unqualified paths keep the complete destination check. The original package equality and publication guards retain their order.
 
+For a paired table row or cell with a stable grid topology, comparison
+qualifies the actual property slot and emits the corresponding Word property
+revision. Absent grid offsets and spans use the same placement as explicit zero
+offsets and one-column spans. The current slot uses supported edited formatting and retains
+unrelated source markup. The prior slot retains the original qualified
+physical property. The existing staged acceptance and rejection projections
+check the emitted revision and both return destinations. A positively
+equal-topology width-only grid difference retains original widths when
+formatting is ignored. Strict comparison keeps the existing structural pair
+for standalone grid width changes, and a topology change stays structural.
+
+Comment comparison snapshots are selected through the actual main-part
+relationships. They include the legacy and modern comment companions, their
+related package parts and the original graph needed for rejection. The
+versioned replay retains the scope of previously authored legacy records and
+does not source a companion from an unrelated conventional package path.
+Current replay uses OPC part identity for incoming relationship custody and
+refuses a reject if a descendant conflicts with a retained destination owner.
+
 ## Ordinary furniture geometry
 
 The Word layout producer stores each furniture paragraph's style-resolved exact line height beside its existing shaped blocks and private paint facts. A complete finite group predicate admits fixed-height ordinary horizontal text frames only after checking all frame properties, each shaped paragraph and actual private field/annotation facts. Namespace declarations remain preserved metadata. Every present anchor lock, unsupported attribute, alignment, content kind or unavailable fact retains the existing path.

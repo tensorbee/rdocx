@@ -4406,6 +4406,7 @@ impl Document {
                     record.get("original").ok_or_else(|| {
                         Error::Other("missing original comment snapshot".to_owned())
                     })?,
+                    record.get("version").and_then(serde_json::Value::as_u64) == Some(2),
                 )?;
             }
             candidate

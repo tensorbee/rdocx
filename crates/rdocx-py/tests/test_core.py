@@ -29933,3 +29933,228 @@ def test_s99_tracked_moves_resolve_atomically_and_reject_invalid_handles():
     assert prej.reject_revision_id(pids[-1]) == 4
     assert [p.text for p in prej.paragraphs] == ["one", "two", "three"]
 
+
+
+@pytest.mark.parametrize("explicit_default", [None, "row", "cell", "both"])
+def test_s99_comparison_row_and_cell_property_revisions(explicit_default):
+    import xml.etree.ElementTree as ET
+    from rdocx import Document
+
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+    def table_document(changed):
+        row, cell = "", ""
+        if changed:
+            leading = '<w:gridBefore w:val="0"/>' if explicit_default in ("row", "both") else ""
+            trailing = '<w:gridAfter w:val="0"/>' if explicit_default == "both" else ""
+            span = '<w:gridSpan w:val="1"/>' if explicit_default in ("cell", "both") else ""
+            row = f"<w:trPr>{leading}{trailing}<w:cantSplit/></w:trPr>"
+            cell = f'<w:tcPr>{span}<w:vAlign w:val="bottom"/></w:tcPr>'
+        xml = (
+            f'<w:document xmlns:w="{ns[1:-1]}"><w:body><w:tbl>'
+            '<w:tblPr><w:tblW w:w="3000" w:type="dxa"/></w:tblPr>'
+            '<w:tblGrid><w:gridCol w:w="3000"/></w:tblGrid>'
+            f'<w:tr>{row}<w:tc>{cell}<w:p><w:r><w:t>Same cell</w:t></w:r></w:p>'
+            '</w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>'
+        )
+        return _rewrite_package(Document(), lambda name, data: xml.encode() if name == "word/document.xml" else data)
+
+    original, edited = table_document(False), table_document(True)
+    original_bytes, edited_bytes = original.to_bytes(), edited.to_bytes()
+    diagnostics = original.compare(edited, "F295", "2026-12-19T00:00:00Z")
+    xml = ET.fromstring(_package_part(original, "word/document.xml"))
+    assert len(list(xml.iter(ns + "trPrChange"))) == 1, tuple(d.message for d in diagnostics)
+    assert len(list(xml.iter(ns + "tcPrChange"))) == 1, tuple(d.message for d in diagnostics)
+    assert not diagnostics
+    pending = original.to_bytes()
+    for accept in (True, False):
+        view = Document.from_bytes(pending)
+        (view.accept_all if accept else view.reject_all)()
+        xml = ET.fromstring(_package_part(view, "word/document.xml"))
+        assert (next(xml.iter(ns + "cantSplit"), None) is not None) == accept
+        assert (next(xml.iter(ns + "vAlign"), None) is not None) == accept
+        assert view.tables[0].cell(0, 0).text == "Same cell"
+        assert not view.revisions
+    assert edited.to_bytes() == edited_bytes
+    ignored = Document.from_bytes(original_bytes)
+    assert not ignored.compare(edited, "F295", "2026-12-19T00:00:00Z", ignore_formatting=True)
+    ignored_xml = ET.fromstring(_package_part(ignored, "word/document.xml"))
+    assert next(ignored_xml.iter(ns + "cantSplit"), None) is None
+    assert next(ignored_xml.iter(ns + "vAlign"), None) is None
+    assert ignored.tables[0].cell(0, 0).text == "Same cell"
+    assert not ignored.revisions
+
+
+@pytest.mark.parametrize("date_changes", [False, True])
+def test_s99_comparison_restores_selected_modern_comment_companions(date_changes):
+    from rdocx import Document
+
+    def build(person, day):
+        document = Document()
+        document.add_paragraph("Common comment anchor")
+        stamp = f"2026-12-{day}T00:00:00Z"
+        root = document.add_comment_on_text("Common comment anchor", author="Writer", text="root", date=stamp)
+        document.reply_to(root, author="Reviewer", text="reply", date=stamp)
+        document.set_comment_person(root, "provider", person)
+        return document
+
+    original = build("Original", 18)
+    edited = build("Edited", 19 if date_changes else 18)
+    original_bytes, edited_bytes = original.to_bytes(), edited.to_bytes()
+    parts = ("word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml",
+             "word/commentsExtensible.xml", "word/people.xml")
+
+    assert not original.compare(edited, "F295", "2026-12-20T00:00:00Z")
+    pending = original.to_bytes()
+    for accept, expected_bytes, person in [(True, edited_bytes, "Edited"), (False, original_bytes, "Original")]:
+        view = Document.from_bytes(pending)
+        (view.accept_all if accept else view.reject_all)()
+        reopened = Document.from_bytes(view.to_bytes())
+        expected = Document.from_bytes(expected_bytes)
+        assert reopened.comment_person(0) == ("provider", person)
+        assert [(entry.parent_id, entry.date) for entry in reopened.comments] == [
+            (entry.parent_id, entry.date) for entry in expected.comments
+        ]
+        assert [_package_part(reopened, part) for part in parts[2:]] == [
+            _package_part(expected, part) for part in parts[2:]
+        ]
+
+    ignored = Document.from_bytes(original_bytes)
+    assert not ignored.compare(edited, "F295", "2026-12-20T00:00:00Z", ignore_comments=True)
+    assert ignored.to_bytes() == original_bytes
+    assert edited.to_bytes() == edited_bytes
+
+
+@pytest.mark.parametrize("collision", ["exact", "case", None])
+@pytest.mark.parametrize("phase", ["compare", "compare-child", "reject"])
+def test_s99_comparison_preserves_unrelated_comment_part_owners(collision, phase):
+    from rdocx import Document, RdocxError
+
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    main_rels = "word/_rels/document.xml.rels"
+    child_name = "word/annotation-profile.xml"
+    late_profile = b"<profile>Independent owner</profile>"
+    original_profile = b"<profile>Original author profile</profile>"
+    selected = "annotations/people-base.xml" if phase == "compare" else "people.xml"
+    edited_target = "annotations/people-edited.xml" if phase == "compare" else "people.xml"
+
+    def relationships(*entries):
+        items = "".join(
+            f'<Relationship Id="{rid}" Type="urn:f295:annotation-profile" Target="{target}"/>'
+            for rid, target in entries
+        )
+        return f'<Relationships xmlns="{rel_ns}">{items}</Relationships>'.encode()
+
+    def overlay(document, replacements, extra_parts):
+        output = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source, zipfile.ZipFile(output, "w") as dest:
+            for name in source.namelist():
+                target, contents = replacements(name, source.read(name))
+                dest.writestr(target, contents)
+            for name, contents in extra_parts.items():
+                dest.writestr(name, contents)
+        return Document.from_bytes(output.getvalue())
+
+    def build(person, target, *, with_profile=False, unrelated=None):
+        document = Document()
+        document.add_paragraph("Comment anchor")
+        comment = document.add_comment_on_text(
+            "Comment anchor", author="Writer", text="Note", date="2026-12-18T00:00:00Z"
+        )
+        document.set_comment_person(comment, "provider", person)
+
+        def replace(name, data):
+            if name == main_rels:
+                data = data.replace(b'Target="people.xml"', f'Target="{target}"'.encode())
+                if unrelated:
+                    edge = (f'<Relationship Id="rId800" Type="urn:f295:retained-owner" '
+                            f'Target="{unrelated}"/>').encode()
+                    data = data.replace(b"</Relationships>", edge + b"</Relationships>")
+            if name == "[Content_Types].xml":
+                data = data.replace(b'/word/people.xml"', f'/word/{target}"'.encode())
+            if name == "word/people.xml":
+                name = f"word/{target}"
+            return name, data
+
+        extras = {}
+        if with_profile:
+            extras = {
+                "word/_rels/people.xml.rels": relationships(("rId1", "annotation-profile.xml")),
+                child_name: original_profile,
+            }
+        return overlay(document, replace, extras)
+
+    child_alias = {"exact": "annotation-profile.xml", "case": "Annotation-Profile.xml", None: None}[collision]
+    root_alias = {"exact": selected, "case": "annotations/People-Base.xml", None: None}[collision]
+    unrelated = root_alias if phase == "compare" else child_alias if phase == "compare-child" else None
+    original = build("Original", selected, with_profile=phase != "compare", unrelated=unrelated)
+    edited = build("Edited", edited_target)
+    original_bytes, edited_bytes = original.to_bytes(), edited.to_bytes()
+    args = ("F295", "2026-12-19T00:00:00Z")
+    if phase == "compare" and collision:
+        with pytest.raises(RdocxError, match="another relationship owner"):
+            original.compare(edited, *args)
+        assert original.to_bytes() == original_bytes
+    else:
+        assert not original.compare(edited, *args)
+        pending = original.to_bytes()
+        accepted = Document.from_bytes(pending)
+        assert accepted.accept_all() == 1
+        assert accepted.comment_person(0) == ("provider", "Edited")
+        if phase == "compare-child" and collision:
+            assert _package_part(Document.from_bytes(pending), child_name).encode() == original_profile
+            assert _package_part(accepted, child_name).encode() == original_profile
+            assert f'Target="{child_alias}"' in _package_part(accepted, main_rels)
+        rejected = Document.from_bytes(pending)
+        if phase == "reject" and collision:
+            edge = (f'<Relationship Id="rId800" Type="urn:f295:retained-owner" '
+                    f'Target="{child_alias}"/>').encode()
+
+            def retain_late_owner(name, data):
+                if name == main_rels:
+                    data = data.replace(b"</Relationships>", edge + b"</Relationships>")
+                return name, data
+
+            rejected = overlay(rejected, retain_late_owner, {child_name: late_profile})
+            preserved = rejected.to_bytes()
+            with pytest.raises(RdocxError, match="collides with an unrelated package owner"):
+                rejected.reject_all()
+            assert rejected.to_bytes() == preserved
+            assert rejected.comment_person(0) == ("provider", "Edited")
+            assert len(rejected.revisions) == 1
+        else:
+            assert rejected.reject_all() == 1
+            assert rejected.comment_person(0) == ("provider", "Original")
+            if phase != "compare":
+                assert _package_part(rejected, child_name).encode() == original_profile
+    assert edited.to_bytes() == edited_bytes
+
+
+def test_s99_comparison_ignores_equal_topology_grid_width_only():
+    from rdocx import Document
+
+    def build(widths):
+        grid = "".join(f'<w:gridCol w:w="{width}"/>' for width in widths)
+        cells = "".join(f"<w:tc><w:p><w:r><w:t>Cell {i}</w:t></w:r></w:p></w:tc>"
+                        for i, _ in enumerate(widths))
+        xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+               '<w:body><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr>'
+               f'<w:tblGrid>{grid}</w:tblGrid><w:tr>{cells}</w:tr></w:tbl><w:sectPr/></w:body></w:document>')
+        return _rewrite_package(Document(), lambda name, data: xml.encode()
+                                if name == "word/document.xml" else data)
+
+    left, right = build([1800]), build([2000])
+    before = left.to_bytes()
+    date = "2026-12-19T00:00:00Z"
+    assert not left.compare(right, "F295", date)
+    pending = left.to_bytes()
+    for accept, width in [(True, 2000), (False, 1800)]:
+        view = Document.from_bytes(pending)
+        (view.accept_all if accept else view.reject_all)()
+        assert len(view.tables) == 1
+        assert f'<w:gridCol w:w="{width}"/>' in _package_part(view, "word/document.xml")
+    ignored = Document.from_bytes(before)
+    assert not ignored.compare(right, "F295", date, ignore_formatting=True)
+    assert ignored.to_bytes() == before
+    ignored.compare(build([1800, 2000]), "F295", date, ignore_formatting=True)
+    assert any(item.kind == "insertion" for item in ignored.revisions)

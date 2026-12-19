@@ -4053,8 +4053,11 @@ part retains the original comment graph for rejection. Acceptance keeps the
 edited graph, rejection restores the original graph, and either resolution
 removes the private part. The package change appears as one selectable revision
 in `story_revisions` and in Python and CLI revision listings. Compatible
-comment text edits continue as ordinary comment-story revisions. This changes
-no public Rust, Python, or CLI signature and adds no semver break.
+comment text edits continue as ordinary comment-story revisions. Changes to
+the selected modern paragraph and durable ID records, UTC extensions or people
+records also travel with the appropriate comment graph. Ignoring comments
+retains the original graph. The existing Rust, Python and CLI signatures and
+options apply to qualified row and cell property history and its resolution.
 Detached inline and anchor wrappers retain only the inherited namespace
 bindings they use and that are not already carried by the story root. Dirty
 typed inputs recover matching package drawing payloads before serialization.

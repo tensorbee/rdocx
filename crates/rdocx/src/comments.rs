@@ -158,6 +158,12 @@ const COMMENT_PEOPLE: CommentCompanion = CommentCompanion {
     item: "person",
 };
 
+pub(crate) fn is_modern_comment_relationship(relationship_type: &str) -> bool {
+    [COMMENT_IDS, COMMENT_EXTENSIBLE, COMMENT_PEOPLE]
+        .iter()
+        .any(|companion| companion.relationship == relationship_type)
+}
+
 struct CommentCompanionFile {
     name: String,
     rows: Vec<CommentPartEntry>,

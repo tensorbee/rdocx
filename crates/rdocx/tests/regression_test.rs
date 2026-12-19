@@ -441721,3 +441721,370 @@ fn s99_revision_moves_reject_stale_or_invalid_owner_pairs() {
         }
     }
 }
+
+fn s99_comparison_property_fixture(edited: bool, header: &str) -> Document {
+    let row = |properties: &str, cell_properties: &str, text| {
+        format!(
+            r#"<w:tr>{properties}<w:tc>{cell_properties}<w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc></w:tr>"#
+        )
+    };
+    let (row_properties, cell_properties, extra_row) = if edited {
+        (
+            r#"<w:trPr><w:cantSplit/></w:trPr>"#,
+            r#"<w:tcPr><w:vAlign w:val="bottom"/></w:tcPr>"#,
+            row("", "", "Inserted row"),
+        )
+    } else {
+        ("", "", String::new())
+    };
+    let body = format!(
+        r#"<w:p><w:r><w:t>Body anchor</w:t></w:r></w:p>
+        <w:tbl><w:tblPr><w:tblW w:w="3000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/></w:tblGrid>{}{extra_row}</w:tbl>"#,
+        row(row_properties, cell_properties, "Stable cell"),
+    );
+    let header = format!(r#"<w:p><w:r><w:t>{header}</w:t></w:r></w:p>"#);
+    hyperlink_story_document(&body, Some(&header))
+}
+
+#[test]
+fn s99_compare_emits_property_and_paired_move_revisions() {
+    let mut original = s99_comparison_property_fixture(false, "Same header");
+    let edited = s99_comparison_property_fixture(true, "Same header");
+    let timestamp = "2026-12-19T00:00:00Z";
+    let diagnostics = original.compare(&edited, "F295", timestamp).unwrap();
+    let xml = document_xml(&mut original);
+    assert!(
+        xml.contains("<w:trPrChange"),
+        "missing row property history: {diagnostics:?}"
+    );
+    assert!(
+        xml.contains("<w:tcPrChange"),
+        "missing cell property history: {diagnostics:?}"
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert!(xml.contains("<w:ins "), "missing row insertion");
+    assert!(original.validate().unwrap().is_valid());
+    let pending = original.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&pending).unwrap();
+    accepted.accept_all().unwrap();
+    let accepted_xml = document_xml(&mut accepted);
+    assert!(accepted_xml.contains("cantSplit"));
+    assert!(accepted_xml.contains("bottom"));
+    assert_eq!(accepted.tables()[0].row_count(), 2);
+    let mut rejected = Document::from_bytes(&pending).unwrap();
+    rejected.reject_all().unwrap();
+    let rejected_xml = document_xml(&mut rejected);
+    assert!(!rejected_xml.contains("cantSplit"));
+    assert!(!rejected_xml.contains("bottom"));
+    assert_eq!(rejected.tables()[0].row_count(), 1);
+
+    let paragraphs = [
+        "Moved paragraph about three purple lizards in a narrow valley.",
+        "Stable paragraph about the long early morning walk.",
+        "Another longer stable paragraph about the distant watchtower.",
+    ];
+    let source = |indexes: [usize; 3]| {
+        let mut document = Document::new();
+        document.add_paragraph("Stable opening");
+        for index in indexes {
+            document.add_paragraph(paragraphs[index]);
+        }
+        document
+    };
+    let mut original = source([0, 1, 2]);
+    let edited = source([1, 2, 0]);
+    let options = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Word,
+        ..Default::default()
+    };
+    original
+        .compare_with_options(&edited, "F295", timestamp, &options)
+        .unwrap();
+    let pending = original.to_bytes().unwrap();
+    let revisions = Document::from_bytes(&pending)
+        .unwrap()
+        .story_revisions()
+        .unwrap();
+    assert!(
+        revisions
+            .iter()
+            .any(|item| item.kind() == RevisionKind::MoveFrom)
+    );
+    assert!(
+        revisions
+            .iter()
+            .any(|item| item.kind() == RevisionKind::MoveTo)
+    );
+    for (accept, sequence) in [(true, [1, 2, 0]), (false, [0, 1, 2])] {
+        let mut view = Document::from_bytes(&pending).unwrap();
+        if accept {
+            view.accept_all().unwrap();
+        } else {
+            view.reject_all().unwrap();
+        }
+        assert_eq!(
+            view.paragraphs()
+                .iter()
+                .skip(1)
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            sequence.map(|index| paragraphs[index])
+        );
+    }
+}
+
+#[test]
+fn s99_compare_related_stories_restore_both_source_graphs() {
+    let create = |label: &str, date: &str| {
+        let body = format!(
+            r#"
+          <w:p><w:r><w:t>Notes anchor</w:t></w:r></w:p>
+          <w:p><w:fldSimple w:instr="MERGEFIELD {label}Value"><w:r><w:t>{label} cache</w:t></w:r></w:fldSimple></w:p>
+          <w:p><w:r><w:t>Comment anchor</w:t></w:r></w:p>
+          <w:sdt><w:sdtPr><w:id w:val="33"/><w:tag w:val="SourceControl"/><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>{label} control</w:t></w:r></w:p></w:sdtContent></w:sdt>
+        "#
+        );
+        let mut document = hyperlink_story_document(&body, None);
+        document.set_header(&format!("{label} header"));
+        document.set_footer(&format!("{label} footer"));
+        let story = f254_story(&document, StoryKind::Body);
+        let anchor = f254_item(&document, &story, 0);
+        document
+            .create_footnote(&anchor, &format!("{label} footnote"))
+            .unwrap();
+        let story = f254_story(&document, StoryKind::Body);
+        let anchor = f254_item(&document, &story, 0);
+        document
+            .create_endnote(&anchor, &format!("{label} endnote"))
+            .unwrap();
+        let root = document
+            .add_comment_on_text(
+                "Comment anchor",
+                0,
+                "Author",
+                None,
+                &format!("{label} comment"),
+                Some(date),
+            )
+            .unwrap();
+        document
+            .reply_to_with_date(root, "Reviewer", &format!("{label} reply"), Some(date))
+            .unwrap();
+        document
+            .set_comment_person(root, "Provider", label)
+            .unwrap();
+
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                .unwrap();
+        let name = "/word/people.xml";
+        let people = package.get_part(name).unwrap().to_vec();
+        let kind = package
+            .content_types
+            .content_type_for(name)
+            .unwrap()
+            .to_owned();
+        let path = "/word/participants/relocatedPeople.xml";
+        package.set_part(path, people);
+        package.content_types.add_override(path, &kind);
+        package
+            .get_part_rels_mut("/word/document.xml")
+            .unwrap()
+            .items
+            .iter_mut()
+            .find(|item| item.rel_type.ends_with("/people"))
+            .unwrap()
+            .target = "participants/relocatedPeople.xml".into();
+        package.set_part(name, format!("<sentinel>{label}</sentinel>").into_bytes());
+        s99_reopen_comment_package(&package)
+    };
+    let mut original = create("Original", "2026-12-17T01:02:03Z");
+    let mut edited = create("Edited", "2026-12-18T01:02:03Z");
+    let before_edited = edited.to_bytes().unwrap();
+    let options = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Word,
+        ..Default::default()
+    };
+    let diagnostics = original
+        .compare_with_options(&edited, "F295", "2026-12-19T00:00:00Z", &options)
+        .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert_eq!(edited.to_bytes().unwrap(), before_edited);
+    assert!(original.validate().unwrap().is_valid());
+    let pending = original.to_bytes().unwrap();
+    for (accept, label, date) in [
+        (true, "Edited", "2026-12-18T01:02:03Z"),
+        (false, "Original", "2026-12-17T01:02:03Z"),
+    ] {
+        let mut view = Document::from_bytes(&pending).unwrap();
+        if accept {
+            view.accept_all().unwrap();
+        } else {
+            view.reject_all().unwrap();
+        }
+        let bytes = view.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        for (part, suffix) in [
+            ("/word/header1.xml", "header"),
+            ("/word/footer1.xml", "footer"),
+            ("/word/footnotes.xml", "footnote"),
+            ("/word/endnotes.xml", "endnote"),
+        ] {
+            let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+            assert!(
+                f_x093_visible_text(xml).contains(&format!("{label} {suffix}")),
+                "{part}: {xml}"
+            );
+        }
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(xml.contains(&format!("MERGEFIELD {label}Value")), "{xml}");
+        assert!(
+            f_x093_visible_text(xml).contains(&format!("{label} control")),
+            "{xml}"
+        );
+        let comments = reopened.comments();
+        assert_eq!(
+            comments.iter().map(|item| item.text()).collect::<Vec<_>>(),
+            [format!("{label} comment"), format!("{label} reply")]
+        );
+        assert_eq!(comments[1].parent_id(), Some(comments[0].id()));
+        assert_eq!(
+            reopened.comment_person(comments[0].id()).unwrap(),
+            Some(("Provider".to_owned(), label.to_owned()))
+        );
+        let extensions =
+            std::str::from_utf8(package.get_part("/word/commentsExtensible.xml").unwrap()).unwrap();
+        assert_eq!(extensions.matches(date).count(), 2);
+        assert_eq!(
+            package.get_part("/word/people.xml"),
+            Some(b"<sentinel>Original</sentinel>".as_slice())
+        );
+        assert!(reopened.story_revisions().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn s99_compare_preserves_ignore_and_source_authority_contracts() {
+    let mut original = s99_comparison_property_fixture(false, "Original header");
+    let mut edited = s99_comparison_property_fixture(true, "Edited header");
+    let original_before = original.to_bytes().unwrap();
+    let edited_before = edited.to_bytes().unwrap();
+    let options = rdocx::ComparisonOptions {
+        ignore_formatting: true,
+        ignored_stories: vec![rdocx::ComparisonStoryKind::Header],
+        ..Default::default()
+    };
+    let diagnostics = original
+        .compare_with_options(&edited, "F295", "2026-12-19T00:00:00Z", &options)
+        .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert_eq!(edited.to_bytes().unwrap(), edited_before);
+    let packet = original.to_bytes().unwrap();
+    let parts = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&packet)).unwrap();
+    let source = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&original_before)).unwrap();
+    assert_eq!(
+        parts.get_part("/word/header1.xml"),
+        source.get_part("/word/header1.xml")
+    );
+    let body = std::str::from_utf8(parts.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(!body.contains("trPrChange"));
+    assert!(!body.contains("tcPrChange"));
+    assert!(!body.contains("cantSplit"));
+    assert!(!body.contains("bottom"));
+    assert!(body.contains("Inserted row"));
+
+    let invalid = rdocx::ComparisonOptions {
+        ignored_stories: vec![
+            rdocx::ComparisonStoryKind::Header,
+            rdocx::ComparisonStoryKind::Header,
+        ],
+        ..Default::default()
+    };
+    let before = original.to_bytes().unwrap();
+    assert!(
+        original
+            .compare_with_options(&edited, "F295", "2026-12-19T00:00:00Z", &invalid)
+            .is_err()
+    );
+    assert!(
+        original
+            .compare_best_effort(&edited, "F295", "2026-12-19T00:00:00Z", &invalid)
+            .is_err()
+    );
+    assert_eq!(original.to_bytes().unwrap(), before);
+    assert_eq!(edited.to_bytes().unwrap(), edited_before);
+}
+
+#[test]
+fn s99_compare_width_only_grids_follow_formatting_policy_and_resolve() {
+    let document = |widths: &[usize]| {
+        let grid = widths
+            .iter()
+            .map(|width| format!(r#"<w:gridCol w:w="{width}"/>"#))
+            .collect::<String>();
+        let cells = widths
+            .iter()
+            .enumerate()
+            .map(|(index, _)| format!("<w:tc><w:p><w:r><w:t>Cell {index}</w:t></w:r></w:p></w:tc>"))
+            .collect::<String>();
+        hyperlink_story_document(
+            &format!(
+                r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>{grid}</w:tblGrid><w:tr>{cells}</w:tr></w:tbl>"#
+            ),
+            None,
+        )
+    };
+    let date = "2026-12-19T00:00:00Z";
+    let mut original = document(&[1800]);
+    let right = document(&[2000]);
+    let baseline = original.to_bytes().unwrap();
+    original.compare(&right, "F295", date).unwrap();
+    let pending = original.to_bytes().unwrap();
+    let revisions = original.story_revisions().unwrap();
+    for kind in [RevisionKind::Insertion, RevisionKind::Deletion] {
+        assert!(revisions.iter().any(|item| item.kind() == kind));
+    }
+    assert!(!document_xml(&mut original).contains("tblGridChange"));
+    for (accept, width) in [(true, 2000), (false, 1800)] {
+        let mut view = Document::from_bytes(&pending).unwrap();
+        if accept {
+            view.accept_all().unwrap();
+        } else {
+            view.reject_all().unwrap();
+        }
+        assert_eq!(view.tables().len(), 1);
+        assert!(document_xml(&mut view).contains(&format!(r#"w:w="{width}""#)));
+    }
+    let options = rdocx::ComparisonOptions {
+        ignore_formatting: true,
+        ..Default::default()
+    };
+    let mut ignored = Document::from_bytes(&baseline).unwrap();
+    assert!(
+        ignored
+            .compare_with_options(&right, "F295", date, &options)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(ignored.to_bytes().unwrap(), baseline);
+
+    let wider = document(&[1800, 2000]);
+    ignored
+        .compare_with_options(&wider, "F295", date, &options)
+        .unwrap();
+    assert!(
+        ignored
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .any(|item| item.kind() == RevisionKind::Insertion)
+    );
+    let bytes = ignored.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert!(document_xml(&mut accepted).contains("Cell 1"));
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert!(!document_xml(&mut rejected).contains("Cell 1"));
+}

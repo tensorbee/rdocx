@@ -2245,7 +2245,7 @@ fn strip_direct_word_children(element_xml: &[u8], locals: &[&str]) -> Result<Vec
     Ok(output)
 }
 
-fn serialize_property_element(
+pub(crate) fn serialize_property_element(
     local: &str,
     write: impl FnOnce(&mut Writer<&mut Vec<u8>>) -> rdocx_oxml::Result<()>,
 ) -> Result<Vec<u8>> {

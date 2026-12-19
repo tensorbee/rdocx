@@ -2073,7 +2073,8 @@ fn try_part_identity(path: &str) -> Option<String> {
     Some(out)
 }
 
-pub(crate) fn part_identity(part_name: &str) -> String {
+/// Return the normalized, ASCII case-insensitive URI used to look up package parts.
+pub fn part_identity(part_name: &str) -> String {
     normalize_part_name(part_name).to_ascii_lowercase()
 }
 
