@@ -5,6 +5,24 @@ codebase. It is opinionated and load-bearing. **When in doubt, this file wins
 over any other document**, including `CLAUDE.md` and everything in `docs/hld/`.
 Those describe the product. This describes the process.
 
+## Cybersecurity scope and stop rule
+
+Cybersecurity work is out of scope for this repository's agent workflows.
+Do not start or delegate security audits, vulnerability research, exploit
+development, penetration testing, cryptanalysis or other cybersecurity work.
+
+If any tool, platform or helper reports `possible cybersecurity risk`, stop
+the affected task immediately. Cancel its active work where possible. Skip the
+flagged check and the task that invoked it, even if the work began as an
+ordinary functional test. Do not retry, rephrase, reproduce, investigate,
+delegate or move the task to a different tool, model, environment or workflow.
+Do not change or disable the platform safeguard. Keep existing changes and
+evidence in place, record the stop in the task's existing progress record and
+tell the user what was skipped. For a sprint feature, mark the F-ID `blocked`
+and skip it on resume. Its dependents stay blocked and its work cannot be
+integrated or counted as complete. Only separately scoped, unrelated work may
+continue.
+
 ## Atomic feature rhythm
 
 Every F-ID flows through the same five steps:

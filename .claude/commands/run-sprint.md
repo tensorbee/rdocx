@@ -30,6 +30,12 @@ alongside runtime. Preserve checkpoints needed to resolve real uncertainty.
 resumable through `.claude/scratch/SNN-run.json`. Reuse it rather than starting
 over.
 
+Apply the cybersecurity stop rule in `.claude/WORKFLOW.md` before dispatch
+and whenever a tool or worker reports a result. When a result reports
+`possible cybersecurity risk`, stop the affected F-ID and record it as
+`blocked`. Skip it on resume and leave its dependents unstarted. The ordinary
+retry, remediation, review and handoff paths do not apply.
+
 **This command never merges to `main` or creates a release tag.** It ends by
 telling you the exact `/close-sprint` invocation. Release preparation F-IDs
 finish with local evidence. Publication follows sprint close through

@@ -7,6 +7,6 @@ description: "Run every unfinished F-ID in the current sprint. Designs first, im
 
 Canonical source: `.claude/commands/run-sprint.md`.
 
-Source SHA-256: `2386f63a54b7c2fd8720ff801e6135214b878a35a098bc44d296461d525d5f4f`.
+Source SHA-256: `949baa34e8bfefbd10df6e2c54e2b21a8e098e2dfba339ffcad8a0f743404ad3`.
 
 Read the canonical source in full before acting, and follow it with whatever tools this host provides. Treat any invocation arguments as arguments to that workflow. Where it names another slash command, follow the repository skill of the same name. Where it says to ask with `AskUserQuestion`, ask through this host's own question mechanism. `.claude/WORKFLOW.md` wins on any process question. Do not edit this generated adapter.
