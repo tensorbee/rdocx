@@ -13151,6 +13151,126 @@ Pedro Assumpcao and the rdocx maintainers.
                 if row["Classification"] == "unsupported":
                     self.assertEqual(row["Create"], "N")
 
+    def test_reopen_local_provider_preserves_completed_prefix_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            scratch = repo / ".claude" / "scratch"
+            plan = repo / ".claude" / "plans" / "F-291-design.md"
+            plan.parent.mkdir(parents=True)
+            plan.write_text("**Status**: approved\n", encoding="utf-8")
+            feature = {
+                "state": "completed",
+                "base": "1" * 40,
+                "branch": "work/f-291-codex",
+                "head": "a" * 40,
+                "integration_commit": "b" * 40,
+                "handoff": "consumed",
+                "wave": 1,
+            }
+            data = {
+                "schema_version": workflow.SCHEMA_VERSION,
+                "phase": "implementation",
+                "features": {
+                    "F-291": feature,
+                    "F-292": {"state": "approved"},
+                    "F-294": {"state": "running", "owner": "codex"},
+                },
+                "wave_plan": [{"features": ["F-291"], "prefix_for": ["F-292"]}],
+            }
+            args = argparse.Namespace(
+                sprint="S99",
+                fid="F-291",
+                state="approved",
+                owner=None,
+                clear_owner=True,
+                reopen_local_provider=None,
+            )
+            with patch.object(workflow, "SCRATCH", scratch), patch.object(workflow, "REPO", repo):
+                workflow.save("S99", data)
+                with self.assertRaises(SystemExit):
+                    workflow.cmd_mark_feature(args)
+                self.assertEqual(workflow.load("S99")["features"]["F-291"], feature)
+
+                checkpoint = "c" * 40
+                args.reopen_local_provider = checkpoint
+                plan.write_text("**Status**: completed\n", encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    workflow.cmd_mark_feature(args)
+                self.assertEqual(workflow.load("S99")["features"]["F-291"], feature)
+
+                plan.write_text("**Status**: approved\n", encoding="utf-8")
+                for patch_data, options in (
+                    ({"wave_plan": []}, {}),
+                    ({"features": {"F-291": feature, "F-292": {"state": "running"}}}, {}),
+                    ({"features": {"F-291": feature, "F-292": {"state": "blocked", "branch": "work/f-292-codex"}}}, {}),
+                    ({"verifications": [{"scope": "full", "passed": True}]}, {}),
+                    ({}, {"owner": "codex"}),
+                    ({}, {"handoff": "consumed", "integration_commit": "c" * 40}),
+                ):
+                    fixture = data | patch_data
+                    workflow.save("S99", fixture)
+                    with self.assertRaises(SystemExit):
+                        workflow.cmd_mark_feature(argparse.Namespace(**(vars(args) | options)))
+                    self.assertEqual(workflow.load("S99"), fixture)
+
+                recorded = {
+                    checkpoint: "\n".join((
+                        ".claude/plans/F-291-design.md",
+                        ".claude/reviews/F-291-metadata-pass-7.md",
+                        "docs/sprints/CURRENT_SPRINT.md",
+                        "docs/sprints/BACKLOG.md",
+                    )),
+                    f"{checkpoint}:.claude/plans/F-291-design.md": (
+                        f"**Status**: approved\nIntegrated provider {feature['integration_commit']}\n"
+                    ),
+                    f"{checkpoint}:.claude/reviews/F-291-metadata-pass-7.md": (
+                        f"{feature['integration_commit']} {feature['head']} 0 defects, 0 smells"
+                    ),
+                    f"{checkpoint}:docs/sprints/CURRENT_SPRINT.md": "| F-291 | Provider | L | done | - |",
+                    f"{checkpoint}:docs/sprints/BACKLOG.md": "| F-291 | Provider | S99 | L | done |",
+                    "work/f-291-codex:.claude/handoffs/F-291-ready.md": "\n".join((
+                        "**F-ID**: F-291",
+                        f"**Base**: {feature['base']}",
+                        f"**Head**: {feature['head']}",
+                        "**Branch**: work/f-291-codex",
+                        "**Checkpoint**: sprint-final-acceptance",
+                    )),
+                }
+
+                def simulate_git(command, **kwargs):
+                    return subprocess.CompletedProcess(command, 0, stdout=recorded.get(command[-1], ""))
+
+                workflow.save("S99", data)
+                with patch.object(workflow.subprocess, "run", side_effect=simulate_git) as git:
+                    for spoofed in ({"integration_commit": "d" * 40}, {"head": feature["integration_commit"]}):
+                        unbound = data | {"features": data["features"] | {"F-291": feature | spoofed}}
+                        workflow.save("S99", unbound)
+                        with self.assertRaises(SystemExit):
+                            workflow.cmd_mark_feature(args)
+                        self.assertEqual(workflow.load("S99"), unbound)
+                    workflow.save("S99", data)
+                    with self.assertRaises(SystemExit):
+                        workflow.cmd_mark_feature(argparse.Namespace(**(vars(args) | {"reopen_local_provider": "e" * 40})))
+                    self.assertEqual(workflow.load("S99"), data)
+                    workflow.cmd_mark_feature(args)
+                    git.assert_any_call(
+                        ["git", "merge-base", "--is-ancestor", feature["integration_commit"], checkpoint],
+                        cwd=repo,
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                    )
+                reopened = workflow.load("S99")["features"]["F-291"]
+                self.assertEqual(reopened["state"], "approved")
+                self.assertEqual(reopened["wave"], 1)
+                self.assertNotIn("integration_commit", reopened)
+                self.assertEqual(
+                    reopened["prior_local_providers"][0]["integration_commit"],
+                    feature["integration_commit"],
+                )
+                self.assertEqual(reopened["prior_local_providers"][0]["head"], feature["head"])
+                self.assertEqual(reopened["prior_local_providers"][0]["checkpoint_commit"], checkpoint)
+
     def test_every_incomplete_modern_docx_row_has_one_live_owner(self) -> None:
         rows = self.modern_docx_matrix_rows()
         backlog = (workflow.REPO / "docs/sprints/BACKLOG.md").read_text(
@@ -13274,9 +13394,6 @@ Pedro Assumpcao and the rdocx maintainers.
                 # F-290 completes the bounded DOCX-057 package operation.
                 # The integrated union stays outside this row.
                 290,
-                # F-291 supplies the bounded checked DOCX-058 lifecycle.
-                # Its final Word and integrated qualification remain in the plan.
-                291,
             }
         } | {"F-X192"}
         self.assertEqual(
