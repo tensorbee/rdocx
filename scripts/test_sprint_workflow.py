@@ -13394,6 +13394,9 @@ Pedro Assumpcao and the rdocx maintainers.
                 # F-290 completes the bounded DOCX-057 package operation.
                 # The integrated union stays outside this row.
                 290,
+                # F-291 supplies the checked DOCX-058 lifecycle and reversible
+                # full-grid insertion. Final qualification remains in its plan.
+                291,
             }
         } | {"F-X192"}
         self.assertEqual(
