@@ -47,10 +47,15 @@ Conversion score exports contain a `per_doc` numeric map indexed by manifest
 `stem`. Redline score exports contain `rows` keyed by manifest `key`.
 Upstream `src/neurotic_docx_bench/pipeline.py::overall_from_result` prefers
 `overall_score_pagefair` and falls back to `overall_score`.
-The pinned `results/redlines_0929_full/measure.py::_stats` extends scored
-values with zeros to the manifest denominator and takes the mean and median.
-Published aggregates and independently recomputed values appear in the current
-sprint scorecard. The Windows redline aggregate discrepancy remains unresolved.
+The pinned `results/redlines_0929_full/measure.py::_stats` adds zeros for
+eligible pairs missing a candidate and takes the mean and median. Mac has
+1,000 eligible pairs. The Windows producer in
+`scripts/winword_score.py::score_redline` invokes the same scorer with
+`--fresh-only`. Two manifest pairs lack Word reference PDFs, so that script's
+artifacts have 998 eligible pairs. Enforcing disjoint no-oracle and scored
+sets and adding exactly the exported missing-candidate count reproduces all
+four redline means and medians. The current sprint scorecard keeps both
+nominal and eligible denominator information.
 
 A local arm64 smoke used the v0.18.0 release asset, checked against its
 published SHA256SUMS. The executable SHA-256 was
@@ -82,7 +87,7 @@ pending. The synthetic DOCX SHA-256 was
 
 | Surface | Exact behavior | Primary source | Discriminating evidence |
 |---|---|---|---|
-| Score denominators | 1,000 distinct documents or pairs per lane. Absent or unscored entries contribute zero. Accept All and Reject All use their respective 107 and 105 entries | Issue 456 comment 7849469111 and pinned Mac and Windows REPORT.md | Reject duplicates, out-of-set rows and accidental scored-only means |
+| Score denominators | 1,000 distinct documents or pairs per lane. Mac redline and both conversion lanes per platform use 1,000 eligible entries. Windows redline has 998 eligible entries and two without Word reference PDFs. Missing candidates contribute zero among eligible entries. Accept All and Reject All use 107 and 105 entries | Issue 456 comment 7849469111 and pinned Mac and Windows REPORT.md | Reject duplicates, out-of-set rows and accidental scored-only means |
 | CLI | No signature or default changes. Published artifacts and Candidate binary hashes go into the receipts | crates/rdocx-cli/src/main.rs Convert and Compare, v0.18.0 release | Omitted accepted mode and explicit tracked mode compared with one binary per A/B |
 
 ## Dependency readiness

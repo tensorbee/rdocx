@@ -17,6 +17,11 @@ The ITT conversion objective is above 80 and first place on both comparable plat
 
 From exact integrated source, build identified macOS and Windows executables. Replay the four frozen lanes and compare to the newest eligible results using the same frozen corpus, scoring implementation and platform baseline. Record binary digest, Word and scorer identities, coverage, score, controls and limitations. Rank remaining ordinary gaps from measured deltas. Keep a compact results receipt and leave public submission and badge changes pending the actual published evidence.
 
+Use F-X431's pinned denominator rule for published comparisons. Report both
+the 1,000 nominal redline pairs and the platform-specific eligible count
+(1,000 Mac and 998 Windows in the published edition). Assign zero to missing
+candidates with a Word reference. Record absent references separately.
+
 ## Consumer map
 
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |

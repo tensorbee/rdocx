@@ -72,22 +72,23 @@ with comments. The accepted and rejected redline subsets use 107 and 105
 cases. Both platforms' published score exports contain 19 and 21 scored
 strict cases in those subsets, and 91 and 95 scored best-effort cases.
 
-| Platform | Lane | Scored | Published ITT mean | Recomputed ITT mean |
-|---|---|---:|---:|---:|
-| Mac | Accepted PDF | 999 | 51.98 | 51.9798 |
-| Mac | Tracked PDF | 999 | 60.75 | 60.7542 |
-| Windows | Accepted PDF | 1,000 | 51.11 | 51.1094 |
-| Windows | Tracked PDF | 999 | 59.13 | 59.1256 |
-| Mac | Strict redline | 176 | 10.98 | 10.97985 |
-| Mac | Best-effort redline | 923 | 40.77 | 40.76504 |
-| Windows | Strict redline | 176 | 10.98 | 10.95746 |
-| Windows | Best-effort redline | 927 | 40.96 | 40.87898 |
+| Platform | Lane | Eligible | Scored | Published ITT mean | Recomputed ITT mean |
+|---|---|---:|---:|---:|---:|
+| Mac | Accepted PDF | 1,000 | 999 | 51.98 | 51.9798 |
+| Mac | Tracked PDF | 1,000 | 999 | 60.75 | 60.7542 |
+| Windows | Accepted PDF | 1,000 | 1,000 | 51.11 | 51.1094 |
+| Windows | Tracked PDF | 1,000 | 999 | 59.13 | 59.1256 |
+| Mac | Strict redline | 1,000 | 176 | 10.98 | 10.97985 |
+| Mac | Best-effort redline | 1,000 | 923 | 40.77 | 40.76504 |
+| Windows | Strict redline | 998 | 176 | 10.98 | 10.97942 |
+| Windows | Best-effort redline | 998 | 927 | 40.96 | 40.96090 |
 
-The Windows redline rows reproduce the published coverage counts. Applying
-the pinned ranking function to the exported rows yields the means above.
-The differences remain open, including whether the published aggregates and
-the exported row values came from the same scorer receipt. This rollup uses
-published artifacts. It leaves both native replay requirements open.
+The Windows redline runner excludes two pairs for which Word supplied no
+reference PDF. Its eligible denominator is 998, and missing candidates among
+those eligible pairs contribute zero. Applying this rule reproduces the
+published Windows means, medians and coverage counts from the pinned rows.
+The nominal manifest still has 1,000 pairs. This rollup uses published
+artifacts and leaves both native replay requirements open.
 
 ## Definition of done for this sprint
 

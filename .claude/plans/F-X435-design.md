@@ -17,6 +17,11 @@ Word scored only 176 of 200 written strict comparisons on each platform. Best ef
 
 Use the ordinary comparison generator's public CLI and Document::compare_with_options, with default and best-effort modes, fixed identity/time and independent application evidence. Group Word open failures separately from valid opens with missing score. Use publisher evidence for reported non-opening artifacts and construct ordinary schema-valid positive and negative reductions for diagnosed placement or relationship issues. Preserve untouched source and OOXML. Fix the common publishing condition only after evidence identifies it. No default or signature change.
 
+Use F-X431's pinned denominator rule for published comparisons. Report both
+the 1,000 nominal redline pairs and the platform-specific eligible count
+(1,000 Mac and 998 Windows in the published edition). Assign zero to missing
+candidates with a Word reference. Record absent references separately.
+
 ## Consumer map
 
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |

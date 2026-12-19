@@ -17,6 +17,11 @@ The report groups strict refusals into 418 related-story shell mismatches, 133 e
 
 Rank distinct ordinary cases for related story shells, edited-story postcondition and ordinary OOXML read failures. Read comparison.rs compare_with_options, compare_story_part, compare_owned_story and compare_best_effort_fallback. Identify exact supported owner and payload variants from minimized case and source spec before expanding. Keep each unsupported class checked, preserve both source documents and physical relationship custody. No default mode, flag or API changes.
 
+Use F-X431's pinned denominator rule for published comparisons. Report both
+the 1,000 nominal redline pairs and the platform-specific eligible count
+(1,000 Mac and 998 Windows in the published edition). Assign zero to missing
+candidates with a Word reference. Record absent references separately.
+
 ## Consumer map
 
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
