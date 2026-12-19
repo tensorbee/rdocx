@@ -1,62 +1,97 @@
-# Current Sprint, S99
+# Current Sprint, S99.1
 
-**Milestone**: M24, Modern DOCX authoring completeness.
+**Milestone**: X, Cross-cutting.
 
-**Goal**: Author complete Word revisions, comments, permission ranges, and comparison results. Use caller-controlled identity and time across collaboration operations and package metadata.
+**Goal**: Reproduce the December 2026 Word benchmark and identify the largest
+measured gaps in DOCX-to-PDF conversion and rendered redlines. Qualify an
+integrated candidate on macOS and Windows against the frozen corpus, including
+Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
 
 ## Spec references
 
-- `docs/hld/03-architecture.md`, for comparison source ownership and the authority to publish reconstructed revisions.
-- `docs/hld/04-opc-and-packaging.md`, for Word protection settings, package properties, and deterministic metadata.
-- `docs/hld/08-rendering-spec.md`, for accepted and original Word revision views.
-- `docs/hld/10-bindings-spec.md`, for checked story ownership, paired annotation markers, and document protection APIs.
-- `docs/hld/12-testing-strategy.md`, for Word differential checks, comment range and ownership controls, and comparison and revision tests.
-- `docs/hld/14-development-backlog.md`, for the F-291 through F-296 scope, dependencies, and test gates.
+- `docs/hld/03-architecture.md`, for comparison source ownership and publication boundaries.
+- `docs/hld/04-opc-and-packaging.md`, for physical relationship custody and repair-free package output.
+- `docs/hld/08-rendering-spec.md`, for font selection, line and page layout, deterministic output and revision views.
+- `docs/hld/12-testing-strategy.md`, for pinned Word differentials, held-out controls and reporting.
+- `docs/hld/14-development-backlog.md`, for Issue 456 acceptance thresholds, dependencies and scope.
 
 ## The wave
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-291 | Tracked insertion and deletion authoring | L | done | - |
-| F-292 | Property revisions and move ranges | L | done | - |
-| F-293 | Complete comments and modern comment metadata | L | done | - |
-| F-294 | Permission ranges and protection integration | M | done | - |
-| F-295 | Comparison output as complete revisions | L | done | - |
-| F-296 | Collaboration identity and deterministic time policy | M | done | - |
+| F-X431 | Reproduce the 2026-12 Word benchmark lanes | M | pending | - |
+| F-X432 | Resolve Office font discovery and family matching | L | pending | - |
+| F-X433 | Fix remaining conversion failures and clean pagination | L | pending | - |
+| F-X434 | Improve tracked PDF markup fidelity | L | pending | - |
+| F-X435 | Produce redlines that reopen in Word | L | pending | - |
+| F-X436 | Expand comparison coverage with verified custody | L | pending | - |
+| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M | pending | - |
 
 ## Sequencing note
 
-F-291 establishes revision ownership for F-292 and F-293. F-295 depends on all three revision and comment stories. F-296 depends on F-291 and F-293 and can proceed independently of F-295 after those prerequisites complete. F-294 uses the completed cross-story range and form-authoring work from F-275 and F-289 and has no in-sprint implementation dependency.
+F-X431 freezes the benchmark edition, tool and font identities, published
+denominators and held-out cohort. F-X432 and F-X435 then form separate conversion
+and redline workstreams. The font results inform the clean pagination and
+tracked markup work. The repair-free redline controls precede expanded strict
+comparison coverage. F-X437 qualifies the integrated candidate after both
+workstreams have delivered.
 
-F-291, F-292, and F-293 have completed their approved local provider checkpoints
-on `sprint/s99`, unblocking F-295. The user narrowed F-296 to ordinary document
-identity, time, and metadata and excluded the signing-specific work. The integrated verification and the scoped Word observations are recorded in
-AS_BUILT. Independent sprint review determines closure readiness.
+The implementation waves are F-X431, then F-X432 and F-X435, then F-X433
+and F-X436, then F-X434, then F-X437. The conversion and redline providers
+each need a checkpoint before their consumers start. F-X433 and F-X434
+have separate waves to keep their shared Word layout and regression paths
+exclusive. Split any later wave if measured fixes reach the same files,
+test binary or deterministic baseline.
+
+The sprint covers ordinary document conversion and revision interoperability.
+Apply the repository stop rule to any affected task.
+
+## Intake and benchmark provenance
+
+- Issue 456 comment `7849469111` is the external sprint contract. F-X431
+  reproduces the reported results, F-X432 covers font selection, F-X433
+  covers conversion completion and the clean cohort, F-X434 covers markup,
+  F-X435 and F-X436 cover redline generation and Word behavior, and F-X437
+  owns independent candidate rank qualification. The open PR 462 is already
+  assigned to S100. No additional open issues or PRs were assigned to S99.1
+  at intake.
+- The edition ref in Issue 456 returned 404. The publisher's reports, manifests
+  and machine-readable lane results were located at upstream commit
+  `8a050823210d6486967303d949f6c43df644dec2`. F-X431 records the exact
+  manifest, report and scoring identities.
+- Keep restart-safe, compact receipts for runs and any unreproducible native
+  witnesses. Use a single bounded staging area for reproducible corpus data and
+  generated PDFs. Remove bulk staging outputs after scoring and keep the
+  existing periodic cleanup scoped to idle or merged rdocx assets.
+
+### F-X431 published baseline reconciliation
+
+Both manifests contain 1,000 distinct cases. Conversion contains 442 clean
+documents, 436 tracked without comments, 96 tracked with comments and 26 clean
+with comments. The accepted and rejected redline subsets use 107 and 105
+cases. Both platforms' published score exports contain 19 and 21 scored
+strict cases in those subsets, and 91 and 95 scored best-effort cases.
+
+| Platform | Lane | Scored | Published ITT mean | Recomputed ITT mean |
+|---|---|---:|---:|---:|
+| Mac | Accepted PDF | 999 | 51.98 | 51.9798 |
+| Mac | Tracked PDF | 999 | 60.75 | 60.7542 |
+| Windows | Accepted PDF | 1,000 | 51.11 | 51.1094 |
+| Windows | Tracked PDF | 999 | 59.13 | 59.1256 |
+| Mac | Strict redline | 176 | 10.98 | 10.97985 |
+| Mac | Best-effort redline | 923 | 40.77 | 40.76504 |
+| Windows | Strict redline | 176 | 10.98 | 10.95746 |
+| Windows | Best-effort redline | 927 | 40.96 | 40.87898 |
+
+The Windows redline rows reproduce the published coverage counts. Applying
+the pinned ranking function to the exported rows yields the means above.
+The differences remain open, including whether the published aggregates and
+the exported row values came from the same scorer receipt. This rollup uses
+published artifacts. It leaves both native replay requirements open.
 
 ## Definition of done for this sprint
 
-The user waived the final Word accept and reject comparison and Open XML SDK
-validation for F-292 on December 19, 2026. Its reviewed implementation and
-passing local tests satisfy the S99 acceptance scope. Those two checks remain
-unverified.
-
-- Authored insertion, deletion, property, and move revisions match pinned Word structure and produce the expected accepted and original views after save, reopen, accept, and reject.
-- Comment threads preserve their anchors, people identities, replies, and resolved state across save and reopen and unrelated story edits.
-- Protected documents reopen in Word without repair and expose only the declared editable ranges under the supported protection and form-filling policies.
-- Pinned document pairs match Word for representable revisions and their resolved views. rdocx independently restores the edited comment graph on acceptance and the original comment graph on rejection.
-- Repeated deterministic runs with identical explicit identity and time produce byte-identical collaboration packages.
-
-## GitHub intake
-
-The December 19 refresh found no new issues or newly assigned S99 items.
-[PR 462](https://github.com/tensorbee/rdocx/pull/462) is open at
-`b4945d7df8361e9aa155a05aeb6f3608e0a3a2e6`. The submitted body SHA-256 is
-`90d3193d6d9d81f3c35ab7d5cea8582bf804d20ee2aa733d2a15d443277aaca8`.
-The additive RGB page rendering API goes to F-X438 in S100. It requires
-independent pixel parity, boundary and performance qualification. The S99
-verification remains scoped to collaboration authoring.
-
-The latest [PR 460 comment](https://github.com/tensorbee/rdocx/pull/460#issuecomment-7858456892)
-and [PR 461 comment](https://github.com/tensorbee/rdocx/pull/461#issuecomment-7858457907)
-are the S98 maintainer responses. Both describe bundled-font verification
-and how to compare with system fonts or an explicit font directory.
+- Reproduce the published benchmark denominators and account for score differences through pinned inputs, settings or scorer versions. Compare bundled and system fonts on the same executable.
+- Verify installed Office face selection and justified fallback on both platforms. Improve clean pagination and tracked-markup fidelity on independent or held-out controls while preserving the deterministic bundled-font baselines.
+- Raise the number of Word-scored strict and best-effort redlines. Verify opening, rendering, repair-free save and reopen, and the expected accepted and rejected stories. Preserve strict refusal for unsupported inputs.
+- Measure all four lanes on the same frozen edition. Qualify the conversion target of an ITT mean above 80 and first place on both comparable platform leaderboards. Report redline rank separately, record any shortfall and require an independent rerun for any claimed rank.
