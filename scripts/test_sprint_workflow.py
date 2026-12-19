@@ -13403,6 +13403,11 @@ Pedro Assumpcao and the rdocx maintainers.
                 # F-293 supplies DOCX-060 modern comments and metadata. Final
                 # qualification remains in its plan.
                 293,
+                # These S99 rows describe reviewed implementation. The plans
+                # retain final integrated qualification.
+                294,
+                295,
+                296,
             }
         } | {"F-X192"}
         self.assertEqual(
