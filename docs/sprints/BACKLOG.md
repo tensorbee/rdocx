@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 456 | 445 | 0 | 7 |
-| **Total** | 787 | 727 | 0 | 56 |
+| X, Cross-cutting | 460 | 449 | 0 | 7 |
+| **Total** | 791 | 731 | 0 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -754,7 +754,7 @@ HLD14 contract before adopting contributor changes.
 | F-X187 | Scoped paragraph and cell text replacement | S90 | M | done |
 | F-X188 | Preserve comment ownership when replacing or removing whole stories | S90 | L | done |
 | F-X190 | Preserve cached text in multi-run complex field story snapshots | S90 | M | done |
-| F-X192 | Complete the remaining Word bibliography catalogue | S98 | L | pending |
+| F-X192 | Complete the remaining Word bibliography catalogue | S113 | L | pending |
 | F-X191 | Ignore namespace declarations in numbering reader completeness | S90 | S | done |
 | F-X189 | Prepare Word 0.16.0 and PowerPoint 0.14.0 families | S90 | L | done |
 | F-X193 | Preserve semantic mark highlights through nested HTML runs | S91 | S | done |
@@ -787,7 +787,7 @@ HLD14 contract before adopting contributor changes.
 | F-X216 | Import complete slides and merge decks with source formatting | S91 | L | done |
 | F-X217 | Import HTML and Markdown through public Word surfaces | S91 | L | done |
 | F-X218 | Export presentations as semantic HTML and Markdown | S91 | L | done |
-| F-X219 | Qualify full-range text watermark interoperability | S98 | M | pending |
+| F-X219 | Qualify full-range text watermark interoperability | S113 | M | pending |
 | F-X220 | Embed fonts through both native and public package families | S91 | L | done |
 | F-X221 | Prepare Word 0.16.1 and PowerPoint 0.14.1 patch releases | S91 | L | done |
 | F-X222 | Restore linear Word story range inventory and empty owners | S91 | M | done |
@@ -837,7 +837,7 @@ HLD14 contract before adopting contributor changes.
 | F-X266 | Bound Word body reads and structural edit cost | S95.4 | L | done |
 | F-X267 | Bound PowerPoint mutation cost across public publishers | S95.4 | L | done |
 | F-X268 | Bound Word owner inventory and unchanged package staging | S95.4 | L | done |
-| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | S98 | M | pending |
+| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | S98 | L | done |
 | F-X270 | Prepare Word 0.16.4 and PowerPoint 0.14.4 patch releases | S95.4 | L | done |
 | F-X271 | Restore pinned viewer downloads and planning policy | S96 | M | done |
 | F-X272 | Preserve existing revisions during document comparison | S96 | L | done |
@@ -1032,10 +1032,14 @@ HLD14 contract before adopting contributor changes.
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
-| F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | pending |
-| F-X424 | Qualify shared footnote references across a Word save | S98 | M | pending |
+| F-X423 | Qualify seven header and footer frame cases in Word | S98 | M | done |
+| F-X424 | Qualify shared footnote references across a Word save | S113 | M | pending |
 | F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | done |
-| F-X426 | Verify comparison on the original reported document pair | S98 | S | pending |
+| F-X426 | Verify comparison on the original reported document pair | S113 | S | pending |
+| F-X427 | Correct Word document-grid character pitch units | S98 | S | done |
+| F-X428 | Render Chinese counting numbering formats | S98 | M | done |
+| F-X429 | Qualify the original PowerPoint shadow sources | S113 | S | pending |
+| F-X430 | Qualify the original Word furniture frame sources | S113 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

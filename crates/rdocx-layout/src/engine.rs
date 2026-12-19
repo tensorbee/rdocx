@@ -14099,7 +14099,7 @@ fn layout_paragraph_with_source_and_table(
     let grid_char_space_pt = doc_grid
         .filter(|grid| grid.grid_type.is_some_and(ST_DocGrid::snaps_characters))
         .and_then(|grid| grid.char_space)
-        .map_or(0.0, |space| rdocx_oxml::units::Twips(space).to_pt());
+        .map_or(0.0, |space| f64::from(space) / 4096.0);
     let grid_line_pitch_pt = doc_grid
         .filter(|grid| grid.grid_type.is_some_and(ST_DocGrid::snaps_lines))
         .and_then(|grid| grid.line_pitch)
@@ -19082,6 +19082,7 @@ fn layout_header_footer(
                 even_watermark,
             },
             HeaderFooterSemantics {
+                skip_exact_footer_own_wrap: input.legacy_table_positioning,
                 header_directions,
                 footer_directions,
                 first_header_directions,
@@ -28095,6 +28096,132 @@ mod tests {
         );
         assert!((objects[0].height - 27.8).abs() < 1e-9);
         assert_eq!((objects[0].ascent, objects[0].descent), (20.0, 0.0));
+    }
+
+    const FX427_GRID_TEXT: &str = "你好世界中文测试你好世界中文测试";
+
+    fn fx427_grid_run(text: &str, properties: &str) -> String {
+        format!(
+            r#"<w:r><w:rPr><w:rFonts w:ascii="Noto Sans SC" w:hAnsi="Noto Sans SC" w:eastAsia="Noto Sans SC" w:cs="Noto Sans SC"/>{properties}<w:sz w:val="24"/><w:lang w:val="zh-CN" w:eastAsia="zh-CN"/></w:rPr><w:t>{text}</w:t></w:r>"#
+        )
+    }
+
+    fn fx427_grid_line(
+        grid: &str,
+        paragraph_properties: &str,
+        body: &str,
+        expected_text: &str,
+    ) -> (Vec<f64>, f64) {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{paragraph_properties}{body}</w:p><w:sectPr><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>{grid}</w:sectPr></w:body></w:document>"#
+        );
+        let mut input = make_input_with_text("");
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input.document = CT_Document::from_xml(&document.to_xml().unwrap()).unwrap();
+        assert_eq!(
+            input.document.body.sect_pr.as_ref().unwrap().doc_grid,
+            document.body.sect_pr.as_ref().unwrap().doc_grid
+        );
+
+        let layout = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        assert_eq!(layout.layout.pages.len(), 1);
+        let mut text = String::new();
+        let mut glyph_x = Vec::new();
+        oxml_layout::walk(
+            &layout.layout.pages[0].elements,
+            &mut |element, transform| {
+                let (origin, advances, logical_text) = match element {
+                    PositionedElement::Text(run) => (run.origin, &run.advances, &run.text),
+                    PositionedElement::MultilingualText(run) => {
+                        (run.origin, &run.x_advances, &run.logical_text)
+                    }
+                    _ => return,
+                };
+                text.push_str(logical_text);
+                let mut x = transform.apply(origin).x;
+                for advance in advances {
+                    glyph_x.push(x);
+                    x += advance;
+                }
+            },
+        );
+        assert_eq!(text, expected_text);
+        assert_eq!(glyph_x.len(), expected_text.chars().count());
+        let height = layout.body_layout_fragments(0).unwrap()[0].height;
+        (glyph_x, height)
+    }
+
+    #[test]
+    fn fx427_signed_character_pitch_preserves_text_and_uses_fixed_point_units() {
+        let body = fx427_grid_run(FX427_GRID_TEXT, "");
+        let line = |grid: &str| fx427_grid_line(grid, "", &body, FX427_GRID_TEXT);
+        let zero = r#"<w:docGrid w:type="linesAndChars" w:linePitch="360" w:charSpace="0"/>"#;
+        let absent = r#"<w:docGrid w:type="linesAndChars" w:linePitch="360"/>"#;
+        let (zero_x, zero_height) = line(zero);
+        assert_eq!(line(absent), (zero_x.clone(), zero_height));
+        assert_eq!(zero_height, 36.0);
+        for (kind, raw, expected_delta) in [
+            ("linesAndChars", -842, -0.20556640625),
+            ("snapToChars", 4096, 1.0),
+            ("lines", -842, 0.0),
+        ] {
+            let grid =
+                format!(r#"<w:docGrid w:type="{kind}" w:linePitch="360" w:charSpace="{raw}"/>"#);
+            let (glyph_x, height) = line(&grid);
+            for (index, (actual, baseline)) in glyph_x.iter().zip(&zero_x).enumerate() {
+                let expected = baseline + expected_delta * index as f64;
+                assert!(
+                    (actual - expected).abs() < 1e-8,
+                    "{kind}/{raw} glyph {index} has x={actual}, expected {expected}"
+                );
+            }
+            assert_eq!(height, zero_height, "{kind}/{raw} keeps its line pitch");
+        }
+    }
+
+    #[test]
+    fn fx427_run_and_direct_paragraph_snap_settings_remain_distinct() {
+        let grid = r#"<w:docGrid w:type="linesAndChars" w:linePitch="360" w:charSpace="4096"/>"#;
+        let neutral = r#"<w:docGrid w:type="lines" w:linePitch="360"/>"#;
+        let body = fx427_grid_run(FX427_GRID_TEXT, "");
+        let run_off = fx427_grid_run(FX427_GRID_TEXT, r#"<w:snapToGrid w:val="0"/>"#);
+        let paragraph_off = r#"<w:pPr><w:snapToGrid w:val="0"/></w:pPr>"#;
+        let (snapped_x, _) = fx427_grid_line(grid, "", &body, FX427_GRID_TEXT);
+        assert_eq!(
+            fx427_grid_line(grid, paragraph_off, &body, FX427_GRID_TEXT).0,
+            snapped_x,
+            "the direct paragraph setting does not remove character pitch"
+        );
+        let unspaced = fx427_grid_line(grid, "", &run_off, FX427_GRID_TEXT);
+        assert_ne!(unspaced.0, snapped_x);
+        assert_eq!(
+            unspaced,
+            fx427_grid_line(neutral, "", &body, FX427_GRID_TEXT)
+        );
+    }
+
+    #[test]
+    fn fx427_grid_pitch_reaches_linked_and_segmented_text_without_resizing_ruby() {
+        let grid = r#"<w:docGrid w:type="linesAndChars" w:linePitch="360" w:charSpace="4096"/>"#;
+        let neutral = r#"<w:docGrid w:type="linesAndChars" w:linePitch="360"/>"#;
+        let plain = fx427_grid_run(FX427_GRID_TEXT, "");
+        let (first, second) = FX427_GRID_TEXT.split_at(FX427_GRID_TEXT.len() / 2);
+        let segmented = fx427_grid_run(first, "") + &fx427_grid_run(second, "");
+        let linked = format!(r#"<w:hyperlink w:anchor="target">{segmented}</w:hyperlink>"#);
+        let snapped = fx427_grid_line(grid, "", &plain, FX427_GRID_TEXT);
+        for body in [&segmented, &linked] {
+            assert_eq!(fx427_grid_line(grid, "", body, FX427_GRID_TEXT), snapped);
+        }
+
+        let annotation = fx427_grid_run("注", "");
+        let ruby = format!(
+            "<w:r><w:ruby><w:rubyPr/><w:rt>{annotation}</w:rt><w:rubyBase>{plain}</w:rubyBase></w:ruby></w:r>"
+        );
+        let ruby_text = format!("{FX427_GRID_TEXT}注");
+        assert_eq!(
+            fx427_grid_line(grid, "", &ruby, &ruby_text),
+            fx427_grid_line(neutral, "", &ruby, &ruby_text)
+        );
     }
 
     #[test]
@@ -41007,6 +41134,47 @@ mod tests {
             failures.is_empty(),
             "same visible geometry must reserve its real width: {failures:?}"
         );
+    }
+
+    #[test]
+    fn fx423_legacy_footer_compatibility_only_changes_own_story_flow() {
+        for (width, y) in [(2880, 2000), (4320, 0)] {
+            let mut input = issue288_exact_frame_input(true, width, 400, 240, y, "");
+            let mut engine = Engine::new_deterministic().unwrap();
+            let frame =
+                |output: &crate::WordLayoutResult| issue424_positioned_text(output, "FRAME_TARGET");
+            let body =
+                |output: &crate::WordLayoutResult| issue424_positioned_text(output, "BODY_MARK");
+
+            let modern = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+            let frame_at = frame(&modern);
+            assert_eq!(frame_at.len(), 1);
+            assert!((0.0..792.0).contains(&frame_at[0].1));
+            let body_at = body(&modern);
+            assert_eq!(body_at.len(), 1);
+            let footer_parts = input.footers.clone();
+            let mut flow_x = Vec::new();
+
+            for legacy in [true, false, true] {
+                input.legacy_table_positioning = legacy;
+                let held =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let cold = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_layout_results_equal(&held.layout, &cold.layout);
+                assert_eq!(frame(&held), frame_at);
+                assert_eq!(body(&held), body_at);
+                assert_eq!(input.footers, footer_parts);
+                let flow = issue424_positioned_text(&held, "FLOW_TARGET");
+                assert_eq!(flow.len(), 1);
+                flow_x.push(flow[0].0);
+            }
+            let modern_x = 72.0 + f64::from(width) / 20.0;
+            assert_eq!(
+                flow_x,
+                [72.0, modern_x, 72.0],
+                "footer width {width}, y {y}"
+            );
+        }
     }
 
     #[test]

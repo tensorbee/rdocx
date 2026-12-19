@@ -1,69 +1,42 @@
-# Current Sprint, S97
+# Current Sprint, S98
 
-**Milestone**: X cross-cutting work, fillable PDF forms and Word compatibility.
+**Milestone**: X cross-cutting work, deferred native and bibliography recovery.
 
-**Goal**: Complete opt-in fillable PDF export for Issue #381 and qualify the
-moved-comment Word round trips for Issue #446.
+**Goal**: Deliver the four retained Word and PowerPoint fixes under the approved S98 acceptance contracts. Continue original-file qualification and the deferred native evidence in S113.
 
 ## Spec references
 
-- `docs/hld/03-architecture.md`, for PDF backend boundaries, note ownership,
-  and Word comparison and resolution.
-- `docs/hld/08-rendering-spec.md`, for page geometry, ordinary header and
-  footer frames, PDF font resources, tagging and archival output.
-- `docs/hld/10-bindings-spec.md`, for Word form and comment-thread contracts
-  and the Rust, Python and CLI export surfaces.
-- `docs/hld/12-testing-strategy.md`, for native Word and SDK acceptance,
-  deterministic output and PDF conformance evidence.
-- `docs/hld/14-development-backlog.md`, for the seven story contracts,
-  dependencies and test gates.
+- `docs/hld/03-architecture.md`, for bibliography ownership, normal footnote custody and the comparison contract.
+- `docs/hld/08-rendering-spec.md`, for Word watermark and ordinary frame geometry, and PowerPoint shadow and wipe paint.
+- `docs/hld/10-bindings-spec.md`, for the text-watermark opacity restriction, bibliography authoring and caller-visible behavior.
+- `docs/hld/12-testing-strategy.md`, for native editor and SDK checks, deterministic output and exact fixture custody.
+- `docs/hld/14-development-backlog.md`, for each story's scope, prerequisites and gate.
 
 ## The wave
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X242 | Form control geometry and AcroForm field model | L | done | - |
-| F-X243 | Field appearance streams, full-font resources and conformance | L | done | - |
-| F-X244 | Signature field, bindings and CLI option | M | done | - |
-| F-X425 | Resolve Word round-trip preservation for moved comment threads | M | done | - |
+| F-X219 | Qualify full-range text watermark interoperability | M | pending | - |
+| F-X192 | Complete the remaining Word bibliography catalogue | L | pending | - |
+| F-X269 | Qualify PowerPoint shadow falloff and wipe paint domains | L | done | - |
+| F-X423 | Qualify seven header and footer frame cases in Word | M | done | - |
+| F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
+| F-X426 | Verify comparison on the original reported document pair | S | pending | - |
+| F-X427 | Correct Word document-grid character pitch units | S | done | - |
+| F-X428 | Render Chinese counting numbering formats | M | done | - |
 
 ## Sequencing note
 
-Rows are listed in dependency order, not by F-ID.
+The stories have no in-sprint implementation dependencies. The user approved starting independent approved designs while unrelated native evidence remains open. F-X269 and F-X423 have approved bounded designs from new native controls. Preserve historical worker state and failed evidence. The user added PRs #460 and #461 as distinct stories. Stage affected layout test binaries and the shared hash harness in separate waves where their changes overlap.
 
-- Complete F-X242 before F-X243, then F-X244. The layout and field model
-  supplies the PDF writer, which supplies the signature field and export
-  option. S95.4 provides Word form creation and filling inputs.
-- F-X425 uses the completed F-X292 work and has no in-sprint dependencies.
+## Carried to S113
 
-## Carried work
-
-On 2026-12-18 the user selected the shortest release path, superseding the
-original S97 scope decision in Q-S97-01. These three stories remain pending
-in S98 with their approved acceptance criteria intact. Use the Word
-version available on the implementing machine and record its build.
-
-- F-X423 needs the original seven frame inputs for Issue #424. The tall
-  header control passed. The six edge cases and explicit-text footer still
-  require their original inputs and the 0.5 pt acceptance checks.
-- F-X424 needs a Word-saved document with two physical references to one
-  normal footnote for Issue #430. Pending and resolved comparison outputs
-  still require Word and SDK qualification.
-- F-X426 needs the original comparison pair, a sanitized equivalent or an
-  equivalent versioned reporter run for Issue #453. Both accept and reject
-  outcomes still require Word qualification.
+The user carried F-X192, F-X219, F-X424 and F-X426 to S113. The four pending rows remain above as the original S98 wave record. Carry reasons and entry conditions are in the [sprint plan](SPRINT_PLAN.md#sprint-s113-deferred-word-interoperability-and-bibliography-recovery).
 
 ## Definition of done for this sprint
 
-- Issue #381 passes the full acceptance matrix in `SPRINT_PLAN.md`. Verify
-  field types, page rectangles, names, tooltips, current values, widget
-  appearances, font coverage, PDF/A and PDF/UA. Confirm that the opt-in
-  reaches Rust, Python and `rdocx convert` and ordinary output stays byte
-  identical. Fill, save and reopen in Acrobat Reader and Preview, and
-  verify that Reader offers the empty signature field for signing.
-- For Issue #446, verify reply graphs and anchors after Word saves moved
-  documents and untouched controls. Obtain explicit acceptance for any
-  exact normalization shared by both.
-- Complete the scoped story checks and independent microscopes, then
-  pass integrated verification, the deterministic hash harness and the
-  independent sprint review.
+- F-X269 verifies native static shadow geometry and falloff, the wipe paint domain and held entrance-wipe composition on the regenerated controls. F-X429 in S113 retains original-file qualification with the same thresholds.
+- F-X423 verifies legacy footer flow on the reconstructed cases and the mode-only Word controls. F-X430 in S113 retains the original seven inputs, 0.5 pt frame-edge and following-flow limits, and physical font verification. Keep the tall-header control.
+- F-X427 applies the signed 1/4096 pt character pitch delta to eligible character-grid runs. A synthetic negative-pitch source retains its text and horizontal flow after the fix. Run opt-out and direct paragraph controls distinguish their observed horizontal behavior.
+- F-X428 renders both Chinese counting markers through the existing numbering consumers and qualifies Word-specific value boundaries, legal numbering overrides, and heading/navigation agreement.
+- Use the Word build installed on the implementing machine and record its version and build with the exact test inputs. Finish the applicable scoped checks, deterministic hash verification and independent review.

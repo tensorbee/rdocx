@@ -5,6 +5,12 @@ Timeline axis scaling keeps materialized Custom paths and their text rectangle c
 
 Timeline soft-mask qualification covers direct leaf owners. Group-target timing retains the existing flattened hard-clip fallback with an explicit diagnostic. The neutral mask still composes an existing complete group scene once, including nested and overlapping children.
 
+For an admitted PowerPoint opaque rectangle with a Gaussian outer shadow, the active soft wipe uses the bounding union of the foreground and the translated shadow support. The shadow support expands by one authored blur radius on each side. The existing directional progress ramp uses that union's axis and masks the complete group once. This branch qualifies direct axis-aligned wipe owners. Caller clip coverage applies once to the qualifying composed paint. The evaluator recognizes its full entrance clip by equality with its authored rectangle and can retire it after revealing the complete Gaussian paint, including after rotation. A caller override keeps its clip authority.
+
+A uniform positive animation scale and rotation moves the admitted originally axis-aligned fixed-offset rectangle around the center of its original foreground and shadow bounds when a soft wipe is inactive. This shifts the foreground by the difference between the original and transformed offsets of that center. The animation also transforms the shadow offset and scales the radius. Independent motion keeps its original time and position semantics.
+
+A completed PowerPoint sequential entrance wipe with fill hold keeps its alpha and visibility through a later numeric opacity animation or outgoing fade on the same target inside the active timing scope. Explicit visibility writes and geometric animations keep their own semantics. Remove and freeze keep their existing timing behavior.
+
 ## Bounded linear group opacity masks
 
 LinearOpacityMask carries finite positive child-local bounds, finite distinct endpoints and at least two ordered 0 through 1 stops with finite 0 through 1 alpha. RGB is ignored, interpolation is linear in alpha with pad extension, and paint outside bounds is transparent. Invalid masks make the raster/SVG group contribution transparent. Multiple masks multiply over the whole composited scene, including original effects and overlapping descendants, before one group opacity application. Raster and SVG share this contract without copying the scene or its text.
@@ -552,6 +558,16 @@ unchanged group content above it. Resolved colour alpha is part of the shadow.
 Group opacity applies once to the shadow and content together. PDF group
 effects remain unsupported.
 
+The PowerPoint exact solid rectangle path can select a separate finite
+Gaussian effect. It uses authored radius divided by three as the standard
+deviation, integrates opacity over the two rectangle axes at pixel centers,
+and bounds allocation and iteration by the destination page. Zero blur
+keeps crisp coverage. The resolved offset follows the shape rotation when
+authored and otherwise keeps slide axes. Raster and SVG consume the same
+finite physical support and tint the shadow once. SVG multiplies two bounded
+axis opacity profiles before the outer wipe. Existing neutral
+box-blur raster and SVG shadow behavior remains in place for other shapes.
+
 Raster glyph outlines apply the selected face coordinates before painting.
 Stroke construction operates in point-space geometry, with the same synthesis
 width, round joins and caps and baseline shear as PDF. Independent outline and
@@ -988,16 +1004,19 @@ projection is the remaining work on DOCX-032. `w:em`, `w:eastAsianLayout`,
 **The section character grid.** A `w:sectPr/w:docGrid` of type `lines`,
 `linesAndChars` or `snapToChars` puts line advance on `w:linePitch`, so a line
 takes the whole number of grid rows its natural height needs. The last two
-types also add `w:charSpace` to every advance of a run's own text, on the same
-step that applies the run's own `w:spacing`. A numbering marker, a `w:sym`
-glyph and a `w:noBreakHyphen` keep their own advance, exactly as they already
-do for `w:spacing`, and so does a `w:ruby` annotation line, which is measured
-against its own base rather than against the grid. The `default` type, and an
-absent grid, take the ungridded branch with no new arithmetic on it, which is
-what leaves every existing document's advance untouched. A paragraph that sets
-`w:snapToGrid w:val="0"` leaves the grid, and so does a run that sets it. The
-grid belongs to the section's body flow. Headers, footers and note text are
-page furniture laid out against their own measure and stay off it.
+types also add `w:charSpace` to every eligible advance of a run's own text, on
+the same step that applies the run's own `w:spacing`. The stored
+`w:charSpace` is a signed integer in 1/4096 point units. For example,
+`-842` subtracts 0.20556640625 pt per advance. `w:linePitch` stays in twips.
+A numbering marker, a `w:sym` glyph and a `w:noBreakHyphen` keep their own
+advances. Ruby base and annotation geometry is measured independently of
+the section character pitch. The `default` type and an absent grid use
+ungridded advances. A run that sets
+`w:snapToGrid w:val="0"` keeps its ungridded character advances. The direct
+paragraph setting represents inter-line snapping and retains the horizontal
+delta in the measured Word control. The unit correction preserves the existing
+effective paragraph and line-pitch behavior. The grid belongs to the
+section's body flow. Headers, footers and note text stay off the grid.
 
 **The East Asian paragraph toggles.** `w:kinsoku` and `w:wordWrap` are modeled
 and authored, and at their default on value the UAX#14 line breaker already
@@ -2425,7 +2444,7 @@ Ordinary horizontal furniture frames have a finite exact-text policy. The comple
 
 Within that domain, paint uses0.8 times each paragraph's authored exact height without changing font size, glyph metrics, advances or line boxes. Rotated body paint retains its existing separate policy. A qualified footer with explicit text anchor and positive authored y selects min(raw_y,page_height-declared_height) only for positive bottom overflow of a finite horizontally contained rectangle. Header, other anchors, aligned, nonexact, oversized, negative and unsupported cases retain prior placement. This is a bounded intended geometric policy, not a universal Word-origin or export-quantization law.
 
-The same final rectangle is stored for paint and main-body clearance. Qualified text footers also offer that exact square obstacle to own-story flow for both fitting and overflowing placements. Existing real reflow recomputes origin, paragraph bands and reservations, accepting only the existing stable state or retaining the32-candidate repeated-state refusal. Frame content itself is not flow height. There is no paint-only displacement or second rectangle.
+The same final rectangle is stored for paint and main-body clearance. In compatibility mode 15 and later, qualified text footers also offer that exact square obstacle to their own flow for fitting and overflowing placements. The existing legacy layout profile (absent or below 15) skips only this own-footer reservation. It retains the frame rectangle, bottom containment and main-body obstacle, and follows the same selected footer variant. Existing real reflow recomputes origin, paragraph bands and reservations, accepting only the existing stable state or retaining the32-candidate repeated-state refusal. Frame content itself is not flow height. There is no paint-only displacement or second rectangle.
 
 Native Word parity remains unqualified for seven observed ordinary furniture-frame
 cases. Retained predecessor margin, omitted and page vertical-anchor controls
@@ -2857,6 +2876,14 @@ accepted heading and counter-derived REF/STYLEREF values remain independent.
 No paragraph-mark or ordinary-text hidden property is inferred as marker
 formatting. The captured Word 16.114 hidden-marker result matches those
 counters. REF returns 1 and STYLEREF returns 2.
+
+Chinese counting uses positional ideographs above 99 and uses U+25CB for
+zero. Chinese counting thousand uses decimal place units and U+3007 for zero
+and internal gaps. It suppresses the numeral above 999,999. The list template
+still emits any surviving literals, and the counter advances. The shared
+formatter supplies list markers, numbered heading and reference labels, and
+automatic footnote and endnote labels. Legal list numbering and custom note
+marks keep their existing overrides. The source numbering format is preserved.
 
 REF and STYLEREF `\w` keep each level's literal level text. A level whose
 text already contains every ancestor placeholder replaces the accumulated

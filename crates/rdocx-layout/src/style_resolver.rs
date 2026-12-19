@@ -1133,6 +1133,9 @@ fn format_lvl_text(
     result
 }
 
+const CHINESE_COUNTING_DIGITS: [char; 10] =
+    ['○', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
 /// Format a number according to ST_NumberFormat.
 pub(crate) fn format_number(n: u32, fmt: ST_NumberFormat) -> String {
     match fmt {
@@ -1141,12 +1144,19 @@ pub(crate) fn format_number(n: u32, fmt: ST_NumberFormat) -> String {
         ST_NumberFormat::LowerRoman => to_roman(n, false),
         ST_NumberFormat::UpperLetter => to_letter(n, true),
         ST_NumberFormat::LowerLetter => to_letter(n, false),
+        ST_NumberFormat::ChineseCounting if n == 0 || n >= 100 => n
+            .to_string()
+            .bytes()
+            .map(|digit| CHINESE_COUNTING_DIGITS[usize::from(digit - b'0')])
+            .collect(),
+        ST_NumberFormat::ChineseCounting | ST_NumberFormat::ChineseCountingThousand => {
+            chinese_counting_thousand(n)
+        }
         ST_NumberFormat::Bullet | ST_NumberFormat::None | ST_NumberFormat::Other(_) => {
             String::new()
         }
         // F-247 makes every standard OOXML token typed and round-trippable.
-        // Rendering algorithms beyond the established decimal, letter, and
-        // Roman families remain outside this package-level story.
+        // Standard formats without a layout renderer remain valid package data.
         _ => String::new(),
     }
 }
@@ -1159,7 +1169,47 @@ fn number_format_has_visible_renderer(format: &ST_NumberFormat) -> bool {
             | ST_NumberFormat::LowerRoman
             | ST_NumberFormat::UpperLetter
             | ST_NumberFormat::LowerLetter
+            | ST_NumberFormat::ChineseCounting
+            | ST_NumberFormat::ChineseCountingThousand
     )
+}
+
+fn chinese_counting_thousand(n: u32) -> String {
+    if n > 999_999 {
+        return String::new();
+    }
+    if n == 0 {
+        return "〇".to_owned();
+    }
+
+    let mut result = String::new();
+    let mut pending_zero = false;
+    for (place, unit) in [
+        (100_000, "十"),
+        (10_000, ""),
+        (1_000, "千"),
+        (100, "百"),
+        (10, "十"),
+        (1, ""),
+    ] {
+        let digit = (n / place % 10) as usize;
+        if digit == 0 {
+            pending_zero = !result.is_empty();
+        } else {
+            if pending_zero {
+                result.push('〇');
+            }
+            if place != 10 || n >= 20 {
+                result.push(CHINESE_COUNTING_DIGITS[digit]);
+            }
+            result.push_str(unit);
+            pending_zero = false;
+        }
+        if place == 10_000 && n >= place {
+            result.push('万');
+        }
+    }
+    result
 }
 
 fn to_roman(mut n: u32, upper: bool) -> String {
@@ -2614,6 +2664,74 @@ mod tests {
         assert_eq!(ppr.keep_next, Some(true));
         assert_eq!(ppr.space_before, Some(Twips(40)));
         assert_eq!(ppr.space_after, Some(Twips(0)));
+    }
+
+    #[test]
+    fn fx428_chinese_numbering_keeps_distinct_word_digit_and_group_boundaries() {
+        use ST_NumberFormat::{ChineseCounting, ChineseCountingThousand};
+
+        for (value, ordinary, grouped) in [
+            (0, "○", "〇"),
+            (1, "一", "一"),
+            (9, "九", "九"),
+            (10, "十", "十"),
+            (11, "十一", "十一"),
+            (21, "二十一", "二十一"),
+            (99, "九十九", "九十九"),
+            (100, "一○○", "一百"),
+            (101, "一○一", "一百〇一"),
+            (110, "一一○", "一百一十"),
+            (999, "九九九", "九百九十九"),
+            (1_000, "一○○○", "一千"),
+            (1_001, "一○○一", "一千〇一"),
+            (9_999, "九九九九", "九千九百九十九"),
+            (10_000, "一○○○○", "一万"),
+            (10_001, "一○○○一", "一万〇一"),
+            (10_010, "一○○一○", "一万〇一十"),
+            (10_101, "一○一○一", "一万〇一百〇一"),
+            (11_001, "一一○○一", "一万一千〇一"),
+            (12_345, "一二三四五", "一万二千三百四十五"),
+            (101_001, "一○一○○一", "一十万〇一千〇一"),
+            (110_001, "一一○○○一", "一十一万〇一"),
+            (120_000, "一二○○○○", "一十二万"),
+            (999_999, "九九九九九九", "九十九万九千九百九十九"),
+            (1_000_000, "一○○○○○○", ""),
+            (9_999_999, "九九九九九九九", ""),
+            (10_000_000, "一○○○○○○○", ""),
+            (2_147_483_647, "二一四七四八三六四七", ""),
+            (u32::MAX, "四二九四九六七二九五", ""),
+        ] {
+            assert_eq!(
+                format_number(value, ChineseCounting),
+                ordinary,
+                "counting {value}"
+            );
+            assert_eq!(
+                format_number(value, ChineseCountingThousand),
+                grouped,
+                "thousand {value}",
+            );
+        }
+    }
+
+    #[test]
+    fn fx428_blank_thousand_numeral_keeps_template_and_advances_counter() {
+        let mut numbering = CT_Numbering::new();
+        let num_id =
+            numbering.add_list(&[(ST_NumberFormat::ChineseCountingThousand, Some(999_999))]);
+        numbering.abstract_nums[0].levels[0].lvl_text = Some("L[%1]R".to_owned());
+        let mut state = NumberingState::new();
+        let visible = generate_marker(num_id, 0, &numbering, &mut state).unwrap();
+        assert_eq!(visible.marker_text, "L[九十九万九千九百九十九]R");
+        let missing = generate_marker(num_id, 0, &numbering, &mut state).unwrap();
+        assert_eq!(missing.marker_text, "L[]R");
+        assert_eq!(missing.number_context, [""]);
+        assert_eq!(state.current(num_id, 0), 1_000_000);
+
+        numbering.abstract_nums[0].levels[0].lvl_text = Some("%1".to_owned());
+        let bare = generate_marker(num_id, 0, &numbering, &mut state).unwrap();
+        assert!(bare.marker_text.is_empty());
+        assert_eq!(state.current(num_id, 0), 1_000_001);
     }
 
     #[test]

@@ -6736,7 +6736,7 @@ before sprint close.
 
 ### F-X192, Complete the remaining Word bibliography catalogue (L)
 
-Complete the unfinished Word bibliography catalogue scheduled for S98. F-282 delivers the native source-authoring foundation and its measured
+Complete the unfinished Word bibliography catalogue carried from S98 to S113. F-282 delivers the native source-authoring foundation and its measured
 formatter subset. This story owns the full pinned Word catalogue result
 contract, without claiming the existing subset establishes complete parity.
 
@@ -7019,7 +7019,7 @@ raise once, preserving explicit position shifts. Native typeface substitution
 and print-background preferences are reported separately from deterministic
 repository paint.
 
-The new DrawingML text watermark route admits only opacity 0.5 and refuses other requested values atomically. F-X219 retains the unfinished full-range DrawingML text opacity work now scheduled in S98 after the original user-approved S96 carry. Legacy VML text opacity and DrawingML image opacity remain unchanged.
+The new DrawingML text watermark route admits only opacity 0.5 and refuses other requested values atomically. F-X219 retains the unfinished full-range DrawingML text opacity work now scheduled in S113 after the user-approved S98 carry. Legacy VML text opacity and DrawingML image opacity remain unchanged.
 
 **Depends on**: F-X206.
 **Test gate**: regression. Reproduce each missing operation or reported defect
@@ -7859,7 +7859,7 @@ Detached results carry text, owned assets and ordered diagnostics. Python string
 
 ### F-X219, Qualify full-range text watermark interoperability
 
-**Scheduling**: S98 after the 2026-10-28 capacity reorganization. Originally carried unfinished from S95.11 to S96. No faithful shared
+**Scheduling**: S113 after the user-approved S98 carry. Originally carried unfinished from S95.11 to S96. No faithful shared
 Word and pinned LibreOffice representation was established. Preserve the0.5-only
 restriction and original failed endpoints. Reopen design before implementation.
 
@@ -8698,11 +8698,11 @@ Candidate [PR415](https://github.com/tensorbee/rdocx/pull/415) at 2839e22c14f96a
 
 ### F-X269, Qualify PowerPoint shadow falloff and wipe paint domains
 **Sprint**: S98
-**Size**: M
+**Size**: L
 **Depends on**: F-X267
 **Test gate**: regression
 
-Pending. Native PowerPoint16.114.1 shadowed rectangle controls expose a static shadow falloff/foreground geometry difference and a soft-wipe effect-domain difference. The existing shadowed source, lossless native PDF, movies, strict sample failures and alpha profiles remain under `/private/tmp/s954-q26-supplemental-native-analysis-v1` and `/private/tmp/s954-q26-wipe-factor-analysis`. Plain animation qualification in S95.4 does not qualify those shadowed samples. Preserve the original thresholds and source identities. Compare native static shadow geometry and alpha falloff separately from the wipe's expanded paint domain, using independently captured native evidence and meaningful transformed/overlapping shadow controls. No fitted pixel offset, source-bound replacement oracle or changed foreground cutoff may stand in for the cause. The future design must establish exact paint bounds and effect composition before implementation. It must also qualify held entrance-wipe composition with subsequent opacity and exit operations. The native one-literal hold/remove experiment demonstrates that the held filter can mask later properties. S95.4 isolates that lifetime in its fixture and preserves both exact source captures rather than claiming a product repair for the held combination. Size M is provisional and requires reassessment at design. No implementation or acceptance credit is assigned here.
+Pending. Native PowerPoint16.114.1 shadowed rectangle controls exposed separate static shadow falloff and soft-wipe effect-domain differences. The historical shadowed sources, lossless native PDF, movies, failed samples and alpha profiles were recorded under `/private/tmp/s954-q26-supplemental-native-analysis-v1` and `/private/tmp/s954-q26-wipe-factor-analysis`. Preserve their source identities, cutoffs and thresholds. The S98 design uses independently captured static, transformed, overlapping and matched timing controls on regenerated inputs. It treats the static falloff, expanded active-wipe domain and held entrance precedence as distinct, bounded mechanisms. Final acceptance requires unchanged ordinary foreground and plain-wipe controls, native 0/6/12 pt shadow observations, direction and caller clip controls, held versus removed opacity and exit results, and explicit visibility precedence. The size was revised to L for the separate renderer and evaluator changes. The implementation routes admitted opaque PowerPoint rectangles to finite Gaussian paint, uses the same union for active wipes and the admitted uniform-animation pivot, and scopes held entrance precedence to its sequential target. Native fidelity, deterministic output and final integrated acceptance remain subject to the recorded gates.
 
 
 ### F-X270, Prepare Word 0.16.4 and PowerPoint 0.14.4 patch releases
@@ -19470,3 +19470,39 @@ Obtain the private pair from [Issue #453](https://github.com/tensorbee/rdocx/iss
 **Depends on**: F-X421.
 
 **Test gate**: round-trip. The redline opens in Word without repair, and accept and reject recover the intended edited and original stories after save and reopen. The issue stays open while equivalent evidence is unavailable. Re-estimate after reproducing any remaining product defect.
+
+### S98 Word layout contributions
+
+#### F-X427, Correct Word document-grid character pitch units (S)
+
+Reconcile [PR #460](https://github.com/tensorbee/rdocx/pull/460) with ISO/IEC 29500-1 §17.6.5. The stored signed integer is a character pitch delta scaled by 4096. Consume it as points in eligible layout. Keep the written integer and grid line pitch behavior. Cover explicit negative and positive deltas, zero, absent grid, and paragraph/run opt-outs. Compare the unaffected ordinary spacing carrier and every existing text path that receives the grid delta.
+
+**Depends on**: F-266c.
+
+**Test gate**: regression. A generated linesAndChars document with `w:charSpace="-842"` must keep its full logical text and horizontal positioning. Pin measured positive and negative advances and the ineligible controls. Run matched Word PDF and deterministic product outputs at final qualification.
+
+#### F-X428, Render Chinese counting numbering formats (M)
+
+Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29500-1 §17.18.59 and Microsoft Word's documented deviations. Render `chineseCounting` and `chineseCountingThousand` through the existing marker and numbering-aware heading/navigation consumers, retaining written numbering XML, list starts, restarts, levels and decimal legal overrides. Verify the formats separately across zeros, grouping and Word's supported upper range. The contribution's decimal fallback from 10,000 needs replacement or an explicitly approved narrower policy.
+
+**Depends on**: F-247.
+
+**Test gate**: regression. Use exact glyph sequences and positioned markers, including nested/overridden levels, an unsupported-format control, and matching heading/navigation values. Run independent Word marker and boundary comparisons in the final qualification.
+
+### S113 original-file qualification carried from S98
+
+#### F-X429, Qualify the original PowerPoint shadow sources (S)
+
+Recover the original decks, static export and exact movie frames. Verify the existing 1 pt geometry and 0.99 SSIM limits and retain the cutoff 250 sensitivity record. Use the historical source identities and comparison protocols in the F-X269 design. Preserve the regenerated S98 evidence and complete the same-source native comparison before claiming original-file parity.
+
+**Depends on**: F-X269.
+
+**Test gate**: differential.
+
+#### F-X430, Qualify the original Word furniture frame sources (M)
+
+Recover the seven original inputs and physical fonts. Run the original 0.5 pt frame-edge and following-flow checks on the same inputs. Use the historical source identities and comparison protocols in the F-X423 design. Preserve the regenerated S98 evidence and complete the same-source native comparison before claiming original-file parity.
+
+**Depends on**: F-X423.
+
+**Test gate**: differential.

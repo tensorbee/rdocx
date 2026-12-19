@@ -447,9 +447,89 @@ pub enum Effect {
         blur: f64,
         color: Color,
     },
+    /// Finite Gaussian shadow of a solid group-local rectangle.
+    /// A fixed offset stays in physical axes under uniform scale and rotation.
+    GaussianRectShadow {
+        bounds: Rect,
+        dx: f64,
+        dy: f64,
+        blur: f64,
+        color: Color,
+        rotate_with_shape: bool,
+    },
 }
 
 impl Effect {
+    /// Foreground plus finite Gaussian support in axes shared by both paints.
+    #[doc(hidden)]
+    pub fn gaussian_rect_shadow_paint_bounds(&self) -> Option<Rect> {
+        let Self::GaussianRectShadow {
+            bounds,
+            dx,
+            dy,
+            blur,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        if ![
+            bounds.x,
+            bounds.y,
+            bounds.width,
+            bounds.height,
+            *dx,
+            *dy,
+            *blur,
+        ]
+        .into_iter()
+        .all(f64::is_finite)
+            || bounds.width <= 0.0
+            || bounds.height <= 0.0
+            || *blur < 0.0
+        {
+            return None;
+        }
+        let x = bounds.x.min(bounds.x + dx - blur);
+        let y = bounds.y.min(bounds.y + dy - blur);
+        let right = (bounds.x + bounds.width).max(bounds.x + bounds.width + dx + blur);
+        let bottom = (bounds.y + bounds.height).max(bounds.y + bounds.height + dy + blur);
+        let width = right - x;
+        let height = bottom - y;
+        ([x, y, right, bottom, width, height]
+            .into_iter()
+            .all(f64::is_finite)
+            && width > 0.0
+            && height > 0.0)
+            .then_some(Rect {
+                x,
+                y,
+                width,
+                height,
+            })
+    }
+
+    /// Gaussian integral shared by the raster and SVG rectangle shadows.
+    #[doc(hidden)]
+    pub fn gaussian_edge_cdf(value: f64) -> f64 {
+        if value.abs() >= 8.0 {
+            return if value.is_sign_negative() { 0.0 } else { 1.0 };
+        }
+        // Abramowitz and Stegun 7.1.26, applied to erf(value / sqrt(2)).
+        let x = value.abs() * std::f64::consts::FRAC_1_SQRT_2;
+        let t = 1.0 / (1.0 + 0.327_591_1 * x);
+        let polynomial =
+            ((((1.061_405_429 * t - 1.453_152_027) * t + 1.421_413_741) * t - 0.284_496_736) * t
+                + 0.254_829_592)
+                * t;
+        let complement = polynomial * (-x * x).exp() * 0.5;
+        if value.is_sign_negative() {
+            complement
+        } else {
+            1.0 - complement
+        }
+    }
+
     /// Shared validation for the linear opacity mask consumers. Other effects
     /// return true without making any assertion about their own validity.
     #[doc(hidden)]

@@ -1,7 +1,7 @@
 # F-X426, Verify comparison on the original reported document pair
 
 **Status**: approved
-**Sprint**: S97
+**Sprint**: S113
 **Size**: S
 **Depends on**: F-X421
 
@@ -82,6 +82,8 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 
 ## Open questions
+
+On 2026-12-18 the six public cases and a new synthetic case combining the reported edit classes passed exact supported story checks after accept/reject and save/reopen on the pinned 0.18.0 binding. Word 16.115.3 build 26112915 opened, saved to separate files and ordinarily reopened the synthetic pending and resolved outputs without repair. The Word-saved pending file retained 15 revisions. The two Word-saved resolution branches matched their intended stories exactly. The F-X426 section of `.claude/scratch/S98-generated-native-evidence.zip` retains the fixtures and results. A426-2 and A426-3 still need proof that the original trigger is equivalent.
 
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
 |---|---|---|---|

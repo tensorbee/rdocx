@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use oxml_drawing::theme::CT_OfficeStyleSheet;
+use oxml_layout::Effect;
 use oxml_layout::{
     Color, Diagnostic, DocumentMetadata, FontFile, FontManager, GroupElement, LayoutResult,
     MediaId, PageFrame, Paint, Path, PathCommand, PathElement, Point, PositionedElement, Rect,
@@ -853,14 +854,65 @@ pub(crate) fn layout_resolved_slide_with_diagnostics(
                     };
                     if let PositionedElement::Group(group) = &mut element {
                         group.opacity *= opacity;
-                        if let Some(mask) =
-                            state.local_opacity_mask((shape.bounds.width, shape.bounds.height))
+                        let has_gaussian_shadow = group
+                            .effects
+                            .iter()
+                            .any(|effect| matches!(effect, Effect::GaussianRectShadow { .. }));
+                        let shadow_union = if group.transform.a == 1.0
+                            && group.transform.b == 0.0
+                            && group.transform.c == 0.0
+                            && group.transform.d == 1.0
                         {
+                            group
+                                .effects
+                                .iter()
+                                .find_map(Effect::gaussian_rect_shadow_paint_bounds)
+                        } else {
+                            None
+                        };
+                        let (mask, clips) = state.wipe_paint_geometry(
+                            (shape.bounds.width, shape.bounds.height),
+                            shadow_union,
+                            has_gaussian_shadow,
+                        );
+                        let qualified_gaussian =
+                            has_gaussian_shadow && (mask.is_none() || shadow_union.is_some());
+                        if has_gaussian_shadow && !qualified_gaussian {
+                            // Transformed active wipes retain their prior mask and
+                            // neutral shadow until that paint domain is qualified.
+                            for effect in &mut group.effects {
+                                if let Effect::GaussianRectShadow {
+                                    dx,
+                                    dy,
+                                    blur,
+                                    color,
+                                    ..
+                                } = effect
+                                {
+                                    *effect = Effect::OuterShadow {
+                                        dx: *dx,
+                                        dy: *dy,
+                                        blur: *blur,
+                                        color: *color,
+                                    };
+                                }
+                            }
+                        }
+                        if let Some(mask) = mask {
                             group.effects.push(mask);
                         }
-                        for clip in
-                            state.local_clip_paths((shape.bounds.width, shape.bounds.height))
-                        {
+                        if qualified_gaussian && (group.clip.is_some() || !clips.is_empty()) {
+                            // A caller clip constrains the whole qualified paint.
+                            // Its wrapper leaves the analytic rectangle intact.
+                            group.children = vec![PositionedElement::Group(GroupElement {
+                                transform: Transform::IDENTITY,
+                                clip: None,
+                                opacity: 1.0,
+                                effects: std::mem::take(&mut group.effects),
+                                children: std::mem::take(&mut group.children),
+                            })];
+                        }
+                        for clip in clips {
                             if group.clip.is_none() {
                                 group.clip = Some(clip);
                             } else {
@@ -1026,11 +1078,18 @@ fn lower_shape(
         }
     }
     children.extend(text_children);
+    let mut effects: Vec<_> = shape.shadow.iter().cloned().collect();
+    for effect in &mut effects {
+        if let Effect::GaussianRectShadow { bounds, .. } = effect {
+            bounds.width = shape.bounds.width;
+            bounds.height = shape.bounds.height;
+        }
+    }
     Ok(PositionedElement::Group(GroupElement {
         transform: shape_transform(shape),
         clip: None,
         opacity: 1.0,
-        effects: shape.shadow.iter().cloned().collect(),
+        effects,
         children,
     }))
 }
@@ -5596,6 +5655,139 @@ mod tests {
                 .message
                 .contains("1 unresolved members")
         );
+    }
+
+    #[test]
+    fn fx269_caller_clip_preserves_gaussian_and_rotated_active_wipe_keeps_neutral_fallback() {
+        let timing = rpptx_oxml::timing::CT_Timing::from_xml(br#"<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="1" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl></p:cBhvr></p:animEffect></p:tnLst></p:timing>"#).unwrap();
+        let evaluate = |elapsed_ms| {
+            rpptx_layout::timeline::evaluate_timeline(
+                Some(&timing),
+                None,
+                rpptx_layout::timeline::TimelinePosition {
+                    elapsed_ms,
+                    click_count: 0,
+                },
+            )
+            .unwrap()
+            .shapes
+            .remove(&7)
+            .unwrap()
+        };
+        let state = evaluate(600);
+        let mut owner = shape(
+            Rect {
+                x: 10.0,
+                y: 10.0,
+                width: 20.0,
+                height: 20.0,
+            },
+            ResolvedGeometry::Rectangle,
+            Some(Paint::Solid(Color::from_hex("D63C32"))),
+            None,
+        );
+        owner.shadow = Some(Effect::GaussianRectShadow {
+            bounds: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 20.0,
+                height: 20.0,
+            },
+            dx: 10.0,
+            dy: 0.0,
+            blur: 3.0,
+            color: Color::BLACK,
+            rotate_with_shape: false,
+        });
+        let render =
+            |owner: ResolvedShape,
+             clip_state: Option<rpptx_layout::timeline::EvaluatedShapeState>| {
+                let input = render_input(vec![slide((100.0, 60.0), vec![owner])]);
+                let mut fonts = FontManager::new_deterministic().unwrap();
+                layout_slide_with_fonts_text_directions_and_states(
+                    &input,
+                    0,
+                    &mut fonts,
+                    None,
+                    clip_state.as_ref().map(std::slice::from_ref),
+                )
+                .unwrap()
+            };
+        let pixel = |page: PageFrame| {
+            let layout = LayoutResult::new(vec![Arc::new(page)], Vec::new(), None, Vec::new());
+            let png = oxml_pdf::render_page_to_png(&layout, 0, 72.0).unwrap();
+            tiny_skia::Pixmap::decode_png(&png)
+                .unwrap()
+                .pixel(35, 20)
+                .unwrap()
+                .red()
+        };
+        let unmodified = pixel(render(owner.clone(), None));
+        assert!(unmodified < 30, "off-foreground shadow: {unmodified}");
+        let mut clip = state.clone();
+        clip.clip = Some(Rect {
+            x: -0.5,
+            y: -0.5,
+            width: 3.0,
+            height: 3.0,
+        });
+        let clipped = render(owner.clone(), Some(clip));
+        let wrapper = only_group(&clipped.elements[0]);
+        assert!(wrapper.clip.is_some());
+        let inner = only_group(&wrapper.children[0]);
+        assert!(matches!(
+            inner.effects.as_slice(),
+            [Effect::GaussianRectShadow { .. }]
+        ));
+        assert_eq!(
+            pixel(clipped),
+            unmodified,
+            "overwide clip must leave shadow paint alone"
+        );
+        let mut tight = state.clone();
+        tight.clip = Some(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        });
+        assert_eq!(pixel(render(owner.clone(), Some(tight))), 255);
+
+        owner.rotation_deg = 20.0;
+        let rotated = render(owner.clone(), Some(state));
+        let rotated_group = only_group(&rotated.elements[0]);
+        assert!(matches!(
+            rotated_group.effects.as_slice(),
+            [Effect::OuterShadow { .. }, Effect::LinearOpacityMask { .. }]
+        ));
+        assert_eq!(
+            pixel(rotated),
+            255,
+            "legacy mask does not grow beyond the rotated source"
+        );
+
+        let terminal = evaluate(1200);
+        let uncut = pixel(render(owner.clone(), None));
+        assert!(uncut < 30, "rotated off-foreground shadow: {uncut}");
+        let revealed = render(owner.clone(), Some(terminal.clone()));
+        let revealed_group = only_group(&revealed.elements[0]);
+        assert!(revealed_group.clip.is_none());
+        assert!(matches!(
+            revealed_group.effects.as_slice(),
+            [Effect::GaussianRectShadow { .. }]
+        ));
+        assert_eq!(pixel(revealed), uncut);
+        let mut override_clip = terminal;
+        override_clip.clip = Some(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 0.75,
+            height: 1.0,
+        });
+        let overridden = render(owner, Some(override_clip));
+        let overridden_group = only_group(&overridden.elements[0]);
+        assert!(overridden_group.clip.is_some());
+        assert_eq!(pixel(overridden), 255);
     }
 
     #[test]

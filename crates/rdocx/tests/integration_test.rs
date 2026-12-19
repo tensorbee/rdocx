@@ -23916,7 +23916,7 @@ mod f266c_character_grid_and_vertical_text {
     /// and the six coefficients of the transform that maps the run into page
     /// space, which is what makes a lost or altered rotation fail here.
     const GRID_AND_VERTICAL_GEOMETRY_DIGEST: &str =
-        "78fd2eba71ed9977fab5eeb0c42fc97527238913025b3fe8be39170ce81925be";
+        "c7df3d5c45f89a4b4c86a1e218a899cbf07599b173bc6a10972e6d457efa4904";
 
     /// One coordinate, with the sign of zero normalised, as F-266a documents.
     fn number(value: f64) -> String {
@@ -49604,6 +49604,95 @@ fn checked_body_insertions_refuse_unsavable_namespace_owners_atomically() {
         let _ = still_legacy.insert_paragraph(4, "legacy-panic");
     }));
     assert!(panicked.is_err(), "legacy insert still panics past the end");
+}
+
+#[cfg(feature = "render")]
+#[test]
+fn fx423_persisted_footer_compatibility_changes_flow_without_rewriting_story() {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const URI: &str = "http://schemas.microsoft.com/office/word";
+    const FOOTER: &str = "/word/footerNative.xml";
+    let run = |text| {
+        format!(
+            r#"<w:r><w:rPr><w:rFonts w:ascii="Liberation Sans" w:hAnsi="Liberation Sans"/><w:sz w:val="22"/></w:rPr><w:t>{text}</w:t></w:r>"#
+        )
+    };
+    let spacing = r#"<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/>"#;
+    let main = format!(
+        r#"<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body><w:p><w:pPr>{spacing}</w:pPr>{}</w:p><w:sectPr><w:footerReference w:type="default" r:id="nativeFooter"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="1440" w:bottom="720" w:left="1440" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>"#,
+        run("BODY_MARK")
+    );
+    let footer = format!(
+        r#"<w:ftr xmlns:w="{W}"><w:p><w:pPr><w:framePr w:w="2880" w:h="400" w:hRule="exact" w:x="0" w:y="2000" w:hAnchor="text" w:vAnchor="text"/>{spacing}</w:pPr>{}</w:p><w:p><w:pPr>{spacing}</w:pPr>{}</w:p></w:ftr>"#,
+        run("FOOTER_FRAME"),
+        run("FLOW_TARGET")
+    );
+    let mut package = OpcPackage::with_main_part(
+        "/word/document.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    );
+    package.set_part("/word/document.xml", main.into_bytes());
+    package.set_part(FOOTER, footer.as_bytes().to_vec());
+    package.content_types.add_override(
+        FOOTER,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+    );
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .add_with_id("nativeFooter", rel_types::FOOTER, "footerNative.xml");
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut document = Document::from_bytes(&bytes.into_inner()).unwrap();
+    assert!(document.compatibility_settings().is_empty());
+
+    let points = |layout: &rdocx_layout::WordLayoutResult| {
+        assert_eq!(layout.layout.pages.len(), 1);
+        let mut points = BTreeMap::new();
+        oxml_layout::walk(
+            &layout.layout.pages[0].elements,
+            &mut |element, transform| {
+                let (text, origin) = match element {
+                    oxml_layout::PositionedElement::Text(run) => (run.text.as_str(), run.origin),
+                    oxml_layout::PositionedElement::MultilingualText(run) => {
+                        (run.logical_text.as_str(), run.origin)
+                    }
+                    _ => return,
+                };
+                if matches!(text, "BODY_MARK" | "FOOTER_FRAME" | "FLOW_TARGET") {
+                    assert!(
+                        points
+                            .insert(text.to_owned(), transform.apply(origin))
+                            .is_none()
+                    );
+                }
+            },
+        );
+        assert_eq!(points.len(), 3);
+        points
+    };
+
+    let initial = document.layout_deterministic().unwrap();
+    let original = points(&initial);
+    assert!((0.0..792.0).contains(&original["FOOTER_FRAME"].y));
+    let mut flow_x = vec![original["FLOW_TARGET"].x];
+    for mode in ["14", "15", "14"] {
+        document
+            .set_compatibility_setting("compatibilityMode", URI, mode)
+            .unwrap();
+        let output = document.layout_deterministic().unwrap();
+        let current = points(&output);
+        let bytes = document.to_bytes().unwrap();
+        let saved = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        assert_eq!(saved.get_part(FOOTER).unwrap(), footer.as_bytes());
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(points(&reopened.layout_deterministic().unwrap()), current);
+        assert_eq!(current["BODY_MARK"], original["BODY_MARK"]);
+        assert_eq!(current["FOOTER_FRAME"], original["FOOTER_FRAME"]);
+        assert_eq!(points(&initial), original);
+        flow_x.push(current["FLOW_TARGET"].x);
+    }
+    assert_eq!(flow_x, [72.0, 72.0, 216.0, 72.0], "absent, 14, 15, 14");
 }
 
 #[test]

@@ -373,6 +373,7 @@ impl HeaderFooterBlockSemantics {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct HeaderFooterSemantics {
+    pub skip_exact_footer_own_wrap: bool,
     // Each private entry carries direction and the priced interior frame gap.
     pub header_directions: Vec<HeaderFooterBlockSemantics>,
     pub footer_directions: Vec<HeaderFooterBlockSemantics>,
@@ -461,13 +462,19 @@ impl PreparedFurniture {
     }
 }
 
+#[derive(Clone, Copy)]
+enum FurnitureStory {
+    Header,
+    Footer { skip_exact_own_wrap: bool },
+}
+
 fn locate_furniture(
     blocks: Vec<ParagraphBlock>,
     before_lines: Vec<Vec<f64>>,
     paints: Option<Vec<Option<Arc<WordParagraphPaint>>>>,
     facts: Option<&[HeaderFooterBlockSemantics]>,
     geometry: &PageGeometry,
-    footer: bool,
+    story: FurnitureStory,
     origin: f64,
 ) -> PreparedFurniture {
     let paints = paints.unwrap_or_else(|| {
@@ -512,7 +519,7 @@ fn locate_furniture(
                 let qualified =
                     ordinary_exact_frame(properties, &blocks[index..end], frame_facts, geometry);
                 if qualified
-                    && footer
+                    && matches!(story, FurnitureStory::Footer { .. })
                     && properties.v_anchor.as_deref() == Some("text")
                     && properties.y.is_some_and(|value| value.0 > 0)
                     && [rect.x, rect.y, rect.width, rect.height]
@@ -538,7 +545,15 @@ fn locate_furniture(
                     dist_right: properties.h_space.map_or(0.0, |value| value.to_pt()),
                 };
                 body_frame_wraps.push(placed);
-                if qualified && footer && properties.v_anchor.as_deref() == Some("text") {
+                if qualified
+                    && matches!(
+                        story,
+                        FurnitureStory::Footer {
+                            skip_exact_own_wrap: false
+                        }
+                    )
+                    && properties.v_anchor.as_deref() == Some("text")
+                {
                     wraps.push(placed);
                 }
                 continue;
@@ -633,9 +648,10 @@ fn prepare_furniture(
     original: &[ParagraphBlock],
     facts: Option<&[HeaderFooterBlockSemantics]>,
     geometry: &PageGeometry,
-    footer: bool,
+    story: FurnitureStory,
     fm: &FontManager,
 ) -> Result<PreparedFurniture, String> {
+    let footer = matches!(story, FurnitureStory::Footer { .. });
     let origin = if footer {
         geometry.page_height - geometry.footer_distance - story_flow_height(original, facts)
     } else {
@@ -647,7 +663,7 @@ fn prepare_furniture(
         None,
         facts,
         geometry,
-        footer,
+        story,
         origin,
     );
     // The legacy public interface carries no private source placement metadata.
@@ -669,7 +685,7 @@ fn prepare_furniture(
             Some(previous.paints.clone()),
             facts,
             geometry,
-            footer,
+            story,
             origin,
         )
         .wraps;
@@ -717,7 +733,7 @@ fn prepare_furniture(
             Some(paints),
             facts,
             geometry,
-            footer,
+            story,
             origin,
         );
         let state = current.state();
@@ -2535,7 +2551,16 @@ impl<'a> Pager<'a> {
                         facts.header(variant)
                     }
                 });
-                match prepare_furniture(blocks, facts, &self.furniture_geometry, footer, fm) {
+                let story = if footer {
+                    FurnitureStory::Footer {
+                        skip_exact_own_wrap: self
+                            .header_footer_semantics
+                            .is_some_and(|facts| facts.skip_exact_footer_own_wrap),
+                    }
+                } else {
+                    FurnitureStory::Header
+                };
+                match prepare_furniture(blocks, facts, &self.furniture_geometry, story, fm) {
                     Ok(prepared) => {
                         self.page_wraps
                             .extend_from_slice(&prepared.body_frame_wraps);
@@ -9482,6 +9507,16 @@ mod tests {
     use crate::block::{ParagraphBlock, ParagraphSemantics};
     use oxml_layout::{LayoutLine, Underline};
 
+    fn test_furniture_story(footer: bool) -> FurnitureStory {
+        if footer {
+            FurnitureStory::Footer {
+                skip_exact_own_wrap: false,
+            }
+        } else {
+            FurnitureStory::Header
+        }
+    }
+
     fn empty_media() -> MediaRegistry {
         MediaRegistry::new(&HashMap::new())
     }
@@ -9530,6 +9565,58 @@ mod tests {
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
             frame: None,
+        }
+    }
+
+    #[test]
+    fn fx423_legacy_footer_keeps_its_frame_as_a_body_obstacle() {
+        let mut frame = make_para(1, 12.0);
+        frame.lines[0]
+            .items
+            .push(LineItem::Text(directional_test_segment(
+                "frame",
+                TextDirection::Auto,
+                None,
+                None,
+            )));
+        let facts = [HeaderFooterBlockSemantics {
+            frame_exact_line_height: Some(12.0),
+            placement: HeaderFooterPlacement::Frame {
+                properties: Box::new(rdocx_oxml::CT_FramePr {
+                    w: Some(rdocx_oxml::Twips(2880)),
+                    h: Some(rdocx_oxml::Twips(400)),
+                    x: Some(rdocx_oxml::Twips(0)),
+                    y: Some(rdocx_oxml::Twips(2000)),
+                    h_rule: Some("exact".into()),
+                    v_anchor: Some("text".into()),
+                    ..Default::default()
+                }),
+                paragraphs: 1,
+            },
+            ..Default::default()
+        }];
+        let geometry = PageGeometry::default();
+        let fm = FontManager::new_deterministic().unwrap();
+        for skip_exact_own_wrap in [false, true] {
+            let prepared = prepare_furniture(
+                std::slice::from_ref(&frame),
+                Some(&facts),
+                &geometry,
+                FurnitureStory::Footer {
+                    skip_exact_own_wrap,
+                },
+                &fm,
+            )
+            .unwrap();
+            let [body_obstacle] = prepared.body_frame_wraps.as_slice() else {
+                panic!("the footer supplies exactly one body obstacle");
+            };
+            assert_eq!(body_obstacle.wrap, WrapType::Square);
+            assert_eq!(Some(body_obstacle.rect), prepared.placements[0]);
+            assert_eq!(body_obstacle.rect.height, 20.0);
+            assert_eq!(body_obstacle.rect.width, 144.0);
+            assert_eq!(body_obstacle.rect.y + 20.0, geometry.page_height);
+            assert_eq!(prepared.wraps.len(), usize::from(!skip_exact_own_wrap));
         }
     }
 
@@ -13173,8 +13260,14 @@ mod tests {
             };
             let (original, facts) = issue424_drawing_obstacles(original, facts);
             let before = format!("{original:?}");
-            let prepared =
-                prepare_furniture(&original, Some(&facts), &geometry, footer, &fm).unwrap();
+            let prepared = prepare_furniture(
+                &original,
+                Some(&facts),
+                &geometry,
+                test_furniture_story(footer),
+                &fm,
+            )
+            .unwrap();
             let obstacle = prepared.wraps[1].rect;
             let mut elements = Vec::new();
             let mut behind = Vec::new();
@@ -13337,8 +13430,14 @@ mod tests {
                 };
                 let (original, facts) = issue424_drawing_obstacles(original, facts);
                 let before = format!("{original:?}");
-                let prepared =
-                    prepare_furniture(&original, Some(&facts), &geometry, footer, &fm).unwrap();
+                let prepared = prepare_furniture(
+                    &original,
+                    Some(&facts),
+                    &geometry,
+                    test_furniture_story(footer),
+                    &fm,
+                )
+                .unwrap();
                 let mut elements = Vec::new();
                 let mut behind = Vec::new();
                 let mut front = Vec::new();
@@ -13495,8 +13594,14 @@ mod tests {
                 };
                 let (source, facts) = issue424_drawing_obstacles(source, facts);
                 let before = format!("{source:?}");
-                let prepared =
-                    prepare_furniture(&source, Some(&facts), &geometry, footer, &fm).unwrap();
+                let prepared = prepare_furniture(
+                    &source,
+                    Some(&facts),
+                    &geometry,
+                    test_furniture_story(footer),
+                    &fm,
+                )
+                .unwrap();
                 let obstacle = prepared.wraps[1].rect;
                 let mut y = prepared.starts[2] + prepared.blocks[2].content_offset_top;
                 let mut reached = false;

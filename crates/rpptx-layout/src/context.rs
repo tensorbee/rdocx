@@ -41,7 +41,7 @@ use crate::style::{referenced_fill, substitute_fill};
 use crate::text::EffectiveListStyle;
 use crate::timeline::{
     EvaluatedFrameState, EvaluatedShapeState, ResolvedShapeIdentity, ResolvedTimelineSlide,
-    TimelinePosition, evaluate_timeline,
+    TimelinePosition, evaluate_timeline_with_leaf_owners,
 };
 use crate::{
     ChartResource, ParagraphAlignment, ResolvedAutofit, ResolvedBackground, ResolvedBullet,
@@ -108,6 +108,7 @@ const GROUP_SHEAR: u8 = 4;
 #[derive(Clone, Copy)]
 struct ShapePlacement {
     source: FlattenedSource,
+    direct_leaf: bool,
     group_scale: (f64, f64),
     group_transform: Transform,
 }
@@ -333,10 +334,11 @@ impl<'a> ResolveCtx<'a> {
     ) -> Result<ResolvedTimelineSlide, ResolveError> {
         let (slide, _, identities) =
             self.resolve_slide_inner_with_identities(size, None, None, None, None)?;
-        let state = evaluate_timeline(
+        let state = evaluate_timeline_with_leaf_owners(
             self.slide.timing.as_ref(),
             self.slide.transition.as_ref(),
             position,
+            &direct_timeline_leaves(&self.slide.common_slide_data.shape_tree.children),
         )?;
         Ok(apply_timeline_state(
             slide,
@@ -442,6 +444,7 @@ impl<'a> ResolveCtx<'a> {
         let shape = self.resolve_flattened_shape(
             ShapePlacement {
                 source,
+                direct_leaf: false,
                 group_scale,
                 group_transform,
             },
@@ -474,10 +477,11 @@ impl<'a> ResolveCtx<'a> {
             Some(charts),
             Some(fonts),
         )?;
-        let state = evaluate_timeline(
+        let state = evaluate_timeline_with_leaf_owners(
             self.slide.timing.as_ref(),
             self.slide.transition.as_ref(),
             position,
+            &direct_timeline_leaves(&self.slide.common_slide_data.shape_tree.children),
         )?;
         Ok((
             apply_timeline_state(
@@ -563,6 +567,7 @@ impl<'a> ResolveCtx<'a> {
             diagnostics: Vec::new(),
         };
         let mut text_directions = Vec::new();
+        let direct_shapes = std::cell::OnceCell::<HashSet<_>>::new();
         for item in self.flatten() {
             match item {
                 FlattenedItem::Background(background) => {
@@ -614,10 +619,27 @@ impl<'a> ResolveCtx<'a> {
                     push_group_diagnostics(group_issues, &mut slide.diagnostics);
                     let mut shape_text_directions = Vec::new();
                     let mut member_diagnostics = Vec::new();
+                    let direct_leaf = source == FlattenedSource::Slide
+                        && matches!(child, ShapeTreeChild::Shape(shape)
+                        if shape.shape_properties.effects.as_ref().is_some_and(|effects| {
+                            effects.outer_shadow.is_some()
+                        }))
+                        && direct_shapes
+                            .get_or_init(|| {
+                                self.slide
+                                    .common_slide_data
+                                    .shape_tree
+                                    .children
+                                    .iter()
+                                    .map(std::ptr::from_ref)
+                                    .collect()
+                            })
+                            .contains(&std::ptr::from_ref(child));
                     let result = self
                         .resolve_flattened_shape(
                             ShapePlacement {
                                 source,
+                                direct_leaf,
                                 group_scale,
                                 group_transform,
                             },
@@ -649,6 +671,7 @@ impl<'a> ResolveCtx<'a> {
                             self.unresolved_shape_fallback(
                                 ShapePlacement {
                                     source,
+                                    direct_leaf,
                                     group_scale,
                                     group_transform,
                                 },
@@ -913,6 +936,7 @@ impl<'a> ResolveCtx<'a> {
             source,
             group_scale,
             group_transform,
+            ..
         } = placement;
         match child {
             ShapeTreeChild::Shape(shape) => self.resolve_ordinary_shape(
@@ -1392,6 +1416,7 @@ impl<'a> ResolveCtx<'a> {
     ) -> Result<Option<ResolvedShape>, ResolveError> {
         let ShapePlacement {
             source,
+            direct_leaf,
             group_scale,
             group_transform,
         } = placement;
@@ -1510,7 +1535,7 @@ impl<'a> ResolveCtx<'a> {
             .as_ref()
             .map(resolved_line_ends)
             .unwrap_or((None, None));
-        let shadow = effective
+        let mut shadow = effective
             .effects
             .as_ref()
             .and_then(|effects| effects.outer_shadow.as_ref())
@@ -1581,6 +1606,63 @@ impl<'a> ResolveCtx<'a> {
         } else {
             ResolvedContent::None
         };
+        if direct_leaf
+            && !flip_h
+            && !flip_v
+            && group_transform.is_identity()
+            && group_scale == (1.0, 1.0)
+            && matches!(fill, Some(Paint::Solid(color)) if color.a == 1.0)
+            && line.is_none()
+            && geometry_unsupported.is_none()
+            && shape.shape_properties.custom_geometry.is_none()
+            && shape
+                .shape_properties
+                .preset_geometry
+                .as_ref()
+                .is_some_and(|preset| preset.preset == "rect")
+            && match &content {
+                ResolvedContent::None => true,
+                ResolvedContent::Text(body) => body
+                    .paragraphs
+                    .iter()
+                    .all(|paragraph| paragraph.runs.is_empty() && paragraph.bullet.is_none()),
+                _ => false,
+            }
+            && let Some(effects) = shape.shape_properties.effects.as_ref()
+            && effects.raw_children().is_empty()
+            && let Some(authored) = effects.outer_shadow.as_ref()
+            && authored.raw_children().is_empty()
+            && authored.scale_x.is_none_or(|scale| scale.0 == 100_000)
+            && authored.scale_y.is_none_or(|scale| scale.0 == 100_000)
+            && authored.skew_x.is_none_or(|angle| angle.0 == 0)
+            && authored.skew_y.is_none_or(|angle| angle.0 == 0)
+            && let Some(Effect::OuterShadow {
+                dx,
+                dy,
+                blur,
+                color,
+            }) = shadow
+            && [dx, dy, blur, bounds.width, bounds.height]
+                .into_iter()
+                .all(f64::is_finite)
+            && blur >= 0.0
+            && bounds.width > 0.0
+            && bounds.height > 0.0
+        {
+            shadow = Some(Effect::GaussianRectShadow {
+                bounds: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: bounds.width,
+                    height: bounds.height,
+                },
+                dx,
+                dy,
+                blur,
+                color,
+                rotate_with_shape: authored.rotate_with_shape.unwrap_or(true),
+            });
+        }
         if let ResolvedContent::Text(text) = &content
             && let Some(message) = vertical_text_diagnostic(text.vertical)
         {
@@ -3545,6 +3627,39 @@ fn push_unmatched(keys: &mut Vec<PlaceholderKey>, key: PlaceholderKey) {
     }
 }
 
+fn direct_timeline_leaves(children: &[ShapeTreeChild]) -> HashSet<u32> {
+    let mut direct = children
+        .iter()
+        .filter_map(|child| match child {
+            ShapeTreeChild::Shape(shape) if shape.placeholder.is_none() => child.non_visual_id(),
+            _ => None,
+        })
+        .filter(|id| *id != 0)
+        .collect::<HashSet<_>>();
+    if direct.is_empty() {
+        return direct;
+    }
+    let mut seen = HashSet::new();
+    let mut pending: Vec<_> = children.iter().collect();
+    while let Some(child) = pending.pop() {
+        if let Some(id) = child.non_visual_id()
+            && !seen.insert(id)
+        {
+            direct.remove(&id);
+        }
+        match child {
+            ShapeTreeChild::GroupShape(group) => pending.extend(&group.children),
+            ShapeTreeChild::AlternateContent(alternate) => {
+                if let Some(fallback) = alternate.selected_fallback() {
+                    pending.extend(fallback);
+                }
+            }
+            _ => {}
+        }
+    }
+    direct
+}
+
 fn find_group_lineage(
     children: &[ShapeTreeChild],
     target: &ShapeTreeChild,
@@ -3607,6 +3722,71 @@ fn scale_materialized_timeline_geometry(geometry: &mut ResolvedGeometry, x: f64,
             .all(f64::is_finite)
     });
     paths_finite && text_finite
+}
+
+fn animate_fixed_shadow_paint(
+    shape: &ResolvedShape,
+    state: &EvaluatedShapeState,
+    animated: &mut ResolvedShape,
+) {
+    let (scale, scale_y, rotation) = state.resolved_shape_geometry();
+    if shape.rotation_deg != 0.0
+        || !shape.group_transform.is_identity()
+        || shape.flip_h
+        || shape.flip_v
+        || scale != scale_y
+        || !scale.is_finite()
+        || !rotation.is_finite()
+        || scale <= 0.0
+        || (scale == 1.0 && rotation == 0.0)
+        || state.has_active_wipe()
+    {
+        return;
+    }
+    let Some(shadow) = animated.shadow.as_mut() else {
+        return;
+    };
+    let Some(paint) = shadow.gaussian_rect_shadow_paint_bounds() else {
+        return;
+    };
+    let Effect::GaussianRectShadow {
+        bounds,
+        dx,
+        dy,
+        blur,
+        rotate_with_shape: false,
+        ..
+    } = shadow
+    else {
+        return;
+    };
+    let transform = Transform {
+        a: scale,
+        d: scale,
+        ..Transform::IDENTITY
+    }
+    .then(Transform::rotate_about(rotation, 0.0, 0.0));
+    let center = Point {
+        x: (paint.x - bounds.x) + (paint.width - bounds.width) / 2.0,
+        y: (paint.y - bounds.y) + (paint.height - bounds.height) / 2.0,
+    };
+    let transformed_center = transform.apply(center);
+    let offset = transform.apply(Point { x: *dx, y: *dy });
+    let radius = *blur * scale;
+    // Scaling and rotation already changed the foreground geometry. Shift it
+    // from its old pivot to the combined paint pivot without changing motion.
+    let x = animated.group_transform.e + (center.x - transformed_center.x);
+    let y = animated.group_transform.f + (center.y - transformed_center.y);
+    if [x, y, offset.x, offset.y, radius]
+        .into_iter()
+        .all(f64::is_finite)
+    {
+        animated.group_transform.e = x;
+        animated.group_transform.f = y;
+        *dx = offset.x;
+        *dy = offset.y;
+        *blur = radius;
+    }
 }
 
 fn apply_timeline_state(
@@ -3700,8 +3880,13 @@ fn apply_timeline_state(
             animated_shape.rotation_deg = animated_rotation;
             animated_shape.group_transform = animated_shape
                 .group_transform
-                .then(page_motion)
-                .then(group_transform);
+                .then(page_motion);
+            if identity.containing_group_ids.is_empty()
+                && let Some(direct_state) = direct_state
+            {
+                animate_fixed_shadow_paint(shape, direct_state, &mut animated_shape);
+            }
+            animated_shape.group_transform = animated_shape.group_transform.then(group_transform);
             let geometry_is_finite = scale_materialized_timeline_geometry(
                 &mut animated_shape.geometry, scale_x, scale_y,
             );
@@ -4976,9 +5161,10 @@ mod tests {
         ChartResource, Diagnostic, ParagraphAlignment, ResolvedAutofit, ResolvedBackground,
         ResolvedBullet, ResolvedBulletSize, ResolvedContent, ResolvedGeometry,
         ResolvedImagePlacement, ResolvedLineEnd, ResolvedLineEndKind, ResolvedLineEndSize,
-        ResolvedParagraph, ResolvedRectAlignment, ResolvedRunStyle, ResolvedSlide, ResolvedTextRun,
-        ResolvedTextSpacing, ResolvedTileFlip, ScopedChartResources, ScopedHyperlinkTargets,
-        ScopedMediaFailures, ScopedMediaIds, TextAnchor as ResolvedTextAnchor, TextDirection,
+        ResolvedParagraph, ResolvedRectAlignment, ResolvedRunStyle, ResolvedShape, ResolvedSlide,
+        ResolvedTextRun, ResolvedTextSpacing, ResolvedTileFlip, ScopedChartResources,
+        ScopedHyperlinkTargets, ScopedMediaFailures, ScopedMediaIds,
+        TextAnchor as ResolvedTextAnchor, TextDirection,
     };
     use oxml_layout::{
         Color, Effect, FontManager, MediaId, Paint, PathCommand, Point, PositionedElement, Rect,
@@ -5189,6 +5375,161 @@ mod tests {
 
         assert!(layout.is_some());
         assert!(master.is_some());
+    }
+
+    #[test]
+    fn fx269_only_the_physical_direct_leaf_owns_held_entrance_precedence() {
+        let leaf = |id, offset| {
+            shape_with_details(None, None, &transform(offset), None).replacen(
+                "<p:cNvPr/>",
+                &format!(r#"<p:cNvPr id="{id}" name="Owner {id}"/>"#),
+                1,
+            )
+        };
+        let group = format!(
+            r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="10" name="Group"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{}</p:grpSp>"#,
+            leaf(8, 127_000),
+        );
+        let sequence = |target, first: u32| {
+            format!(
+                r#"<p:seq><p:cTn id="{first}" dur="1500"><p:childTnLst>
+            <p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="{}" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="{target}"/></p:tgtEl></p:cBhvr></p:animEffect>
+            <p:anim from="1" to="0.5"><p:cBhvr><p:cTn id="{}" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="{target}"/></p:tgtEl><p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst></p:cBhvr></p:anim>
+            </p:childTnLst></p:cTn></p:seq>"#,
+                first + 1,
+                first + 2,
+            )
+        };
+        let xml = format!(
+            r#"<p:sld xmlns:p="{P_NS}" xmlns:a="{A_NS}"><p:cSld>{}</p:cSld>
+            <p:timing><p:tnLst><p:par><p:cTn id="99" nodeType="tmRoot" dur="1500"><p:childTnLst>{}{}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>"#,
+            shape_tree(&format!("{}{group}", leaf(7, 0))),
+            sequence(7, 100),
+            sequence(10, 110),
+        );
+        let fixture = Fixture::from_xml(&xml, &layout_xml(""), &master_xml(""));
+        let result = fixture
+            .context()
+            .resolve_slide_at(
+                (100.0, 100.0),
+                TimelinePosition {
+                    elapsed_ms: 750,
+                    click_count: 0,
+                },
+            )
+            .unwrap();
+        assert_eq!(result.state.shapes[&7].opacity, 1.0);
+        assert_eq!(result.state.shapes[&10].opacity, 0.75);
+        let child = result
+            .identities
+            .iter()
+            .position(|identity| identity.shape_id == Some(8))
+            .unwrap();
+        assert_eq!(result.shape_states[child].opacity, 0.75);
+    }
+
+    #[test]
+    fn fx269_parallel_uniform_timing_transforms_the_fixed_gaussian_about_the_paint_union() {
+        let leaf = |id, shadow: &str| {
+            let properties = format!(
+                r#"<a:xfrm><a:off x="127000" y="127000"/><a:ext cx="254000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="D63C32"/></a:solidFill><a:ln><a:noFill/></a:ln>{shadow}"#,
+            );
+            shape_with_details(None, None, &properties, None).replacen(
+                "<p:cNvPr/>",
+                &format!(r#"<p:cNvPr id="{id}" name="Owner {id}"/>"#),
+                1,
+            )
+        };
+        let shadow = |dist, dir, rotates| {
+            format!(
+                r#"<a:effectLst><a:outerShdw blurRad="76200" dist="{dist}" dir="{dir}" rotWithShape="{rotates}"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst>"#,
+            )
+        };
+        let shapes = [
+            leaf(7, &shadow(127_000, 0, 0)),
+            leaf(8, &shadow(317_500, 10_800_000, 0)),
+            leaf(9, ""),
+            leaf(10, &shadow(127_000, 0, 1)),
+        ]
+        .concat();
+        let resolve = |elapsed_ms, scale_y| {
+            let mut timing = r#"<p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="1" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl></p:cBhvr></p:animEffect>"#.to_owned();
+            for (offset, target) in (7..=10).enumerate() {
+                for (index, (attribute, value)) in [
+                    ("ScaleX", 1.25),
+                    ("ScaleY", scale_y),
+                    ("style.rotation", 90.0),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let node = 10 + offset * 4 + index;
+                    timing.push_str(&format!(r#"<p:anim from="{value}" to="{value}"><p:cBhvr><p:cTn id="{node}" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="{target}"/></p:tgtEl><p:attrNameLst><p:attrName>{attribute}</p:attrName></p:attrNameLst></p:cBhvr></p:anim>"#));
+                }
+                let node = 13 + offset * 4;
+                timing.push_str(&format!(r#"<p:animMotion origin="layout" path="M .1 .05 L .1 .05 E"><p:cBhvr><p:cTn id="{node}" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="{target}"/></p:tgtEl></p:cBhvr></p:animMotion>"#));
+            }
+            let xml = format!(
+                r#"<p:sld xmlns:p="{P_NS}" xmlns:a="{A_NS}"><p:cSld>{}</p:cSld><p:timing><p:tnLst>{timing}</p:tnLst></p:timing></p:sld>"#,
+                shape_tree(&shapes),
+            );
+            Fixture::from_xml(&xml, &layout_xml(""), &master_xml(""))
+                .context()
+                .resolve_slide_at(
+                    (100.0, 100.0),
+                    TimelinePosition {
+                        elapsed_ms,
+                        click_count: 0,
+                    },
+                )
+                .unwrap()
+        };
+        let near = |actual: f64, expected: f64| {
+            assert!((actual - expected).abs() < 1e-8, "{actual} != {expected}");
+        };
+        let check_shadow = |shape: &ResolvedShape, expected: (f64, f64, f64)| {
+            let Some(Effect::GaussianRectShadow { dx, dy, blur, .. }) = shape.shadow else {
+                panic!("missing admitted rectangle shadow: {:?}", shape.shadow);
+            };
+            near(dx, expected.0);
+            near(dy, expected.1);
+            near(blur, expected.2);
+        };
+        let result = resolve(1000, 1.25);
+        let [positive, negative, plain, rotating] = result.slide.shapes.as_slice() else {
+            panic!("four independent direct controls");
+        };
+        // The positive union spans x=0..36 and the negative union x=-31..20.
+        // Their centers are +8 and -15.5 relative to the foreground center.
+        let fixed = |shape: &ResolvedShape, midpoint, offset| {
+            near(shape.group_transform.e, 10.0 + midpoint);
+            near(shape.group_transform.f, 5.0 - 1.25 * midpoint);
+            check_shadow(shape, (0.0, 1.25 * offset, 7.5));
+        };
+        fixed(positive, 8.0, 10.0);
+        fixed(negative, -15.5, -25.0);
+        assert_eq!(plain.shadow, None);
+        for control in [plain, rotating] {
+            near(control.group_transform.e, 10.0);
+            near(control.group_transform.f, 5.0);
+        }
+        check_shadow(rotating, (10.0, 0.0, 6.0));
+        for evaluated in &result.shape_states {
+            near(evaluated.transform.e, 10.0);
+            near(evaluated.transform.f, 5.0);
+        }
+        let active = resolve(500, 1.25);
+        assert!(
+            active.shape_states[0]
+                .local_opacity_mask((25.0, 25.0))
+                .is_some()
+        );
+        let nonuniform = resolve(1000, 1.5);
+        for control in [&active.slide.shapes[0], &nonuniform.slide.shapes[0]] {
+            near(control.group_transform.e, 10.0);
+            near(control.group_transform.f, 5.0);
+            check_shadow(control, (10.0, 0.0, 6.0));
+        }
     }
 
     #[test]
@@ -9542,6 +9883,7 @@ mod tests {
         let result = context.unresolved_shape_fallback(
             super::ShapePlacement {
                 source: FlattenedSource::Slide,
+                direct_leaf: true,
                 group_scale: (1.0, 1.0),
                 group_transform: Transform {
                     a: f64::INFINITY,

@@ -23733,7 +23733,7 @@ impl ST_DocGrid {
 /// `CT_DocGrid` -- the `w:docGrid` character grid of a section.
 ///
 /// `line_pitch` is the twip distance between two grid lines. `char_space` is
-/// the twip addition to one East Asian character cell.
+/// the signed character pitch addition in units of 1/4096 point.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
 pub struct CT_DocGrid {
@@ -23741,7 +23741,7 @@ pub struct CT_DocGrid {
     pub grid_type: Option<ST_DocGrid>,
     /// `w:linePitch`, the grid line spacing in twips.
     pub line_pitch: Option<Twips>,
-    /// `w:charSpace`, the grid character advance addition in twips.
+    /// `w:charSpace`, the signed grid character advance addition in 1/4096 point units.
     pub char_space: Option<i32>,
     /// Attributes this type does not model, in source order, written first.
     pub extra_attributes: Vec<(String, String)>,
