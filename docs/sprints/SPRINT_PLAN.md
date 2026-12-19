@@ -4023,7 +4023,11 @@ and system font modes on the same binary before attributing the gain to fonts.
 
 Strict compare writes 200 of 1,000 redlines, with 176 scored and 10.98 ITT on
 each platform. Best effort writes 956, with 923 and 927 scored and ITT means
-of 40.77 and 40.96. The ordinary redline reopen failures and the high-volume
+of 40.77 and 40.96. The leading tool lanes score 75.69 on Mac and 74.64 on
+Windows, excluding Word's calibration row. Track progress toward first place
+on the full redline tables alongside the conversion objective. Compare the
+Accept All and Reject All subsets using their published denominators.
+The ordinary redline reopen failures and the high-volume
 strict refusal classes get separate owners. Preserve strict defaults and
 verified revision semantics across both modes. Stop and skip any affected work
 under the workflow stop rule. The sprint covers ordinary document conversion
