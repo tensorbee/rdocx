@@ -76,6 +76,86 @@ accept control. It leaves native reject, PDF and save/reopen observations
 pending. The synthetic DOCX SHA-256 was
 `b8284a6b5e0bf2acc25b5212a9300b6651adb23221c0ebc64687918dd8a7686f`.
 
+### Mac local replay checkpoint
+
+The start-of-sprint source matches `e5e3f8d90` for Cargo manifests, the toolchain
+and all crate files. The claimed worker built it with
+`CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 cargo build --locked --profile release-cli --package rdocx-cli`
+and a shared target directory. Its version was 0.18.0 and executable SHA-256
+was `36ef82e45bcd164e715dc254b26690de3b3f8fef04302327f984cc4bdd0a43a1`.
+
+Both release and candidate ran all 1,000 Mac conversion inputs in each view
+and font mode. Their per-case readable PDF, page count, selected faces and
+substitution diagnostics matched across all four modes. Bundled produced
+1,000 readable PDFs and 94 clean page mismatches per view. System fonts
+produced 999 readable PDFs and 97 clean page mismatches per view. The one
+ordinary multilingual positioning failure is retained by case ID. The
+publisher's clean mismatch count was 92. The exact publisher font inventory
+is still needed to attribute the five-page-count difference.
+
+The pinned development case scored 84.99561 in every measured mode on both
+binaries through upstream `docx_to_pdf.score_folder_pair` at 144 DPI with
+the `torch-mps:e0ee6277981a14b7` scorer. The environment used PyMuPDF
+1.28.0, NumPy 2.5.1, scikit-image 0.26.0 and Torch 2.14.0. This is a
+single-case scorer qualification. The publisher's ordinary accepted and
+tracked system-font exports both report 84.9956 for the document. The full
+visual score replay is still due.
+
+On the candidate's ordinary local font control, system fonts alone used
+Carlito, Caladea, Arial and Times New Roman. Supplying the installed Office
+DFonts directory explicitly changed the first two to Calibri and Cambria.
+Both outputs had one page. The input SHA-256 was
+`9369e34ce5919a6b0781efd2f9326c8d7569b390d165fef16c9d47174b54c6ec`.
+
+Word for Mac 16.115.3 opened the candidate's strict two-revision paragraph
+comparison without a repair prompt. Accepting the changes on one copy and
+rejecting them on another resolved to the edited and original text
+respectively. Both native-saved copies reopened with the expected text.
+An independent read of each saved package found zero tracked changes. The
+native witness and its digests are retained with F-X431's evidence. Word
+also opened a strict comparison of those two native-saved projections. Its
+local Best for printing export contained the updated text and the deleted
+original paragraph on one page. The input DOCX and Word PDF are checksummed
+with the other native results. The full native PDF, Accept All and Reject All
+cohort checks remain due.
+
+Across the full candidate Mac corpus, diagnostics reported Calibri to Carlito
+in 446 accepted-view and 524 tracked-view documents, and Cambria to Caladea
+in 37 and 48. These are counts of documents emitting each substitution
+diagnostic. They measure a different denominator from the publisher's family
+use rate.
+
+### Durable local receipts
+
+Files are in the canonical scratch evidence directory
+`.claude/scratch/S99.1-F-X431-receipts`.
+
+| Receipt | SHA-256 |
+|---|---|
+| `mac-release-conversion.jsonl` | `f97df92fe6d6bf2dfa1c0894d92c7bd9d613da45b41e4230a1650c9cdb89ac19` |
+| `mac-candidate-conversion.jsonl` | `8385b89ee27f7823bb136efc86ea3a99cc6fe6631e8aaa920ee0bf6abdcd13cf` |
+| `mac-redline-generation.jsonl` | `d720a26ce99dbbb76089941cb53c77cb316a86dd4960b60a9c0bdffca96997fa` |
+| `published-redline-stages.json` | `05dee47ebc7b8d449bd68cd72abcc9c945b597cb71fb98eaa691ce9e20b25829` |
+
+The ordinary Mac redline replay covered all 1,000 pairs without input
+errors or compare timeouts. The release wrote the same 200 strict and
+956 best-effort pairs as the publisher. The candidate wrote 205 strict
+and 956 best-effort pairs. These counts describe CLI generation. Native
+Word rendering and score counts require their independent checks.
+
+The publisher stage receipt joins each generation failure using its two
+ordered input identities, then joins the platform case CSV and score
+export by exact pair key. It distinguishes an omitted Word reference
+from a written redline without a comparable Word PDF. The strict lane
+wrote 200 pairs, of which 24 per platform lacked a comparable native PDF
+with an eligible reference. Best effort wrote 956 pairs, with 33 such
+Mac pairs and 27 Windows pairs. The 800 strict generation failures include
+418 related-story shell refusals and 133 edited-story postcondition
+refusals. Export gaps do not identify whether Word refused to open a
+particular file or whether a later stage failed. Consult the stage receipt
+and use independently generated ordinary controls before assigning a
+cause or editing a writer.
+
 ## Consumer map
 
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
@@ -92,7 +172,12 @@ pending. The synthetic DOCX SHA-256 was
 
 ## Dependency readiness
 
-Both S96.2 providers are done. The published result reconciliation is a genuine local provider gate. F-X432 and F-X435 also require the frozen ordinary case IDs, case provenance and usable baseline diagnostics relevant to their contracts. Missing Word execution is tracked explicitly and cannot be counted as a reproduction.
+Both S96.2 providers are done. The local provider gate is the published
+result reconciliation, frozen and verified case identities, paired local
+Mac PDF measures, and case-keyed ordinary redline stages with usable font
+and Word controls for F-X432 and F-X435. The dependency prefix may use
+measured local evidence for those items. Full native Word matrices, visual
+ITT replays and independent leaderboard qualification remain final gates.
 
 ## Acceptance criteria
 
@@ -154,8 +239,9 @@ Unchanged. Measurement and evidence only.
 
 ## Implementation checklist
 
-- [ ] Freeze edition and reserve identities. Reconcile published numbers. Collect the versioned CLI, Word oracles and font measurements. Replay and record concise receipts.
-- [ ] Retain compact restart-safe provenance and remove regenerated local artifacts after recording evidence.
+- [x] Freeze manifests, binary identities, and the reserve. Recalculate published denominators and ITT results.
+- [x] Replay the scoped Mac conversion and redline generation provider cases, Word controls and pinned scorer control. Preserve compact restart-safe receipts.
+- [ ] Run full native platform qualification, both platform visual score matrices and independent benchmark verification at the final sprint gate.
 
 ## Open questions
 
