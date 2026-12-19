@@ -36,6 +36,11 @@ before sprint closure.
 
 ## Definition of done for this sprint
 
+The user waived the final Word accept and reject comparison and Open XML SDK
+validation for F-292 on December 19, 2026. Its reviewed implementation and
+passing local tests satisfy the S99 acceptance scope. Those two checks remain
+unverified.
+
 - Authored insertion, deletion, property, and move revisions match pinned Word structure and produce the expected accepted and original views after save, reopen, accept, and reject.
 - Comment threads preserve their anchors, people identities, replies, and resolved state across save and reopen and unrelated story edits.
 - Protected documents reopen in Word without repair and expose only the declared editable ranges under the supported protection and form-filling policies.

@@ -125,3 +125,7 @@ Expect all existing deterministic harness entries to remain unchanged. Record in
 ## Local provider checkpoint
 
 The integrated source on `sprint/s99` passed the named local RED and GREEN Rust regressions (`s99_property_changes_restore_each_physical_owner`, `s99_move_pairs_resolve_atomically_and_preserve_unrelated_story`, `s99_revision_moves_reject_stale_or_invalid_owner_pairs`), adjacent F-291 controls, all 49 `revision::` unit tests, installed Python runtime tests (`test_s99_property_revisions_cover_all_seven_families_and_arg_validation`, `test_s99_tracked_moves_resolve_atomically_and_reject_invalid_handles`, `test_s99_explicit_tracked_text_and_owned_row_handles`), `mypy --strict`, F-292 `mypy.stubtest`, Clippy, formatting, WASM checks, and independent microscope pass 4 (0 defects, 0 smells). This qualifies F-292 as a local provider for F-295. Native Microsoft Word 16.115.3 differentials, Open XML SDK validation, full workspace tests, crates.io dry run, and hash harness checks remain pending for the final integrated sprint gate.
+
+## S99 acceptance waiver
+
+On December 19, 2026, the user approved completing F-292 for S99 on its reviewed integrated implementation and passing local tests. The final Microsoft Word Accept All and Reject All differential and the final Open XML SDK validation are waived for S99. Both checks remain unverified. The existing local provider evidence remains the basis for acceptance. The waiver applies only to F-292 and supplies no native result.
