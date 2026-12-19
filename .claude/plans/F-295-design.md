@@ -29,6 +29,8 @@ Keep `Document::compare(&mut self, edited: &Document, author: &str, timestamp: &
 
 Draft source checkpoint `3e95ea98b`. Source-built local witnesses and exact Word acceptance evidence are planned.
 
+Word 16.115.3 build 26112915 compared an independent synthetic pair at word granularity into a new document, with formatting, moves, tables, fields, comments and related stories enabled. Input SHA-256 values are `5df8a7c6f58beb8074bc5264fab798d5a084ecda10dcbfb492b610ef3d6776e7` and `a0074c6eae4e2efb54132a3d66af158c8149c6530025049a88b32bc852af406d`. Word emitted a run property revision, one linked move name with paragraph-mark and run revisions, and structural insertion of the added table row. The move destination range ended in the following table cell. Output SHA-256 `d91ab836a7a086361baf868283817ef486b7f1a0d409fb2b88f4d218e03d234c`. This witness covers three combined operations. Separate related-story and option controls and both resolved views remain due.
+
 | Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
 |----------------------|--------------------------------------|--------------------------------------|-----------------------------------------|
 | Structural and property deltas | Supported property-only edits produce the corresponding property revision. A source-proven move emits a paired change. Ambiguous candidate alignment keeps existing conservative interpretation or documented refusal. Validate both outputs before publish and retain byte custody for unchanged opaque owners. | Existing comparison.rs and Word CompareDocuments pinned options | `s99_compare_emits_property_and_paired_move_revisions` |
