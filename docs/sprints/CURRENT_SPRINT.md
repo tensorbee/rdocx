@@ -2,7 +2,7 @@
 
 **Milestone**: X cross-cutting work, deferred native and bibliography recovery.
 
-**Goal**: Reassess the deferred watermark, bibliography and PowerPoint paint contracts. Qualify the three Word cases carried from S97 using their exact document inputs and the Word build installed on the implementing machine.
+**Goal**: Deliver the four retained Word and PowerPoint fixes under the approved S98 acceptance contracts. Continue original-file qualification and the deferred native evidence in S113.
 
 ## Spec references
 
