@@ -124,8 +124,8 @@ defended.
 | S96.2 | X | 37 | 37 | 0 | 81 to 105 plus two XL unestimated (F-X394 and F-X413c) | 5 | All 37 stories completed with 0 carries (21 carried from S96.1, 11 December 2026 GitHub intake stories F-X411 through F-X416 including F-X413a to F-X413e, and 5 competitive benchmark stories F-X417 through F-X421). Actual days count 5 worked calendar dates from 2026-12-11 through 2026-12-15, not person-effort. Initial full local verification at 2eaae734e622 passed all 11 local gates: rustfmt, strict Clippy across all targets and feature matrices, full workspace tests across all 24 non-PyO3 crates, oxml-layout no-default-features (171 passed plus 7 doctests), rpptx default-template integration (331 passed), both wasm32 targets, rustdoc across 25 crates, readme_doctests.py (27 READMEs, 22 archives, 21 Rust doctests), hash_harness.py 49 of 49 match (including approved Q-S962-08 F-X413c Word baselines in 0671c1eeb), prose_check 0 violations, sync_agent_skills 26 in sync, test_sprint_workflow 260 of 260 passed with 2 skipped, cargo deny check OK, and local patched cargo publish dry run 22 of 22 crates under 10 MiB validated for v0.18.0 and rpptx-v0.16.0. F-X394 passed 28 of 28 latency gates and 44 of 44 preservation checks, F-X286 completed final-source memory, RSS and retained-history qualification at b8f3037ea, and F-X321 prepared 0.18.0 stable and 0.16.0 incubating versions. Hosted CI on repaired producer `5fe12a518` passed across Linux, macOS and Windows, with 9,787 workspace tests passing and all 22 crate archives verified. Four downstream benchmark observations carry to the post-release rerun. See the S96.2 addenda in AS_BUILT and [ordered CI](https://github.com/tensorbee/rdocx/actions/runs/49570742630) |
 | S97 | X | 7 | 4 | 3 | 17 to 23 planned, 12 to 16 retained | 3 | Delivered opt-in fillable PDF export and qualified moved Word comment threads. F-X423, F-X424 and F-X426 carry to S98 for the original frame inputs, a Word-saved duplicate-reference footnote, and the original comparison pair or equivalent reporter evidence, respectively. Worked dates 2026-12-16 through 2026-12-18 measure calendar throughput. Integrated acceptance is recorded in AS_BUILT. [Hosted CI](https://github.com/tensorbee/rdocx/actions/runs/50258305852/attempts/2) |
 | S98 | X | 8 | 4 | 4 | 18 to 24 planned, 9 to 12 retained | 2 | Delivered four PowerPoint and Word fixes. F-X192, F-X219, F-X424 and F-X426 carry to S113. F-X429 and F-X430 in S113 retain original PowerPoint and Word frame qualification. Worked dates December 18 and 19 measure calendar throughput. Individual effort was unrecorded. [Hosted CI](https://github.com/tensorbee/rdocx/actions/runs/50356928017/attempts/4) |
-
 | S99 | M24 | 6 | 6 | 0 | 20 to 26 | 1 | Six collaboration stories delivered. The user waived final Word and Open XML SDK checks for F-292. Signing-specific F-296 work was excluded. December 19 measures calendar throughput. Individual effort was unrecorded. |
+| S99.1 | X | 7 | 2 | 5 | 24 to 31 planned, 6 to 8 retained | 2 | Delivered the local benchmark baseline and Mac Office font discovery. F-X433 through F-X437 carry to S99.2 for Mac fixes and full Word and leaderboard qualification. F-X439 through F-X442 in S114 hold the Windows work. December 19 and 20 measure calendar throughput. Individual effort was unrecorded. |
 
 ## Completed features
 
@@ -819,6 +819,8 @@ defended.
 | F-294 | S99 | M | 2 to 3 | not recorded | 2026-12-19 | Permission ranges and protection integration. Integration `927674d34`. See AS_BUILT. |
 | F-295 | S99 | L | 4 to 5 | not recorded | 2026-12-19 | Comparison output as complete revisions. Integration `8f83a3a9f`. See AS_BUILT. |
 | F-296 | S99 | M | 2 to 3 | not recorded | 2026-12-19 | Collaboration identity and deterministic time policy. Integration `efa13928e`. See AS_BUILT. |
+| F-X431 | S99.1 | M | 2 to 3 | not recorded | 2026-12-20 | Reproduced the local Mac benchmark baseline. Integration `09fefdf53`. See AS_BUILT. |
+| F-X432 | S99.1 | L | 4 to 5 | not recorded | 2026-12-20 | Verified Word-only Mac Office font discovery. Integration `ea104b540`. See AS_BUILT. |
 
 ## Velocity
 
@@ -940,6 +942,7 @@ five working days.
 | S97 | 4 | 3 | 6.67 |
 | S98 | 4 | 2 | 10.00 |
 | S99 | 6 | 1 | 30.00 |
+| S99.1 | 2 | 2 | 5.00 |
 
 S95.2 records two worked dates, 2026-10-17 and 2026-10-18. Its 5.00 stories per week counts two completed stories over those dates. It is calendar throughput, not person effort. F-X192 remains carried and is not counted as completed.
 

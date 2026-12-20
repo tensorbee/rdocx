@@ -1,6 +1,6 @@
 # F-X431, Reproduce the 2026-12 Word benchmark lanes
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99.1
 **Size**: M
 **Depends on**: F-X413a, F-X413e

@@ -1,6 +1,6 @@
 # F-X432, Resolve Office font discovery and family matching
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99.1
 **Size**: L
 **Depends on**: F-X431

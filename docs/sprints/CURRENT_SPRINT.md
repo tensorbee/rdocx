@@ -18,7 +18,7 @@ deliver the verified Office font discovery fix. [Issue 456 benchmark baseline](h
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
 | F-X431 | Reproduce the 2026-12 Word benchmark lanes | M | done | - |
-| F-X432 | Resolve Office font discovery and family matching | L | in-progress | codex |
+| F-X432 | Resolve Office font discovery and family matching | L | done | - |
 | F-X433 | Fix remaining conversion failures and clean pagination | L | pending | - |
 | F-X434 | Improve tracked PDF markup fidelity | L | pending | - |
 | F-X435 | Produce redlines that reopen in Word | L | pending | - |
@@ -51,9 +51,8 @@ is available. S114 owns the Windows baseline and fonts (F-X439), conversion
 and tracked PDFs (F-X440), redlines (F-X441), and integrated Windows rank
 qualification (F-X442). Published Windows receipts below remain baseline
 evidence. S99.2 owns the full Mac qualification and independent rank rerun.
-F-X435 still needs a usable Word-open diagnostic or an ordinary reduction
-on Mac. F-X432 resumes from the verified Mac font patch and needs its
-scoped review and dependency checkpoint.
+F-X435 carries the unresolved ordinary Mac Word-open diagnosis to S99.2.
+F-X432 passed independent review on its Mac font discovery scope.
 
 ## Intake and benchmark provenance
 
