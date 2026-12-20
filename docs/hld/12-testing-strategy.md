@@ -6970,6 +6970,27 @@ descendant on reject leaves the pending document byte-identical. Ignoring commen
 refused options retain the original graph and immutable source inputs. These
 local controls support the integrated comparison against pinned Word output.
 
+### Ordinary benchmark provenance and scoring
+
+Pin the ordinary conversion and redline manifests, fixture repository revision,
+Word builds and reference PDF digests, scorer source and backend, and CLI
+executable digest for each benchmark run. Record render view and font mode
+per lane. Pair system and bundled fonts within a single executable and
+compare native physical font faces separately from pagination and PDF scores.
+
+Report nominal cases, cases with an eligible Word reference, generated
+outputs and scored outputs as separate counts. Keep Word open, PDF export,
+repair-free save and reopen, Accept All and Reject All as separate observations.
+A missing candidate with an eligible reference contributes zero to the
+published intent-to-treat score. An absent reference is recorded separately.
+For Issue 456's 2026-12 edition, Mac redlines have 1,000 eligible pairs and
+Windows redlines have 998. Both conversion platforms use 1,000.
+
+Freeze holdout identities before diagnosis and assign exact shared input
+digests to the same group across conversion and comparison. Store compact
+provenance and per-case receipts in restart-safe storage. Verify and discard
+reproducible fixture copies, intermediate PDFs and rasters after scoring.
+
 ## External Word redline and hostile comparison qualification
 
 CLI comparison and revision commands (`rdocx compare`, `rdocx revision accept`,

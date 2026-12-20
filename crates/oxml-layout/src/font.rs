@@ -799,6 +799,8 @@ const FILE_FONT_CACHE_MAX_BYTES: usize = 128 * 1024 * 1024;
 
 #[cfg(feature = "system-fonts")]
 static NORMAL_FONT_DATABASE: OnceLock<fontdb::Database> = OnceLock::new();
+#[cfg(all(target_os = "macos", feature = "system-fonts"))]
+static WORD_SYSTEM_FONT_DATABASE: OnceLock<fontdb::Database> = OnceLock::new();
 #[cfg(feature = "system-fonts")]
 static FILE_FONT_CACHE: OnceLock<Mutex<FileFontCache>> = OnceLock::new();
 #[cfg(all(test, feature = "system-fonts"))]
@@ -1617,18 +1619,37 @@ impl FontManager {
     pub fn new() -> Self {
         #[cfg(feature = "system-fonts")]
         {
-            let db = NORMAL_FONT_DATABASE.get_or_init(|| {
-                let mut db = bundled_font_database();
-                db.load_system_fonts();
-                #[cfg(test)]
-                SYSTEM_FONT_DISCOVERY_RUNS.fetch_add(1, Ordering::Relaxed);
-                db
-            });
-            Self::from_base_database(db.clone())
+            Self::from_base_database(normal_font_database().clone())
         }
 
         #[cfg(not(feature = "system-fonts"))]
         Self::from_base_database(bundled_font_database())
+    }
+
+    /// Use installed Office faces in the system tier of the Word layout engine.
+    #[doc(hidden)]
+    pub fn new_for_word() -> Self {
+        #[cfg(all(target_os = "macos", feature = "system-fonts"))]
+        {
+            let database = WORD_SYSTEM_FONT_DATABASE.get_or_init(|| {
+                let mut database = normal_font_database().clone();
+                load_word_office_fonts(
+                    &mut database,
+                    Path::new("/Applications/Microsoft Word.app/Contents/Resources/DFonts"),
+                );
+                if let Some(home) = std::env::var_os("HOME") {
+                    let directory = PathBuf::from(home)
+                        .join("Applications/Microsoft Word.app/Contents/Resources/DFonts");
+                    load_word_office_fonts(&mut database, &directory);
+                }
+                database
+            });
+            Self::from_base_database(database.clone())
+        }
+        #[cfg(not(all(target_os = "macos", feature = "system-fonts")))]
+        {
+            Self::new()
+        }
     }
 
     /// Create a font manager that loads bundled fonts without discovering
@@ -4563,6 +4584,36 @@ fn best_caller_face(
 // The immutable process base registers built-in metadata only. Selected
 // bytes come from the built-in source registry in `bundled_fonts`.
 static BUNDLED_FONT_DATABASE: OnceLock<fontdb::Database> = OnceLock::new();
+
+#[cfg(feature = "system-fonts")]
+fn normal_font_database() -> &'static fontdb::Database {
+    NORMAL_FONT_DATABASE.get_or_init(|| {
+        let mut database = bundled_font_database();
+        database.load_system_fonts();
+        #[cfg(test)]
+        SYSTEM_FONT_DISCOVERY_RUNS.fetch_add(1, Ordering::Relaxed);
+        database
+    })
+}
+
+#[cfg(all(target_os = "macos", feature = "system-fonts"))]
+fn load_word_office_fonts(database: &mut fontdb::Database, directory: &Path) {
+    for file in [
+        "Calibri.ttf",
+        "Calibrib.ttf",
+        "Calibrii.ttf",
+        "Calibriz.ttf",
+        "calibril.ttf",
+        "calibrili.ttf",
+        "Cambria.ttc",
+        "Cambriab.ttf",
+        "Cambriai.ttf",
+        "Cambriaz.ttf",
+    ] {
+        // Keep the ordinary fallback database when an app or individual face is absent.
+        let _ = database.load_font_file(directory.join(file));
+    }
+}
 
 fn bundled_font_database() -> fontdb::Database {
     BUNDLED_FONT_DATABASE
@@ -9165,6 +9216,35 @@ for feature in ['smcp=0','smcp=1']:
             fm.resolve_font(None, false, false),
             Err(LayoutError::FontNotFound(_))
         ));
+    }
+
+    #[cfg(all(target_os = "macos", feature = "system-fonts"))]
+    #[test]
+    fn word_office_bundle_fonts_use_a_separate_system_database() {
+        let system = fontdb::Database::new();
+        let directory =
+            std::env::temp_dir().join(format!("rdocx-fx432-office-fonts-{}", std::process::id()));
+        let mut office = system.clone();
+        load_word_office_fonts(&mut office, &directory.join("missing"));
+        assert!(office.is_empty());
+        std::fs::create_dir(&directory).unwrap();
+
+        let office_file = directory.join("Calibri.ttf");
+        let staged = (|| -> std::io::Result<_> {
+            std::fs::write(&office_file, include_bytes!("../fonts/Carlito-Regular.ttf"))?;
+            std::fs::write(
+                directory.join("Other.ttf"),
+                include_bytes!("../fonts/Caladea-Regular.ttf"),
+            )?;
+            load_word_office_fonts(&mut office, &directory);
+            Ok(())
+        })();
+        std::fs::remove_dir_all(&directory).unwrap();
+        staged.unwrap();
+        assert!(system.is_empty());
+        assert_eq!(office.len(), 1);
+        let face = office.faces().next().unwrap();
+        assert!(face.families.iter().any(|(name, _)| name == "Carlito"));
     }
 
     #[test]

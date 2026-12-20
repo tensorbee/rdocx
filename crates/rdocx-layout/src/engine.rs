@@ -5138,7 +5138,7 @@ impl Engine {
     }
 
     pub fn new() -> Self {
-        Self::with_font_manager(FontManager::new())
+        Self::with_font_manager(FontManager::new_for_word())
     }
 
     /// Create an engine that resolves fonts without system font discovery.

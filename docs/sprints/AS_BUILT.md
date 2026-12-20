@@ -24645,3 +24645,65 @@ The identified cybersecurity cases and supply-chain vulnerability scan stayed
 outside the user-approved scope. The F-292 waiver is specific to the final
 Word differential and Open XML SDK results. Earlier pending notes in the plans
 describe checkpoints and remain as historical evidence.
+
+## S99.1 retained Mac benchmark delivery
+
+### F-X431, Reproduce the local 2026-12 Word benchmark baseline
+
+**Sprint.** S99.1
+**Completed.** 2026-12-20
+**Size.** M, estimated 2 to 3 days. Individual effort was unrecorded.
+
+**What was built.** Integration `09fefdf53` pins the edition, fixtures,
+Word and scoring stages. Both Mac binaries ran the full 1,000-case local
+conversion and comparison generation inputs. The released binary matched
+the publisher's 200 strict and 956 best-effort output sets. The candidate
+generated 205 strict and 956 best-effort outputs without loss. The pinned
+scorer matched the publisher on the ordinary scored control.
+
+**Acceptance.** The independent microscope and local native Word control
+confirmed reopening, PDF export, and the recovered original and edited
+text. Full score matrices and native cohort qualification carry to F-X437
+in S99.2 and F-X439 through F-X442 in S114.
+
+### F-X432, Discover installed Office fonts in Mac Word system layout
+
+**Sprint.** S99.1
+**Completed.** 2026-12-20
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Integration `ea104b540` adds Office font discovery at
+the Word-only macOS system-font tier. Caller and embedded sources retain
+their precedence. Follow-up `3042aecaf` applies the same default and explicit
+system font policy to ordinary and caller-font PDF export.
+
+**Acceptance.** The paired local accepted and tracked PDFs selected the
+installed Calibri and Cambria faces. A collection control selected Cambria
+Math. The bundled PDFs were byte-identical. Focused priority and discovery
+tests and independent microscope passed. The Mac corpus family match and
+visual score targets carry to F-X437. Windows font matching carries to
+F-X439. One tracked-and-commented corpus control still fails layout in both
+views with an invalid multilingual glyph positioning or cluster range.
+F-X433 owns conversion failure investigation.
+
+## S99.1 final integrated acceptance
+
+The scoped sprint producer is `8ada39e1b6940a451afff1c7c1acae1e16c24b46`. F-X431 and F-X432 are
+delivered within the user-approved best-effort boundary. F-X433 through
+F-X437 carry to S99.2 with the existing Mac thresholds. The Windows
+qualification carries to S114. Issue 456 remains open and no leaderboard
+rank is claimed.
+
+The ordinary Rust workspace passed 9,789 tests across 57
+suites, with 91 ignored and 60 filtered out. The caller-font PDF
+test passed its equality comparisons in bundled and explicit system modes.
+The no-render PowerPoint suite passed 322 tests with its pinned Python oracle.
+Formatting, strict Clippy, repository policy checks, the no-default-features
+layout suite, WASM, docs and README examples passed. The dry run verified all
+22 archives below 10 MiB, with the largest at 9,726,010 bytes. The deterministic
+hash harness matched all 49 entries.
+
+Cybersecurity-specific cases, vulnerability scanning and the signing-based
+three-host release qualification were excluded under the repository scope
+rule. The original viewer, cache and PDF parity failures remain in the local
+receipts alongside the passing reruns.
