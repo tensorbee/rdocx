@@ -1577,8 +1577,8 @@ decode of the shipping wasm32 build remains a final gate. A new or changed face
 needs a new admitted asset, its parsed metadata and the exhaustive decode test,
 never an extended table alone.
 
-The verified `oxml-layout` 0.16.0 crate archive is 9,725,230 bytes,
-leaving 760,530 bytes under the 10,485,760-byte crates.io limit.
+The measured `oxml-layout` 0.16.0 crate archive is 9,725,988 bytes,
+leaving 759,772 bytes under the 10,485,760-byte crates.io limit.
 The roughly 4.8 MB archive growth over the prior release comes from retaining
 the original TTF files beside the encoded `.ttf.zlib` assets in the published
 crate tarball for custody. Account for this headroom when adding a bundled face.
