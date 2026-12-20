@@ -1,9 +1,15 @@
 # F-X433, Fix remaining conversion failures and clean pagination
 
 **Status**: approved
-**Sprint**: S99.1
+**Sprint**: S99.2
 **Size**: L
 **Depends on**: F-X432
+
+## Carry from S99.1
+
+The user approved closing S99.1 on the verified work. F-X433 moves to
+S99.2 with its existing Mac criteria. Preserve the benchmark pins and
+scoped observations. Pending implementation and qualification remain due.
 
 ## Problem
 
@@ -12,6 +18,12 @@ The 0.18.0 rerun leaves one or zero ordinary conversion failures per lane/platfo
 ## Spec reference
 
 `docs/hld/08-rendering-spec.md`, Word layout compatibility rules and Word pagination and bounded page-range rendering. `docs/hld/14-development-backlog.md`, F-X433.
+
+## Scope amendment
+
+The user deferred native Windows qualification and Windows-specific fixes to
+S114 (F-X440). S99.1 acceptance for this story is the Mac lane. Published
+Windows measurements remain historical baseline evidence.
 
 ## Approach
 
@@ -39,15 +51,15 @@ F-X432 is pending. Require its completed checkpoint and per-pair before/after la
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | Residual ordinary IDs | Aim for 1,000 valid PDFs on both views and platforms. Record every residual by ID and cause. | CLI and PDF | One true RED/GREEN reduction for each diagnosed failure | Pinned ordinary convert_1000 on Mac and Windows |
-| A2 | Clean 442 | Reduce counts below 92/109 and improve ITT above 62.95/61.57 Mac/Windows. Hold-out or independent Word differential also improves. | Layout and scorer | First-break boundary and unaffected fixture | Independent native comparison and before/after clean cohort score |
+| A1 | Residual ordinary IDs | Aim for 1,000 valid PDFs on both Mac views. Record every residual by ID and cause. | CLI and PDF | One true RED/GREEN reduction for each diagnosed failure | Pinned ordinary convert_1000 on Mac |
+| A2 | Clean 442 | Reduce counts below 92 and improve ITT above 62.95 on Mac. Hold-out or independent Word differential also improves. | Layout and scorer | First-break boundary and unaffected fixture | Independent native comparison and before/after clean cohort score |
 
 ## Test matrix
 
 | Case | Modes or state combined | Expected observation | Wrong implementation rejected |
 |---|---|---|---|
-| C1 | Residual ordinary IDs | One true RED/GREEN reduction for each diagnosed failure | Aim for 1,000 valid PDFs on both views and platforms. Record every residual by ID and cause. |
-| C2 | Clean 442 | First-break boundary and unaffected fixture | Reduce counts below 92/109 and improve ITT above 62.95/61.57 Mac/Windows. Hold-out or independent Word differential also improves. |
+| C1 | Residual ordinary IDs | One true RED/GREEN reduction for each diagnosed failure | Aim for 1,000 valid PDFs on both Mac views. Record every residual by ID and cause. |
+| C2 | Clean 442 | First-break boundary and unaffected fixture | Reduce counts below 92 and improve ITT above 62.95 on Mac. Hold-out or independent Word differential also improves. |
 
 ## Rejected alternatives
 
@@ -57,12 +69,12 @@ Preserve the published measurements and independent Word checks. A synthetic red
 
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
-| local scoped | regression | A1 One true RED/GREEN reduction for each diagnosed failure | Aim for 1,000 valid PDFs on both views and platforms. Record every residual by ID and cause. |
-| final sprint | differential | A1 Pinned ordinary convert_1000 on Mac and Windows | Aim for 1,000 valid PDFs on both views and platforms. Record every residual by ID and cause. |
-| local scoped | regression | A2 First-break boundary and unaffected fixture | Reduce counts below 92/109 and improve ITT above 62.95/61.57 Mac/Windows. Hold-out or independent Word differential also improves. |
-| final sprint | differential | A2 Independent native comparison and before/after clean cohort score | Reduce counts below 92/109 and improve ITT above 62.95/61.57 Mac/Windows. Hold-out or independent Word differential also improves. |
+| local scoped | regression | A1 One true RED/GREEN reduction for each diagnosed failure | Aim for 1,000 valid PDFs on both Mac views. Record every residual by ID and cause. |
+| final sprint | differential | A1 Pinned ordinary convert_1000 on Mac | Aim for 1,000 valid PDFs on both Mac views. Record every residual by ID and cause. |
+| local scoped | regression | A2 First-break boundary and unaffected fixture | Reduce counts below 92 and improve ITT above 62.95 on Mac. Hold-out or independent Word differential also improves. |
+| final sprint | differential | A2 Independent native comparison and before/after clean cohort score | Reduce counts below 92 and improve ITT above 62.95 on Mac. Hold-out or independent Word differential also improves. |
 
-**Test gate**: Aim for 1,000 valid PDFs in each lane on both platforms and report every residual separately. Reduce clean page-count mismatches below 92 on Mac and 109 on Windows and improve clean ITT above 62.95 and 61.57. Require a corresponding held-out or independent Word differential gain.
+**Test gate**: Aim for 1,000 valid PDFs in each Mac lane and report every residual separately. Reduce clean page-count mismatches below 92 on Mac and improve clean ITT above 62.95. Require a corresponding held-out or independent Word differential gain.
 
 ## HLD impact
 

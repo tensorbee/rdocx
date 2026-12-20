@@ -776,7 +776,9 @@ worth filling in the Rust ecosystem.
 | S65 to S69 | M22, Word depth | 12 | 44 |
 | S70 to S73 | M23, from-scratch business documents | 24 | 112 |
 | S74 to S75, S86, S89 to S91, S95.2 to S95.4, S97 to S99 | M24, modern DOCX authoring completeness | 47 | 219 |
-| S99.1 | X, Issue 456 Word benchmark leaderboard | 7 | Estimate at design |
+| S99.1 | X, Issue 456 Mac Word benchmark leaderboard | 7 | Estimate at design |
+| S99.2 | X, deferred Mac Word benchmark qualification | 5 | Estimate at design |
+| S114 | X, deferred Windows Word benchmark qualification | 4 | Estimate at design |
 | S102 | M20, external Word benchmark fidelity | 6 | 21 |
 | S103 to S112 | M19, advanced spreadsheets | 21 | 85 |
 
@@ -3988,7 +3990,7 @@ mode.
 
 #### Sprint S99.1, Issue 456 Word benchmark leaderboard
 
-**Goal**: reach the top DOCX-to-PDF lane on both Word platforms and raise the
+**Goal**: reach the top DOCX-to-PDF lane on the Mac Word leaderboard and raise the
 Word-rendered redline score with verified Accept All and Reject All behavior.
 Run this sprint immediately after S99 and before S100. Freeze the benchmark
 edition and baselines before selecting fixes.
@@ -4007,17 +4009,18 @@ The [December 18 maintainer comment](https://github.com/tensorbee/rdocx/issues/4
 reports 0.18.0 accepted-view ITT means of 51.98 on Mac and 51.11 on Windows,
 and tracked-view means of 60.75 and 59.13. Missing outputs count as zero.
 The [Mac edition table](https://jandira-tech.github.io/neurotic_docx_bench/edition-2026-12/#conversion)
-shows a lead of 79.43, and the [Windows report](https://github.com/jandira-tech/neurotic_docx_bench/blob/edition/2026-12/results/edition_2612_winword/REPORT.md)
+shows a lead of 79.43, and the [Windows report](https://github.com/jandira-tech/neurotic_docx_bench/blob/8a050823210d6486967303d949f6c43df644dec2/results/edition_2612_winword/REPORT.md)
 shows a lead of 74.76. The best rdocx lane trails those snapshot leaders by
 18.68 and 15.63 points. The existing above-80 conversion objective remains the
-target on both platforms. F-X437 checks the actual winning eligible lanes at
-qualification, including any new results with the same corpus and oracle.
+target on Mac in S99.1 and on Windows in S114. F-X437 checks the actual
+winning eligible Mac lane at qualification, including new results scored
+with the same corpus and oracle.
 
 The 442 clean documents have 92 and 109 page-count mismatches on Mac and
 Windows. The 436 tracked documents without comments score 45.02 and 44.55 in
 accepted view and 60.22 and 58.88 in tracked view. Font matches are 30% and 42%.
-Prioritize verifying the macOS Office font inventory and the Windows Arial and
-Symbol substitutions before attributing page-break differences to layout.
+Verify the macOS Office font inventory before attributing page-break
+differences to layout. F-X439 owns the Windows Arial and Symbol cases.
 The release comparison changed both the binary and font mode. Measure bundled
 and system font modes on the same binary before attributing the gain to fonts.
 
@@ -4039,6 +4042,25 @@ candidate against a reserved validation cohort and the existing deterministic
 render gates. Schedule another measured wave if the integrated score misses
 the goal. S102 retains Issue 377's historical comparison and uses S99.1's
 evidence for follow-up and publication rather than repeating qualified work.
+
+#### Sprint S99.2, Deferred Mac benchmark optimization and qualification
+
+The user approved closing S99.1 on the measured local baseline and verified Mac
+Office discovery fix. S99.2 carries the remaining benchmark acceptance work.
+Use the pinned inputs and retained receipts from S99.1. The Windows lanes
+remain assigned to S114.
+
+| F-ID | Title | Size | Depends on |
+|------|-------|------|------------|
+| F-X433 | Fix remaining conversion failures and clean pagination | L | F-X432 |
+| F-X434 | Improve tracked PDF markup fidelity | L | F-X432 |
+| F-X435 | Produce redlines that reopen in Word | L | F-X431 |
+| F-X436 | Expand comparison coverage with verified custody | L | F-X435 |
+| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M | F-X433, F-X434, F-X436 |
+
+F-X437 retains the full Mac visual and native replay, the above-30% Mac
+family match target, and the independently verified above-80 and first-place
+conversion objective. It reports redline score and rank independently.
 
 #### Sprint S100, Drawings, diagrams, and embedded content
 
@@ -4324,6 +4346,21 @@ Resume each story when its required evidence is available. Preserve the acceptan
 | F-X426 | Verify comparison on the original reported document pair | S | Obtain the original pair, a sanitized equivalent or an equivalent reporter run. Preserve the successful reduced controls. |
 | F-X429 | Qualify the original PowerPoint shadow sources | S | Recover the original decks, static export and exact movie frames. Verify the existing 1 pt geometry and 0.99 SSIM limits and retain the cutoff 250 sensitivity record. |
 | F-X430 | Qualify the original Word furniture frame sources | M | Recover the seven original inputs and physical fonts. Run the original 0.5 pt frame-edge and following-flow checks on the same inputs. |
+
+#### Sprint S114, Deferred Windows Word benchmark qualification
+
+Start when a licensed Word for Windows runner or an equivalent repeatable
+maintainer run is available. Carry the Windows portions of S99.1 on the
+same Issue 456 corpus, using the pinned Word references and their eligible
+denominators. Preserve the published baseline and already verified local
+Mac evidence.
+
+| F-ID | Title | Size | Depends on |
+|------|-------|------|------------|
+| F-X439 | Replay the Windows Word baseline and qualify Office font selection | L | F-X431, F-X432 |
+| F-X440 | Qualify Windows conversion, pagination and tracked PDF markup | L | F-X433, F-X434, F-X439 |
+| F-X441 | Qualify Windows redline reopening and revision projections | L | F-X435, F-X436, F-X439 |
+| F-X442 | Qualify the Windows benchmark candidate and leaderboard rank | M | F-X437, F-X440, F-X441 |
 
 ## Future release boundaries
 

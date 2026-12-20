@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 468 | 450 | 2 | 12 |
-| **Total** | 799 | 738 | 2 | 55 |
+| X, Cross-cutting | 472 | 450 | 1 | 17 |
+| **Total** | 803 | 738 | 1 | 60 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1042,18 +1042,22 @@ HLD14 contract before adopting contributor changes.
 | F-X430 | Qualify the original Word furniture frame sources | S113 | M | pending |
 | F-X431 | Reproduce the 2026-12 Word benchmark lanes | S99.1 | M | done |
 | F-X432 | Resolve Office font discovery and family matching | S99.1 | L | in-progress |
-| F-X433 | Fix remaining conversion failures and clean pagination | S99.1 | L | pending |
-| F-X434 | Improve tracked PDF markup fidelity | S99.1 | L | pending |
-| F-X435 | Produce redlines that reopen in Word | S99.1 | L | in-progress |
-| F-X436 | Expand comparison coverage with verified custody | S99.1 | L | pending |
-| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | S99.1 | M | pending |
+| F-X433 | Fix remaining conversion failures and clean pagination | S99.2 | L | pending |
+| F-X434 | Improve tracked PDF markup fidelity | S99.2 | L | pending |
+| F-X435 | Produce redlines that reopen in Word | S99.2 | L | pending |
+| F-X436 | Expand comparison coverage with verified custody | S99.2 | L | pending |
+| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | S99.2 | M | pending |
 | F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | pending |
+| F-X439 | Replay the Windows Word baseline and qualify Office font selection | S114 | L | pending |
+| F-X440 | Qualify Windows conversion, pagination and tracked PDF markup | S114 | L | pending |
+| F-X441 | Qualify Windows redline reopening and revision projections | S114 | L | pending |
+| F-X442 | Qualify the Windows benchmark candidate and leaderboard rank | S114 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X422 registers should-fix finding S2 from `.claude/reviews/S96.2-sprint-review-pass-1.md` on 2026-12-15: consolidate the five duplicated chart option, font, marker, series-style and trendline Python parsers across `crates/rdocx-py/src/document.rs:304-544` and `crates/rpptx-py/src/shape.rs:202-442` into `oxml-py-support`. Pending, undesigned and unclaimed.
 
-The user approved carrying four benchmark observations on 2026-12-15. The [0.18.0 upstream rerun](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111) now supplies the published baselines for all four. S99.1 owns reproduction and successor qualification. F-X437 measures overall conversion ITT against the above-80 target (F-X413 A1 and F-X413d A3). F-X433 owns clean-document page counts (F-X413c A2), F-X434 owns tracked documents without comments (F-X413d A2), and F-X435 through F-X437 own Word-rendered redline visuals (F-X413e A1). Candidate qualification and any badge decision under Q-S962-10 remain pending.
+The user approved carrying four benchmark observations on 2026-12-15. The [0.18.0 upstream rerun](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111) now supplies the published baselines for all four. S99.1 owns reproduction and successor qualification. F-X437 measures overall conversion ITT against the above-80 target (F-X413 A1 and F-X413d A3). F-X433 owns clean-document page counts (F-X413c A2), F-X434 owns tracked documents without comments (F-X413d A2), and F-X435 through F-X437 own Word-rendered redline visuals (F-X413e A1). Candidate qualification and any badge decision under Q-S962-10 remain pending. S99.1 owns macOS qualification. S114 carries the Windows work as F-X439 through F-X442.
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
 

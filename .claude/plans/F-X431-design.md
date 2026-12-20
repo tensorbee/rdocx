@@ -13,9 +13,19 @@ Issue 456's December 18 results changed the binary and font mode together. The p
 
 `docs/hld/12-testing-strategy.md`, Ordinary Word comparison revision and graph controls. `docs/hld/14-development-backlog.md`, F-X431. `docs/hld/08-rendering-spec.md`, Word revision views.
 
+## Scope amendment
+
+The user deferred native Windows qualification and Windows-specific fixes to
+S114 (F-X439). S99.1 acceptance for this story is the Mac lane. Published
+Windows measurements remain historical baseline evidence.
+
+## Best-effort close decision
+
+Local baseline and scored-control reproduction are the delivery boundary. Full Mac candidate visual scoring and native Word corpus qualification move to F-X437 in S99.2.
+
 ## Approach
 
-Use the existing CLI and pinned upstream score data. Keep the canonical scorecard in the current sprint delivery record. Freeze upstream commit `8a050823210d6486967303d949f6c43df644dec2` and the manifest blobs `23664b6625f0917fa1cdd3b2d1a8c60d6c3e4259` (convert) and `a7061a4cbef97a609b9efbd29f634fdcbd5c53a9` (redline). The edition branch link returns 404. Both publisher reports and the run notes exist at the pinned commit and agree with the Issue 456 headline rows. The Windows report identifies Word 16.0.20625. Pin the exact Mac producer, effective per-platform font faces, scoring implementation and dependency versions from primary run records before a full replay.
+Use the existing CLI and pinned upstream score data. Keep the canonical scorecard in the current sprint delivery record. Freeze upstream commit `8a050823210d6486967303d949f6c43df644dec2` and the manifest blobs `23664b6625f0917fa1cdd3b2d1a8c60d6c3e4259` (convert) and `a7061a4cbef97a609b9efbd29f634fdcbd5c53a9` (redline). The edition branch link returns 404. Both publisher reports and the run notes exist at the pinned commit and agree with the Issue 456 headline rows. The Windows report identifies Word 16.0.20625. Pin the exact Mac producer, effective Mac font faces, scoring implementation and dependency versions from primary run records before a full replay.
 
 Recompute published results from the ordinary per-case rows and keep source publication separate from local execution. Replay 0.18.0 at source `190cf33a06fe1be8fe4ecce1670fe53aa22e17c9` and the start-of-sprint source `e5e3f8d904c8df428bfd1a0c1914e705180c9f42`. Within each conversion executable, vary only the font flag for each view. Reconcile distinct IDs, page counts, physical font families, failures and score differences. Group correlated originals and edits before reserving validation cases from both manifests. Publish the reserved IDs or a regenerable selection rule and digest before ranking fixes. Keep only checksummed manifests, compact measurements and irreplaceable native receipts in a restart-safe location. Fetch files from public dataset revision `eca24929304bc2194fa3bc8db66e63cf3fefa2a0` only where the ordinary manifests identify the exact requested input and its SHA-256. Stage a bounded batch outside the repository and discard generated PDFs and scratch tooling after verified scoring. Exclude hostile-input lanes. Use publisher receipts for reported Word opens that hung, plus independently generated ordinary controls for new fixes.
 
@@ -160,7 +170,7 @@ cause or editing a writer.
 
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
 |---|---|---|---|
-| Conversion | CLI convert, accepted omission or --revision-view tracked, paired --system-fonts | CLI commands::convert and Word per platform | CLI exit, rendered PDF, per-file score |
+| Conversion | CLI convert, accepted omission or --revision-view tracked, paired --system-fonts | CLI commands::convert and Word for Mac | CLI exit, rendered PDF, per-file score |
 | Redline | CLI compare with pinned author, timestamp and granularity, default or --best-effort | Document comparison, Word open/render and Word Accept All/Reject All | Generation, score, reopened projections |
 
 ## Behavior contracts and evidence
@@ -176,19 +186,19 @@ Both S96.2 providers are done. The local provider gate is the published
 result reconciliation, frozen and verified case identities, paired local
 Mac PDF measures, and case-keyed ordinary redline stages with usable font
 and Word controls for F-X432 and F-X435. The dependency prefix may use
-measured local evidence for those items. Full native Word matrices, visual
+measured local evidence for those items. Full native Mac Word matrices, visual
 ITT replays and independent leaderboard qualification remain final gates.
 
 The reviewed provider was integrated at `09fefdf5389275b1fbf46f74908d54022eead6c8` and the local
 dependency checkpoint has passed for F-X432 and F-X435. Plan status stays
-approved through final visual and native qualification.
+approved through final Mac visual and native qualification.
 
 ## Acceptance criteria
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | Published denominators and receipts | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. | F-X432 through F-X437 | Published-manifest joins and recomputed score summaries | Pin Word PDFs, font inventories, scorer dependencies and flags |
-| A2 | Ordinary 0.18.0 and starting candidate | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. | Consumer workstreams | Seeded reserve reproducibility and incomplete-run checks | Genuine platform-specific Word and PDF replay remains due |
+| A1 | Published denominators and receipts | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. | F-X432 through F-X437 | Published-manifest joins and recomputed score summaries | Pin Mac Word PDFs, font inventory, scorer dependencies and flags |
+| A2 | Ordinary 0.18.0 and starting candidate | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. | Consumer workstreams | Seeded reserve reproducibility and incomplete-run checks | Genuine Mac Word and PDF replay remains due |
 
 ## Test matrix
 
@@ -223,9 +233,9 @@ no product test stub or public API.
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
 | local scoped | differential | A1 Published-manifest joins and recomputed score summaries | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. |
-| final sprint | differential | A1 Pin Word PDFs, font inventories, scorer dependencies and flags | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. |
+| final sprint | differential | A1 Pin Mac Word PDFs, font inventory, scorer dependencies and flags | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. |
 | local scoped | differential | A2 Seeded reserve reproducibility and incomplete-run checks | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. |
-| final sprint | differential | A2 Genuine platform-specific Word and PDF replay remains due | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. |
+| final sprint | differential | A2 Genuine Mac Word and PDF replay remains due | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. |
 
 **Test gate**: Reproduce the published denominators and controls, with any score discrepancy attributed to a recorded input, setting or scorer difference. Pair bundled and system font runs on the same executable. Keep ordinary conversion and redline inputs in scope under the workflow stop rule.
 
@@ -245,7 +255,7 @@ Unchanged. Measurement and evidence only.
 
 - [x] Freeze manifests, binary identities, and the reserve. Recalculate published denominators and ITT results.
 - [x] Replay the scoped Mac conversion and redline generation provider cases, Word controls and pinned scorer control. Preserve compact restart-safe receipts.
-- [ ] Run full native platform qualification, both platform visual score matrices and independent benchmark verification at the final sprint gate.
+- [ ] Run full native Mac qualification, the Mac visual score matrix and independent benchmark verification at the final sprint gate.
 
 ## Open questions
 

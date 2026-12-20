@@ -1,9 +1,15 @@
 # F-X436, Expand comparison coverage with verified custody
 
 **Status**: approved
-**Sprint**: S99.1
+**Sprint**: S99.2
 **Size**: L
 **Depends on**: F-X435
+
+## Carry from S99.1
+
+The user approved closing S99.1 on the verified work. F-X436 moves to
+S99.2 with its existing Mac criteria. Preserve the benchmark pins and
+scoped observations. Pending implementation and qualification remain due.
 
 ## Problem
 
@@ -12,6 +18,12 @@ The report groups strict refusals into 418 related-story shell mismatches, 133 e
 ## Spec reference
 
 `docs/hld/03-architecture.md`, Comparison source and analysis ownership. `docs/hld/04-opc-and-packaging.md`, Package integrity. `docs/hld/12-testing-strategy.md`, Ordinary Word comparison revision and graph controls. `docs/hld/14-development-backlog.md`, F-X436.
+
+## Scope amendment
+
+The user deferred native Windows qualification and Windows-specific fixes to
+S114 (F-X441). S99.1 acceptance for this story is the Mac lane. Published
+Windows measurements remain historical baseline evidence.
 
 ## Approach
 
@@ -44,15 +56,15 @@ F-X435 is pending. Require its completed checkpoint and protect the installed Wo
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | Strict coverage and ITT | Increase beyond 200 written and 176 scored on both platforms with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. | Strict API and CLI | Generated related-story shell/control matrix and bidirectional projections | Pinned ordinary redline cohort and Word reopen |
-| A2 | Best effort visual | Exceed 40.77 Mac and 40.96 Windows without loss of logical story contents. | Best effort API and CLI | Same reduction and unaffected best-effort control | Both pinned Word redline lanes and accepted/rejected evidence |
+| A1 | Strict coverage and ITT | Increase beyond 200 written and 176 scored on Mac with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. | Strict API and CLI | Generated related-story shell/control matrix and bidirectional projections | Pinned ordinary redline cohort and Word reopen |
+| A2 | Best effort visual | Exceed 40.77 on Mac without loss of logical story contents. | Best effort API and CLI | Same reduction and unaffected best-effort control | Both pinned Mac Word redline lanes and accepted/rejected evidence |
 
 ## Test matrix
 
 | Case | Modes or state combined | Expected observation | Wrong implementation rejected |
 |---|---|---|---|
-| C1 | Strict coverage and ITT | Generated related-story shell/control matrix and bidirectional projections | Increase beyond 200 written and 176 scored on both platforms with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. |
-| C2 | Best effort visual | Same reduction and unaffected best-effort control | Exceed 40.77 Mac and 40.96 Windows without loss of logical story contents. |
+| C1 | Strict coverage and ITT | Generated related-story shell/control matrix and bidirectional projections | Increase beyond 200 written and 176 scored on Mac with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. |
+| C2 | Best effort visual | Same reduction and unaffected best-effort control | Exceed 40.77 on Mac without loss of logical story contents. |
 
 ## Rejected alternatives
 
@@ -62,12 +74,12 @@ Preserve the published measurements and independent Word checks. A synthetic red
 
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
-| local scoped | regression | A1 Generated related-story shell/control matrix and bidirectional projections | Increase beyond 200 written and 176 scored on both platforms with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. |
-| final sprint | differential | A1 Pinned ordinary redline cohort and Word reopen | Increase beyond 200 written and 176 scored on both platforms with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. |
-| local scoped | regression | A2 Same reduction and unaffected best-effort control | Exceed 40.77 Mac and 40.96 Windows without loss of logical story contents. |
-| final sprint | differential | A2 Both pinned Word redline lanes and accepted/rejected evidence | Exceed 40.77 Mac and 40.96 Windows without loss of logical story contents. |
+| local scoped | regression | A1 Generated related-story shell/control matrix and bidirectional projections | Increase beyond 200 written and 176 scored on Mac with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. |
+| final sprint | differential | A1 Pinned ordinary redline cohort and Word reopen | Increase beyond 200 written and 176 scored on Mac with positive ITT. Verify forward and reverse semantics and checked unsupported refusals. |
+| local scoped | regression | A2 Same reduction and unaffected best-effort control | Exceed 40.77 on Mac without loss of logical story contents. |
+| final sprint | differential | A2 Both pinned Mac Word redline lanes and accepted/rejected evidence | Exceed 40.77 on Mac without loss of logical story contents. |
 
-**Test gate**: Increase strict's 200 written and 176 scored redlines on each platform, with a positive ITT change and verified forward and reverse semantics. Raise best-effort visual ITT above 40.77 and 40.96 without loss of logical story content. Preserve checked refusal for unsupported strict inputs. Any case requiring a separate unfinished S99 provider waits for that provider.
+**Test gate**: Increase strict's 200 written and 176 scored redlines on Mac, with a positive ITT change and verified forward and reverse semantics. Raise best-effort visual ITT above 40.77 on Mac without loss of logical story content. Preserve checked refusal for unsupported strict inputs. Any case requiring a separate unfinished S99 provider waits for that provider.
 
 ## HLD impact
 

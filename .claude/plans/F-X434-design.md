@@ -1,9 +1,15 @@
 # F-X434, Improve tracked PDF markup fidelity
 
 **Status**: approved
-**Sprint**: S99.1
+**Sprint**: S99.2
 **Size**: L
 **Depends on**: F-X432
+
+## Carry from S99.1
+
+The user approved closing S99.1 on the verified work. F-X434 moves to
+S99.2 with its existing Mac criteria. Preserve the benchmark pins and
+scoped observations. Pending implementation and qualification remain due.
 
 ## Problem
 
@@ -12,6 +18,12 @@ The tracked-only cohort scores 60.22 Mac and 58.88 Windows even with the 0.18.0 
 ## Spec reference
 
 `docs/hld/08-rendering-spec.md`, Word revision views and Word layout compatibility rules. `docs/hld/14-development-backlog.md`, F-X434.
+
+## Scope amendment
+
+The user deferred native Windows qualification and Windows-specific fixes to
+S114 (F-X440). S99.1 acceptance for this story is the Mac lane. Published
+Windows measurements remain historical baseline evidence.
 
 ## Approach
 
@@ -42,14 +54,14 @@ F-X432 is pending. Use the completed font checkpoint and common baseline before 
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | 436 tracked documents without comments | Increase ITT above 60.22 Mac and 58.88 Windows. | Layout, PDF and scorer | Reduced positioned markup without comments at affected break or line width | Both native tracked-only cohorts |
-| A2 | Full tracked and controls | Improve full tracked ITT above the pinned baseline, report comments subset separately, preserve accepted and original semantics and unaffected hashes. | Word projections and PDF | Same source in three views plus independent comments-only control | Both full tracked lanes and deterministic harness |
+| A1 | 436 tracked documents without comments | Increase ITT above 60.22 on Mac. | Layout, PDF and scorer | Reduced positioned markup without comments at affected break or line width | Native Mac tracked-only cohort |
+| A2 | Full tracked and controls | Improve full tracked ITT above the pinned baseline, report comments subset separately, preserve accepted and original semantics and unaffected hashes. | Word projections and PDF | Same source in three views plus independent comments-only control | Mac full tracked lane and deterministic harness |
 
 ## Test matrix
 
 | Case | Modes or state combined | Expected observation | Wrong implementation rejected |
 |---|---|---|---|
-| C1 | 436 tracked documents without comments | Reduced positioned markup without comments at affected break or line width | Increase ITT above 60.22 Mac and 58.88 Windows. |
+| C1 | 436 tracked documents without comments | Reduced positioned markup without comments at affected break or line width | Increase ITT above 60.22 on Mac. |
 | C2 | Full tracked and controls | Same source in three views plus independent comments-only control | Improve full tracked ITT above the pinned baseline, report comments subset separately, preserve accepted and original semantics and unaffected hashes. |
 
 ## Rejected alternatives
@@ -60,12 +72,12 @@ Preserve the published measurements and independent Word checks. A synthetic red
 
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
-| local scoped | regression | A1 Reduced positioned markup without comments at affected break or line width | Increase ITT above 60.22 Mac and 58.88 Windows. |
-| final sprint | differential | A1 Both native tracked-only cohorts | Increase ITT above 60.22 Mac and 58.88 Windows. |
+| local scoped | regression | A1 Reduced positioned markup without comments at affected break or line width | Increase ITT above 60.22 on Mac. |
+| final sprint | differential | A1 Native Mac tracked-only cohort | Increase ITT above 60.22 on Mac. |
 | local scoped | regression | A2 Same source in three views plus independent comments-only control | Improve full tracked ITT above the pinned baseline, report comments subset separately, preserve accepted and original semantics and unaffected hashes. |
-| final sprint | differential | A2 Both full tracked lanes and deterministic harness | Improve full tracked ITT above the pinned baseline, report comments subset separately, preserve accepted and original semantics and unaffected hashes. |
+| final sprint | differential | A2 Mac full tracked lane and deterministic harness | Improve full tracked ITT above the pinned baseline, report comments subset separately, preserve accepted and original semantics and unaffected hashes. |
 
-**Test gate**: Beat the tracked-without-comments ITT of 60.22 on Mac and 58.88 on Windows using the same cohort. Improve full tracked-view ITT with separate evidence for comments and markup without comments. Preserve accepted and rejected projections and deterministic output in unaffected cases.
+**Test gate**: Beat the tracked-without-comments ITT of 60.22 on Mac using the same cohort. Improve full tracked-view ITT with separate evidence for comments and markup without comments. Preserve accepted and rejected projections and deterministic output in unaffected cases.
 
 ## HLD impact
 

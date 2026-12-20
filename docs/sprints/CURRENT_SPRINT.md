@@ -4,7 +4,7 @@
 
 **Goal**: Reproduce the December 2026 Word benchmark and identify the largest
 measured gaps in DOCX-to-PDF conversion and rendered redlines. Qualify an
-integrated candidate on macOS and Windows against the frozen corpus, including
+integrated candidate on macOS against the frozen corpus, including
 Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
 
 ## Spec references
@@ -23,7 +23,7 @@ Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://g
 | F-X432 | Resolve Office font discovery and family matching | L | in-progress | codex |
 | F-X433 | Fix remaining conversion failures and clean pagination | L | pending | - |
 | F-X434 | Improve tracked PDF markup fidelity | L | pending | - |
-| F-X435 | Produce redlines that reopen in Word | L | in-progress | codex |
+| F-X435 | Produce redlines that reopen in Word | L | pending | - |
 | F-X436 | Expand comparison coverage with verified custody | L | pending | - |
 | F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M | pending | - |
 
@@ -45,6 +45,17 @@ test binary or deterministic baseline.
 
 The sprint covers ordinary document conversion and revision interoperability.
 Apply the repository stop rule to any affected task.
+
+## Approved platform scope
+
+The user deferred native Windows work because no Word for Windows runner
+is available. S114 owns the Windows baseline and fonts (F-X439), conversion
+and tracked PDFs (F-X440), redlines (F-X441), and integrated Windows rank
+qualification (F-X442). Published Windows receipts below remain baseline
+evidence. S99.1 retains its Mac gates, including the independent rank rerun.
+F-X435 still needs a usable Word-open diagnostic or an ordinary reduction
+on Mac. F-X432 resumes from the verified Mac font patch and needs its
+scoped review and dependency checkpoint.
 
 ## Intake and benchmark provenance
 
@@ -88,7 +99,7 @@ reference PDF. Its eligible denominator is 998, and missing candidates among
 those eligible pairs contribute zero. Applying this rule reproduces the
 published Windows means, medians and coverage counts from the pinned rows.
 The nominal manifest still has 1,000 pairs. This rollup uses published
-artifacts and leaves both native replay requirements open.
+artifacts. The remaining native Mac replay is due in S99.1.
 
 ### F-X431 local dependency checkpoint
 
@@ -97,11 +108,22 @@ completed the paired ordinary conversion replay. The released binary
 reproduced exactly the publisher's 200 strict and 956 best-effort written
 redlines. The candidate wrote 205 strict and 956 best-effort redlines
 without losing any released case. F-X432 and F-X435 may start. Full native
-platform checks and full visual scoring remain due at the sprint gate.
+Mac checks and full visual scoring remain due at the sprint gate.
+
+## Approved close scope
+
+Deliver the measured F-X431 local benchmark baseline and the F-X432 Mac
+Office discovery fix with its targeted verification. Carry F-X433 through
+F-X437 to S99.2. F-X437 owns the retained Mac full-corpus visual, font
+match, native Word and leaderboard qualification. The Mac thresholds and
+individual failure investigation remain in the carried plans. S114 retains
+all Windows qualification. Issue 456 remains open.
 
 ## Definition of done for this sprint
 
-- Reproduce the published benchmark denominators and account for score differences through pinned inputs, settings or scorer versions. Compare bundled and system fonts on the same executable.
-- Verify installed Office face selection and justified fallback on both platforms. Improve clean pagination and tracked-markup fidelity on independent or held-out controls while preserving the deterministic bundled-font baselines.
-- Raise the number of Word-scored strict and best-effort redlines. Verify opening, rendering, repair-free save and reopen, and the expected accepted and rejected stories. Preserve strict refusal for unsupported inputs.
-- Measure all four lanes on the same frozen edition. Qualify the conversion target of an ITT mean above 80 and first place on both comparable platform leaderboards. Report redline rank separately, record any shortfall and require an independent rerun for any claimed rank.
+- Verify the pinned benchmark manifests and published score reconciliation,
+  paired local CLI measurements, and the ordinary Mac Word and scorer controls.
+- Verify the Mac Calibri and Cambria discovery improvement and byte-identical
+  deterministic bundled controls. Run the required verification and
+  independent review for the retained changes.
+- Preserve unfinished F-IDs and their benchmark criteria in S99.2 and S114.

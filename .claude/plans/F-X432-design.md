@@ -13,6 +13,16 @@ The reporter observes Mac Office Calibri/Cambria fallbacks and many Arial and Sy
 
 `docs/hld/03-architecture.md`, Immutable font base and retained cache ownership. `docs/hld/08-rendering-spec.md`, Native Office font consumption. `docs/hld/12-testing-strategy.md`, Embedded font acceptance. `docs/hld/14-development-backlog.md`, F-X432.
 
+## Scope amendment
+
+The user deferred native Windows qualification and Windows-specific fixes to
+S114 (F-X439). S99.1 acceptance for this story is the Mac lane. Published
+Windows measurements remain historical baseline evidence.
+
+## Best-effort close decision
+
+The delivery boundary is the verified Mac Office font discovery fix. Actual embedded faces must match on the local control and deterministic bundled output must stay byte-identical. The full Mac family match rate and score delta move to F-X437 in S99.2.
+
 ## Approach
 
 Trace FontManager::new, resolve_font_inner, resolve_font_for_text and Word symbol lookup in crates/oxml-layout/src/font.rs. Isolate source discovery, family candidate choice and glyph coverage. Restrict the change to the ordinary Word system-font path while auditing shared manager callers. Treat installed Office font access and visible Windows substitutions as separate measured causes. Use licensed fonts only on local hosts. Keep the immutable font base and the caller-owned directory precedence.
@@ -24,12 +34,16 @@ CLI interface stay compatible. On macOS with system fonts enabled, cache a
 Word system font database cloned from the existing normal database. Load
 the known Calibri and Cambria faces from Microsoft Word's installed bundle
 in the system tier, checking the standard application location and the
-user Applications location in that order. Missing or unreadable files
-leave normal system and bundled fallback available. No font bytes are
+user Applications location in that order. An incomplete standard bundle
+does not hide installed user-bundle faces. Missing or unreadable files
+leave normal system and bundled fallback available. The Cambria collection
+also supplies its Cambria Math face to the same Word-only system database.
+Direct Engine aliases retain the existing exact-family-first rule, so a
+newly discovered exact face can satisfy a request before the alias fallback. No font bytes are
 copied into the release. Keep caller and document-embedded font precedence,
 deterministic constructors and the shared PowerPoint system manager
 unchanged. Other platforms use the existing database path. Windows
-selection requires its own runtime evidence before changing policy.
+selection is tracked separately in F-X439.
 
 Local Word 16.115.3 (16.115.26112915) supplies `Calibri.ttf` and
 `Cambria.ttc` in its app bundle's `Contents/Resources/DFonts`. The
@@ -83,22 +97,21 @@ were removed after recording their results.
 
 F-X431 passed its reviewed local benchmark checkpoint at `c783d8dae`.
 Its accepted and tracked diagnostics and explicit Office directory control
-isolate macOS bundle discovery. Full Windows Word and font evidence remains
-pending.
+isolate macOS bundle discovery. The Mac patch and paired tests are the relevant local evidence. Windows font verification belongs to F-X439.
 
 ## Acceptance criteria
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | Office Calibri/Cambria and Arial/Times control | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. | Word layout and PDF | Stable licensed or bundled alias stand-ins for deterministic logic | Mac and Windows office inventory and actual PDF traces |
-| A2 | Windows Arial and Symbol | Expected covered face remains selected, with genuine missing glyph control. Compare rdocx and Word use rates with each pinned platform corpus. | Word system font mode | Known Latin plus Word symbol character with separate negative control | Improve 30% Mac and 42% Windows published family match rates, report layout separately |
+| A1 | Office Calibri/Cambria and Arial/Times control | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. | Word layout and PDF | Stable licensed or bundled alias stand-ins for deterministic logic | Mac Office inventory and actual PDF traces |
+| A2 | Mac benchmark family match | Improve the Mac family match rate above 30% on the pinned Mac corpus and report layout changes separately. Preserve fallback for genuinely missing glyphs. | Word system font mode | Known Latin face and missing-glyph fallback control | Improve the published 30% Mac family match rate and report layout separately |
 
 ## Test matrix
 
 | Case | Modes or state combined | Expected observation | Wrong implementation rejected |
 |---|---|---|---|
 | C1 | Office Calibri/Cambria and Arial/Times control | Stable licensed or bundled alias stand-ins for deterministic logic | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
-| C2 | Windows Arial and Symbol | Known Latin plus Word symbol character with separate negative control | Expected covered face remains selected, with genuine missing glyph control. Compare rdocx and Word use rates with each pinned platform corpus. |
+| C2 | Mac benchmark family match | Known Latin face and missing-glyph fallback control | Improve the Mac family match rate above 30% on the pinned Mac corpus and report layout changes separately. Preserve fallback for genuinely missing glyphs. |
 
 ## Rejected alternatives
 
@@ -109,11 +122,11 @@ Preserve the published measurements and independent Word checks. A synthetic red
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
 | local scoped | regression | A1 `word_office_bundle_fonts_use_a_separate_system_database` and paired native CLI face control | Exercise an absent bundle and a synthetic bundle with an existing licensed fallback as test input. Actual Mac Word bundle faces appear in Word CLI rendering without selecting them in bundled mode. |
-| final sprint | differential | A1 Mac and Windows office inventory and actual PDF traces | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
-| local scoped | regression | A2 Known Latin plus Word symbol character with separate negative control | Expected covered face remains selected, with genuine missing glyph control. Compare rdocx and Word use rates with each pinned platform corpus. |
-| final sprint | differential | A2 Improve 30% Mac and 42% Windows published family match rates, report layout separately | Expected covered face remains selected, with genuine missing glyph control. Compare rdocx and Word use rates with each pinned platform corpus. |
+| final sprint | differential | A1 Mac Office inventory and actual PDF traces | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
+| local scoped | regression | A2 Office-face and deterministic fallback PDF witness | Improve the Mac family match rate above 30% on the pinned Mac corpus and report layout changes separately. Preserve fallback for genuinely missing glyphs. |
+| S99.2 | differential | A2 Full Mac corpus family match rate and layout changes | F-X437 owns the 30% Mac baseline improvement and full-corpus evidence. |
 
-**Test gate**: Prove the reported mis-selections on controlled ordinary inputs, then verify expected families and fallback across both platforms. Improve published per-platform family match rates with a full-corpus comparison and report layout changes separately. Keep deterministic bundled-font hashes.
+**Test gate**: reproduce Mac Office font substitutions on an ordinary control. Verify actual Calibri and Cambria selection with system fonts and byte-identical bundled controls in accepted and tracked views. F-X437 owns the full-corpus results.
 
 ## HLD impact
 
@@ -133,8 +146,8 @@ Unchanged for unaffected inputs. Any intentional affected deterministic delta re
 
 ## Implementation checklist
 
-- [ ] Measure installed candidate availability. Pin family and coverage witnesses. Fix the first attributable selection error. Compare family diagnostics and PDF faces and keep bundled controls unchanged.
-- [ ] Retain compact restart-safe provenance and remove regenerated local artifacts after recording evidence.
+- [x] Measure installed candidate availability. Pin family and coverage witnesses. Fix the first attributable selection error. Compare family diagnostics and PDF faces and keep bundled controls unchanged.
+- [x] Retain compact restart-safe provenance and remove regenerated local artifacts after recording evidence.
 
 ## Open questions
 

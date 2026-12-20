@@ -19503,9 +19503,9 @@ Reconcile [PR #461](https://github.com/tensorbee/rdocx/pull/461) with ISO/IEC 29
 Pin the edition revision, the `convert_1000` and `redline_1000` manifests
 documented in the [edition run notes](https://github.com/jandira-tech/neurotic_docx_bench/blob/main/results/edition_2612/RUN.md),
 Word builds and PDFs, the scorer and backend, native CLI versions and flags,
-and per-platform font inventories. Reconcile the [latest Issue 456 comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
+and the Mac font inventory. Reconcile the [latest Issue 456 comment](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
 with the edition and Windows reports. Replay 0.18.0 and the start-of-sprint
-candidate in accepted and tracked views and in strict and best-effort compare.
+candidate on Mac in accepted and tracked views and in strict and best-effort compare.
 Record per-input outcomes, page counts, font substitutions, ITT mean and
 median, and Word-rendered, Accept All and Reject All outcomes. Track the clean,
 tracked-without-comments and comment cohorts separately. Keep public corpus
@@ -19523,16 +19523,23 @@ conversion and redline inputs in scope under the workflow stop rule.
 Separate installed-face discovery from selection and glyph-level fallback.
 Verify discovery of Office-supplied Calibri and Cambria on Mac. Trace available
 Arial, Times New Roman and Symbol requests to the actual embedded PDF faces on
-both systems. Match an installed requested face when it covers the text and
+macOS. Match an installed requested face when it covers the text and
 preserve fallback for genuinely missing families or glyphs. Use locally
 available licensed fonts in the system-font runs.
 
 **Depends on**: F-X431.
 
 **Test gate**: prove the reported mis-selections on controlled ordinary inputs,
-then verify expected families and fallback across both platforms. Improve
-published per-platform family match rates with a full-corpus comparison and
+then verify expected families and fallback on macOS. Improve the published
+Mac family match rate with a full-corpus comparison and
 report layout changes separately. Keep deterministic bundled-font hashes.
+
+### S99.2 deferred Mac benchmark optimization and qualification
+
+S99.2 carries the unfinished Mac work from S99.1, including full visual
+scores, native corpus qualification, and a Mac family match rate above 30%.
+The local Mac baseline and verified Office discovery remain in S99.1.
+Windows work remains in S114.
 
 #### F-X433, Fix remaining conversion failures and clean pagination (L)
 
@@ -19543,9 +19550,9 @@ layout causes. Include unchanged-page-count controls for each fix.
 
 **Depends on**: F-X432.
 
-**Test gate**: aim for 1,000 valid PDFs in each lane on both platforms and
+**Test gate**: aim for 1,000 valid PDFs in each Mac lane and
 report every residual separately. Reduce clean page-count mismatches below
-92 on Mac and 109 on Windows and improve clean ITT above 62.95 and 61.57.
+92 on Mac and improve clean ITT above 62.95.
 Require a corresponding held-out or independent Word differential gain.
 
 #### F-X434, Improve tracked PDF markup fidelity (L)
@@ -19557,8 +19564,7 @@ with revisions-only, comments and accepted-view control documents.
 
 **Depends on**: F-X432.
 
-**Test gate**: beat the tracked-without-comments ITT of 60.22 on Mac and
-58.88 on Windows using the same cohort. Improve full tracked-view ITT with
+**Test gate**: beat the tracked-without-comments ITT of 60.22 on Mac using the same cohort. Improve full tracked-view ITT with
 separate evidence for comments and markup without comments. Preserve accepted
 and rejected projections and deterministic output in unaffected cases.
 
@@ -19572,8 +19578,7 @@ outputs. Treat Word reopening and emitting a comparable PDF as separate gates.
 
 **Depends on**: F-X431.
 
-**Test gate**: improve the Word-scored counts of 176 strict on both platforms
-and 923 Mac and 927 Windows best effort while retaining valid outputs. Verify
+**Test gate**: improve the Word-scored counts of 176 strict and 923 best effort on Mac while retaining valid outputs. Verify
 successful Word open, render and repair-free save/reopen on new controls.
 Accept All and Reject All must recover the intended changed and original stories.
 
@@ -19586,24 +19591,23 @@ Measure visual quality separately from the count of files written in both modes.
 
 **Depends on**: F-X435.
 
-**Test gate**: increase strict's 200 written and 176 scored redlines on each
-platform, with a positive ITT change and verified forward and reverse
-semantics. Raise best-effort visual ITT above 40.77 and 40.96 without loss of
+**Test gate**: increase strict's 200 written and 176 scored redlines on Mac, with a positive ITT change and verified forward and reverse
+semantics. Raise best-effort visual ITT above 40.77 on Mac without loss of
 logical story content. Preserve checked refusal for unsupported strict inputs.
 Any case requiring a separate unfinished S99 provider waits for that provider.
 
 #### F-X437, Qualify the integrated benchmark candidate and leaderboard rank (M)
 
-Run all four lanes on the frozen corpus and retain cross-platform receipts at
+Run all four lanes on the frozen corpus and retain Mac receipts at
 the integrated candidate SHA. Compare the best published eligible conversion
-lane on each platform using ITT and the identical platform oracle. Report
+lane on Mac using ITT and the identical platform oracle. Report
 redline rank separately, with scored coverage, visual ITT and Accept All and
 Reject All results. Rank remaining causes for another measured wave as needed.
 
 **Depends on**: F-X433, F-X434, F-X436.
 
 **Test gate**: the conversion objective requires an ITT mean above 80 and
-first place on both comparable leaderboards. Report any shortfall and retain
+first place on the comparable Mac leaderboard. Report any shortfall and retain
 per-document changes and deterministic harness results. An independent rerun
 must confirm any claimed published rank. Record the proposed upstream rerun
 settings for the maintainer and revisit the badge after published results.
@@ -19645,3 +19649,60 @@ Recover the seven original inputs and physical fonts. Run the original 0.5 pt fr
 **Depends on**: F-X423.
 
 **Test gate**: differential.
+
+### S114 deferred Windows Word benchmark qualification
+
+#### F-X439, Replay the Windows Word baseline and qualify Office font selection (L)
+
+Replay the Windows 0.18.0 and candidate baseline across the ordinary reported
+lanes with pinned CLI, Word, font inventory and scorer identities. Compare
+bundled and system fonts on the same executable. Diagnose the reported Arial,
+Times New Roman and Symbol selections using actual embedded faces and verify
+missing-family and missing-glyph controls. Use locally licensed fonts.
+
+**Depends on**: F-X431, F-X432.
+
+**Test gate**: reconcile the Windows score denominators and reproduce the
+published controls. Improve the 42% family match rate and preserve
+deterministic bundled font hashes.
+
+#### F-X440, Qualify Windows conversion, pagination and tracked PDF markup (L)
+
+Replay both Windows conversion views on the pinned 1,000 documents. Measure
+clean pagination, revisions-only markup and the comments cohort with the
+Mac fixes and Windows-specific repairs supported by measured controls.
+
+**Depends on**: F-X433, F-X434, F-X439.
+
+**Test gate**: aim for 1,000 valid PDFs in each view and report residual
+failures. Reduce clean page-count mismatches below 109 and raise clean ITT
+above 61.57. Beat 58.88 ITT on the 436 tracked documents without comments and
+improve full tracked quality. Retain an independent or held-out Word gain,
+the accepted and rejected projections and unaffected deterministic output.
+
+#### F-X441, Qualify Windows redline reopening and revision projections (L)
+
+Measure strict and best-effort output generation, Word open, PDF render,
+repair-free save and reopen, and Accept All and Reject All separately.
+Preserve package custody and checked refusals. Use publisher evidence or
+an ordinary reducer for reported non-opening outputs.
+
+**Depends on**: F-X435, F-X436, F-X439.
+
+**Test gate**: increase strict beyond 200 written and 176 scored and best
+effort beyond 927 scored. Improve strict ITT above 10.98 and best effort
+above 40.96, with correct forward and reverse stories and preservation
+of valid prior results. Report the 1,000 nominal and 998 eligible baseline
+pairs and the published 107 and 105 projection subsets.
+
+#### F-X442, Qualify the Windows benchmark candidate and leaderboard rank (M)
+
+Run all four Windows lanes from the exact integrated candidate against the
+same frozen Windows Word references. Report conversion and redline rank
+separately, including coverage, ITT, projected outcomes, shortfalls and
+deterministic results.
+
+**Depends on**: F-X437, F-X440, F-X441.
+
+**Test gate**: exceed 80 conversion ITT and take first place on the comparable
+Windows leaderboard. An independent rerun must confirm any rank claim.
