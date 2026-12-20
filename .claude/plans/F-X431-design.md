@@ -186,12 +186,12 @@ Both S96.2 providers are done. The local provider gate is the published
 result reconciliation, frozen and verified case identities, paired local
 Mac PDF measures, and case-keyed ordinary redline stages with usable font
 and Word controls for F-X432 and F-X435. The dependency prefix may use
-measured local evidence for those items. Full native Mac Word matrices, visual
-ITT replays and independent leaderboard qualification remain final gates.
+measured local evidence for those items. F-X437 in S99.2 owns the full native
+Mac Word matrices, visual ITT replays and independent leaderboard qualification.
 
 The reviewed provider was integrated at `09fefdf5389275b1fbf46f74908d54022eead6c8` and the local
-dependency checkpoint has passed for F-X432 and F-X435. Plan status stays
-approved through final Mac visual and native qualification.
+dependency checkpoint has passed for F-X432 and F-X435. S99.1 retains the local
+provider evidence, Word control and scorer reconciliation.
 
 ## Acceptance criteria
 
@@ -233,9 +233,9 @@ no product test stub or public API.
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
 | local scoped | differential | A1 Published-manifest joins and recomputed score summaries | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. |
-| final sprint | differential | A1 Pin Mac Word PDFs, font inventory, scorer dependencies and flags | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. |
+| S99.2 | differential | A1 Pin Mac Word PDFs, font inventory, scorer dependencies and flags | Regenerate accepted/tracked and strict/best-effort counts and ITT mean/median to published precision. Attribute differences row by row. |
 | local scoped | differential | A2 Seeded reserve reproducibility and incomplete-run checks | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. |
-| final sprint | differential | A2 Genuine Mac Word and PDF replay remains due | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. |
+| S99.2 | differential | A2 Genuine Mac Word and PDF replay remains due | Replay all four public modes. Distinguish generated, opened, scored, Accept All and Reject All. Freeze held-out identities before fixes. |
 
 **Test gate**: Reproduce the published denominators and controls, with any score discrepancy attributed to a recorded input, setting or scorer difference. Pair bundled and system font runs on the same executable. Keep ordinary conversion and redline inputs in scope under the workflow stop rule.
 
