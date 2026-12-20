@@ -84,6 +84,7 @@ were removed after recording their results.
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
 |---|---|---|---|
 | System font selection | CLI convert and layout with --system-fonts, Document::layout and layout_with_options | FontManager and existing Word diagnostics | Discovery, requested family, physical selected face and emitted glyphs |
+| Caller-font PDF export | `Document::to_pdf_with_fonts` and `Document::to_pdf_with_fonts_and_options` | Caller and embedded fonts over the selected Word fallback policy | Bundled default, explicit system choice and empty caller parity |
 | Other consumers | Bundled Word layout, explicit directory, shared PowerPoint font manager | Current default, caller and bundled tiers | Fallback, no-feature, unchanged deterministic layout |
 
 ## Behavior contracts and evidence
@@ -92,6 +93,7 @@ were removed after recording their results.
 |---|---|---|---|
 | Family covered and absent | A discovered requested family and style wins for covered text. Missing families and unsupported glyphs use appropriate existing fallbacks. Match resolution and embedded resource identity. | crates/oxml-layout/src/font.rs resolve_font_inner and resolve_font_for_text | Known-face Latin, missing-glyph mixed text and absent family |
 | Symbol and cache | Compare the same requested Symbol run and the current symbol encoding path. Word reconstruction preserves characters and symbol paint. Keep independent caller font inventories scoped. | resolve_word_symbol_text and FontManager::new | Native Word PDF plus repeated fresh and warm paths |
+| Caller-font fallback | Default PDF export uses bundled fallback in all hosts. An explicit system-font option adds the system tier where supported. Caller and embedded faces retain priority. | `Document::layout_with_font_policy` | Same-options PDF bytes with an empty caller list and embedded caller face with a populated list |
 
 ## Dependency readiness
 
@@ -127,6 +129,11 @@ Preserve the published measurements and independent Word checks. A synthetic red
 | S99.2 | differential | A2 Full Mac corpus family match rate and layout changes | F-X437 owns the 30% Mac baseline improvement and full-corpus evidence. |
 
 **Test gate**: reproduce Mac Office font substitutions on an ordinary control. Verify actual Calibri and Cambria selection with system fonts and byte-identical bundled controls in accepted and tracked views. F-X437 owns the full-corpus results.
+
+Integrated verification checks `pdf_with_caller_fonts_falls_back_to_the_fonts_to_pdf_uses`
+for identical bytes with an empty caller list in both default bundled and
+explicit system mode. PDF export uses the shared Word font policy so the
+system-only discovery remains behind the existing option.
 
 ## HLD impact
 

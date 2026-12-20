@@ -81686,8 +81686,7 @@ impl Document {
     ///
     /// Font resolution order:
     /// 1. Fonts embedded in the DOCX file (word/fonts/)
-    /// 2. System fonts when the default `system-fonts` feature is enabled
-    /// 3. Always-available bundled metric-compatible fonts
+    /// 2. Bundled metric-compatible fonts
     #[cfg(feature = "render")]
     pub fn to_pdf(&self) -> Result<Vec<u8>> {
         self.to_pdf_with_options(RenderOptions::default())
@@ -81934,8 +81933,7 @@ impl Document {
     /// Font resolution order:
     /// 1. User-provided fonts (this parameter)
     /// 2. Fonts embedded in the DOCX file (word/fonts/)
-    /// 3. System fonts when the default `system-fonts` feature is enabled
-    /// 4. Always-available bundled metric-compatible fonts
+    /// 3. Bundled metric-compatible fonts
     #[cfg(feature = "render")]
     pub fn to_pdf_with_fonts(&self, font_files: &[(&str, &[u8])]) -> Result<Vec<u8>> {
         self.to_pdf_with_fonts_and_options(font_files, RenderOptions::default())
@@ -81943,16 +81941,17 @@ impl Document {
 
     /// Render the selected revision view to PDF with user-provided fonts.
     ///
-    /// The caller fonts are added to the fonts `to_pdf` resolves from, in the
-    /// order [`Self::to_pdf_with_fonts`] lists. [`Self::layout_with_fonts`] is
-    /// the layout limited to the caller and embedded fonts.
+    /// Caller fonts take precedence over embedded fonts and the selected
+    /// fallback tier. Set [`RenderOptions::use_system_fonts`] to search system
+    /// fonts before bundled fonts. [`Self::layout_with_fonts`] limits layout
+    /// to caller and embedded fonts.
     #[cfg(feature = "render")]
     pub fn to_pdf_with_fonts_and_options(
         &self,
         font_files: &[(&str, &[u8])],
         options: RenderOptions,
     ) -> Result<Vec<u8>> {
-        let layout = self.layout_with_additional_fonts_and_options(font_files, options)?;
+        let layout = self.layout_with_font_policy(font_policy(options), font_files, options)?;
         Ok(oxml_pdf::render_to_pdf_checked(&layout.layout)?)
     }
 
@@ -129291,6 +129290,19 @@ mod tests {
                 .expect("an empty caller set renders like to_pdf"),
             document.to_pdf().unwrap()
         );
+        #[cfg(feature = "system-fonts")]
+        {
+            let options = RenderOptions {
+                use_system_fonts: true,
+                ..RenderOptions::default()
+            };
+            assert_eq!(
+                document
+                    .to_pdf_with_fonts_and_options(&[], options)
+                    .unwrap(),
+                document.to_pdf_with_options(options).unwrap()
+            );
+        }
         let pdf = document
             .to_pdf_with_fonts(&[(caller_family, &caller_bytes)])
             .expect("missing families fall back past the caller set");

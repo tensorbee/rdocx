@@ -3780,7 +3780,9 @@ database after ordinary OS font discovery. Caller font bytes and
 document-embedded faces retain their precedence. The existing exact-family
 lookup still precedes alias fallback. Deterministic
 Word layout and the shared PowerPoint font manager keep their existing
-font sources.
+font sources. PDF export with caller-provided fonts uses the same bundled
+default and explicit system-font option as ordinary PDF export. An empty
+caller list produces the same bytes for the same options.
 
 Neither that native limit nor fallback weakens genuine regular, bold, italic
 and bold-italic selection in our renderer or caller overrides.
