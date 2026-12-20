@@ -104,14 +104,14 @@ isolate macOS bundle discovery. The Mac patch and paired tests are the relevant 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
 | A1 | Office Calibri/Cambria and Arial/Times control | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. | Word layout and PDF | Stable licensed or bundled alias stand-ins for deterministic logic | Mac Office inventory and actual PDF traces |
-| A2 | Mac benchmark family match | Improve the Mac family match rate above 30% on the pinned Mac corpus and report layout changes separately. Preserve fallback for genuinely missing glyphs. | Word system font mode | Known Latin face and missing-glyph fallback control | Improve the published 30% Mac family match rate and report layout separately |
+| A2 | Mac Office-face and bundled output | Verify Calibri and Cambria in the system-font PDF and byte-identical bundled PDFs on the pinned local case. | Word system font mode | Same-input accepted and tracked PDF face and byte checks | Local native CLI evidence. F-X437 owns the full corpus. |
 
 ## Test matrix
 
 | Case | Modes or state combined | Expected observation | Wrong implementation rejected |
 |---|---|---|---|
 | C1 | Office Calibri/Cambria and Arial/Times control | Stable licensed or bundled alias stand-ins for deterministic logic | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
-| C2 | Mac benchmark family match | Known Latin face and missing-glyph fallback control | Improve the Mac family match rate above 30% on the pinned Mac corpus and report layout changes separately. Preserve fallback for genuinely missing glyphs. |
+| C2 | Mac Office-face and bundled output | Same-input accepted and tracked PDF face and byte checks | Verify Calibri and Cambria in the system-font PDF and byte-identical bundled PDFs on the pinned local case. |
 
 ## Rejected alternatives
 
@@ -123,7 +123,7 @@ Preserve the published measurements and independent Word checks. A synthetic red
 |---|---|---|---|
 | local scoped | regression | A1 `word_office_bundle_fonts_use_a_separate_system_database` and paired native CLI face control | Exercise an absent bundle and a synthetic bundle with an existing licensed fallback as test input. Actual Mac Word bundle faces appear in Word CLI rendering without selecting them in bundled mode. |
 | final sprint | differential | A1 Mac Office inventory and actual PDF traces | Record discovery separately from style matching. Native controls show installed face where supported and expected fallback otherwise. |
-| local scoped | regression | A2 Office-face and deterministic fallback PDF witness | Improve the Mac family match rate above 30% on the pinned Mac corpus and report layout changes separately. Preserve fallback for genuinely missing glyphs. |
+| local scoped | regression | A2 Office-face and deterministic fallback PDF witness | Verify Calibri and Cambria in the system-font PDF and byte-identical bundled PDFs on the pinned local case. |
 | S99.2 | differential | A2 Full Mac corpus family match rate and layout changes | F-X437 owns the 30% Mac baseline improvement and full-corpus evidence. |
 
 **Test gate**: reproduce Mac Office font substitutions on an ordinary control. Verify actual Calibri and Cambria selection with system fonts and byte-identical bundled controls in accepted and tracked views. F-X437 owns the full-corpus results.
