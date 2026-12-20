@@ -3773,6 +3773,15 @@ not rename families, rewrite run semantics or change font-table serialization.
 Other controls whose PDF paint state is unsupported by the observer supply no
 face-selection verdict. HLD12 defines the evidence boundary.
 
+For Word's system-font layout path on macOS, also discover installed Calibri
+and Cambria faces from local Microsoft Word application bundles. Add those
+faces, including Cambria Math from the Cambria collection, to Word's system
+database after ordinary OS font discovery. Caller font bytes and
+document-embedded faces retain their precedence. The existing exact-family
+lookup still precedes alias fallback. Deterministic
+Word layout and the shared PowerPoint font manager keep their existing
+font sources.
+
 Neither that native limit nor fallback weakens genuine regular, bold, italic
 and bold-italic selection in our renderer or caller overrides.
 
