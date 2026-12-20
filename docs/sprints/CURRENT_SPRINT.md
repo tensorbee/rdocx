@@ -2,10 +2,8 @@
 
 **Milestone**: X, Cross-cutting.
 
-**Goal**: Reproduce the December 2026 Word benchmark and identify the largest
-measured gaps in DOCX-to-PDF conversion and rendered redlines. Qualify an
-integrated candidate on macOS against the frozen corpus, including
-Word Accept All and Reject All results. [Issue 456 benchmark baseline](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
+**Goal**: Reproduce the local December 2026 Mac Word benchmark baseline and
+deliver the verified Office font discovery fix. [Issue 456 benchmark baseline](https://github.com/tensorbee/rdocx/issues/456#issuecomment-7849469111)
 
 ## Spec references
 
@@ -52,7 +50,7 @@ The user deferred native Windows work because no Word for Windows runner
 is available. S114 owns the Windows baseline and fonts (F-X439), conversion
 and tracked PDFs (F-X440), redlines (F-X441), and integrated Windows rank
 qualification (F-X442). Published Windows receipts below remain baseline
-evidence. S99.1 retains its Mac gates, including the independent rank rerun.
+evidence. S99.2 owns the full Mac qualification and independent rank rerun.
 F-X435 still needs a usable Word-open diagnostic or an ordinary reduction
 on Mac. F-X432 resumes from the verified Mac font patch and needs its
 scoped review and dependency checkpoint.
@@ -99,7 +97,7 @@ reference PDF. Its eligible denominator is 998, and missing candidates among
 those eligible pairs contribute zero. Applying this rule reproduces the
 published Windows means, medians and coverage counts from the pinned rows.
 The nominal manifest still has 1,000 pairs. This rollup uses published
-artifacts. The remaining native Mac replay is due in S99.1.
+artifacts. The remaining native Mac replay is due in S99.2.
 
 ### F-X431 local dependency checkpoint
 
@@ -107,8 +105,8 @@ Reviewed local evidence integrated at `09fefdf5389275b1fbf46f74908d54022eead6c8`
 completed the paired ordinary conversion replay. The released binary
 reproduced exactly the publisher's 200 strict and 956 best-effort written
 redlines. The candidate wrote 205 strict and 956 best-effort redlines
-without losing any released case. F-X432 and F-X435 may start. Full native
-Mac checks and full visual scoring remain due at the sprint gate.
+without losing any released case. This checkpoint unblocked the font and
+redline work. Full native Mac checks and visual scoring carry to S99.2.
 
 ## Approved close scope
 

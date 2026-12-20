@@ -19530,9 +19530,9 @@ available licensed fonts in the system-font runs.
 **Depends on**: F-X431.
 
 **Test gate**: prove the reported mis-selections on controlled ordinary inputs,
-then verify expected families and fallback on macOS. Improve the published
-Mac family match rate with a full-corpus comparison and
-report layout changes separately. Keep deterministic bundled-font hashes.
+then verify expected families and fallback on local macOS controls and keep
+bundled PDFs byte-identical. F-X437 owns the full-corpus Mac family match
+rate and layout comparisons.
 
 ### S99.2 deferred Mac benchmark optimization and qualification
 

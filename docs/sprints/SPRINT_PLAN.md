@@ -3990,8 +3990,8 @@ mode.
 
 #### Sprint S99.1, Issue 456 Word benchmark leaderboard
 
-**Goal**: reach the top DOCX-to-PDF lane on the Mac Word leaderboard and raise the
-Word-rendered redline score with verified Accept All and Reject All behavior.
+**Goal**: deliver the measured Mac baseline and verified Office font discovery.
+S99.2 owns the Mac rank and native Word cohort qualification.
 Run this sprint immediately after S99 and before S100. Freeze the benchmark
 edition and baselines before selecting fixes.
 
@@ -4012,7 +4012,7 @@ The [Mac edition table](https://jandira-tech.github.io/neurotic_docx_bench/editi
 shows a lead of 79.43, and the [Windows report](https://github.com/jandira-tech/neurotic_docx_bench/blob/8a050823210d6486967303d949f6c43df644dec2/results/edition_2612_winword/REPORT.md)
 shows a lead of 74.76. The best rdocx lane trails those snapshot leaders by
 18.68 and 15.63 points. The existing above-80 conversion objective remains the
-target on Mac in S99.1 and on Windows in S114. F-X437 checks the actual
+target on Mac in S99.2 and on Windows in S114. F-X437 checks the actual
 winning eligible Mac lane at qualification, including new results scored
 with the same corpus and oracle.
 

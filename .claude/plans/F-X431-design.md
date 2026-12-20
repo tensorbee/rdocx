@@ -255,7 +255,8 @@ Unchanged. Measurement and evidence only.
 
 - [x] Freeze manifests, binary identities, and the reserve. Recalculate published denominators and ITT results.
 - [x] Replay the scoped Mac conversion and redline generation provider cases, Word controls and pinned scorer control. Preserve compact restart-safe receipts.
-- [ ] Run full native Mac qualification, the Mac visual score matrix and independent benchmark verification at the final sprint gate.
+Full native Mac qualification, the Mac visual score matrix and independent
+benchmark verification carry to F-X437 in S99.2.
 
 ## Open questions
 
