@@ -407,13 +407,14 @@ fn push_displayed_text(
             items.push(InlineItem::LineBreak);
         }
         if !line.is_empty() {
-            // Keep shaping context within each script. Common whitespace,
-            // punctuation and combining marks stay with their preceding face.
+            // Keep shaping context within each script. ASCII spaces take the
+            // run's Latin slot even after a CJK character. Other punctuation
+            // and combining marks stay with their preceding face.
             // Identical resolved slots retain the original single-run path.
             let mut start = 0;
             let mut family = None;
             for (index, character) in line.char_indices() {
-                let common = character.is_whitespace()
+                let common = (character.is_whitespace() && character != ' ')
                     || character.is_ascii_punctuation()
                     || matches!(character as u32, 0x0300..=0x036F);
                 let mut encoded = [0; 4];
@@ -2344,6 +2345,43 @@ mod tests {
         assert_eq!(typeface_for_text(&style, "漢字"), Some("East Asian face"));
         assert_eq!(typeface_for_text(&style, "مرحبا"), Some("Complex face"));
         assert_eq!(typeface_for_text(&style, "\u{F0B7}"), Some("Symbol face"));
+    }
+
+    #[test]
+    fn ascii_space_after_cjk_uses_the_latin_face() {
+        let style = ResolvedRunStyle {
+            font_size: Some(18.0),
+            latin_typeface: Some("Carlito".to_owned()),
+            east_asian_typeface: Some("Noto Sans SC".to_owned()),
+            ..ResolvedRunStyle::default()
+        };
+        let paragraph = ResolvedParagraph {
+            runs: vec![ResolvedTextRun::Text {
+                text: "中 文".to_owned(),
+                style,
+            }],
+            ..ResolvedParagraph::default()
+        };
+        let mut fonts = FontManager::new_deterministic().expect("deterministic fonts");
+        let items = inline_items(&mut fonts, &paragraph).expect("shape mixed run");
+        let segments = items
+            .iter()
+            .filter_map(|item| match item {
+                InlineItem::Text(segment) => Some((
+                    segment.text.clone(),
+                    fonts.font_data(segment.font_id).unwrap().family.clone(),
+                )),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            segments,
+            vec![
+                ("中".to_owned(), "Noto Sans SC".to_owned()),
+                (" ".to_owned(), "Carlito".to_owned()),
+                ("文".to_owned(), "Noto Sans SC".to_owned()),
+            ]
+        );
     }
 
     #[test]
