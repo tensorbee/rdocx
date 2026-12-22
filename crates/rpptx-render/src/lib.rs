@@ -1537,7 +1537,7 @@ fn lower_picture(
     let crop = normalized_insets(resolved_image.src_rect, media_id, "source crop")?;
     let elements = match &resolved_image.placement {
         ResolvedImagePlacement::Stretch { fill_rect } => {
-            let fill_rect = normalized_insets(*fill_rect, media_id, "stretch fill rectangle")?;
+            let fill_rect = normalized_fill_rect(*fill_rect, media_id, "stretch fill rectangle")?;
             let destination = inset_rect(
                 picture_coverage_rect(shape, resolved_image.rotate_with_shape),
                 fill_rect,
@@ -1748,6 +1748,32 @@ fn picture_coverage_rect(shape: &ResolvedShape, rotate_with_shape: bool) -> Rect
         shape.bounds.height / 2.0,
     )
     .transform_rect_bbox(rect)
+}
+
+/// Stretch `a:fillRect` insets. Unlike source crop (`a:srcRect`), fill
+/// rectangles may be negative: the fill extends outside the shape bounds so
+/// the image is scaled up and clipped to the covered part. Clamping negative
+/// insets to zero would draw the whole picture at fit-to-shape scale instead.
+fn normalized_fill_rect(
+    crop: Option<CropRect>,
+    media: MediaId,
+    detail: &'static str,
+) -> Result<Option<CropRect>, RenderInputError> {
+    let Some(crop) = crop else {
+        return Ok(None);
+    };
+    let values = [crop.left, crop.top, crop.right, crop.bottom];
+    // Bound expansion so downstream raster extents stay finite.
+    if values
+        .iter()
+        .any(|value| !value.is_finite() || *value < -100.0)
+    {
+        return Err(RenderInputError::InvalidPicture { media, detail });
+    }
+    if 1.0 - crop.left - crop.right <= 0.0 || 1.0 - crop.top - crop.bottom <= 0.0 {
+        return Err(RenderInputError::InvalidPicture { media, detail });
+    }
+    Ok((crop != CropRect::default()).then_some(crop))
 }
 
 fn inset_rect(rect: Rect, insets: Option<CropRect>) -> Rect {
@@ -4817,6 +4843,127 @@ mod tests {
             layout_slide(&input, 0),
             Err(RenderInputError::TileLimitExceeded { media, .. }) if media == media_id
         ));
+    }
+
+    #[test]
+    fn stretch_fill_rect_preserves_negative_insets_and_expands_picture() {
+        let media_id = MediaId(406);
+        let zoom = CropRect {
+            left: -0.001,
+            top: -0.6,
+            right: -0.001,
+            bottom: -0.1,
+        };
+        assert_eq!(
+            normalized_fill_rect(Some(zoom), media_id, "stretch fill rectangle").unwrap(),
+            Some(zoom)
+        );
+        assert_eq!(
+            normalized_fill_rect(None, media_id, "stretch fill rectangle").unwrap(),
+            None
+        );
+        // Source crops keep clamping negatives and reject empty extents.
+        assert_eq!(
+            normalized_insets(
+                Some(CropRect {
+                    left: -0.1,
+                    ..CropRect::default()
+                }),
+                media_id,
+                "source crop",
+            )
+            .unwrap(),
+            None
+        );
+        for invalid in [
+            CropRect {
+                left: f64::NAN,
+                ..CropRect::default()
+            },
+            CropRect {
+                left: -100.5,
+                ..CropRect::default()
+            },
+            CropRect {
+                left: 0.5,
+                right: 0.5,
+                ..CropRect::default()
+            },
+            CropRect {
+                top: 0.6,
+                bottom: 0.4,
+                ..CropRect::default()
+            },
+        ] {
+            assert_eq!(
+                normalized_fill_rect(Some(invalid), media_id, "stretch fill rectangle")
+                    .unwrap_err(),
+                RenderInputError::InvalidPicture {
+                    media: media_id,
+                    detail: "stretch fill rectangle",
+                }
+            );
+        }
+        let expanded = inset_rect(
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 10.0,
+                height: 10.0,
+            },
+            Some(zoom),
+        );
+        assert!((expanded.x - (-0.01)).abs() < 1e-9);
+        assert!((expanded.y - (-6.0)).abs() < 1e-9);
+        assert!((expanded.width - 10.02).abs() < 1e-9);
+        assert!((expanded.height - 17.0).abs() < 1e-9);
+
+        let png = horizontal_png(&[[255, 0, 0, 255]]);
+        let media_id = MediaId::from_bytes(&png);
+        let picture = picture_shape(
+            Rect {
+                x: 1.0,
+                y: 2.0,
+                width: 4.0,
+                height: 4.0,
+            },
+            media_id,
+            None,
+            ResolvedImagePlacement::Stretch {
+                fill_rect: Some(CropRect {
+                    left: -0.25,
+                    top: -0.5,
+                    right: -0.25,
+                    bottom: -0.5,
+                }),
+            },
+            None,
+        );
+        let input = render_input_with_media(
+            vec![slide((8.0, 8.0), vec![picture])],
+            HashMap::from([(media_id, media(&png))]),
+        );
+        let layout = layout_presentation(&input).expect("lower stretched picture");
+        let PositionedElement::Group(shape_group) = &layout.pages[0].elements[0] else {
+            panic!("picture shape must lower to a group");
+        };
+        let rect = shape_group
+            .children
+            .iter()
+            .find_map(|element| match element {
+                PositionedElement::Image { rect, .. } => Some(*rect),
+                _ => None,
+            })
+            .expect("stretched picture image");
+        assert_eq!(
+            rect,
+            Rect {
+                x: -1.0,
+                y: -2.0,
+                width: 6.0,
+                height: 8.0,
+            }
+        );
     }
 
     fn picture_shape(
