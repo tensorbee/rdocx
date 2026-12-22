@@ -3097,7 +3097,15 @@ impl FontManager {
 
         if found_id.is_none() {
             for fallback in &fallbacks {
-                let Some(id) = query_family(fallback) else {
+                // A caller can inject a face under a fallback label such as
+                // "Arial". Let that label answer generic fallback lookups for a
+                // missing family before consulting bundled faces.
+                let id = self
+                    .caller_aliases
+                    .get(&fallback.to_lowercase())
+                    .and_then(|ids| best_caller_face(&self.db, ids, weight, style))
+                    .or_else(|| query_family(fallback));
+                let Some(id) = id else {
                     continue;
                 };
                 found_id = Some(id);
@@ -7271,6 +7279,29 @@ for feature in ['smcp=0','smcp=1']:
         assert!(retained_bytes <= CALLER_ALIAS_MAX_RETAINED_BYTES);
         assert!(manager.explicit_aliases.is_empty());
         assert!(manager.explicit_alias_map.is_empty());
+    }
+
+    #[test]
+    fn missing_family_fallback_prefers_a_caller_label_alias() {
+        let bundled = bundled_font_data()
+            .into_iter()
+            .find(|(family, _)| *family == "Caladea")
+            .expect("Caladea is bundled")
+            .1;
+        let mut caller = bundled.to_vec();
+        caller.push(0);
+        let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
+        manager.load_additional_fonts(&[FontFile {
+            family: "Carlito".to_owned(),
+            data: caller.clone().into(),
+        }]);
+
+        let resolved = manager
+            .resolve_font(Some("Unlisted Document Family"), false, false)
+            .expect("generic fallback resolves");
+        let loaded = &manager.fonts[manager.index_of(resolved).unwrap()];
+        assert_eq!(loaded.family, "Caladea");
+        assert_eq!(loaded.data.as_ref(), caller.as_slice());
     }
 
     #[test]
