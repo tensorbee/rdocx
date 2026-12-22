@@ -1877,10 +1877,10 @@ fn flatten_arc(
     ] {
         ensure_finite(value, context)?;
     }
-    if width_radius <= 0.0 || height_radius <= 0.0 {
+    if width_radius < 0.0 || height_radius < 0.0 {
         return Err(GeometryError::InvalidArcRadius);
     }
-    if sweep_angle == 0.0 {
+    if sweep_angle == 0.0 || width_radius == 0.0 || height_radius == 0.0 {
         return Ok(Vec::new());
     }
 
@@ -2205,6 +2205,61 @@ mod tests {
         };
         assert_close(x, 0.0);
         assert_close(y, 5.0);
+    }
+
+    #[test]
+    fn round_rect_zero_adjustment_evaluates_as_rectangular_path() {
+        let geometry = CT_PresetGeometry2D::from_xml(
+            br#"<a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 0"/></a:avLst></a:prstGeom>"#,
+        )
+        .unwrap();
+        let evaluated = geometry.evaluate((100.0, 60.0)).unwrap().unwrap();
+        let path = &evaluated.paths[0];
+
+        assert!(
+            path.iter()
+                .all(|command| !matches!(command, EvaluatedPathCommand::CubicTo { .. }))
+        );
+        assert_eq!(
+            path.first(),
+            Some(&EvaluatedPathCommand::MoveTo { x: 0.0, y: 0.0 })
+        );
+        assert_eq!(path.last(), Some(&EvaluatedPathCommand::Close));
+        let mut xs = Vec::new();
+        let mut ys = Vec::new();
+        for command in path {
+            match command {
+                EvaluatedPathCommand::MoveTo { x, y } | EvaluatedPathCommand::LineTo { x, y } => {
+                    xs.push(*x);
+                    ys.push(*y);
+                }
+                _ => {}
+            }
+        }
+        assert_close(xs.iter().cloned().fold(f64::INFINITY, f64::min), 0.0);
+        assert_close(xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max), 100.0);
+        assert_close(ys.iter().cloned().fold(f64::INFINITY, f64::min), 0.0);
+        assert_close(ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max), 60.0);
+    }
+
+    #[test]
+    fn negative_arc_radius_is_still_rejected() {
+        let evaluator = GuideEvaluator::new(100.0, 100.0).unwrap();
+        let error = evaluator
+            .evaluate_path(&[
+                PathCommand::MoveTo {
+                    x: literal(10.0),
+                    y: literal(10.0),
+                },
+                PathCommand::ArcTo {
+                    width_radius: literal(-5.0),
+                    height_radius: literal(5.0),
+                    start_angle: literal(0.0),
+                    sweep_angle: literal(5_400_000.0),
+                },
+            ])
+            .unwrap_err();
+        assert_eq!(error, GeometryError::InvalidArcRadius);
     }
 
     #[test]
