@@ -407,28 +407,39 @@ fn push_displayed_text(
             items.push(InlineItem::LineBreak);
         }
         if !line.is_empty() {
-            // Keep shaping context within each script. Common whitespace,
-            // punctuation and combining marks stay with their preceding face.
-            // Identical resolved slots retain the original single-run path.
-            let mut start = 0;
-            let mut family = None;
-            for (index, character) in line.char_indices() {
-                let common = character.is_whitespace()
-                    || character.is_ascii_punctuation()
-                    || matches!(character as u32, 0x0300..=0x036F);
-                let mut encoded = [0; 4];
-                let selected = if common && index > 0 {
-                    family
-                } else {
-                    typeface_for_text(style, character.encode_utf8(&mut encoded))
-                };
-                if index > start && selected != family {
-                    items.push(InlineItem::Text(shape(&line[start..index])?));
-                    start = index;
+            // A tab in `a:t` advances to the next tab stop instead of shaping
+            // as a glyph.
+            for (tab_index, part) in line.split('\t').enumerate() {
+                if tab_index > 0 {
+                    items.push(InlineItem::Tab);
                 }
-                family = selected;
+                if part.is_empty() {
+                    continue;
+                }
+                // Keep shaping context within each script. Common whitespace,
+                // punctuation and combining marks stay with their preceding
+                // face. Identical resolved slots retain the original
+                // single-run path.
+                let mut start = 0;
+                let mut family = None;
+                for (index, character) in part.char_indices() {
+                    let common = character.is_whitespace()
+                        || character.is_ascii_punctuation()
+                        || matches!(character as u32, 0x0300..=0x036F);
+                    let mut encoded = [0; 4];
+                    let selected = if common && index > 0 {
+                        family
+                    } else {
+                        typeface_for_text(style, character.encode_utf8(&mut encoded))
+                    };
+                    if index > start && selected != family {
+                        items.push(InlineItem::Text(shape(&part[start..index])?));
+                        start = index;
+                    }
+                    family = selected;
+                }
+                items.push(InlineItem::Text(shape(&part[start..])?));
             }
-            items.push(InlineItem::Text(shape(&line[start..])?));
         }
     }
     Ok(())
@@ -1343,9 +1354,9 @@ fn line_break_params(
         },
         jc: Some(paragraph_align(paragraph.alignment)),
         wrap,
-        // Slide text has no document-level tab interval, so it keeps the
-        // half-inch default this field replaced.
-        default_tab_interval_pt: 36.0,
+        // PowerPoint lays default tab stops every inch on slides, unlike the
+        // half-inch default in Word documents.
+        default_tab_interval_pt: 72.0,
         clamp_tabs_past_margin: false,
     }
 }
@@ -2152,6 +2163,47 @@ mod tests {
         assert_eq!(field.text, "1");
         assert_eq!(field.font_size, 22.0);
         assert_eq!(field.field_kind, Some(FieldKind::Page));
+    }
+
+    #[test]
+    fn tab_in_run_text_becomes_tab_and_advances_by_slide_tab_interval() {
+        let paragraph = ResolvedParagraph {
+            runs: vec![ResolvedTextRun::Text {
+                text: "\tAlpha".to_owned(),
+                style: ResolvedRunStyle {
+                    font_size: Some(14.0),
+                    ..ResolvedRunStyle::default()
+                },
+            }],
+            ..ResolvedParagraph::default()
+        };
+        let body = ResolvedTextBody {
+            paragraphs: vec![paragraph],
+            ..text_body(TextInsets::default())
+        };
+        let mut fonts = FontManager::new_deterministic().expect("deterministic fonts");
+        let items = inline_items(&mut fonts, &body.paragraphs[0]).expect("shape resolved runs");
+        assert!(matches!(items[0], InlineItem::Tab));
+        let stacked = stack_text(
+            &mut fonts,
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 400.0,
+                height: 100.0,
+            },
+            &body,
+        )
+        .expect("stack tabbed run");
+        let run = stacked
+            .elements
+            .iter()
+            .find_map(|element| match element {
+                PositionedElement::Text(run) if run.text.contains("Alpha") => Some(run),
+                _ => None,
+            })
+            .expect("text run");
+        assert_close(run.origin.x, 72.0);
     }
 
     #[test]
