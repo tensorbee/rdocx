@@ -273,8 +273,11 @@ impl LineJoin {
     }
 
     pub fn miter(limit: Option<i32>) -> Result<Self> {
+        // Some presentation producers write `<a:miter lim="0"/>`. Treat zero as
+        // the default miter limit instead of rejecting the whole shape, while a
+        // negative limit remains malformed.
         if let Some(limit) = limit {
-            validate_positive_percentage("miter", "lim", limit)?;
+            validate_miter_limit(limit)?;
         }
         Ok(Self::Miter {
             limit,
@@ -728,7 +731,7 @@ fn write_join<W: Write>(writer: &mut Writer<W>, join: &LineJoin) -> Result<()> {
         } => ("a:miter", *limit, raw_children),
     };
     if let Some(limit) = limit {
-        validate_positive_percentage("miter", "lim", limit)?;
+        validate_miter_limit(limit)?;
     }
     let limit_text = limit.map(|value| value.to_string());
     let mut start = BytesStart::new(name);
@@ -832,6 +835,18 @@ fn validate_positive_percentage(element: &str, attribute: &str, value: i32) -> R
         Err(LineError::InvalidAttribute {
             element: element.to_owned(),
             attribute: attribute.to_owned(),
+            value: value.to_string(),
+        })
+    }
+}
+
+fn validate_miter_limit(value: i32) -> Result<()> {
+    if value >= 0 {
+        Ok(())
+    } else {
+        Err(LineError::InvalidAttribute {
+            element: "miter".to_owned(),
+            attribute: "lim".to_owned(),
             value: value.to_string(),
         })
     }
@@ -1153,7 +1168,7 @@ mod tests {
             br#"<a:ln><a:prstDash val="longer"/></a:ln>"#,
             br#"<a:ln><a:custDash><a:ds sp="100000"/></a:custDash></a:ln>"#,
             br#"<a:ln><a:custDash><a:ds d="0" sp="100000"/></a:custDash></a:ln>"#,
-            br#"<a:ln><a:miter lim="0"/></a:ln>"#,
+            br#"<a:ln><a:miter lim="-1"/></a:ln>"#,
             br#"<a:ln><a:headEnd type="spear"/></a:ln>"#,
             br#"<a:ln><a:tailEnd w="huge"/></a:ln>"#,
         ];
@@ -1173,5 +1188,18 @@ mod tests {
             CT_LineProperties::from_xml(cases[1]),
             Err(LineError::LineWidthOutOfRange(20_116_801))
         ));
+    }
+
+    #[test]
+    fn miter_zero_limit_is_tolerated_and_round_trips() {
+        // A zero miter limit is accepted and kept so the part round-trips.
+        let xml = br#"<a:ln w="16291" cap="flat"><a:noFill/><a:prstDash val="solid"/><a:miter lim="0"/></a:ln>"#;
+        let parsed = CT_LineProperties::from_xml(xml).unwrap();
+        assert!(matches!(
+            parsed.join,
+            Some(LineJoin::Miter { limit: Some(0), .. })
+        ));
+        let written = parsed.to_xml().unwrap();
+        assert_eq!(CT_LineProperties::from_xml(&written).unwrap(), parsed);
     }
 }
