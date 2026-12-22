@@ -612,7 +612,20 @@ impl CT_Slide {
 
     /// Returns the modern-comment relationship referenced by the slide extension.
     pub fn modern_comment_relationship_id(&self) -> Result<Option<String>> {
-        find_modern_comment_relationship(&self.to_xml()?)
+        // Only the root `p:extLst` children can carry `p188:commentRel`, so the
+        // scan reads the preserved raw extension list instead of serializing
+        // the entire slide model back to XML.
+        let mut writer = Writer::new(Vec::new());
+        write_root_start(
+            &mut writer,
+            RootKind::Slide,
+            self.show,
+            self.show_master_shapes,
+            &self.raw_attributes,
+        )?;
+        emit_raw(&mut writer, self.raw_children.at(4))?;
+        writer.write_event(Event::End(BytesEnd::new(RootKind::Slide.tag())))?;
+        find_modern_comment_relationship(&writer.into_inner())
     }
 
     /// Adds the schema-final modern-comment extension if it is absent.
