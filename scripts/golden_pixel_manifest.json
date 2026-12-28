@@ -4,41 +4,41 @@
     "command": "pdftoppm",
     "version": "pdftoppm version 26.01.0"
   },
-  "reason": "F-X413c Q-S962-08: reviewed Word golden PNG deltas matching hash harness update",
+  "reason": "S99.2, reconcile pinned Poppler page-one rasters with the reviewed deterministic Word sample output",
   "samples": {
     "contract": {
       "height": 1650,
-      "rgba_sha256": "e37efb3a85ab64cf77dc943819d350baa039ecc8b2588c424f303b2cc29fa0ef",
+      "rgba_sha256": "eba00f0363144f525c060392f2979a803de8527ed0357cc16c17260426a036eb",
       "width": 1275
     },
     "feature_showcase": {
       "height": 1650,
-      "rgba_sha256": "5eccbcd5eac58c7532d1e4ab9e99ea6bb7d50f8077b5d92f5257849234d90b4f",
+      "rgba_sha256": "2c00923af59cb8a0516b14c9671e51180a5623dedf3fcc3e95b136c3c3ba95cf",
       "width": 1275
     },
     "invoice": {
       "height": 1650,
-      "rgba_sha256": "7fc08e7e104ae69062ad0ce49e0b59048f012734c1450e95825cb516a2c99884",
+      "rgba_sha256": "e1118cdc41b1d49db31ce385ad9bb937d911d23db13336c3a42b55b9fc4102ab",
       "width": 1275
     },
     "letter": {
       "height": 1650,
-      "rgba_sha256": "88d5ae264f3e3737ea6188111d7e8b5c4b7d318b480e36a390524ee6abf20291",
+      "rgba_sha256": "8ab49b8921909ab2680925b61a5936d897fd6d22ea606482a1ed3a00d901bfe5",
       "width": 1275
     },
     "proposal": {
       "height": 1650,
-      "rgba_sha256": "beb6afd8e18e652a9bc5e190b0071422c19d466bb9f44c65ef78003289eea98d",
+      "rgba_sha256": "2359c95df18704b121ecffef058f9e7c3d6ffa98c3e97846e21154863f5db15a",
       "width": 1275
     },
     "quote": {
       "height": 1650,
-      "rgba_sha256": "6b06607c9bf27fbc21f5980eb0531ddcd7674d38162ae936cfb91f4b114747b3",
+      "rgba_sha256": "2e10d009192fc69359d2fdde7d3942d5bf6ec39c4fc68e077fa63f7d6c3e432d",
       "width": 1275
     },
     "report": {
       "height": 1650,
-      "rgba_sha256": "a4cea515e8ea1ca4642b0e0771378dd80765027d451418532683de6ba44f4358",
+      "rgba_sha256": "e3ffb2794084b7e6e651bdac663ddffb08d054749560534e51ead73fe45752a7",
       "width": 1275
     }
   }
