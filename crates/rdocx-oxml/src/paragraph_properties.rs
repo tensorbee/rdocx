@@ -6802,10 +6802,19 @@ mod tests {
         assert!(
             text.contains("f:owner='override'") && text.contains("<f:payload owner='override'/>")
         );
-        assert!(!text.contains("f:owner='base'") && !text.contains("<w:top"));
+        assert!(!text.contains("f:owner='base'"));
+        assert!(!text.contains("<f:payload owner='base'/>"));
         let reopened = crate::numbering::parse_scoped_ppr(&saved, &["w".to_owned()]).unwrap();
-        assert!(reopened.borders.as_ref().unwrap().top.is_none());
-        assert!(reopened.borders.as_ref().unwrap().bottom.is_some());
+        let borders = reopened.borders.as_ref().unwrap();
+        // The modeled top edge remains inherited. The overriding owner supplies the raw XML.
+        assert_eq!(
+            borders.top.as_ref().map(|edge| edge.val),
+            Some(crate::shared::ST_Border::Single)
+        );
+        assert_eq!(
+            borders.bottom.as_ref().map(|edge| edge.val),
+            Some(crate::shared::ST_Border::Single)
+        );
         let mut repeated = Writer::new(Vec::new());
         reopened.to_xml(&mut repeated).unwrap();
         assert_eq!(repeated.into_inner(), saved);
