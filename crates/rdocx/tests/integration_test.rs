@@ -22672,9 +22672,10 @@ mod advanced_table_authoring_and_geometry {
     ///
     /// Rows 1 to 6 are the fixed-grid table, which keeps its declared 144,
     /// 144 and 180 point columns. Rows 7 to 10 are the auto-width autofit
-    /// table, whose narrow `ID` column measures 9.54 points against a 231.48
+    /// table, whose narrow `ID` column measures 9.54 points against a 231.60
     /// point heading column and whose total stops short of the 468 point text
-    /// column because the content fits. Rows 11 to 14 are the nested table,
+    /// column because the content fits. F-X542 leaves optional OpenType
+    /// ligatures off for the authored heading. Rows 11 to 14 are the nested table,
     /// which resolves its own grid inside the owning cell content box.
     /// F-X183 removes implicit side padding. Supplemental DELTA review binds
     /// the exact Base and current outputs. This source-built geometry pin is
@@ -22687,9 +22688,9 @@ mod advanced_table_authoring_and_geometry {
         (216.0, 94.49, 144.0, 22.49),
         (360.0, 94.49, 180.0, 22.49),
         (72.0, 116.98, 9.54, 22.49),
-        (81.54, 116.98, 231.48, 22.49),
+        (81.54, 116.98, 231.60, 22.49),
         (72.0, 139.47, 9.54, 22.49),
-        (81.54, 139.47, 231.48, 22.49),
+        (81.54, 139.47, 231.60, 22.49),
         (306.0, 184.45, 112.5, 22.49),
         (418.5, 184.45, 112.5, 22.49),
         (306.0, 206.94, 112.5, 22.49),
@@ -23744,7 +23745,8 @@ mod floating_table_placement_and_wrap {
     /// the left margin plus the 100 point table plus its 9 point right
     /// clearance. The page float sits on the right, so the lines beside it keep
     /// their left edge and lose their right. A box ends at the ink, since the
-    /// space after the last word of a wrapped line hangs past it.
+    /// space after the last word of a wrapped line hangs past it. F-X542
+    /// leaves optional OpenType ligatures off for the authored prose.
     #[test]
     fn floating_tables_match_reviewed_word_page_geometry_and_pagination() {
         let mut document = Document::new();
@@ -23782,7 +23784,7 @@ mod floating_table_placement_and_wrap {
             boxes_in_band(first, 68.0, 120.98),
             [
                 (82.47, 181.0, 522.9),
-                (96.96, 181.0, 277.95),
+                (96.96, 181.0, 278.03),
                 (119.46, 181.0, 522.9),
             ],
             "margin-anchored float geometry moved"
@@ -23791,7 +23793,7 @@ mod floating_table_placement_and_wrap {
             boxes_in_band(first, 321.89, 374.87),
             [
                 (336.36, 181.0, 522.9),
-                (350.85, 181.0, 277.95),
+                (350.85, 181.0, 278.03),
                 (373.34, 181.0, 522.9),
             ],
             "text-anchored float geometry moved"
@@ -23800,7 +23802,7 @@ mod floating_table_placement_and_wrap {
             boxes_in_band(first, 446.0, 498.98),
             [
                 (455.31, 72.0, 341.42),
-                (469.8, 72.0, 241.43),
+                (469.8, 72.0, 241.51),
                 (492.29, 72.0, 341.42),
             ],
             "page-anchored float geometry moved"
