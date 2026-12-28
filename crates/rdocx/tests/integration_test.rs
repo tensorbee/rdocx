@@ -9472,6 +9472,8 @@ fn independent_nested_tables_measure_to_one_final_height() {
         let mut nested = cell.add_table_checked(1, 1).unwrap();
         nested.cell(0, 0).unwrap().set_text("Short nested table");
     }
+    // Separate the tables so Word keeps each table's own bottom border.
+    document.add_paragraph("");
     {
         let mut table = document.add_table(1, 2);
         table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap();
@@ -9550,7 +9552,7 @@ fn independent_nested_tables_measure_to_one_final_height() {
         .layout_deterministic_with_options(rdocx::RenderOptions::default())
         .unwrap();
     let first = layout.body_layout_fragments(0).unwrap();
-    let second = layout.body_layout_fragments(1).unwrap();
+    let second = layout.body_layout_fragments(2).unwrap();
     assert_eq!(first.len(), 1);
     assert_eq!(second.len(), 1);
     assert!((first[0].height - second[0].height).abs() < 0.001);
