@@ -121,8 +121,8 @@ pub(crate) fn underline_dash_pattern(style: Underline, thickness: f64) -> Option
 /// The stroke width of an underline of `style` on text of `font_size`
 /// points and, for a double underline, how far below the first line the
 /// second one lies. Keep at least 1.2 points between stroke centres so small
-/// text remains visibly double. The scale rule is qualified against native
-/// Word paint at 12, 24 and 36 points.
+/// text remains visibly double. The small-font gap follows the 10 and 12
+/// point controls. At larger sizes it follows the 24 and 36 point controls.
 pub(crate) fn underline_strokes(style: Underline, font_size: f64) -> (f64, Option<f64>) {
     match style {
         Underline::Thick
@@ -133,7 +133,9 @@ pub(crate) fn underline_strokes(style: Underline, font_size: f64) -> (f64, Optio
         | Underline::DashDotDotHeavy
         | Underline::WavyHeavy => (font_size / 12.0, None),
         Underline::Double | Underline::WavyDouble => {
-            (font_size / 24.0, Some((font_size * 0.144).max(1.2)))
+            let small_gap = (font_size * 0.144).max(1.2);
+            let scaled_gap = (font_size / 12.0).max(12.0 * 0.144);
+            (font_size / 24.0, Some(small_gap.min(scaled_gap)))
         }
         _ => (font_size / 18.0, None),
     }
@@ -162,11 +164,14 @@ pub(crate) fn underline_geometry(
             | Underline::DashDotHeavy
             | Underline::DashDotDotHeavy
             | Underline::WavyHeavy => (ul_y, (post_thickness * 1.5).max(font_size / 12.0), None),
-            Underline::Double | Underline::WavyDouble => (
-                (ul_y - font_size * 0.08).max(baseline + 0.35),
-                (post_thickness * 0.75).max(font_size / 24.0),
-                Some((font_size * 0.144).max(1.2)),
-            ),
+            Underline::Double | Underline::WavyDouble => {
+                let (thickness, gap) = underline_strokes(style, font_size);
+                (
+                    (ul_y - font_size * 0.08).max(baseline + 0.35),
+                    thickness,
+                    gap,
+                )
+            }
             _ => (ul_y, post_thickness, None),
         };
     }

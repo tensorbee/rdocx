@@ -5309,6 +5309,9 @@ their raw XML for serialization.
 `suppresses_trailing_page_break_sentinel` admits
 first-fragment anchored paragraphs when every anchor precedes the page break,
 `Underline::Double` starts closer to the baseline (`ul_y - 0.08 * font_size`).
+Its stroke width is `font_size / 24`. Its centre separation follows the
+small-font correction through 12 points and the qualified large-font rule
+at 24 and 36 points.
 In system-font mode, `Stencil Std` prefers `Impact` ahead of `Stencil`
 when the requested face is unavailable, and `Public Sans` prefers `Arial`
 ahead of `Carlito`.

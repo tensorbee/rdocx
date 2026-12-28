@@ -4235,7 +4235,9 @@ fn push_equations_before_order(
                 if is_ins {
                     if double_underline {
                         let y1 = baseline_y + (font_size * 0.05).max(0.45);
-                        let y2 = y1 + (font_size * 0.144).max(1.2);
+                        let (_, gap) =
+                            convert::underline_strokes(oxml_layout::Underline::Double, font_size);
+                        let y2 = y1 + gap.expect("double underline has a second stroke");
                         lines.push((y1, double_w));
                         lines.push((y2, double_w));
                     } else {
