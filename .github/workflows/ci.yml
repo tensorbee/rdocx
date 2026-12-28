@@ -1073,8 +1073,9 @@ jobs:
         env:
           UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"
           RUST_MIN_STACK: "8388608"
+          RUSTUP_TOOLCHAIN: "1.93"
         run: >-
-          cargo +1.93 test --workspace --all-features
+          cargo test --workspace --all-features
           --exclude rdocx-py --exclude rpptx-py
 
   supply-chain:

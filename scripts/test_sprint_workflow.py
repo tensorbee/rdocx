@@ -3077,13 +3077,13 @@ class SprintWorkflowTests(unittest.TestCase):
                 ("env:", run_style),
             )
             environment = self.yaml_block(test_step, "        env:")
-            self.assertEqual(
-                self.yaml_direct_lines(environment, 10),
-                (
-                    'UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"',
-                    'RUST_MIN_STACK: "8388608"',
-                ),
+            expected_env = (
+                'UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"',
+                'RUST_MIN_STACK: "8388608"',
             )
+            if job_name == "msrv":
+                expected_env += ('RUSTUP_TOOLCHAIN: "1.93"',)
+            self.assertEqual(self.yaml_direct_lines(environment, 10), expected_env)
             self.assertIn("cargo test --workspace", test_step)
             self.assert_no_success_short_circuit(self.operative_lines(test_step))
             self.assertLess(job.index(setup), job.index(test_step))
@@ -4204,6 +4204,9 @@ class SprintWorkflowTests(unittest.TestCase):
         )
         self.assert_workspace_oracle_environment_contract(ci)
         mutations = {
+            "msrv-uses-repository-toolchain": ci.replace(
+                '          RUSTUP_TOOLCHAIN: "1.93"\n', "", 1
+            ),
             "global-stack": ci.replace(
                 "  CARGO_TERM_COLOR: always\n",
                 "  CARGO_TERM_COLOR: always\n  RUST_MIN_STACK: \"8388608\"\n",
