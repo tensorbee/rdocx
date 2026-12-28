@@ -22731,8 +22731,9 @@ mod f266a_mixed_script_typography {
     /// representation difference away from the printed digits, and it is
     /// applied to a value whose sign of zero has been normalised, because
     /// `format!("{:.4}", -0.0)` renders `-0.0000`.
+    /// F-X533 aligns the Arabic and Hebrew paragraphs to their right margin.
     pub(super) const MIXED_SCRIPT_GEOMETRY_DIGEST: &str =
-        "9843dd6ea08c8818e3826cca70a9762a00e32a82a3259afa14b05251b64847fb";
+        "abae570119bd2b6e41c5474530a4fd2de26b442f5d127082925149ceac534c92";
 
     /// One page holding all five scripts, authored through the public facade.
     ///
