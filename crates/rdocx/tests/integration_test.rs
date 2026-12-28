@@ -8462,7 +8462,7 @@ fn m23_layout_and_data_tables_match_word() {
     let fragments = layout.body_layout_fragments(0).unwrap();
     assert_eq!(fragments.len(), 1);
     assert!(
-        (fragments[0].width - 270.0).abs() < 0.01,
+        (fragments[0].width - 468.0 * 0.725).abs() < 0.01,
         "{}",
         fragments[0].width
     );
@@ -22504,12 +22504,12 @@ mod advanced_table_authoring_and_geometry {
         });
         assert_eq!(grid_points(&table), declared_points);
 
-        // An authored percentage width keeps the declared grid.
+        // A 100% table fills the available width and preserves the grid's proportions.
         table.properties = Some(CT_TblPr {
             width: Some(CT_TblWidth::pct(5000)),
             ..CT_TblPr::default()
         });
-        assert_eq!(grid_points(&table), declared_points);
+        assert_eq!(grid_points(&table), [90.0, 270.0]);
 
         // An auto width with an autofit layout engages.
         table.properties = Some(CT_TblPr {
