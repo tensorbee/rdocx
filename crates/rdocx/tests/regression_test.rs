@@ -60028,9 +60028,6 @@ fn generated_table_authoring_smoke_test() {
     assert_eq!(report.index_entries, 1);
 }
 
-/// Generated field output closes each root against its actual physical position.
-/// Covers TOC, generated tables, citations, bibliography and style publication,
-/// aliases, local shadows, related parts, byte order marks and foreign prefixes.
 fn namespace_seed() -> Document {
     let mut document = Document::new();
     // Keep the producer stamp stable for the whole-package fixture fingerprints.
@@ -60040,6 +60037,9 @@ fn namespace_seed() -> Document {
     document
 }
 
+/// Generated field output closes each root against its actual physical position.
+/// Covers TOC, generated tables, citations, bibliography and style publication,
+/// aliases, local shadows, related parts, byte order marks and foreign prefixes.
 #[test]
 fn field_results_declare_only_namespaces_their_position_lacks() {
     use std::collections::BTreeMap;
