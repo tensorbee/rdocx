@@ -50,6 +50,10 @@ for each actual publication remains separate.
   A local version-matched rehearsal used Binaryen 125 and passed Node ESM
   conversion, comparison, revision resolution, and PPTX round trips. The
   final-source hosted npm rehearsal and Python family installations remain due.
+  The pinned compiler's symbol stripping produces misaligned Mach-O Python
+  extensions on macOS 27. Disable stripping for the two Python extension
+  crates and install fresh wheels with the normal Maturin release command.
+  Confirm that both Python 3.9 and 3.12 load the installed extensions.
 - **A4** Run the hosted build-only workflow and authenticate the exact
   candidate's CLI, wheel, source distribution, and npm tarball inventory.
   Verify the npm owner and trusted publisher setup for both packages. This

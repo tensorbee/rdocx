@@ -148,6 +148,14 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 
+# Keep the Python extensions loadable on macOS 27 with the pinned Rust
+# toolchain. Rust's symbol stripping can misalign Mach-O LINKEDIT.
+[profile.release.package.rdocx-py]
+strip = "none"
+
+[profile.release.package.rpptx-py]
+strip = "none"
+
 # The two standalone CLI binaries only, built with
 # `cargo build --locked --profile release-cli --package rdocx-cli` or
 # `--package rpptx-cli`. Wheels, cdylibs and WASM keep the unwinding release.

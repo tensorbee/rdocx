@@ -714,6 +714,10 @@ Python and npm project cells. The selected project's six wheels, one source
 distribution, and one npm tarball are validated before PyPI and npm publish
 them through OIDC. There is no long-lived PyPI or npm secret.
 
+The release profile skips Rust symbol stripping for the two Python
+extensions so their Mach-O binaries load on macOS 27 with the pinned
+compiler. The package overrides cover both wheel and source builds.
+
 ## Release process
 
 The unsafe `scripts/release.sh` is deleted. Version changes are targeted F-ID
