@@ -10,6 +10,7 @@ from rdocx import (
     Cell,
     CellCollection,
     CellParagraphCollection,
+    CollaborationContext,
     Comment,
     ComparisonDiagnostic,
     ContentFragment,
@@ -145,8 +146,12 @@ def exercise_rdocx_types(path: Path) -> None:
     tracked_pdf: bytes = opened.to_pdf(revision_view="tracked")
     tracked_pages: list[bytes] | bytes = opened.render_pages(revision_view="tracked")
     legal_pdf: bytes = opened.to_pdf(revision_view="tracked", revision_style="legal")
+    word_pdf: bytes = opened.to_pdf(revision_view="tracked", revision_style="word")
     legal_pages: list[bytes] | bytes = opened.render_pages(
         revision_view="tracked", revision_style="legal"
+    )
+    word_pages: list[bytes] | bytes = opened.render_pages(
+        revision_view="tracked", revision_style="word"
     )
     pages: list[bytes] = opened.render_all_pages()
     maybe_page: bytes | None = opened.render_page_to_png(0)
@@ -291,6 +296,18 @@ def exercise_rdocx_types(path: Path) -> None:
         ignore_fields=True,
         ignore_comments=True,
         ignored_stories=("header", "text_box"),
+        best_effort=True,
+    )
+    ctx_optioned: tuple[ComparisonDiagnostic, ...] = document.compare_with_context(
+        opened,
+        CollaborationContext("Ada", "2026-09-14T09:00:00Z"),
+        granularity="word",
+        ignore_formatting=True,
+        ignore_whitespace=True,
+        ignore_fields=True,
+        ignore_comments=True,
+        ignored_stories=("header", "text_box"),
+        best_effort=True,
     )
     fragments: tuple[LayoutFragment, ...] = document.layout()
     maybe_layout_page: LayoutPage | None = document.layout_page(0)

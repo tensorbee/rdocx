@@ -51,9 +51,10 @@ impl ThemeColors {
             "accent6" => self.accent6.as_deref(),
             "hlink" | "hyperlink" => self.hlink.as_deref(),
             "folHlink" | "followedHyperlink" => self.fol_hlink.as_deref(),
-            // Word also uses "text1" = dk1, "text2" = dk2, "background1" = lt1, "background2" = lt2
-            "text1" => self.dk1.as_deref(),
-            "text2" => self.dk2.as_deref(),
+            // Word and DrawingML also use "text1"/"tx1" = dk1, "text2"/"tx2" = dk2,
+            // "background1"/"bg1" = lt1, "background2"/"bg2" = lt2
+            "text1" | "tx1" => self.dk1.as_deref(),
+            "text2" | "tx2" => self.dk2.as_deref(),
             "background1" | "bg1" => self.lt1.as_deref(),
             "background2" | "bg2" => self.lt2.as_deref(),
             _ => None,
@@ -230,7 +231,11 @@ fn get_attr(e: &quick_xml::events::BytesStart, attr_name: &[u8]) -> Option<Strin
 /// `shade_val` is 0-255 where 255 means full shade (darkest).
 pub fn apply_tint_shade(hex: &str, tint_val: Option<u8>, shade_val: Option<u8>) -> String {
     let hex = hex.trim_start_matches('#');
-    if hex.len() < 6 {
+    if hex.len() < 6
+        || !hex.is_char_boundary(2)
+        || !hex.is_char_boundary(4)
+        || !hex.is_char_boundary(6)
+    {
         return hex.to_string();
     }
 
@@ -462,8 +467,10 @@ mod tests {
         };
         assert_eq!(colors.get("dark1"), Some("000000"));
         assert_eq!(colors.get("text1"), Some("000000"));
+        assert_eq!(colors.get("tx1"), Some("000000"));
         assert_eq!(colors.get("light1"), Some("FFFFFF"));
         assert_eq!(colors.get("background1"), Some("FFFFFF"));
+        assert_eq!(colors.get("bg1"), Some("FFFFFF"));
         assert_eq!(colors.get("accent1"), Some("4472C4"));
         assert_eq!(colors.get("nonexistent"), None);
     }
@@ -477,5 +484,13 @@ mod tests {
         // Pure red with no modification
         let result = apply_tint_shade("FF0000", None, None);
         assert_eq!(result, "FF0000");
+    }
+
+    #[test]
+    fn fx507_apply_tint_shade_handles_multibyte_utf8_without_panicking() {
+        assert_eq!(apply_tint_shade("aééé", Some(128), None), "aééé");
+        assert_eq!(apply_tint_shade("FFaé00", Some(128), None), "FFaé00");
+        assert_eq!(apply_tint_shade("FF00aé", Some(128), None), "FF00aé");
+        assert_eq!(apply_tint_shade("#🎉🎉", None, Some(128)), "🎉🎉");
     }
 }

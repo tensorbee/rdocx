@@ -1759,6 +1759,7 @@ mod tests {
             note: None,
             note_reference_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
         })
     }
 
@@ -1994,6 +1995,7 @@ mod tests {
             field_source: None,
             note: None,
             note_reference_source: None,
+            horizontal_scale: None,
         });
 
         let result = render_page(&layout(vec![rich]), 0).unwrap();
@@ -2047,6 +2049,7 @@ mod tests {
             field_source: None,
             note: None,
             note_reference_source: None,
+            horizontal_scale: None,
         });
 
         let result = render_page(&layout(vec![rich]), 0).unwrap();
@@ -3725,6 +3728,7 @@ mod tests {
                 note: None,
                 note_reference_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
             }),
             font,
         )

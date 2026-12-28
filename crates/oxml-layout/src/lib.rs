@@ -12,12 +12,13 @@ pub mod transform;
 pub use error::{LayoutError, Result};
 pub use font::{
     FontContribution, FontContributionScope, FontFile, FontManager, FontMetrics, FontTraceEvent,
-    GlyphCluster, MultilingualTextSegment, ShapedText, TextDirection, TextScript,
+    GlyphCluster, MultilingualTextSegment, OpenTypeLigatures, ShapedText, TextDirection,
+    TextScript,
 };
 pub use line::{
-    Align, ForcedBreakKind, InlineItem, LayoutLine, LineBreakParams, LineItem, LineSpacing,
-    NoteRef, NoteStream, TabAlign, TabLeader, TabStop, TextSegment, Underline, break_into_lines,
-    break_multilingual_into_lines,
+    Align, BreakClear, CharBorder, CharBorderStyle, ForcedBreakKind, InlineItem, LayoutLine,
+    LineBreakParams, LineItem, LineSpacing, NoteRef, NoteStream, TabAlign, TabDecoration,
+    TabLeader, TabStop, TextSegment, Underline, break_into_lines, break_multilingual_into_lines,
 };
 pub use output::{
     Color, Diagnostic, DocumentMetadata, DocumentStructure, Effect, FieldKind, FieldSource,

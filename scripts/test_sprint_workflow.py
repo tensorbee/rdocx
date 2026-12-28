@@ -1274,10 +1274,10 @@ class SprintWorkflowTests(unittest.TestCase):
 
     def test_s96_release_targets_match_exact_prepared_families(self) -> None:
         root = tomllib.loads((workflow.REPO / "Cargo.toml").read_text())
-        self.assertEqual(root["workspace"]["package"]["version"], "0.18.0")
+        self.assertEqual(root["workspace"]["package"]["version"], "0.19.0")
         for distribution, version, tag, count in (
-            ("rdocx", "0.18.0", "v0.18.0", 7),
-            ("rpptx", "0.16.0", "rpptx-v0.16.0", 15),
+            ("rdocx", "0.19.0", "v0.19.0", 7),
+            ("rpptx", "0.17.0", "rpptx-v0.17.0", 15),
         ):
             with self.subTest(distribution=distribution):
                 family = workflow.validate_unified_release_family(tag)
@@ -1296,7 +1296,7 @@ class SprintWorkflowTests(unittest.TestCase):
             with self.subTest(stale_tag=stale_tag), self.assertRaises(ValueError):
                 workflow.validate_unified_release_family(stale_tag)
         wasm = tomllib.loads((workflow.REPO / "crates/rpptx-wasm/Cargo.toml").read_text())
-        self.assertEqual(wasm["package"]["version"], "0.12.1")
+        self.assertEqual(wasm["package"]["version"], "0.17.0")
         self.assertFalse(wasm["package"]["publish"])
 
     def test_s954_release_notes_keep_exact_family_contribution_inventory(self) -> None:
@@ -1465,10 +1465,10 @@ class SprintWorkflowTests(unittest.TestCase):
                     evaluate("workflow_dispatch", archive_format, duplicate_name)
 
     def test_s95_patch_release_families_match_reviewed_targets(self) -> None:
-        targets = {"rdocx": ("0.18.0", "v0.18.0", 7),
-                   "rpptx": ("0.16.0", "rpptx-v0.16.0", 15)}
+        targets = {"rdocx": ("0.19.0", "v0.19.0", 7),
+                   "rpptx": ("0.17.0", "rpptx-v0.17.0", 15)}
         workspace = tomllib.loads((workflow.REPO / "Cargo.toml").read_text())
-        self.assertEqual(workspace["workspace"]["package"]["version"], "0.18.0")
+        self.assertEqual(workspace["workspace"]["package"]["version"], "0.19.0")
         locked = {(p["name"], p["version"]) for p in
                   tomllib.loads((workflow.REPO / "Cargo.lock").read_text())["package"]}
         changelog = (workflow.REPO / "CHANGELOG.md").read_text()
@@ -1493,7 +1493,7 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertIn(detail, word)
         self.assertIn("https://github.com/Andrewkoro105", word)
         wasm = tomllib.loads((workflow.REPO / "crates/rpptx-wasm/Cargo.toml").read_text())
-        self.assertEqual(wasm["package"]["version"], "0.12.1")
+        self.assertEqual(wasm["package"]["version"], "0.17.0")
         self.assertFalse(wasm["package"]["publish"])
 
     def test_s95_patch_notes_keep_family_contributions_and_scope(self) -> None:
@@ -1566,7 +1566,7 @@ class SprintWorkflowTests(unittest.TestCase):
             manifest = tomllib.loads((workflow.REPO / "crates" / name / "Cargo.toml").read_text())
             self.assertFalse(manifest["package"]["publish"])
         wasm = tomllib.loads((workflow.REPO / "crates/rpptx-wasm/Cargo.toml").read_text())
-        self.assertEqual(wasm["package"]["version"], "0.12.1")
+        self.assertEqual(wasm["package"]["version"], "0.17.0")
 
     def test_s90_release_families_match_reviewed_versions(self) -> None:
         expected = {
@@ -1625,15 +1625,14 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertIs(manifest["package"]["publish"], False)
             carrier = manifest["package"]["version"]
             actual = workspace["workspace"]["package"]["version"] if isinstance(carrier, dict) else carrier
-            target = ("0.12.1" if name == "rpptx-wasm" else
-                      tomllib.loads((workflow.REPO / "crates/rpptx/Cargo.toml").read_text())["package"]["version"]
-                      if name == "rpptx-py" else workspace["workspace"]["package"]["version"])
+            target = (tomllib.loads((workflow.REPO / "crates/rpptx/Cargo.toml").read_text())["package"]["version"]
+                      if name in ("rpptx-py", "rpptx-wasm") else workspace["workspace"]["package"]["version"])
             self.assertEqual(actual, target)
             self.assertIn((name, target), locked)
         ci = (workflow.REPO / ".github/workflows/ci.yml").read_text()
         self.assertIn("cargo install wasm-pack --version 0.15.0 --locked", ci)
         self.assertIn(f'"{workspace["workspace"]["package"]["version"]}" "rdocx_wasm"', ci)
-        self.assertIn('"0.12.1" "rpptx_wasm"', ci)
+        self.assertIn('"0.17.0" "rpptx_wasm"', ci)
 
     LARGE_DOCUMENT_TEST = (
         "a_thousand_page_document_paginates_and_renders_within_the_declared_limits"
@@ -5130,6 +5129,7 @@ class SprintWorkflowTests(unittest.TestCase):
             node_test_lines,
             (
                 "wasm-pack test --node crates/rdocx-wasm",
+                "wasm-pack test --node --release crates/rdocx-wasm",
                 "wasm-pack test --node crates/rpptx-wasm",
             ),
         )
@@ -5141,17 +5141,20 @@ class SprintWorkflowTests(unittest.TestCase):
             'package_root="${RUNNER_TEMP}/wasm-packages"',
             'tarball_root="${RUNNER_TEMP}/wasm-tarballs"',
             'npm_cache="${RUNNER_TEMP}/npm-cache"',
-            "wasm-pack build --target bundler --scope tensorbee --release "
+            "wasm-pack build --target web --scope tensorbee-io --release "
             '--out-dir "$package_root/rdocx-wasm" crates/rdocx-wasm --locked',
-            "wasm-pack build --target bundler --scope tensorbee --release "
+            "wasm-pack build --target web --scope tensorbee-io --release "
             '--out-dir "$package_root/rpptx-wasm" crates/rpptx-wasm --locked',
-            'verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" '
-            '"0.18.0" "rdocx_wasm"',
-            'verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" '
-            '"0.12.1" "rpptx_wasm"',
+            'python3 scripts/sprint_workflow.py stage-npm-package rdocx "$package_root/rdocx-wasm"',
+            'python3 scripts/sprint_workflow.py stage-npm-package rpptx "$package_root/rpptx-wasm"',
+            'verify_package "$package_root/rdocx-wasm" "@tensorbee-io/rdocx-wasm" '
+            '"0.19.0" "rdocx_wasm" "v0.19.0"',
+            'verify_package "$package_root/rpptx-wasm" "@tensorbee-io/rpptx-wasm" '
+            '"0.17.0" "rpptx_wasm" "rpptx-v0.17.0"',
             'assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" '
             '"constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,'
-            "addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,"
+            "addTable,getText,paragraphCount,toDocxBytes,toPdf,toPdfWithOptions,"
+            "compareToDocxBytes,acceptAllRevisions,rejectAllRevisions,toHtml,"
             'toHtmlFragment,toMarkdown,replacePlaceholder"',
             'assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" '
             '"constructor,fromBytes,toBytes,slideCount,addSlide"',
@@ -5162,16 +5165,18 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertEqual(package_lines.count(expected), 1, expected)
         self.assertIn(
             'npm pack "$package_dir" --cache "$npm_cache" --ignore-scripts '
-            '--pack-destination "$tarball_root"',
+            '--pack-destination "$stage_tarball_dir"',
             packages,
         )
-        self.assertIn('import(\\"$expected_name\\")', packages)
+        self.assertIn('from "@tensorbee-io/rdocx-wasm"', packages)
+        self.assertIn('from "@tensorbee-io/rpptx-wasm"', packages)
         self.assertIn('consumer_root="$(mktemp -d ', packages)
         self.assertIn('manifest.name !== expectedName', packages)
         self.assertIn('manifest.version !== expectedVersion', packages)
         self.assertIn('${stem}_bg.wasm', packages)
         self.assertIn('${stem}.js', packages)
         self.assertIn('${stem}.d.ts', packages)
+        self.assertIn('"node.mjs"', packages)
         forbidden = (
             "npm publish",
             "npm login",
@@ -5426,17 +5431,17 @@ class SprintWorkflowTests(unittest.TestCase):
                 "          wasm-pack test --node crates/rdocx-wasm",
             ),
             "missing-rdocx-package": mutate_job(
-                "          wasm-pack build --target bundler --scope tensorbee "
+                "          wasm-pack build --target web --scope tensorbee-io "
                 "--release --out-dir \"$package_root/rdocx-wasm\" "
                 "crates/rdocx-wasm --locked\n",
                 "",
             ),
             "wrong-package-target": mutate_job(
-                "wasm-pack build --target bundler",
+                "wasm-pack build --target web",
                 "wasm-pack build --target nodejs",
             ),
             "wrong-package-scope": mutate_job(
-                "--scope tensorbee --release",
+                "--scope tensorbee-io --release",
                 "--scope other --release",
             ),
             "unlocked-package-build": mutate_job(
@@ -5647,10 +5652,12 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", wheels)
         self.assertEqual(wheels.count("  build-wheels:\n"), 1)
         self.assertEqual(wheels.count("  build-sdists:\n"), 1)
+        self.assertEqual(wheels.count("  build-wasm-npm:\n"), 1)
         self.assertEqual(wheels.count("  build-cli-assets:\n"), 1)
         self.assertEqual(wheels.count("  release-assets:\n"), 1)
         self.assertEqual(wheels.count("  publish-crates:\n"), 1)
         self.assertEqual(wheels.count("  publish-pypi:\n"), 1)
+        self.assertEqual(wheels.count("  publish-npm:\n"), 1)
         self.assertEqual(wheels.count("  release:\n"), 1)
         self.assertNotIn("continue-on-error:", wheels)
         self.assertNotIn("|| true", wheels)
@@ -5663,22 +5670,26 @@ class SprintWorkflowTests(unittest.TestCase):
 
         wheel_build = self.yaml_block(wheels, "  build-wheels:")
         sdist_build = self.yaml_block(wheels, "  build-sdists:")
+        npm_build = self.yaml_block(wheels, "  build-wasm-npm:")
         cli_build = self.yaml_block(wheels, "  build-cli-assets:")
         cli_review = self.yaml_block(wheels, "  cli-assets:")
         aggregate = self.yaml_block(wheels, "  release-assets:")
         crates = self.yaml_block(wheels, "  publish-crates:")
         pypi = self.yaml_block(wheels, "  publish-pypi:")
+        npm_pub = self.yaml_block(wheels, "  publish-npm:")
         release = self.yaml_block(wheels, "  release:")
-        for build in (wheel_build, sdist_build, cli_build):
+        for build in (wheel_build, sdist_build, npm_build, cli_build):
             self.assertIn("id-token: write", build)
             self.assertIn("attestations: write", build)
             self.assertIn("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8", build)
             self.assertIn("subject-path: dist/*", build)
             self.assertLess(build.index("Attest built artifact"), build.index("Upload "))
-        self.assertEqual(wheels.count("Attest built artifact"), 3)
+        self.assertEqual(wheels.count("Attest built artifact"), 4)
         for distribution, crate in (("rdocx", "rdocx-py"), ("rpptx", "rpptx-py")):
             self.assertIn(f"distribution: {distribution}, crate: {crate}", wheel_build)
             self.assertIn(f"distribution: {distribution}, crate: {crate}", sdist_build)
+        for distribution, crate, stem in (("rdocx", "rdocx-wasm", "rdocx_wasm"), ("rpptx", "rpptx-wasm", "rpptx_wasm")):
+            self.assertIn(f"distribution: {distribution}, crate: {crate}, stem: {stem}", npm_build)
         for target in (
             "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
             "x86_64-unknown-linux-musl", "x86_64-apple-darwin",
@@ -5709,7 +5720,7 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertNotIn("if:", python)
         self.assertIn("needs: build-cli-assets", cli_review)
         self.assertIn("expected_members = {executable, \"README.md\", \"LICENSE\"}", cli_review)
-        self.assertIn("needs: [cli-assets, build-wheels, build-sdists, semver-evidence]", aggregate)
+        self.assertIn("needs: [cli-assets, build-wheels, build-sdists, build-wasm-npm, semver-evidence]", aggregate)
         self.assertIn("git fetch --tags origin main:refs/remotes/origin/main", aggregate)
         self.assertIn('[[ "${GITHUB_SHA}" == "${main_sha}" ]]', aggregate)
         self.assertIn('git tag --points-at "${GITHUB_SHA}" --list \'s[0-9]*\'', aggregate)
@@ -5724,9 +5735,11 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertIn("validate_release_package_inventory(", aggregate)
         self.assertIn('Path("target/package")', aggregate)
         self.assertIn('python-release-artifacts "${GITHUB_REF_NAME}" python-dist', aggregate)
+        self.assertIn('npm-release-artifacts "${GITHUB_REF_NAME}" npm-dist', aggregate)
         self.assertIn("assert {path.name for path in cli.iterdir()} == expected_cli", aggregate)
         self.assertIn("assert len(list(python.iterdir())) == 7", aggregate)
-        self.assertIn("assert len(subjects) == 13", aggregate)
+        self.assertIn("assert len(list(npm.iterdir())) == 1", aggregate)
+        self.assertIn("assert len(subjects) == 14", aggregate)
         self.assertIn("SHA256SUMS", aggregate)
         self.assertIn("sha256sum --check SHA256SUMS", aggregate)
         self.assertIn('gh attestation verify "$asset" -R tensorbee/rdocx', aggregate)
@@ -5735,14 +5748,32 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertIn("family-release-assets-${{ github.ref_name }}", aggregate)
         self.assertIn("needs: release-assets", crates)
         self.assertIn("needs: release-assets", pypi)
+        self.assertIn("needs: release-assets", npm_pub)
         self.assertIn("CARGO_REGISTRY_TOKEN:", crates)
         self.assertEqual(wheels.count("CARGO_REGISTRY_TOKEN:"), 1)
         self.assertIn('unified-release-family "${{ github.ref_name }}"', crates)
         self.assertIn("environment: pypi", pypi)
         self.assertIn("id-token: write", pypi)
         self.assertIn("pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b", pypi)
+        self.assertIn("pattern: artifact-wheel-${{ steps.selected.outputs.distribution }}*", pypi)
+        self.assertIn("name: artifact-sdist-${{ steps.selected.outputs.distribution }}", pypi)
+        self.assertNotIn("pattern: artifact-*-", pypi)
         self.assertIn('python-release-artifacts "${GITHUB_REF_NAME}" dist', pypi)
-        self.assertIn("needs: [publish-crates, publish-pypi, release-assets]", release)
+        self.assertIn("pattern: artifact-wheel-${{ steps.selected.outputs.distribution }}*", aggregate)
+        self.assertIn("name: artifact-sdist-${{ steps.selected.outputs.distribution }}", aggregate)
+        self.assertIn("name: artifact-npm-${{ steps.selected.outputs.distribution }}", aggregate)
+        self.assertNotIn("pattern: artifact-*-", aggregate)
+        self.assertIn("cargo install wasm-pack --version 0.15.0 --locked", npm_build)
+        self.assertIn("7c3bc16599c8274a04d34a504fe4be2047884f900e0e2da2f6fb9cd667183be4", npm_build)
+        self.assertIn('stage-npm-package "${{ matrix.package.distribution }}" "$pkg_dir"', npm_build)
+        self.assertIn('npm-release-artifacts "$selected_tag" dist', npm_build)
+        self.assertIn("environment: npm", npm_pub)
+        self.assertIn("id-token: write", npm_pub)
+        self.assertNotIn("NODE_AUTH_TOKEN", npm_pub)
+        self.assertNotIn("NPM_TOKEN", npm_pub)
+        self.assertIn('npm-release-artifacts "${GITHUB_REF_NAME}" dist', npm_pub)
+        self.assertIn("npm publish dist/*.tgz --provenance --access public", npm_pub)
+        self.assertIn("needs: [publish-crates, publish-pypi, publish-npm, release-assets]", release)
         self.assertIn("contents: write", release)
         self.assertIn('published-unified-release "${{ github.ref_name }}"', release)
         self.assertLess(release.index("Verify selected registry publication"), release.index("Create GitHub Release from reviewed notes"))
@@ -5758,10 +5789,11 @@ class SprintWorkflowTests(unittest.TestCase):
                 [line.strip() for line in job.splitlines() if line.startswith("    if:")],
                 ["if: github.event_name == 'push'"],
             )
-        self.assertEqual(
-            [line.strip() for line in pypi.splitlines() if line.startswith("    if:")],
-            ["if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/rpptx-v'))"],
-        )
+        for job in (pypi, npm_pub):
+            self.assertEqual(
+                [line.strip() for line in job.splitlines() if line.startswith("    if:")],
+                ["if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/rpptx-v'))"],
+            )
 
     def test_fx240_cli_signing_route_rejects_skipped_or_weakened_acceptance(self) -> None:
         source = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
@@ -5806,16 +5838,37 @@ class SprintWorkflowTests(unittest.TestCase):
             "missing-verification": ('gh attestation verify "$asset"', 'echo "$asset"'),
             "wrong-signer": ('--signer-workflow tensorbee/rdocx/.github/workflows/wheels.yml', '--signer-workflow other/repo/workflow.yml'),
             "missing-checksums": ('sha256sum --check SHA256SUMS', 'echo SHA256SUMS'),
-            "missing-thirteen": ('assert len(subjects) == 13', 'assert len(subjects) > 0'),
+            "missing-fourteen": ('assert len(subjects) == 14', 'assert len(subjects) > 0'),
             "early-crates": ('needs: release-assets', 'needs: build-cli-assets'),
-            "early-release": ('needs: [publish-crates, publish-pypi, release-assets]', 'needs: release-assets'),
+            "early-release": ('needs: [publish-crates, publish-pypi, publish-npm, release-assets]', 'needs: release-assets'),
             "missing-registry-verification": ('published-unified-release "${{ github.ref_name }}"', 'echo ok'),
             "manual-publication": ("if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v')", "if: github.event_name == 'workflow_dispatch' && (startsWith(github.ref, 'refs/tags/v')"),
             "wrong-pypi-environment": ('environment: pypi', 'environment: test'),
+            "wrong-npm-environment": ('environment: npm', 'environment: test'),
+            "wildcard-pypi-download": (
+                "pattern: artifact-wheel-${{ steps.selected.outputs.distribution }}*",
+                "pattern: artifact-*-${{ steps.selected.outputs.distribution }}*",
+            ),
+            "npm-long-lived-token": (
+                "    environment: npm\n",
+                "    environment: npm\n    env:\n      NPM_TOKEN: forbidden\n",
+            ),
+            "unlocked-wasm-pack-in-wheels": (
+                "cargo install wasm-pack --version 0.15.0 --locked",
+                "cargo install wasm-pack --version 0.15.0",
+            ),
+            "wrong-wasm-opt-sha-in-wheels": (
+                "7c3bc16599c8274a04d34a504fe4be2047884f900e0e2da2f6fb9cd667183be4",
+                "0000000000000000000000000000000000000000000000000000000000000000",
+            ),
+            "missing-stage-npm-in-wheels": (
+                'stage-npm-package "${{ matrix.package.distribution }}" "$pkg_dir"',
+                "echo skipped",
+            ),
             "unpinned-action": ('actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8', 'actions/attest-build-provenance@v4'),
             "fallback": ('cargo publish -p rdocx-opc', 'cargo publish -p rdocx-opc || true'),
         }
-        for header in ("build-cli-assets", "cli-assets", "release-assets", "publish-crates", "publish-pypi", "release"):
+        for header in ("build-cli-assets", "cli-assets", "release-assets", "publish-crates", "publish-pypi", "publish-npm", "release"):
             original_job = self.yaml_block(wheels, f"  {header}:")
             condition = next(line for line in original_job.splitlines(keepends=True) if line.startswith("    if:"))
             for replacement in ("    if: github.event_name == 'workflow_dispatch'\n",
@@ -6054,15 +6107,16 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assert_no_success_short_circuit(self.yaml_run_lines(validate))
 
         family = self.yaml_block(publish, "  release-assets:")
-        self.assertIn("needs: [cli-assets, build-wheels, build-sdists, semver-evidence]", family)
-        self.assertIn('assert len(subjects) == 13', family)
+        self.assertIn("needs: [cli-assets, build-wheels, build-sdists, build-wasm-npm, semver-evidence]", family)
+        self.assertIn('assert len(subjects) == 14', family)
         self.assertIn('assert len(list(python.iterdir())) == 7', family)
+        self.assertIn('assert len(list(npm.iterdir())) == 1', family)
         self.assertIn('SHA256SUMS', family)
         self.assertIn('sha256sum --check SHA256SUMS', family)
         self.assertIn('gh attestation verify "$asset" -R tensorbee/rdocx', family)
         self.assertIn("family-release-assets-${{ github.ref_name }}", family)
 
-        self.assertIn("needs: [publish-crates, publish-pypi, release-assets]", release)
+        self.assertIn("needs: [publish-crates, publish-pypi, publish-npm, release-assets]", release)
         download = self.yaml_step(release, "Download reviewed CLI assets")
         create = self.yaml_step(release, "Create GitHub Release from reviewed notes")
         self.assertIn("family-release-assets-${{ github.ref_name }}", download)
@@ -6664,7 +6718,7 @@ class SprintWorkflowTests(unittest.TestCase):
         return notes
 
     def test_stable_release_family_is_prepared_at_0_15_0(self) -> None:
-        expected_version = "0.18.0"
+        expected_version = "0.19.0"
         stable_members = (
             "oxml-py-support",
             "rdocx-opc",
@@ -6759,7 +6813,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(rpptx_pyproject["project"]["version"], "0.16.0")
+        self.assertEqual(rpptx_pyproject["project"]["version"], "0.17.0")
 
         migration = (
             workflow.REPO / "docs/hld/11-migration-plan.md"
@@ -6775,7 +6829,7 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(
             ci.count(
                 'verify_package "$package_root/rdocx-wasm" '
-                f'"@tensorbee/rdocx-wasm" "{expected_version}" "rdocx_wasm"'
+                f'"@tensorbee-io/rdocx-wasm" "{expected_version}" "rdocx_wasm" "v{expected_version}"'
             ),
             1,
         )
@@ -6794,13 +6848,13 @@ class SprintWorkflowTests(unittest.TestCase):
             )
 
         readme_requirements = {
-            "README.md": ('rdocx = "0.18.0"', 'version = "0.18.0"'),
-            "crates/rdocx-cli/README.md": ("--version '^0.18.0'",),
-            "crates/rdocx-html/README.md": ('rdocx-html = "0.18.0"',),
-            "crates/rdocx-layout/README.md": ('rdocx-layout = "0.18.0"',),
-            "crates/rdocx-opc/README.md": ('rdocx-opc = "0.18.0"',),
-            "crates/rdocx-oxml/README.md": ('rdocx-oxml = "0.18.0"',),
-            "crates/rdocx-pdf/README.md": ('rdocx-pdf = "0.18.0"',),
+            "README.md": ('rdocx = "0.19.0"', 'version = "0.19.0"'),
+            "crates/rdocx-cli/README.md": ("--version '^0.19.0'",),
+            "crates/rdocx-html/README.md": ('rdocx-html = "0.19.0"',),
+            "crates/rdocx-layout/README.md": ('rdocx-layout = "0.19.0"',),
+            "crates/rdocx-opc/README.md": ('rdocx-opc = "0.19.0"',),
+            "crates/rdocx-oxml/README.md": ('rdocx-oxml = "0.19.0"',),
+            "crates/rdocx-pdf/README.md": ('rdocx-pdf = "0.19.0"',),
         }
         for path, requirements in readme_requirements.items():
             text = (workflow.REPO / path).read_text(encoding="utf-8")
@@ -6820,7 +6874,7 @@ class SprintWorkflowTests(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-            expected_incubating_version = "0.12.1" if name == "rpptx-wasm" else "0.16.0"
+            expected_incubating_version = "0.17.0"
             self.assertEqual(manifest["package"]["version"], expected_incubating_version, name)
             self.assertIs(
                 manifest["package"].get("publish", True),
@@ -6932,8 +6986,8 @@ class SprintWorkflowTests(unittest.TestCase):
     def test_s73_release_contract_requires_four_version_aligned_families(
         self,
     ) -> None:
-        stable_version = "0.18.0"
-        incubating_version = "0.16.0"
+        stable_version = "0.19.0"
+        incubating_version = "0.17.0"
         stable_publishable = {
             "rdocx-opc",
             "rdocx-oxml",
@@ -7725,13 +7779,13 @@ class SprintWorkflowTests(unittest.TestCase):
         readme = (workflow.REPO / "README.md").read_text(encoding="utf-8")
         self.assertTrue(readme_doctests.validate_root_versions(readme, metadata))
         for requirement in (
-            'rdocx = "0.18.0"',
-            'rdocx = { version = "0.18.0", default-features = false }',
-            "cargo install rdocx-cli --version '^0.18.0'",
+            'rdocx = "0.19.0"',
+            'rdocx = { version = "0.19.0", default-features = false }',
+            "cargo install rdocx-cli --version '^0.19.0'",
         ):
             with self.subTest(requirement=requirement):
                 mutation = readme.replace(
-                    requirement, requirement.replace("0.18.0", "9.9.9")
+                    requirement, requirement.replace("0.19.0", "9.9.9")
                 )
                 self.assertFalse(
                     readme_doctests.validate_root_versions(mutation, metadata)
@@ -7894,7 +7948,7 @@ class SprintWorkflowTests(unittest.TestCase):
         mutations = (
             text.replace("| 2026-09-19 |", "|  |", 1),
             text.replace("| 2026-09-19 |", "| 19 September 2026 |", 1),
-            text.replace("| 0.18.0 |", "| 9.9.9 |", 1),
+            text.replace("| 0.19.0 |", "| 9.9.9 |", 1),
             text.replace("| rdocx 0.14.0 |", "| rdocx 9.9.9 |", 1),
         )
         self.assertFalse(readme_doctests.valid_measurement_date("2026-99-99"))
@@ -8101,9 +8155,9 @@ class SprintWorkflowTests(unittest.TestCase):
             "rpptx-cli",
         )
         preparation_packages = (*incubating_packages, "rpptx-wasm")
-        expected_version = "0.16.0"
+        expected_version = "0.17.0"
         root = tomllib.loads((workflow.REPO / "Cargo.toml").read_text(encoding="utf-8"))
-        self.assertEqual(root["workspace"]["package"]["version"], "0.18.0")
+        self.assertEqual(root["workspace"]["package"]["version"], "0.19.0")
         dependencies = root["workspace"]["dependencies"]
         lock = tomllib.loads((workflow.REPO / "Cargo.lock").read_text(encoding="utf-8"))
         lock_versions = {
@@ -8130,27 +8184,27 @@ class SprintWorkflowTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(wasm["package"]["version"], "0.12.1")
+        self.assertEqual(wasm["package"]["version"], expected_version)
         self.assertFalse(wasm["package"]["publish"])
         self.assertNotIn("rpptx-wasm", dependencies)
-        self.assertEqual(lock_versions["rpptx-wasm"], "0.12.1")
+        self.assertEqual(lock_versions["rpptx-wasm"], expected_version)
 
         readme_requirements = {
-            "crates/oxml-core/README.md": ('oxml-core = "0.16.0"',),
-            "crates/oxml-drawing/README.md": ('oxml-drawing = "0.16.0"',),
-            "crates/oxml-layout/README.md": ('version = "0.16.0"',),
-            "crates/oxml-media/README.md": ('oxml-media = "0.16.0"',),
-            "crates/oxml-opc/README.md": ('oxml-opc = "0.16.0"',),
+            "crates/oxml-core/README.md": ('oxml-core = "0.17.0"',),
+            "crates/oxml-drawing/README.md": ('oxml-drawing = "0.17.0"',),
+            "crates/oxml-layout/README.md": ('version = "0.17.0"',),
+            "crates/oxml-media/README.md": ('oxml-media = "0.17.0"',),
+            "crates/oxml-opc/README.md": ('oxml-opc = "0.17.0"',),
             "crates/oxml-pdf/README.md": (
-                'oxml-pdf = "0.16.0"',
-                'oxml-layout = "0.16.0"',
+                'oxml-pdf = "0.17.0"',
+                'oxml-layout = "0.17.0"',
             ),
-            "crates/oxml-chart/README.md": ('oxml-chart = "0.16.0"',),
-            "crates/rpptx-chart/README.md": ('rpptx-chart = "0.16.0"',),
-            "crates/rpptx-cli/README.md": ("--version '^0.16.0'",),
-            "crates/rpptx-layout/README.md": ('rpptx-layout = "0.16.0"',),
-            "crates/rpptx-oxml/README.md": ('rpptx-oxml = "0.16.0"',),
-            "crates/rpptx-render/README.md": ('rpptx-render = "0.16.0"',),
+            "crates/oxml-chart/README.md": ('oxml-chart = "0.17.0"',),
+            "crates/rpptx-chart/README.md": ('rpptx-chart = "0.17.0"',),
+            "crates/rpptx-cli/README.md": ("--version '^0.17.0'",),
+            "crates/rpptx-layout/README.md": ('rpptx-layout = "0.17.0"',),
+            "crates/rpptx-oxml/README.md": ('rpptx-oxml = "0.17.0"',),
+            "crates/rpptx-render/README.md": ('rpptx-render = "0.17.0"',),
         }
         for path, requirements in readme_requirements.items():
             text = (workflow.REPO / path).read_text(encoding="utf-8")
@@ -8159,29 +8213,29 @@ class SprintWorkflowTests(unittest.TestCase):
 
         source_requirements = {
             "crates/oxml-chart/src/lib.rs": (
-                'manifest.contains("version = \\"0.16.0\\"")',
+                'manifest.contains("version = \\"0.17.0\\"")',
             ),
             "crates/oxml-drawing/src/lib.rs": (
-                'manifest.contains("version = \\"0.16.0\\"")',
+                'manifest.contains("version = \\"0.17.0\\"")',
             ),
             "crates/rdocx-wasm/src/lib.rs": (
                 'oxml-layout = { path = \\"crates/oxml-layout\\", '
-                'version = \\"0.16.0\\", default-features = false }',
+                'version = \\"0.17.0\\", default-features = false }',
             ),
             "crates/rpptx-oxml/tests/integration.rs": (
-                'manifest.contains("version = \\"0.16.0\\"")',
+                'manifest.contains("version = \\"0.17.0\\"")',
             ),
             "crates/rpptx-render/src/lib.rs": (
-                'manifest.contains("version = \\"0.16.0\\"")',
+                'manifest.contains("version = \\"0.17.0\\"")',
             ),
             "crates/rpptx-wasm/src/lib.rs": (
-                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.16.0\\", '
+                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.17.0\\", '
                 'default-features = false }',
             ),
             "crates/rpptx/tests/integration.rs": (
-                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.16.0\\", '
+                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.17.0\\", '
                 'default-features = false }',
-                'manifest.contains("version = \\"0.16.0\\"")',
+                'manifest.contains("version = \\"0.17.0\\"")',
             ),
         }
         for path, requirements in source_requirements.items():
@@ -8195,7 +8249,7 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(
             ci.count(
                 'verify_package "$package_root/rpptx-wasm" '
-                '"@tensorbee/rpptx-wasm" "0.12.1" "rpptx_wasm"'
+                '"@tensorbee-io/rpptx-wasm" "0.17.0" "rpptx_wasm" "rpptx-v0.17.0"'
             ),
             1,
         )
@@ -8337,7 +8391,7 @@ class SprintWorkflowTests(unittest.TestCase):
 
         wasm_package = manifests["crates/rpptx-wasm"]["package"]
         self.assertEqual(wasm_package["name"], "rpptx-wasm")
-        self.assertEqual(wasm_package["version"], "0.12.1")
+        self.assertEqual(wasm_package["version"], "0.17.0")
         self.assertTrue(wasm_package.get("description", "").strip())
         self.assertFalse(wasm_package["publish"])
         self.assertEqual(
@@ -8356,7 +8410,7 @@ class SprintWorkflowTests(unittest.TestCase):
             for package in lock["package"]
             if package["name"] == "rpptx-wasm"
         )
-        self.assertEqual(wasm_lock_versions, ("0.12.1",))
+        self.assertEqual(wasm_lock_versions, ("0.17.0",))
 
     def test_release_preparation_metadata_cannot_mutate_external_state(self) -> None:
         self.assert_release_preparation_metadata_contract()
@@ -8391,7 +8445,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 1,
             ),
             "workspace-version": manifest.replace(
-                'version = "0.12.1"',
+                'version = "0.17.0"',
                 "version.workspace = true",
                 1,
             ),
@@ -8614,8 +8668,8 @@ class SprintWorkflowTests(unittest.TestCase):
         self,
     ) -> None:
         expected = {
-            "rdocx": ("rdocx-py", "0.18.0", "v0.18.0"),
-            "rpptx": ("rpptx-py", "0.16.0", "rpptx-v0.16.0"),
+            "rdocx": ("rdocx-py", "0.19.0", "v0.19.0"),
+            "rpptx": ("rpptx-py", "0.17.0", "rpptx-v0.17.0"),
         }
         workspace = tomllib.loads(
             (workflow.REPO / "Cargo.toml").read_text(encoding="utf-8")
@@ -8740,9 +8794,9 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertIn("## Project links", readme)
 
     def test_rdocx_v0_15_0_unified_family_contract(self) -> None:
-        family = workflow.validate_unified_release_family("v0.18.0")
+        family = workflow.validate_unified_release_family("v0.19.0")
         self.assertEqual(family["distribution"], "rdocx")
-        self.assertEqual(family["version"], "0.18.0")
+        self.assertEqual(family["version"], "0.19.0")
         self.assertEqual(
             set(workflow.RELEASE_CRATES["rdocx"]),
             {
@@ -8753,7 +8807,7 @@ class SprintWorkflowTests(unittest.TestCase):
         project = tomllib.loads(
             (workflow.REPO / "crates/rdocx-py/pyproject.toml").read_text()
         )
-        self.assertEqual(project["project"]["version"], "0.18.0")
+        self.assertEqual(project["project"]["version"], "0.19.0")
 
     def test_unified_release_family_rejects_mismatched_version_carriers(self) -> None:
         workspace = tomllib.loads((workflow.REPO / "Cargo.toml").read_text())
@@ -8809,17 +8863,42 @@ class SprintWorkflowTests(unittest.TestCase):
                     workflow.validate_unified_release_family(f"v{stable}")
                 manifest.write_bytes(original_manifest)
                 lock = root / "Cargo.lock"
+                original_lock = lock.read_bytes()
                 lock.write_text(lock.read_text().replace(
                     f'name = "rdocx"\nversion = "{stable}"',
                     'name = "rdocx"\nversion = "99.0.0"', 1
                 ))
                 with self.assertRaisesRegex(ValueError, "Cargo.lock lacks rdocx"):
                     workflow.validate_unified_release_family(f"v{stable}")
+                lock.write_bytes(original_lock)
+
+                # Mutate rdocx-wasm version, Cargo.lock entry, and publish = false
+                wasm_manifest = root / "crates" / "rdocx-wasm" / "Cargo.toml"
+                original_wasm = wasm_manifest.read_bytes()
+                wasm_manifest.write_text(
+                    wasm_manifest.read_text().replace("version.workspace = true", 'version = "99.0.0"', 1)
+                )
+                with self.assertRaisesRegex(ValueError, "rdocx-wasm is 99.0.0"):
+                    workflow.validate_unified_release_family(f"v{stable}")
+                wasm_manifest.write_bytes(original_wasm)
+                wasm_manifest.write_text(
+                    wasm_manifest.read_text().replace("publish = false", "publish = true", 1)
+                )
+                with self.assertRaisesRegex(ValueError, "selected publishable crates differ"):
+                    workflow.validate_unified_release_family(f"v{stable}")
+                wasm_manifest.write_bytes(original_wasm)
+                lock.write_text(lock.read_text().replace(
+                    f'name = "rdocx-wasm"\nversion = "{stable}"',
+                    'name = "rdocx-wasm"\nversion = "99.0.0"', 1
+                ))
+                with self.assertRaisesRegex(ValueError, "Cargo.lock lacks rdocx-wasm"):
+                    workflow.validate_unified_release_family(f"v{stable}")
+                lock.write_bytes(original_lock)
 
     def test_rpptx_v0_13_1_unified_family_contract(self) -> None:
-        family = workflow.validate_unified_release_family("rpptx-v0.16.0")
+        family = workflow.validate_unified_release_family("rpptx-v0.17.0")
         self.assertEqual(family["distribution"], "rpptx")
-        self.assertEqual(family["version"], "0.16.0")
+        self.assertEqual(family["version"], "0.17.0")
         self.assertEqual(len(workflow.RELEASE_CRATES["rpptx"]), 15)
         self.assertTrue(set(workflow.RELEASE_CRATES["rpptx"]).isdisjoint(
             workflow.RELEASE_CRATES["rdocx"]
@@ -8846,7 +8925,8 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertIn("`SHA256SUMS`", notes)
 
     def test_published_unified_release_requires_exact_registry_files(self) -> None:
-        from hashlib import sha256
+        import base64
+        from hashlib import sha256, sha512
         from urllib.response import addinfourl
         from urllib.request import Request
 
@@ -8863,6 +8943,12 @@ class SprintWorkflowTests(unittest.TestCase):
             name = f"rdocx-{version}.tar.gz"
             (assets / name).write_bytes(name.encode())
             expected[name] = sha256(name.encode()).hexdigest()
+            npm_name = f"tensorbee-io-rdocx-wasm-{version}.tgz"
+            npm_bytes = npm_name.encode()
+            (assets / npm_name).write_bytes(npm_bytes)
+            npm_integrity = [
+                "sha512-" + base64.b64encode(sha512(npm_bytes).digest()).decode("ascii")
+            ]
 
             clock = [0.0]
             requests = []
@@ -8874,6 +8960,19 @@ class SprintWorkflowTests(unittest.TestCase):
                         {"filename": filename, "digests": {"sha256": digest}}
                         for filename, digest in expected.items()
                     ]}
+                elif "registry.npmjs.org" in request.full_url:
+                    self.assertEqual(
+                        request.full_url,
+                        "https://registry.npmjs.org/@tensorbee-io%2Frdocx-wasm",
+                    )
+                    result = {
+                        "versions": {
+                            version: {
+                                "version": version,
+                                "dist": {"integrity": npm_integrity[0]},
+                            }
+                        }
+                    }
                 else:
                     result = {"version": {"num": version}}
                 redirect = 'crates.io' in request.full_url and '?' not in request.full_url
@@ -8903,6 +9002,181 @@ class SprintWorkflowTests(unittest.TestCase):
                 with patch.object(workflow.time, "sleep", return_value=None):
                     with self.assertRaisesRegex(ValueError, "PyPI exact files=False"):
                         workflow.verify_published_unified_release(f"v{version}", assets)
+            expected[name] = sha256(name.encode()).hexdigest()
+            npm_integrity[0] = "sha512-corrupted"
+            with patch.object(workflow.urllib.request, "build_opener", side_effect=make_opener):
+                with patch.object(workflow.time, "sleep", return_value=None):
+                    with self.assertRaisesRegex(ValueError, "npm exact tarball=False"):
+                        workflow.verify_published_unified_release(f"v{version}", assets)
+
+    def test_stage_and_validate_npm_release_artifacts(self) -> None:
+        for distribution, version, tag in (
+            ("rdocx", "0.19.0", "v0.19.0"),
+            ("rpptx", "0.17.0", "rpptx-v0.17.0"),
+        ):
+            spec = workflow.NPM_RELEASE_METADATA[distribution]
+            stem = str(spec["stem"])
+            with self.subTest(distribution=distribution), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                pkg = root / "pkg"
+                dist = root / "dist"
+                pkg.mkdir()
+                dist.mkdir()
+                (pkg / "package.json").write_text(
+                    json.dumps({"name": spec["package"], "version": version}),
+                    encoding="utf-8",
+                )
+                (pkg / f"{stem}.js").write_text("export function initSync() {}\n", encoding="utf-8")
+                methods = "\n".join(f"  {m}(): void;" for m in spec["exports"])
+                (pkg / f"{stem}.d.ts").write_text(
+                    f"export class WasmApi {{\n  free(): void;\n{methods}\n}}\n",
+                    encoding="utf-8",
+                )
+                (pkg / f"{stem}_bg.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
+                (pkg / f"{stem}_bg.wasm.d.ts").write_text("export const memory: WebAssembly.Memory;\n", encoding="utf-8")
+                (pkg / ".gitignore").write_text("*\n", encoding="utf-8")
+
+                staged = workflow.stage_npm_package(distribution, pkg)
+                self.assertEqual(staged["package"], spec["package"])
+                self.assertFalse((pkg / ".gitignore").exists())
+                self.assertTrue((pkg / "node.mjs").is_file())
+                node_wrapper = (pkg / "node.mjs").read_text(encoding="utf-8")
+                self.assertIn("const wasm = initSync({ module: wasmBytes });", node_wrapper)
+                self.assertIn("export default async function init() {\n  return wasm;\n}", node_wrapper)
+
+                tarball = dist / f"tensorbee-io-{distribution}-wasm-{version}.tgz"
+
+                def pack_from(folder: Path, out: Path, extra_entries: list[tuple[str, bytes]] = ()) -> None:
+                    with tarfile.open(out, "w:gz") as archive:
+                        for path in sorted(folder.iterdir()):
+                            if path.is_file():
+                                archive.add(path, arcname=f"package/{path.name}")
+                        for name, payload in extra_entries:
+                            info = tarfile.TarInfo(name)
+                            info.size = len(payload)
+                            archive.addfile(info, io.BytesIO(payload))
+
+                pack_from(pkg, tarball)
+                validated = workflow.validate_npm_release_artifacts(tag, dist)
+                self.assertEqual(validated["package"], spec["package"])
+                self.assertEqual(validated["version"], version)
+
+                # Bad WASM magic header rejected
+                (pkg / f"{stem}_bg.wasm").write_bytes(b"not-wasm")
+                pack_from(pkg, tarball)
+                with self.assertRaisesRegex(ValueError, "WASM magic header"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+                (pkg / f"{stem}_bg.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
+
+                # Missing export rejected
+                (pkg / f"{stem}.d.ts").write_text("export class WasmApi {\n  free(): void;\n}\n", encoding="utf-8")
+                pack_from(pkg, tarball)
+                with self.assertRaisesRegex(ValueError, "TypeScript exports differ"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+                (pkg / f"{stem}.d.ts").write_text(
+                    f"export class WasmApi {{\n  free(): void;\n{methods}\n}}\n",
+                    encoding="utf-8",
+                )
+
+                # Path traversal rejected
+                pack_from(pkg, tarball, [("../escape.txt", b"bad")])
+                with self.assertRaisesRegex(ValueError, "outside package/"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+
+                # Duplicate member rejected
+                pack_from(pkg, tarball, [("package/node.mjs", b"dup")])
+                with self.assertRaisesRegex(ValueError, "duplicate tar members"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+
+                # Symlink and hardlink members rejected
+                for link_type in (tarfile.SYMTYPE, tarfile.LNKTYPE):
+                    with tarfile.open(tarball, "w:gz") as archive:
+                        for path in sorted(pkg.iterdir()):
+                            if path.is_file() and path.name != "node.mjs":
+                                archive.add(path, arcname=f"package/{path.name}")
+                        link_info = tarfile.TarInfo("package/node.mjs")
+                        link_info.type = link_type
+                        link_info.linkname = f"{stem}.js"
+                        archive.addfile(link_info)
+                    with self.assertRaisesRegex(ValueError, "not a regular file"):
+                        workflow.validate_npm_release_artifacts(tag, dist)
+
+                # Non-object JSON in package.json rejected in both stage and validate
+                orig_pkg_json = (pkg / "package.json").read_bytes()
+                (pkg / "package.json").write_text("[]\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "must contain a JSON object"):
+                    workflow.stage_npm_package(distribution, pkg)
+                pack_from(pkg, tarball)
+                with self.assertRaisesRegex(ValueError, "must be a JSON object"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+                (pkg / "package.json").write_bytes(orig_pkg_json)
+
+                # Non-UTF-8 payloads rejected
+                for bad_name in ("package.json", "README.md", "LICENSE", "node.mjs", f"{stem}.d.ts"):
+                    saved_bytes = (pkg / bad_name).read_bytes()
+                    (pkg / bad_name).write_bytes(b"\xff\xfe\xfd")
+                    pack_from(pkg, tarball)
+                    with self.assertRaises(UnicodeDecodeError):
+                        workflow.validate_npm_release_artifacts(tag, dist)
+                    (pkg / bad_name).write_bytes(saved_bytes)
+
+                # Manifest contract mutations rejected
+                base_manifest = json.loads(orig_pkg_json.decode("utf-8"))
+                manifest_mutations = [
+                    ({"name": "@wrong/pkg"}, "name is"),
+                    ({"version": "9.9.9"}, "version is"),
+                    ({"type": "commonjs"}, "type must be"),
+                    ({"license": "MIT"}, "license is"),
+                    ({"types": "./wrong.d.ts"}, "types is"),
+                    ({"publishConfig": {"access": "public", "provenance": False}}, "provenance publishConfig"),
+                    ({"exports": {".": {"node": {"import": "./node.mjs"}, "default": {"import": f"./{stem}.js"}}}}, "universal node/default/wasm exports"),
+                    ({"repository": {"type": "git", "url": "git+https://github.com/tensorbee/rdocx.git", "directory": "crates/wrong"}}, "repository metadata differs"),
+                ]
+                for patch_fields, pattern in manifest_mutations:
+                    mutated_manifest = {**base_manifest, **patch_fields}
+                    (pkg / "package.json").write_text(json.dumps(mutated_manifest), encoding="utf-8")
+                    pack_from(pkg, tarball)
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        workflow.validate_npm_release_artifacts(tag, dist)
+                (pkg / "package.json").write_bytes(orig_pkg_json)
+
+                # Additive TypeScript export drift rejected
+                (pkg / f"{stem}.d.ts").write_text(
+                    f"export class WasmApi {{\n  free(): void;\n{methods}\n  extraMethod(): void;\n}}\n",
+                    encoding="utf-8",
+                )
+                pack_from(pkg, tarball)
+                with self.assertRaisesRegex(ValueError, "TypeScript exports differ"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+                (pkg / f"{stem}.d.ts").write_text(
+                    f"export class WasmApi {{\n  free(): void;\n{methods}\n}}\n",
+                    encoding="utf-8",
+                )
+
+                # Tampered node.mjs, README.md, and LICENSE rejected
+                for tampered, pattern in (
+                    ("node.mjs", "node.mjs does not match"),
+                    ("README.md", "README.md does not match"),
+                    ("LICENSE", "LICENSE does not match"),
+                ):
+                    saved_bytes = (pkg / tampered).read_bytes()
+                    (pkg / tampered).write_text("tampered\n", encoding="utf-8")
+                    pack_from(pkg, tarball)
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        workflow.validate_npm_release_artifacts(tag, dist)
+                    (pkg / tampered).write_bytes(saved_bytes)
+
+                # Restore clean tarball, then test directory checks and legacy tag rejection
+                pack_from(pkg, tarball)
+                stray_dir = dist / "stray"
+                stray_dir.mkdir()
+                with self.assertRaisesRegex(ValueError, "non-regular entry"):
+                    workflow.validate_npm_release_artifacts(tag, dist)
+                stray_dir.rmdir()
+                with self.assertRaisesRegex(ValueError, "not a unified release tag"):
+                    workflow.validate_npm_release_artifacts(f"py-{distribution}-v{version}", dist)
+                with self.assertRaisesRegex(ValueError, "is not a directory"):
+                    workflow.validate_npm_release_artifacts(tag, root / "missing-dir")
 
     def test_unified_release_contract_requires_complete_attested_family(self) -> None:
         wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
@@ -8911,15 +9185,17 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertIn("  build-cli-assets:", wheels)
         self.assertIn("  build-wheels:", wheels)
         self.assertIn("  build-sdists:", wheels)
+        self.assertIn("  build-wasm-npm:", wheels)
         self.assertIn("  release-assets:", wheels)
         self.assertIn("  publish-crates:", wheels)
         self.assertIn("  publish-pypi:", wheels)
+        self.assertIn("  publish-npm:", wheels)
         self.assertIn("  release:", wheels)
         self.assert_wheels_workflow_contract(wheels.encode())
         self.assertIn("gh attestation verify", wheels)
         self.assertIn("SHA256SUMS", wheels)
         self.assertIn("actions/attest-build-provenance@", wheels)
-        self.assertIn("needs: [publish-crates, publish-pypi, release-assets]", wheels)
+        self.assertIn("needs: [publish-crates, publish-pypi, publish-npm, release-assets]", wheels)
 
     def test_release_package_inventory_uses_unpacked_dry_run_packages(self) -> None:
         for distribution in ("rpptx", "rdocx"):
@@ -8956,7 +9232,7 @@ class SprintWorkflowTests(unittest.TestCase):
     def test_manual_wheel_dispatch_is_build_only(self) -> None:
         wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
         self.assertIn("workflow_dispatch:", wheels)
-        for job in ("publish-crates", "publish-pypi", "release"):
+        for job in ("publish-crates", "publish-pypi", "publish-npm", "release"):
             block = self.yaml_block(wheels, f"  {job}:")
             self.assertIn("github.event_name == 'push'", block.split("    steps:", 1)[0])
 
@@ -8973,7 +9249,8 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertIn("retain the immutable tag", release)
         self.assertIn("do not create a GitHub release", release)
         self.assertIn("environment: pypi", wheels)
-        self.assertIn("needs: [publish-crates, publish-pypi, release-assets]", wheels)
+        self.assertIn("environment: npm", wheels)
+        self.assertIn("needs: [publish-crates, publish-pypi, publish-npm, release-assets]", wheels)
         self.assertNotIn('tags: ["py-rdocx-v*", "py-rpptx-v*"]', wheels)
         for before, after in (
             ("separate explicit go or no-go", "prior approval"),
@@ -8988,8 +9265,8 @@ class SprintWorkflowTests(unittest.TestCase):
         release = (workflow.REPO / ".claude/commands/release.md").read_text()
         close = (workflow.REPO / ".claude/commands/close-sprint.md").read_text()
         run = (workflow.REPO / ".claude/commands/run-sprint.md").read_text()
-        self.assertIn("This command alone may create or push a", release)
-        self.assertIn("release tag or start crates.io and PyPI publication", release)
+        self.assertIn("This command alone may", release)
+        self.assertIn("create or push a release tag or start crates.io, PyPI, and npm publication", release)
         self.assertIn("clean `main`", release)
         self.assertIn("same SHA as `origin/main`", release)
         self.assertIn("Consume the closed sprint's authenticated full verification", release)
@@ -9078,8 +9355,8 @@ class SprintWorkflowTests(unittest.TestCase):
     def test_release_notes_command_is_a_generated_agent_ceremony(self) -> None:
         command = (workflow.REPO / ".claude/commands/release-notes.md").read_text()
         self.assertIn("# /release-notes {vX.Y.Z | rpptx-vX.Y.Z}", command)
-        self.assertIn("stable rdocx crates, CLI and Python distribution", command)
-        self.assertIn("incubating OOXML and PowerPoint crates, CLI and", command)
+        self.assertIn("stable rdocx crates, CLI, Python distribution, and", command)
+        self.assertIn("incubating OOXML and PowerPoint crates, CLI, Python", command)
         self.assertIn("Historical `py-*` changelog sections remain readable", command)
         adapter = (workflow.REPO / ".agents/skills/release-notes/SKILL.md").read_text()
         self.assertIn("release-notes.md", adapter)
@@ -11880,7 +12157,7 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assertIn("crates/oxml-chart", root["members"])
         self.assertEqual(
             root["dependencies"]["oxml-chart"],
-            {"path": "crates/oxml-chart", "version": "0.16.0"},
+            {"path": "crates/oxml-chart", "version": "0.17.0"},
         )
 
         shim = tomllib.loads(
@@ -11941,7 +12218,7 @@ Pedro Assumpcao and the rdocx maintainers.
                 "    runs-on: ubuntu-latest", 1,
             ),
             "release-before-assets": publish.replace(
-                "needs: [publish-crates, publish-pypi, release-assets]", "needs: publish", 1
+                "needs: [publish-crates, publish-pypi, publish-npm, release-assets]", "needs: publish", 1
             ),
             "unreviewed-readme": publish.replace(
                 'normalize_text(payloads["README.md"]) == normalize_text(expected_readme)',
@@ -11980,7 +12257,7 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assertEqual(normalized(b"reviewed\r\ntext\r\n"), b"reviewed\ntext\n")
         self.assertNotEqual(normalized(b"changed\r\ntext\r\n"), b"reviewed\ntext\n")
 
-        expected_version = "0.16.0"
+        expected_version = "0.17.0"
         for member in (
             "oxml-core",
             "oxml-opc",
@@ -12007,7 +12284,7 @@ Pedro Assumpcao and the rdocx maintainers.
             self.assertEqual(manifest["package"]["version"], expected_version, member)
 
         wasm = tomllib.loads((workflow.REPO / "crates/rpptx-wasm/Cargo.toml").read_text())
-        self.assertEqual(wasm["package"]["version"], "0.12.1")
+        self.assertEqual(wasm["package"]["version"], expected_version)
 
         project = tomllib.loads(
             (workflow.REPO / "crates/rpptx-py/pyproject.toml").read_text(
@@ -12981,7 +13258,7 @@ Pedro Assumpcao and the rdocx maintainers.
             ),
             "version": (
                 claude.replace(
-                    "prepared at\n  0.18.0",
+                    "prepared at\n  0.19.0",
                     "prepared at\n  0.2.0",
                     1,
                 ),

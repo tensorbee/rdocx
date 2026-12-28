@@ -2,7 +2,7 @@
 name = "oxml-pdf"
 description = "Format-neutral PDF renderer for staged OOXML layout output"
 readme = "README.md"
-version = "0.16.0"
+version = "0.17.0"
 publish = true
 edition.workspace = true
 license.workspace = true
@@ -32,4 +32,5 @@ miniz_oxide = { workspace = true }
 tiny-skia = { workspace = true }
 zune-jpeg = { workspace = true }
 jpeg-encoder = { workspace = true }
+gif = { workspace = true }
 tiff = { workspace = true }

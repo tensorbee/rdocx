@@ -322,25 +322,34 @@ impl<'a> PreparedStructure<'a> {
     }
 
     fn first_occurrence(&self, id: StructureId) -> Option<(usize, usize)> {
-        let own = self
-            .occurrences
-            .get(&id)
-            .and_then(|marks| marks.first())
-            .map(|&mark| self.mark_order(mark));
-        let child = self
-            .structure
-            .node(id)?
-            .children
-            .iter()
-            .filter_map(|child| self.first_occurrence(*child))
-            .min();
-        let form = self
-            .form_tags
-            .iter()
-            .filter(|form| form.owner.unwrap_or(self.structure.root) == id)
-            .map(|form| (form.page, form.leaf_order))
-            .min();
-        own.into_iter().chain(child).chain(form).min()
+        self.structure.node(id)?;
+        let mut best: Option<(usize, usize)> = None;
+        let mut visited = std::collections::HashSet::new();
+        let mut stack = vec![id];
+        while let Some(current) = stack.pop() {
+            if !visited.insert(current) {
+                continue;
+            }
+            let Some(node) = self.structure.node(current) else {
+                continue;
+            };
+            if let Some(mark) = self
+                .occurrences
+                .get(&current)
+                .and_then(|marks| marks.first())
+            {
+                let ord = self.mark_order(*mark);
+                best = Some(best.map_or(ord, |prev| prev.min(ord)));
+            }
+            for form in &self.form_tags {
+                if form.owner.unwrap_or(self.structure.root) == current {
+                    let ord = (form.page, form.leaf_order);
+                    best = Some(best.map_or(ord, |prev| prev.min(ord)));
+                }
+            }
+            stack.extend(node.children.iter().copied());
+        }
+        best
     }
 }
 
@@ -485,7 +494,13 @@ pub(crate) fn has_content_stream_output(elements: &[PositionedElement]) -> bool 
             !(run.logical_text.is_empty() && run.glyph_ids.is_empty())
         }
         PositionedElement::LinkAnnotation { .. } => false,
-        PositionedElement::Group(group) => has_content_stream_output(&group.children),
+        PositionedElement::Group(group) => {
+            has_content_stream_output(&group.children)
+                || group
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, oxml_layout::Effect::GaussianRectShadow { .. }))
+        }
         PositionedElement::MarkedContent { children, .. } => has_content_stream_output(children),
         _ => true,
     })
@@ -746,5 +761,142 @@ mod tests {
         });
 
         assert!(prepared.is_none());
+    }
+
+    #[test]
+    fn fx507_first_occurrence_handles_deep_structure_chain_iteratively() {
+        let depth = 2_000u32;
+        let mut nodes = Vec::with_capacity(depth as usize);
+        for i in 1..=depth {
+            nodes.push(oxml_layout::StructureNode {
+                id: id(i),
+                role: if i == 1 {
+                    StructureRole::Document
+                } else {
+                    StructureRole::Paragraph
+                },
+                children: if i < depth {
+                    vec![id(i + 1)]
+                } else {
+                    Vec::new()
+                },
+                alternate_text: None,
+            });
+        }
+        let structure = DocumentStructure { root: id(1), nodes };
+        let leaf_page = std::sync::Arc::new(oxml_layout::PageFrame::new(
+            1,
+            100.0,
+            100.0,
+            vec![PositionedElement::MarkedContent {
+                structure: Some(id(depth)),
+                children: vec![PositionedElement::FilledRect {
+                    rect: oxml_layout::Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 10.0,
+                        height: 10.0,
+                    },
+                    color: oxml_layout::Color::BLACK,
+                }],
+            }],
+        ));
+        let mut next_ref = 0;
+        let prepared = PreparedStructure::new(&structure, &[leaf_page], &mut || {
+            next_ref += 1;
+            Ref::new(next_ref)
+        })
+        .expect("deep valid structure prepares without recursion overflow");
+        assert_eq!(prepared.first_occurrence(id(1)), Some((0, 0)));
+        assert_eq!(prepared.first_occurrence(id(depth + 1)), None);
+
+        // Branching minimum-order parity: earlier mark on second child wins over later mark on first.
+        let branch_structure = DocumentStructure {
+            root: id(1),
+            nodes: vec![
+                oxml_layout::StructureNode {
+                    id: id(1),
+                    role: StructureRole::Document,
+                    children: vec![id(2), id(3)],
+                    alternate_text: None,
+                },
+                oxml_layout::StructureNode {
+                    id: id(2),
+                    role: StructureRole::Paragraph,
+                    children: Vec::new(),
+                    alternate_text: None,
+                },
+                oxml_layout::StructureNode {
+                    id: id(3),
+                    role: StructureRole::Paragraph,
+                    children: Vec::new(),
+                    alternate_text: None,
+                },
+            ],
+        };
+        let make_mark = |sid: StructureId| PositionedElement::MarkedContent {
+            structure: Some(sid),
+            children: vec![PositionedElement::FilledRect {
+                rect: oxml_layout::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 5.0,
+                    height: 5.0,
+                },
+                color: oxml_layout::Color::BLACK,
+            }],
+        };
+        let p0 = std::sync::Arc::new(oxml_layout::PageFrame::new(
+            1,
+            100.0,
+            100.0,
+            vec![make_mark(id(3))],
+        ));
+        let p1 = std::sync::Arc::new(oxml_layout::PageFrame::new(
+            2,
+            100.0,
+            100.0,
+            vec![make_mark(id(2))],
+        ));
+        let mut next_ref = 0;
+        let branch_prepared = PreparedStructure::new(&branch_structure, &[p0, p1], &mut || {
+            next_ref += 1;
+            Ref::new(next_ref)
+        })
+        .unwrap();
+        assert_eq!(branch_prepared.first_occurrence(id(1)), Some((0, 0)));
+        assert_eq!(branch_prepared.first_occurrence(id(2)), Some((1, 0)));
+        assert_eq!(branch_prepared.first_occurrence(id(3)), Some((0, 0)));
+
+        // Direct cycle protection in `first_occurrence`: visited set terminates cleanly.
+        let cyclic_doc = DocumentStructure {
+            root: id(1),
+            nodes: vec![
+                oxml_layout::StructureNode {
+                    id: id(1),
+                    role: StructureRole::Document,
+                    children: vec![id(2)],
+                    alternate_text: None,
+                },
+                oxml_layout::StructureNode {
+                    id: id(2),
+                    role: StructureRole::Paragraph,
+                    children: vec![id(1)],
+                    alternate_text: None,
+                },
+            ],
+        };
+        let cyclic = PreparedStructure {
+            structure: &cyclic_doc,
+            root_ref: Ref::new(1),
+            node_refs: BTreeMap::new(),
+            list_body_refs: BTreeMap::new(),
+            parents: HashMap::new(),
+            routed_list_bodies: BTreeSet::new(),
+            page_parent_refs: Vec::new(),
+            occurrences: BTreeMap::new(),
+            form_tags: Vec::new(),
+        };
+        assert_eq!(cyclic.first_occurrence(id(1)), None);
     }
 }

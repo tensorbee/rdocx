@@ -377,7 +377,7 @@ static NEXT_FIELD_SOURCE_ID: AtomicU64 = AtomicU64::new(1);
 
 const ROOT_ATTRIBUTES_ELEMENT: &[u8] = b"rdocxRootAttributes";
 pub(crate) const ROOT_ATTRIBUTES_POSITION: usize = usize::MAX;
-const W14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+pub(crate) const W14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 const MC_NS: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 const WP_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 pub(crate) const ROOT_R_BINDING: u8 = 1;
@@ -820,7 +820,7 @@ impl EmittedBindingSnapshot {
         false
     }
 
-    fn guarantees_w14_name(&self) -> bool {
+    pub(crate) fn guarantees_w14_name(&self) -> bool {
         self.guarantees_w14_name_with_late(self.inherited_late_w14())
     }
 
@@ -2947,7 +2947,7 @@ pub(crate) fn plan_w14_on_part_root(xml: &[u8]) -> Result<Option<(usize, String)
         .then(|| (root_end - 1, format!(r#" xmlns:w14="{W14_NS}""#))))
 }
 
-fn uses_w14_qualified_name(xml: &[u8]) -> bool {
+pub(crate) fn uses_w14_qualified_name(xml: &[u8]) -> bool {
     xml.windows(5).any(|window| {
         matches!(window[0], b'<' | b'/' | b' ' | b'\t' | b'\r' | b'\n') && &window[1..] == b"w14:"
     })
@@ -2959,6 +2959,11 @@ fn uses_w14_qualified_name(xml: &[u8]) -> bool {
 pub struct CT_Text {
     pub text: String,
     pub preserve_space: bool,
+    /// Layout-only recovery of unescaped `<w:p>...</w:p>` markup emitted
+    /// directly inside `<w:t>...</w:t>` by malformed producers. Never
+    /// serialised: `text` and `preserve_space` preserve verbatim round-trip.
+    #[doc(hidden)]
+    pub embedded_paragraphs: Option<Box<Vec<CT_P>>>,
 }
 
 #[cfg(debug_assertions)]
@@ -2968,6 +2973,7 @@ impl Clone for CT_Text {
         let cloned = Self {
             text: self.text.clone(),
             preserve_space: self.preserve_space,
+            embedded_paragraphs: self.embedded_paragraphs.clone(),
         };
         crate::document::note_model_clone(5, true, self.text.len(), 0);
         cloned
@@ -2979,6 +2985,7 @@ impl CT_Text {
         CT_Text {
             text: text.to_string(),
             preserve_space: text.starts_with(' ') || text.ends_with(' '),
+            embedded_paragraphs: None,
         }
     }
 
@@ -2998,8 +3005,10 @@ impl CT_Text {
         let rest = CT_Text {
             preserve_space: preserve(&rest),
             text: rest,
+            embedded_paragraphs: None,
         };
         self.preserve_space = preserve(&self.text);
+        self.embedded_paragraphs = None;
         rest
     }
 }
@@ -16726,6 +16735,200 @@ pub(crate) fn decode_run_text_span(encoded: &quick_xml::events::BytesText<'_>) -
     Ok(crate::xml_text::decode_escaped(encoded))
 }
 
+thread_local! {
+    static IN_EMBEDDED_TEXT_RECOVERY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+struct EmbeddedTextRecoveryGuard;
+
+impl EmbeddedTextRecoveryGuard {
+    fn enter() -> Option<Self> {
+        IN_EMBEDDED_TEXT_RECOVERY.with(|flag| {
+            if flag.get() {
+                None
+            } else {
+                flag.set(true);
+                Some(Self)
+            }
+        })
+    }
+}
+
+impl Drop for EmbeddedTextRecoveryGuard {
+    fn drop(&mut self) {
+        IN_EMBEDDED_TEXT_RECOVERY.with(|flag| flag.set(false));
+    }
+}
+
+fn push_xml_attr_escaped(out: &mut Vec<u8>, value: &str) {
+    for byte in value.as_bytes() {
+        match byte {
+            b'&' => out.extend_from_slice(b"&amp;"),
+            b'"' => out.extend_from_slice(b"&quot;"),
+            b'<' => out.extend_from_slice(b"&lt;"),
+            b'>' => out.extend_from_slice(b"&gt;"),
+            _ => out.push(*byte),
+        }
+    }
+}
+
+fn raw_matches_embedded_paragraph_envelope(trimmed: &[u8], word_prefixes: &[String]) -> bool {
+    let matches_prefix = |prefix: &str| {
+        let mut open = Vec::with_capacity(prefix.len() + 4);
+        open.push(b'<');
+        if !prefix.is_empty() {
+            open.extend_from_slice(prefix.as_bytes());
+            open.push(b':');
+        }
+        open.push(b'p');
+        let starts_ok = trimmed.starts_with(&open)
+            && trimmed
+                .get(open.len())
+                .is_some_and(|b| matches!(b, b'>' | b' ' | b'\t' | b'\n' | b'\r'));
+        if !starts_ok {
+            return false;
+        }
+        let mut close = Vec::with_capacity(prefix.len() + 5);
+        close.extend_from_slice(b"</");
+        if !prefix.is_empty() {
+            close.extend_from_slice(prefix.as_bytes());
+            close.push(b':');
+        }
+        close.extend_from_slice(b"p>");
+        trimmed.ends_with(&close)
+    };
+    let mut saw_bare_word_prefix = false;
+    for prefix in word_prefixes {
+        if prefix.starts_with('\0') {
+            continue;
+        }
+        saw_bare_word_prefix = true;
+        if matches_prefix(prefix) {
+            return true;
+        }
+    }
+    !saw_bare_word_prefix && matches_prefix("w")
+}
+
+/// Recover unescaped `<w:p>...</w:p>` markup emitted directly inside `<w:t>`
+/// by malformed producers. Runs strictly on the raw unescaped XML slice before
+/// entity decoding so valid XML-escaped `&lt;w:p&gt;` text is never treated as
+/// markup.
+fn parse_embedded_text_paragraphs(raw: &[u8], word_prefixes: &[String]) -> Option<Vec<CT_P>> {
+    const MAX_EMBEDDED_BYTES: usize = 4 * 1024 * 1024;
+    let trimmed = raw.trim_ascii();
+    if trimmed.len() < 7
+        || trimmed.len() > MAX_EMBEDDED_BYTES
+        || !trimmed.starts_with(b"<")
+        || !trimmed.ends_with(b">")
+    {
+        return None;
+    }
+    if !raw_matches_embedded_paragraph_envelope(trimmed, word_prefixes) {
+        return None;
+    }
+    let _guard = EmbeddedTextRecoveryGuard::enter()?;
+
+    // Decode all active in-scope namespace declarations (Word and non-Word such
+    // as w14, mc, wp, a, r) from `word_prefixes`, preserving shadowing.
+    let mut bindings: Vec<(String, String)> = Vec::new();
+    for (prefix, uri) in crate::numbering::namespace_bindings(word_prefixes) {
+        if let Some(existing) = bindings.iter_mut().find(|(p, _)| p == &prefix) {
+            existing.1 = uri;
+        } else {
+            bindings.push((prefix, uri));
+        }
+    }
+    for prefix in word_prefixes {
+        if prefix.starts_with('\0') {
+            continue;
+        }
+        if !bindings.iter().any(|(p, _)| p == prefix) {
+            bindings.push((prefix.clone(), crate::namespace::W_NS.to_owned()));
+        }
+    }
+
+    // Choose a wrapper prefix bound to W_NS without clobbering any shadowed `w:`.
+    let wrap_prefix = match bindings.iter().find(|(p, _)| p == "w") {
+        Some((_, uri)) if uri == crate::namespace::W_NS => "w".to_owned(),
+        None => {
+            bindings.push(("w".to_owned(), crate::namespace::W_NS.to_owned()));
+            "w".to_owned()
+        }
+        Some(_) => {
+            let mut candidate = "__rdocx_w".to_owned();
+            let mut suffix = 0usize;
+            while bindings.iter().any(|(p, _)| p == &candidate) {
+                suffix += 1;
+                candidate = format!("__rdocx_w{suffix}");
+            }
+            bindings.push((candidate.clone(), crate::namespace::W_NS.to_owned()));
+            candidate
+        }
+    };
+    if !bindings.iter().any(|(p, _)| p == "r") {
+        bindings.push(("r".to_owned(), crate::namespace::R_NS.to_owned()));
+    }
+
+    let mut wrapped = Vec::with_capacity(trimmed.len() + 256);
+    wrapped.push(b'<');
+    wrapped.extend_from_slice(wrap_prefix.as_bytes());
+    wrapped.extend_from_slice(b":document");
+    for (prefix, uri) in &bindings {
+        if prefix.is_empty() {
+            wrapped.extend_from_slice(b" xmlns=\"");
+        } else {
+            wrapped.extend_from_slice(b" xmlns:");
+            wrapped.extend_from_slice(prefix.as_bytes());
+            wrapped.extend_from_slice(b"=\"");
+        }
+        push_xml_attr_escaped(&mut wrapped, uri);
+        wrapped.push(b'"');
+    }
+    wrapped.extend_from_slice(b"><");
+    wrapped.extend_from_slice(wrap_prefix.as_bytes());
+    wrapped.extend_from_slice(b":body>");
+    wrapped.extend_from_slice(trimmed);
+    wrapped.extend_from_slice(b"</");
+    wrapped.extend_from_slice(wrap_prefix.as_bytes());
+    wrapped.extend_from_slice(b":body></");
+    wrapped.extend_from_slice(wrap_prefix.as_bytes());
+    wrapped.extend_from_slice(b":document>");
+
+    let doc = crate::document::CT_Document::from_xml(&wrapped).ok()?;
+    if doc.body.content.is_empty() {
+        return None;
+    }
+    let mut paragraphs = Vec::with_capacity(doc.body.content.len());
+    for item in doc.body.content {
+        match item.as_ref() {
+            crate::document::BodyContent::Paragraph(para) => {
+                let mut cloned = (**para).clone();
+                // Per ECMA-376 section 17.3.3.31, leading and trailing ASCII
+                // whitespace inside <w:t> without xml:space="preserve" is not
+                // significant (e.g. indentation tabs in malformed embeds).
+                for run in &mut cloned.runs {
+                    for content in &mut run.content {
+                        if let RunContent::Text(ct_text) = content
+                            && !ct_text.preserve_space
+                        {
+                            let cleaned = ct_text
+                                .text
+                                .trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r'));
+                            if cleaned.len() != ct_text.text.len() {
+                                ct_text.text = cleaned.to_owned();
+                            }
+                        }
+                    }
+                }
+                paragraphs.push(cloned);
+            }
+            _ => return None,
+        }
+    }
+    Some(paragraphs)
+}
+
 /// Ordered primitive decision for one actual run child occurrence.
 /// Recursive constructors remain explicit actions, without a claimed outcome.
 pub(crate) struct RunChildPlan {
@@ -16767,15 +16970,7 @@ impl RunChildPlan {
         use RunChildAction as A;
         let leaf = match action {
             A::Tab => Some(RunLeafValue::Tab),
-            A::Break => Some(RunLeafValue::Break(
-                optional_word_attribute(start, b"type", prefixes)
-                    .map(|value| match value.as_bytes() {
-                        b"page" => BreakType::Page,
-                        b"column" => BreakType::Column,
-                        _ => BreakType::Line,
-                    })
-                    .unwrap_or(BreakType::Line),
-            )),
+            A::Break => Some(RunLeafValue::Break(parse_break_type(start, prefixes))),
             A::FootnoteReference | A::EndnoteReference => {
                 let id = optional_word_attribute(start, b"id", prefixes)
                     .and_then(|value| value.parse::<i32>().ok())
@@ -17072,12 +17267,51 @@ impl CommentRangeMarker {
     }
 }
 
+/// Float-clearing side for a text-wrapping line break (`w:br/@w:clear`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BreakClear {
+    Left,
+    Right,
+    All,
+}
+
+impl BreakClear {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::All => "all",
+        }
+    }
+
+    fn from_attr(value: &str) -> Option<Self> {
+        match value {
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            "all" => Some(Self::All),
+            _ => None,
+        }
+    }
+}
+
 /// Types of breaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BreakType {
     Line,
+    LineClear(BreakClear),
     Page,
     Column,
+}
+
+fn parse_break_type(element: &BytesStart<'_>, word_prefixes: &[String]) -> BreakType {
+    match optional_word_attribute(element, b"type", word_prefixes).as_deref() {
+        Some("page") => BreakType::Page,
+        Some("column") => BreakType::Column,
+        _ => optional_word_attribute(element, b"clear", word_prefixes)
+            .as_deref()
+            .and_then(BreakClear::from_attr)
+            .map_or(BreakType::Line, BreakType::LineClear),
+    }
 }
 
 /// `CT_R` — A run of text with uniform formatting.
@@ -17159,6 +17393,633 @@ fn rect_has_enabled_horizontal_rule(reader: &NsReader<&[u8]>, element: &BytesSta
         }
     }
     enabled == Some(true)
+}
+
+struct LegacyPictureGeometry {
+    width: i64,
+    height: i64,
+    floating: Option<LegacyFloatingPicture>,
+}
+
+struct LegacyFloatingPicture {
+    x: i64,
+    y: i64,
+    behind_text: bool,
+}
+
+const WORD_VML_WRAP_NAMESPACE: &[u8] = b"urn:schemas-microsoft-com:office:word";
+
+pub(crate) fn is_watermark_shape_id(id: &str) -> bool {
+    id == "rdocx-watermark"
+        || id.starts_with("WordPictureWatermark")
+        || id.starts_with("PowerPlusWaterMarkObject")
+}
+
+fn legacy_picture_points(value: &str, extent: bool) -> Option<i64> {
+    let value = value.trim();
+    if value.len() < 3 || !value.is_char_boundary(value.len() - 2) {
+        return None;
+    }
+    let (number, unit) = value.split_at(value.len() - 2);
+    let factor = if unit.eq_ignore_ascii_case("pt") {
+        1.0
+    } else if unit.eq_ignore_ascii_case("in") {
+        72.0
+    } else if unit.eq_ignore_ascii_case("cm") {
+        72.0 / 2.54
+    } else if unit.eq_ignore_ascii_case("mm") {
+        72.0 / 25.4
+    } else if unit.eq_ignore_ascii_case("px") {
+        0.75
+    } else {
+        return None;
+    };
+    let points = number.trim().parse::<f64>().ok()? * factor;
+    if !points.is_finite() {
+        return None;
+    }
+    let emu = points * 12_700.0;
+    let minimum = if extent { 1.0 } else { i64::MIN as f64 };
+    (minimum..i64::MAX as f64)
+        .contains(&emu)
+        .then(|| oxml_core::units::Emu::from_pt(points).0)
+}
+
+fn legacy_picture_geometry(
+    style: &str,
+    explicit_inline_wrap: bool,
+) -> Option<LegacyPictureGeometry> {
+    let mut width = None;
+    let mut height = None;
+    let mut x = None;
+    let mut y = None;
+    let mut z = None;
+    let mut absolute = false;
+    let mut text_horizontal = false;
+    let mut text_vertical = false;
+    let mut non_text_relative = false;
+    let mut has_inline_only_style = false;
+    for declaration in style.trim().split_terminator(';') {
+        let declaration = declaration.trim();
+        if declaration.is_empty() {
+            continue;
+        }
+        let (name, value) = declaration.split_once(':')?;
+        let value = value.trim();
+        match name.trim() {
+            "width" if width.is_none() => width = Some(legacy_picture_points(value, true)?),
+            "height" if height.is_none() => height = Some(legacy_picture_points(value, true)?),
+            "margin-left" if x.is_none() => x = Some(legacy_picture_points(value, false)?),
+            "margin-top" if y.is_none() => y = Some(legacy_picture_points(value, false)?),
+            "z-index" if z.is_none() => z = Some(value.parse::<i32>().ok().filter(|z| *z != 0)?),
+            "position" if !absolute && value.eq_ignore_ascii_case("absolute") => absolute = true,
+            "mso-position-horizontal-relative" => {
+                if value == "text" && !text_horizontal {
+                    text_horizontal = true;
+                } else {
+                    non_text_relative = true;
+                }
+            }
+            "mso-position-vertical-relative" => {
+                if value == "text" && !text_vertical {
+                    text_vertical = true;
+                } else {
+                    non_text_relative = true;
+                }
+            }
+            "visibility" if value.eq_ignore_ascii_case("visible") => {
+                has_inline_only_style = true;
+            }
+            "mso-wrap-style"
+            | "mso-width-percent"
+            | "mso-height-percent"
+            | "mso-width-relative"
+            | "mso-height-relative"
+            | "mso-wrap-distance-left"
+            | "mso-wrap-distance-right"
+            | "mso-wrap-distance-top"
+            | "mso-wrap-distance-bottom"
+            | "mso-position-horizontal"
+            | "mso-position-vertical"
+            | "mso-fit-shape-to-text" => {
+                has_inline_only_style = true;
+            }
+            _ => return None,
+        }
+    }
+    let floating = if explicit_inline_wrap || !absolute {
+        None
+    } else if !has_inline_only_style
+        && !non_text_relative
+        && text_horizontal
+        && text_vertical
+        && let (Some(x), Some(y), Some(z)) = (x, y, z)
+    {
+        Some(LegacyFloatingPicture {
+            x,
+            y,
+            behind_text: z < 0,
+        })
+    } else {
+        return None;
+    };
+    Some(LegacyPictureGeometry {
+        width: width?,
+        height: height?,
+        floating,
+    })
+}
+
+fn picture_type_attributes_match(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    expected: &[(&[u8], &[u8], &[u8])],
+) -> bool {
+    let mut matched = HashSet::new();
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let raw = attribute.key.as_ref();
+        if raw == b"xmlns" || raw.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        let Some(index) = expected.iter().position(|(uri, name, value)| {
+            let matching_namespace = if uri.is_empty() {
+                matches!(namespace, ResolveResult::Unbound)
+            } else {
+                matches!(&namespace, ResolveResult::Bound(actual) if actual.as_ref() == *uri)
+            };
+            matching_namespace && local.as_ref() == *name && attribute.value.as_ref() == *value
+        }) else {
+            return false;
+        };
+        if !matched.insert(index) {
+            return false;
+        }
+    }
+    matched.len() == expected.len()
+}
+
+fn read_empty_picture_type_child(
+    reader: &mut NsReader<&[u8]>,
+    expected_namespace: &[u8],
+    expected_name: &[u8],
+    attributes: &[(&[u8], &[u8], &[u8])],
+) -> Option<()> {
+    let (namespace, event) = reader.read_resolved_event().ok()?;
+    let child = match &event {
+        Event::Start(child) | Event::Empty(child) => child,
+        _ => return None,
+    };
+    if !resolved_name_matches(
+        &namespace,
+        child.local_name().as_ref(),
+        expected_namespace,
+        expected_name,
+    ) || !picture_type_attributes_match(reader, child, attributes)
+    {
+        return None;
+    }
+    if matches!(event, Event::Start(_))
+        && !matches!(reader.read_event().ok()?, Event::End(end) if end.name() == child.name())
+    {
+        return None;
+    }
+    Some(())
+}
+
+fn floating_picture_type_is_supported(xml: &[u8]) -> Option<()> {
+    let unqualified: &[u8] = b"";
+    let id = (unqualified, b"id".as_slice(), b"_x0000_t75".as_slice());
+    let mut reader = NsReader::from_reader(xml);
+    reader.config_mut().trim_text(true);
+    reader.read_event().ok()?; // The already validated w:pict root.
+    let (_, event) = reader.read_resolved_event().ok()?;
+    let shape_type = match event {
+        Event::Empty(shape_type) => {
+            return picture_type_attributes_match(&reader, &shape_type, &[id]).then_some(());
+        }
+        Event::Start(shape_type) => shape_type,
+        _ => return None,
+    };
+    if picture_type_attributes_match(&reader, &shape_type, &[id]) {
+        return matches!(reader.read_event().ok()?, Event::End(end) if end.name() == shape_type.name())
+            .then_some(());
+    }
+    if !picture_type_attributes_match(
+        &reader,
+        &shape_type,
+        &[
+            id,
+            (unqualified, b"coordsize", b"21600,21600"),
+            (OFFICE_NAMESPACE, b"spt", b"75"),
+            (OFFICE_NAMESPACE, b"preferrelative", b"t"),
+            (unqualified, b"path", b"m@4@5l@4@11@9@11@9@5xe"),
+            (unqualified, b"filled", b"f"),
+            (unqualified, b"stroked", b"f"),
+        ],
+    ) {
+        return None;
+    }
+
+    read_empty_picture_type_child(
+        &mut reader,
+        VML_NAMESPACE,
+        b"stroke",
+        &[(unqualified, b"joinstyle", b"miter")],
+    )?;
+    let (namespace, Event::Start(formulas)) = reader.read_resolved_event().ok()? else {
+        return None;
+    };
+    if !resolved_name_matches(
+        &namespace,
+        formulas.local_name().as_ref(),
+        VML_NAMESPACE,
+        b"formulas",
+    ) || !picture_type_attributes_match(&reader, &formulas, &[])
+    {
+        return None;
+    }
+    for equation in [
+        b"if lineDrawn pixelLineWidth 0".as_slice(),
+        b"sum @0 1 0",
+        b"sum 0 0 @1",
+        b"prod @2 1 2",
+        b"prod @3 21600 pixelWidth",
+        b"prod @3 21600 pixelHeight",
+        b"sum @0 0 1",
+        b"prod @6 1 2",
+        b"prod @7 21600 pixelWidth",
+        b"sum @8 21600 0",
+        b"prod @7 21600 pixelHeight",
+        b"sum @10 21600 0",
+    ] {
+        read_empty_picture_type_child(
+            &mut reader,
+            VML_NAMESPACE,
+            b"f",
+            &[(unqualified, b"eqn", equation)],
+        )?;
+    }
+    if !matches!(reader.read_event().ok()?, Event::End(end) if end.name() == formulas.name()) {
+        return None;
+    }
+
+    read_empty_picture_type_child(
+        &mut reader,
+        VML_NAMESPACE,
+        b"path",
+        &[
+            (OFFICE_NAMESPACE, b"extrusionok", b"f"),
+            (unqualified, b"gradientshapeok", b"t"),
+            (OFFICE_NAMESPACE, b"connecttype", b"rect"),
+        ],
+    )?;
+    read_empty_picture_type_child(
+        &mut reader,
+        OFFICE_NAMESPACE,
+        b"lock",
+        &[
+            (VML_NAMESPACE, b"ext", b"edit"),
+            (unqualified, b"aspectratio", b"t"),
+        ],
+    )?;
+    matches!(reader.read_event().ok()?, Event::End(end) if end.name() == shape_type.name())
+        .then_some(())
+}
+
+fn read_legacy_picture(xml: &[u8]) -> Option<(String, LegacyPictureGeometry)> {
+    let mut reader = NsReader::from_reader(xml);
+    reader.config_mut().trim_text(true);
+    let (namespace, Event::Start(picture)) = reader.read_resolved_event().ok()? else {
+        return None;
+    };
+    let is_object = resolved_name_matches(
+        &namespace,
+        picture.local_name().as_ref(),
+        crate::namespace::W_NS.as_bytes(),
+        b"object",
+    );
+    let is_pict = resolved_name_matches(
+        &namespace,
+        picture.local_name().as_ref(),
+        crate::namespace::W_NS.as_bytes(),
+        b"pict",
+    );
+    if !is_pict && !is_object {
+        return None;
+    }
+
+    let mut shape_type_end = None;
+    let (namespace, mut event) = reader.read_resolved_event().ok()?;
+    if let Event::Start(shape_type) | Event::Empty(shape_type) = &event
+        && resolved_name_matches(
+            &namespace,
+            shape_type.local_name().as_ref(),
+            VML_NAMESPACE,
+            b"shapetype",
+        )
+    {
+        let id = shape_type.try_get_attribute("id").ok()??;
+        if id.value.as_ref() != b"_x0000_t75" {
+            return None;
+        }
+        if matches!(event, Event::Start(_)) {
+            reader.read_to_end(shape_type.name()).ok()?;
+        }
+        shape_type_end = Some(reader.buffer_position() as usize);
+        event = reader.read_event().ok()?;
+    }
+
+    let Event::Start(shape) = event else {
+        return None;
+    };
+    let (namespace, local_name) = reader.resolver().resolve_element(shape.name());
+    if !resolved_name_matches(&namespace, local_name.as_ref(), VML_NAMESPACE, b"shape") {
+        return None;
+    }
+    let mut has_type_attr = false;
+    let mut picture_type = false;
+    let mut has_spt_75 = false;
+    let mut style_str = None;
+    for attribute in shape.attributes() {
+        let attribute = attribute.ok()?;
+        let raw_key = attribute.key.as_ref();
+        if raw_key == b"xmlns" || raw_key.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+        if matches!(attr_ns, ResolveResult::Unbound) {
+            match attr_local.as_ref() {
+                b"type" => {
+                    has_type_attr = true;
+                    picture_type = attribute.value.as_ref() == b"#_x0000_t75";
+                }
+                b"style" => {
+                    let decoded = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, shape.decoder())
+                        .ok()?;
+                    style_str = Some(decoded.into_owned());
+                }
+                b"id" => {
+                    let id = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, shape.decoder())
+                        .ok()?;
+                    if is_watermark_shape_id(id.as_ref()) {
+                        return None;
+                    }
+                }
+                b"stroked" | b"filled" | b"alt" | b"coordsize" | b"fillcolor" | b"strokecolor" => {}
+                _ => return None,
+            }
+        } else if resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"spt") {
+            if attribute.value.as_ref() != b"75" {
+                return None;
+            }
+            has_spt_75 = true;
+        } else if resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"spid")
+            || resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"ole")
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                OFFICE_NAMESPACE,
+                b"preferrelative",
+            )
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                OFFICE_NAMESPACE,
+                b"bordertopcolor",
+            )
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                OFFICE_NAMESPACE,
+                b"borderleftcolor",
+            )
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                OFFICE_NAMESPACE,
+                b"borderbottomcolor",
+            )
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                OFFICE_NAMESPACE,
+                b"borderrightcolor",
+            )
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                OFFICE_NAMESPACE,
+                b"allowincell",
+            )
+            || resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"bwmode")
+            || resolved_name_matches(
+                &attr_ns,
+                attr_local.as_ref(),
+                b"http://schemas.microsoft.com/office/word/2010/wordml",
+                b"anchorId",
+            )
+        {
+            continue;
+        } else {
+            return None;
+        }
+    }
+    if has_type_attr {
+        if !picture_type {
+            return None;
+        }
+    } else if !is_object && !has_spt_75 {
+        return None;
+    }
+    let style_str = style_str?;
+
+    let mut relationship = None;
+    let mut explicit_inline_wrap = false;
+    loop {
+        let (child_ns, child_event) = reader.read_resolved_event().ok()?;
+        match child_event {
+            Event::End(end) if end.name() == shape.name() => break,
+            Event::Start(ref elem) | Event::Empty(ref elem) => {
+                let child_local = elem.local_name();
+                let is_start = matches!(child_event, Event::Start(_));
+                if resolved_name_matches(
+                    &child_ns,
+                    child_local.as_ref(),
+                    VML_NAMESPACE,
+                    b"imagedata",
+                ) {
+                    if relationship.is_some() {
+                        return None;
+                    }
+                    for attribute in elem.attributes() {
+                        let attribute = attribute.ok()?;
+                        let name = attribute.key.as_ref();
+                        if name == b"xmlns" || name.starts_with(b"xmlns:") {
+                            continue;
+                        }
+                        let (attr_ns, attr_local) =
+                            reader.resolver().resolve_attribute(attribute.key);
+                        if (resolved_name_matches(
+                            &attr_ns,
+                            attr_local.as_ref(),
+                            R_NS.as_bytes(),
+                            b"id",
+                        ) || resolved_name_matches(
+                            &attr_ns,
+                            attr_local.as_ref(),
+                            OFFICE_NAMESPACE,
+                            b"relid",
+                        )) && relationship.is_none()
+                        {
+                            let id = attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    elem.decoder(),
+                                )
+                                .ok()?;
+                            if id.trim().is_empty() {
+                                return None;
+                            }
+                            relationship = Some(id.into_owned());
+                        } else if resolved_name_matches(
+                            &attr_ns,
+                            attr_local.as_ref(),
+                            OFFICE_NAMESPACE,
+                            b"title",
+                        ) || resolved_name_matches(
+                            &attr_ns,
+                            attr_local.as_ref(),
+                            OFFICE_NAMESPACE,
+                            b"detectmouseclick",
+                        ) || (matches!(attr_ns, ResolveResult::Unbound)
+                            && matches!(
+                                attr_local.as_ref(),
+                                b"croptop"
+                                    | b"cropbottom"
+                                    | b"cropleft"
+                                    | b"cropright"
+                                    | b"gain"
+                                    | b"blacklevel"
+                            ))
+                        {
+                            continue;
+                        } else {
+                            return None;
+                        }
+                    }
+                    if is_start
+                        && !matches!(reader.read_event().ok()?, Event::End(end) if end.name() == elem.name())
+                    {
+                        return None;
+                    }
+                } else if resolved_name_matches(
+                    &child_ns,
+                    child_local.as_ref(),
+                    WORD_VML_WRAP_NAMESPACE,
+                    b"wrap",
+                ) {
+                    let wrap_type =
+                        elem.try_get_attribute("type")
+                            .ok()
+                            .flatten()
+                            .and_then(|attr| {
+                                attr.decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    elem.decoder(),
+                                )
+                                .ok()
+                            });
+                    if !wrap_type
+                        .as_deref()
+                        .is_some_and(|kind| kind.eq_ignore_ascii_case("inline"))
+                    {
+                        return None;
+                    }
+                    explicit_inline_wrap = true;
+                    if is_start {
+                        reader.read_to_end(elem.name()).ok()?;
+                    }
+                } else if resolved_name_matches(
+                    &child_ns,
+                    child_local.as_ref(),
+                    OFFICE_NAMESPACE,
+                    b"lock",
+                ) || resolved_name_matches(
+                    &child_ns,
+                    child_local.as_ref(),
+                    VML_NAMESPACE,
+                    b"stroke",
+                ) {
+                    if is_start {
+                        reader.read_to_end(elem.name()).ok()?;
+                    }
+                } else if resolved_name_matches(
+                    &child_ns,
+                    child_local.as_ref(),
+                    VML_NAMESPACE,
+                    b"fill",
+                ) {
+                    if elem.try_get_attribute("opacity").ok().flatten().is_some() {
+                        return None;
+                    }
+                    if is_start {
+                        reader.read_to_end(elem.name()).ok()?;
+                    }
+                } else {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+
+    let geometry = legacy_picture_geometry(&style_str, explicit_inline_wrap)?;
+    if is_object && geometry.floating.is_some() {
+        return None;
+    }
+    if geometry.floating.is_some()
+        && let Some(end) = shape_type_end
+    {
+        floating_picture_type_is_supported(xml.get(..end)?)?;
+    }
+
+    loop {
+        let (tail_ns, tail_event) = reader.read_resolved_event().ok()?;
+        match tail_event {
+            Event::End(end) if end.name() == picture.name() => break,
+            Event::Start(ref elem) | Event::Empty(ref elem) if is_object => {
+                let tail_local = elem.local_name();
+                if resolved_name_matches(
+                    &tail_ns,
+                    tail_local.as_ref(),
+                    OFFICE_NAMESPACE,
+                    b"OLEObject",
+                ) || resolved_name_matches(
+                    &tail_ns,
+                    tail_local.as_ref(),
+                    crate::namespace::W_NS.as_bytes(),
+                    b"control",
+                ) {
+                    if matches!(tail_event, Event::Start(_)) {
+                        reader.read_to_end(elem.name()).ok()?;
+                    }
+                } else {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    if !matches!(reader.read_event().ok()?, Event::Eof) {
+        return None;
+    }
+    Some((relationship?, geometry))
 }
 
 fn is_legacy_horizontal_rule(raw_xml: &[u8], inherited_namespaces: &[(String, String)]) -> bool {
@@ -17286,6 +18147,3054 @@ fn is_legacy_horizontal_rule(raw_xml: &[u8], inherited_namespaces: &[(String, St
     }
 }
 
+const MAX_VML_GROUP_DEPTH: usize = 8;
+
+#[derive(Default, Clone)]
+struct VmlShapeTypeDefaults {
+    filled: Option<bool>,
+    fill_color_none: bool,
+    stroked: Option<bool>,
+    fill_color: Option<String>,
+    stroke_color: Option<String>,
+    stroke_width_emu: Option<i64>,
+    stroke_dash: Option<String>,
+    head_end: Option<crate::drawing::CT_LineEnd>,
+    tail_end: Option<crate::drawing::CT_LineEnd>,
+    spt: Option<u32>,
+    has_custom_path: bool,
+    custom_path_v: Option<String>,
+    coord_origin: Option<(f64, f64)>,
+    coord_size: Option<(f64, f64)>,
+}
+
+#[derive(Default, Clone)]
+struct VmlArrowOverride {
+    /// `None` = omitted; `Some(None)` = explicit `"none"`; `Some(Some(kind))` = explicit kind.
+    kind: Option<Option<String>>,
+    width: Option<String>,
+    length: Option<String>,
+}
+
+fn parse_vml_arrow_kind(val: &str) -> Option<Option<String>> {
+    match val.trim().to_ascii_lowercase().as_str() {
+        "none" => Some(None),
+        "block" => Some(Some("triangle".to_owned())),
+        "classic" => Some(Some("stealth".to_owned())),
+        "diamond" => Some(Some("diamond".to_owned())),
+        "oval" => Some(Some("oval".to_owned())),
+        "open" => Some(Some("arrow".to_owned())),
+        _ => None,
+    }
+}
+
+fn parse_vml_arrow_size(val: &str) -> Option<String> {
+    match val.trim().to_ascii_lowercase().as_str() {
+        "narrow" | "short" => Some("sm".to_owned()),
+        "medium" => Some("med".to_owned()),
+        "wide" | "long" => Some("lg".to_owned()),
+        _ => None,
+    }
+}
+
+fn parse_vml_stroke_arrows(
+    elem: &BytesStart<'_>,
+    head_end: &mut VmlArrowOverride,
+    tail_end: &mut VmlArrowOverride,
+) {
+    for attr in elem.attributes().flatten() {
+        let Ok(val) = attr.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        else {
+            continue;
+        };
+        match attr.key.as_ref() {
+            b"startarrow" => {
+                if let Some(kind) = parse_vml_arrow_kind(&val) {
+                    head_end.kind = Some(kind);
+                }
+            }
+            b"startarrowwidth" => {
+                if let Some(w) = parse_vml_arrow_size(&val) {
+                    head_end.width = Some(w);
+                }
+            }
+            b"startarrowlength" => {
+                if let Some(l) = parse_vml_arrow_size(&val) {
+                    head_end.length = Some(l);
+                }
+            }
+            b"endarrow" => {
+                if let Some(kind) = parse_vml_arrow_kind(&val) {
+                    tail_end.kind = Some(kind);
+                }
+            }
+            b"endarrowwidth" => {
+                if let Some(w) = parse_vml_arrow_size(&val) {
+                    tail_end.width = Some(w);
+                }
+            }
+            b"endarrowlength" => {
+                if let Some(l) = parse_vml_arrow_size(&val) {
+                    tail_end.length = Some(l);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn resolve_vml_line_end(
+    override_spec: &VmlArrowOverride,
+    inherited: Option<&crate::drawing::CT_LineEnd>,
+) -> Option<crate::drawing::CT_LineEnd> {
+    match override_spec.kind.as_ref() {
+        Some(None) => None,
+        Some(Some(kind)) => Some(crate::drawing::CT_LineEnd {
+            kind: kind.clone(),
+            width: override_spec.width.clone(),
+            length: override_spec.length.clone(),
+        }),
+        None => inherited.map(|base| crate::drawing::CT_LineEnd {
+            kind: base.kind.clone(),
+            width: override_spec.width.clone().or_else(|| base.width.clone()),
+            length: override_spec.length.clone().or_else(|| base.length.clone()),
+        }),
+    }
+}
+
+#[derive(Default)]
+struct VmlStyle {
+    position_absolute: bool,
+    width_pt: Option<f64>,
+    height_pt: Option<f64>,
+    margin_left_pt: Option<f64>,
+    margin_top_pt: Option<f64>,
+    pos_left_pt: Option<f64>,
+    pos_top_pt: Option<f64>,
+    raw_width: Option<String>,
+    raw_height: Option<String>,
+    raw_left: Option<String>,
+    raw_top: Option<String>,
+    z_index: Option<i32>,
+    pos_h_align: Option<crate::drawing::AnchorAlignH>,
+    pos_v_align: Option<crate::drawing::AnchorAlignV>,
+    pos_h_rel: Option<crate::drawing::ST_RelativeFromH>,
+    pos_v_rel: Option<crate::drawing::ST_RelativeFromV>,
+    dist_l: Option<i64>,
+    dist_r: Option<i64>,
+    dist_t: Option<i64>,
+    dist_b: Option<i64>,
+    rotation_deg: f64,
+    has_style_opacity: bool,
+    flip_h: bool,
+    flip_v: bool,
+    hidden: bool,
+    invalid_geometry: bool,
+    v_text_anchor: Option<String>,
+    wrap_none: bool,
+    fit_shape_to_text: bool,
+}
+
+fn parse_vml_css_length_pt(value: &str, allow_unitless_zero: bool) -> Option<f64> {
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    if allow_unitless_zero
+        && let Ok(raw) = value.parse::<f64>()
+        && raw == 0.0
+    {
+        return Some(0.0);
+    }
+    if value.len() >= 4 && value.is_char_boundary(value.len() - 3) {
+        let (number, unit) = value.split_at(value.len() - 3);
+        if unit.eq_ignore_ascii_case("emu") {
+            let emu = number.trim().parse::<f64>().ok()?;
+            let pt = emu / 12_700.0;
+            return pt.is_finite().then_some(pt);
+        }
+    }
+    if value.len() < 3 || !value.is_char_boundary(value.len() - 2) {
+        return None;
+    }
+    let (number, unit) = value.split_at(value.len() - 2);
+    let factor = if unit.eq_ignore_ascii_case("pt") {
+        1.0
+    } else if unit.eq_ignore_ascii_case("in") {
+        72.0
+    } else if unit.eq_ignore_ascii_case("cm") {
+        72.0 / 2.54
+    } else if unit.eq_ignore_ascii_case("mm") {
+        72.0 / 25.4
+    } else if unit.eq_ignore_ascii_case("px") {
+        0.75
+    } else if unit.eq_ignore_ascii_case("pc") {
+        12.0
+    } else {
+        return None;
+    };
+    let points = number.trim().parse::<f64>().ok()? * factor;
+    points.is_finite().then_some(points)
+}
+
+fn vml_pt_to_emu(pt: f64, positive_extent: bool) -> Option<i64> {
+    if !pt.is_finite() {
+        return None;
+    }
+    let emu = pt * 12_700.0;
+    if !emu.is_finite() {
+        return None;
+    }
+    let minimum = if positive_extent {
+        1.0
+    } else {
+        i64::MIN as f64
+    };
+    (minimum..i64::MAX as f64)
+        .contains(&emu)
+        .then(|| oxml_core::units::Emu::from_pt(pt).0)
+}
+
+fn parse_vml_bool(value: &str) -> Option<bool> {
+    let trimmed = value.trim();
+    if trimmed.eq_ignore_ascii_case("t")
+        || trimmed.eq_ignore_ascii_case("true")
+        || trimmed == "1"
+        || trimmed.eq_ignore_ascii_case("yes")
+    {
+        Some(true)
+    } else if trimmed.eq_ignore_ascii_case("f")
+        || trimmed.eq_ignore_ascii_case("false")
+        || trimmed == "0"
+        || trimmed.eq_ignore_ascii_case("no")
+    {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn parse_vml_color(raw: &str) -> Option<String> {
+    let token = raw.split_whitespace().next()?.trim();
+    if token.is_empty()
+        || token.eq_ignore_ascii_case("none")
+        || token.eq_ignore_ascii_case("transparent")
+    {
+        return None;
+    }
+    if let Some(hex) = token.strip_prefix('#') {
+        if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Some(hex.to_ascii_uppercase());
+        }
+        if hex.len() == 3 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            let b = hex.as_bytes();
+            let expanded = [b[0], b[0], b[1], b[1], b[2], b[2]];
+            return std::str::from_utf8(&expanded)
+                .ok()
+                .map(|s| s.to_ascii_uppercase());
+        }
+        return None;
+    }
+    if token.len() == 6 && token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Some(token.to_ascii_uppercase());
+    }
+    let named = match token.to_ascii_lowercase().as_str() {
+        "black" | "windowtext" | "infotext" => "000000",
+        "white" | "window" => "FFFFFF",
+        "red" => "FF0000",
+        "green" => "008000",
+        "blue" => "0000FF",
+        "yellow" => "FFFF00",
+        "cyan" | "aqua" => "00FFFF",
+        "magenta" | "fuchsia" => "FF00FF",
+        "gray" | "grey" => "808080",
+        "silver" | "buttonface" | "threedface" => "C0C0C0",
+        "maroon" => "800000",
+        "olive" => "808000",
+        "lime" => "00FF00",
+        "teal" => "008080",
+        "navy" => "000080",
+        "purple" => "800080",
+        "orange" => "FFA500",
+        "infobk" => "FFFFE1",
+        _ => return None,
+    };
+    Some(named.to_owned())
+}
+
+fn parse_vml_crop_thousandths(raw: &str) -> Option<i32> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let thousandths = if let Some(pct) = raw.strip_suffix('%') {
+        pct.trim().parse::<f64>().ok()? * 1_000.0
+    } else if let Some(fixed) = raw.strip_suffix('f').or_else(|| raw.strip_suffix('F')) {
+        (fixed.trim().parse::<f64>().ok()? / 65_536.0) * 100_000.0
+    } else {
+        raw.parse::<f64>().ok()? * 100_000.0
+    };
+    if !thousandths.is_finite() {
+        return None;
+    }
+    let rounded = thousandths.round() as i32;
+    (0..100_000).contains(&rounded).then_some(rounded)
+}
+
+fn parse_vml_rel_h(value: &str) -> Option<crate::drawing::ST_RelativeFromH> {
+    use crate::drawing::ST_RelativeFromH;
+    match value.trim().to_ascii_lowercase().as_str() {
+        "page" => Some(ST_RelativeFromH::Page),
+        "margin" => Some(ST_RelativeFromH::Margin),
+        "text" | "column" => Some(ST_RelativeFromH::Column),
+        "char" | "character" => Some(ST_RelativeFromH::Character),
+        "left-margin-area" | "leftmargin" => Some(ST_RelativeFromH::LeftMargin),
+        "right-margin-area" | "rightmargin" => Some(ST_RelativeFromH::RightMargin),
+        "inner-margin-area" | "insidemargin" => Some(ST_RelativeFromH::InsideMargin),
+        "outer-margin-area" | "outsidemargin" => Some(ST_RelativeFromH::OutsideMargin),
+        _ => None,
+    }
+}
+
+fn parse_vml_rel_v(value: &str) -> Option<crate::drawing::ST_RelativeFromV> {
+    use crate::drawing::ST_RelativeFromV;
+    match value.trim().to_ascii_lowercase().as_str() {
+        "page" => Some(ST_RelativeFromV::Page),
+        "margin" => Some(ST_RelativeFromV::Margin),
+        "text" | "paragraph" => Some(ST_RelativeFromV::Paragraph),
+        "line" => Some(ST_RelativeFromV::Line),
+        "top-margin-area" | "topmargin" => Some(ST_RelativeFromV::TopMargin),
+        "bottom-margin-area" | "bottommargin" => Some(ST_RelativeFromV::BottomMargin),
+        "inner-margin-area" | "insidemargin" => Some(ST_RelativeFromV::InsideMargin),
+        "outer-margin-area" | "outsidemargin" => Some(ST_RelativeFromV::OutsideMargin),
+        _ => None,
+    }
+}
+
+fn parse_vml_pair(raw: &str) -> Option<(f64, f64)> {
+    let mut parts = if raw.contains(',') {
+        raw.split(',').collect::<Vec<_>>()
+    } else {
+        raw.split_whitespace().collect::<Vec<_>>()
+    };
+    if parts.len() != 2 {
+        return None;
+    }
+    let y = parts.pop()?.trim().parse::<f64>().ok()?;
+    let x = parts.pop()?.trim().parse::<f64>().ok()?;
+    (x.is_finite() && y.is_finite()).then_some((x, y))
+}
+
+fn parse_vml_point(raw: &str, group_scale: Option<(f64, f64)>) -> Option<(f64, f64)> {
+    let mut parts = if raw.contains(',') {
+        raw.split(',').collect::<Vec<_>>()
+    } else {
+        raw.split_whitespace().collect::<Vec<_>>()
+    };
+    if parts.len() != 2 {
+        return None;
+    }
+    let y_str = parts.pop()?.trim();
+    let x_str = parts.pop()?.trim();
+    if let Some((sx, sy)) = group_scale {
+        let x = parse_vml_group_coord(x_str, sx)?;
+        let y = parse_vml_group_coord(y_str, sy)?;
+        Some((x, y))
+    } else {
+        let x = parse_vml_css_length_pt(x_str, true)?;
+        let y = parse_vml_css_length_pt(y_str, true)?;
+        Some((x, y))
+    }
+}
+
+fn parse_vml_group_coord(value: &str, pt_to_coord: f64) -> Option<f64> {
+    let trimmed = value.trim();
+    if let Ok(raw) = trimmed.parse::<f64>() {
+        return raw.is_finite().then_some(raw);
+    }
+    let pt = parse_vml_css_length_pt(trimmed, true)?;
+    let coord = pt * pt_to_coord;
+    coord.is_finite().then_some(coord)
+}
+
+fn is_benign_vml_css_keyword(value: &str) -> bool {
+    value.eq_ignore_ascii_case("auto")
+        || value.eq_ignore_ascii_case("inherit")
+        || value.eq_ignore_ascii_case("initial")
+        || value.eq_ignore_ascii_case("unset")
+}
+
+fn vml_opacity_is_zero(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if let Some(pct) = trimmed.strip_suffix('%') {
+        pct.trim().parse::<f64>().ok().is_some_and(|v| v == 0.0)
+    } else if let Some(fixed) = trimmed
+        .strip_suffix('f')
+        .or_else(|| trimmed.strip_suffix('F'))
+    {
+        fixed.trim().parse::<f64>().ok().is_some_and(|v| v == 0.0)
+    } else {
+        trimmed.parse::<f64>().ok().is_some_and(|v| v == 0.0)
+    }
+}
+
+fn parse_vml_style(style: &str) -> VmlStyle {
+    use crate::drawing::{AnchorAlignH, AnchorAlignV};
+    let mut parsed = VmlStyle::default();
+    for declaration in style.trim().split_terminator(';') {
+        let declaration = declaration.trim();
+        if declaration.is_empty() {
+            continue;
+        }
+        let Some((name, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        let key = name.trim().to_ascii_lowercase();
+        let value = value.trim();
+        match key.as_str() {
+            "position" => {
+                if value.eq_ignore_ascii_case("absolute") {
+                    parsed.position_absolute = true;
+                }
+            }
+            "width" => {
+                if is_benign_vml_css_keyword(value) {
+                    continue;
+                }
+                parsed.raw_width = Some(value.to_owned());
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.width_pt = Some(pt);
+                } else if value.parse::<f64>().ok().is_none_or(|v| !v.is_finite()) {
+                    parsed.invalid_geometry = true;
+                }
+            }
+            "height" => {
+                if is_benign_vml_css_keyword(value) {
+                    continue;
+                }
+                parsed.raw_height = Some(value.to_owned());
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.height_pt = Some(pt);
+                } else if value.parse::<f64>().ok().is_none_or(|v| !v.is_finite()) {
+                    parsed.invalid_geometry = true;
+                }
+            }
+            "margin-left" => {
+                if is_benign_vml_css_keyword(value) {
+                    continue;
+                }
+                if parsed.raw_left.is_none() {
+                    parsed.raw_left = Some(value.to_owned());
+                }
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.margin_left_pt = Some(pt);
+                } else if value.parse::<f64>().ok().is_none_or(|v| !v.is_finite()) {
+                    parsed.invalid_geometry = true;
+                }
+            }
+            "left" => {
+                if is_benign_vml_css_keyword(value) {
+                    continue;
+                }
+                parsed.raw_left = Some(value.to_owned());
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.pos_left_pt = Some(pt);
+                } else if value.parse::<f64>().ok().is_none_or(|v| !v.is_finite()) {
+                    parsed.invalid_geometry = true;
+                }
+            }
+            "margin-top" => {
+                if is_benign_vml_css_keyword(value) {
+                    continue;
+                }
+                if parsed.raw_top.is_none() {
+                    parsed.raw_top = Some(value.to_owned());
+                }
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.margin_top_pt = Some(pt);
+                } else if value.parse::<f64>().ok().is_none_or(|v| !v.is_finite()) {
+                    parsed.invalid_geometry = true;
+                }
+            }
+            "top" => {
+                if is_benign_vml_css_keyword(value) {
+                    continue;
+                }
+                parsed.raw_top = Some(value.to_owned());
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.pos_top_pt = Some(pt);
+                } else if value.parse::<f64>().ok().is_none_or(|v| !v.is_finite()) {
+                    parsed.invalid_geometry = true;
+                }
+            }
+            "z-index" => {
+                if let Ok(z) = value.parse::<i32>() {
+                    parsed.z_index = Some(z);
+                }
+            }
+            "mso-position-horizontal" => {
+                if !value.eq_ignore_ascii_case("absolute") {
+                    parsed.pos_h_align = AnchorAlignH::parse(&value.to_ascii_lowercase());
+                }
+            }
+            "mso-position-vertical" => {
+                if !value.eq_ignore_ascii_case("absolute") {
+                    parsed.pos_v_align = AnchorAlignV::parse(&value.to_ascii_lowercase());
+                }
+            }
+            "mso-position-horizontal-relative" => {
+                parsed.pos_h_rel = parse_vml_rel_h(value);
+            }
+            "mso-position-vertical-relative" => {
+                parsed.pos_v_rel = parse_vml_rel_v(value);
+            }
+            "v-text-anchor" => {
+                parsed.v_text_anchor = match value.to_ascii_lowercase().as_str() {
+                    "top" | "top-centered" | "top-baseline" | "top-center-baseline" => {
+                        Some("t".to_owned())
+                    }
+                    "middle" | "middle-centered" => Some("ctr".to_owned()),
+                    "bottom" | "bottom-centered" | "bottom-baseline" | "bottom-center-baseline" => {
+                        Some("b".to_owned())
+                    }
+                    _ => parsed.v_text_anchor,
+                };
+            }
+            "mso-wrap-style" => {
+                parsed.wrap_none = value.eq_ignore_ascii_case("none");
+            }
+            "mso-fit-shape-to-text" => {
+                if let Some(fit) = parse_vml_bool(value) {
+                    parsed.fit_shape_to_text = fit;
+                }
+            }
+            "mso-wrap-distance-left" => {
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.dist_l = vml_pt_to_emu(pt.max(0.0), false);
+                }
+            }
+            "mso-wrap-distance-right" => {
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.dist_r = vml_pt_to_emu(pt.max(0.0), false);
+                }
+            }
+            "mso-wrap-distance-top" => {
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.dist_t = vml_pt_to_emu(pt.max(0.0), false);
+                }
+            }
+            "mso-wrap-distance-bottom" => {
+                if let Some(pt) = parse_vml_css_length_pt(value, true) {
+                    parsed.dist_b = vml_pt_to_emu(pt.max(0.0), false);
+                }
+            }
+            "rotation" => {
+                let raw = value
+                    .strip_suffix("fd")
+                    .or_else(|| value.strip_suffix("FD"))
+                    .and_then(|s| s.trim().parse::<f64>().ok().map(|v| v / 65_536.0))
+                    .or_else(|| value.parse::<f64>().ok());
+                if let Some(deg) = raw.filter(|d| d.is_finite()) {
+                    parsed.rotation_deg = deg;
+                }
+            }
+            "opacity" => {
+                parsed.has_style_opacity = true;
+            }
+            "flip" => {
+                for tok in value.split_whitespace() {
+                    if tok.eq_ignore_ascii_case("x") {
+                        parsed.flip_h = true;
+                    } else if tok.eq_ignore_ascii_case("y") {
+                        parsed.flip_v = true;
+                    } else if tok.eq_ignore_ascii_case("xy") || tok.eq_ignore_ascii_case("yx") {
+                        parsed.flip_h = true;
+                        parsed.flip_v = true;
+                    }
+                }
+            }
+            "visibility" => {
+                if value.eq_ignore_ascii_case("hidden") {
+                    parsed.hidden = true;
+                }
+            }
+            "display" if value.eq_ignore_ascii_case("none") => {
+                parsed.hidden = true;
+            }
+            _ => {}
+        }
+    }
+    parsed
+}
+
+fn is_standard_vml_rect_path(path: &str) -> bool {
+    let trimmed = path.trim();
+    trimmed.is_empty()
+        || trimmed == "m@4@5l@4@11@9@11@9@5xe"
+        || trimmed == "m,l,21600r21600,l21600,xe"
+        || trimmed == "m0,0l0,21600,21600,21600,21600,0xe"
+}
+
+const MAX_VML_PATH_COMMANDS: usize = 4_096;
+
+fn parse_vml_polyline_points(value: &str, group_scale: Option<(f64, f64)>) -> Vec<(f64, f64)> {
+    let tokens: Vec<&str> = value
+        .split(|c: char| c == ',' || c.is_ascii_whitespace())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut pts = Vec::with_capacity((tokens.len() / 2).min(MAX_VML_PATH_COMMANDS));
+    for pair in tokens.chunks_exact(2).take(MAX_VML_PATH_COMMANDS) {
+        let (x, y) = if let Some((sx, sy)) = group_scale {
+            let Some(x) = parse_vml_group_coord(pair[0], sx) else {
+                return Vec::new();
+            };
+            let Some(y) = parse_vml_group_coord(pair[1], sy) else {
+                return Vec::new();
+            };
+            (x, y)
+        } else {
+            let Some(x) =
+                parse_vml_css_length_pt(pair[0], true).or_else(|| pair[0].parse::<f64>().ok())
+            else {
+                return Vec::new();
+            };
+            let Some(y) =
+                parse_vml_css_length_pt(pair[1], true).or_else(|| pair[1].parse::<f64>().ok())
+            else {
+                return Vec::new();
+            };
+            (x, y)
+        };
+        if !x.is_finite() || !y.is_finite() {
+            return Vec::new();
+        }
+        pts.push((x, y));
+    }
+    pts
+}
+
+fn apply_vml_bounds_to_style(
+    style: &mut VmlStyle,
+    min_x: f64,
+    min_y: f64,
+    box_w: f64,
+    box_h: f64,
+    group_pt_to_coord: Option<(f64, f64)>,
+) {
+    if let Some((sx, sy)) = group_pt_to_coord {
+        if style.raw_width.is_none() {
+            style.raw_width = Some(format!("{box_w}"));
+        }
+        if style.raw_height.is_none() {
+            style.raw_height = Some(format!("{box_h}"));
+        }
+        let base_x = style
+            .raw_left
+            .as_deref()
+            .and_then(|v| parse_vml_group_coord(v, sx))
+            .unwrap_or(0.0);
+        let base_y = style
+            .raw_top
+            .as_deref()
+            .and_then(|v| parse_vml_group_coord(v, sy))
+            .unwrap_or(0.0);
+        style.raw_left = Some(format!("{}", base_x + min_x));
+        style.raw_top = Some(format!("{}", base_y + min_y));
+    } else {
+        if style.width_pt.is_none() {
+            style.width_pt = Some(box_w);
+            style.raw_width = Some(format!("{box_w}pt"));
+        }
+        if style.height_pt.is_none() {
+            style.height_pt = Some(box_h);
+            style.raw_height = Some(format!("{box_h}pt"));
+        }
+        let base_x = style.margin_left_pt.or(style.pos_left_pt).unwrap_or(0.0);
+        let base_y = style.margin_top_pt.or(style.pos_top_pt).unwrap_or(0.0);
+        let left_pt = base_x + min_x;
+        let top_pt = base_y + min_y;
+        style.margin_left_pt = Some(left_pt);
+        style.raw_left = Some(format!("{left_pt}pt"));
+        style.margin_top_pt = Some(top_pt);
+        style.raw_top = Some(format!("{top_pt}pt"));
+    }
+}
+
+/// Lower a VML path language string (`<v:shape path="...">` or `<v:path v="...">`)
+/// into DrawingML `<a:custGeom>` XML. Returns `None` for formula-dependent (`@n`),
+/// malformed, or empty paths.
+fn vml_path_to_cust_geom(
+    v: &str,
+    coord_origin: (f64, f64),
+    coord_size: (f64, f64),
+) -> Option<String> {
+    if !coord_origin.0.is_finite()
+        || !coord_origin.1.is_finite()
+        || !coord_size.0.is_finite()
+        || !coord_size.1.is_finite()
+        || coord_size.0 <= 0.0
+        || coord_size.1 <= 0.0
+    {
+        return None;
+    }
+    if v.contains('@') {
+        return None;
+    }
+
+    let axis_scale = |size: f64| -> (i64, f64) {
+        if size > 2_000_000.0 {
+            (2_000_000, 2_000_000.0 / size)
+        } else if size < 100.0 {
+            (21_600, 21_600.0 / size)
+        } else {
+            let dim = (size.round() as i64).clamp(1, 2_000_000);
+            (dim, dim as f64 / size)
+        }
+    };
+    let (cw, sx) = axis_scale(coord_size.0);
+    let (ch, sy) = axis_scale(coord_size.1);
+    if !sx.is_finite() || !sy.is_finite() || sx <= 0.0 || sy <= 0.0 {
+        return None;
+    }
+    let map_pt = |x: f64, y: f64| -> (i64, i64) {
+        (
+            ((x - coord_origin.0) * sx).round() as i64,
+            ((y - coord_origin.1) * sy).round() as i64,
+        )
+    };
+
+    let bytes = v.as_bytes();
+    let mut i = 0usize;
+    let skip_ws = |idx: &mut usize| {
+        while *idx < bytes.len() && bytes[*idx].is_ascii_whitespace() {
+            *idx += 1;
+        }
+    };
+    let read_nums = |idx: &mut usize| -> Vec<f64> {
+        let mut nums = Vec::new();
+        let mut expect_after_comma = false;
+        while *idx < bytes.len() && nums.len() < MAX_VML_PATH_COMMANDS * 2 {
+            while *idx < bytes.len() && bytes[*idx].is_ascii_whitespace() {
+                *idx += 1;
+            }
+            if *idx >= bytes.len() {
+                break;
+            }
+            let b = bytes[*idx];
+            if b.is_ascii_alphabetic() {
+                break;
+            }
+            if b == b',' {
+                if nums.is_empty() || expect_after_comma {
+                    nums.push(0.0);
+                }
+                *idx += 1;
+                expect_after_comma = true;
+                continue;
+            }
+            let start = *idx;
+            if b == b'+' || b == b'-' {
+                *idx += 1;
+            }
+            let mut has_digit = false;
+            while *idx < bytes.len() && bytes[*idx].is_ascii_digit() {
+                *idx += 1;
+                has_digit = true;
+            }
+            if *idx < bytes.len() && bytes[*idx] == b'.' {
+                *idx += 1;
+                while *idx < bytes.len() && bytes[*idx].is_ascii_digit() {
+                    *idx += 1;
+                    has_digit = true;
+                }
+            }
+            if !has_digit {
+                *idx += 1;
+                continue;
+            }
+            if let Ok(s) = std::str::from_utf8(&bytes[start..*idx])
+                && let Ok(n) = s.parse::<f64>()
+                && n.is_finite()
+            {
+                nums.push(n);
+            }
+            expect_after_comma = false;
+        }
+        if expect_after_comma {
+            nums.push(0.0);
+        }
+        nums
+    };
+
+    let mut subpaths = String::new();
+    let mut cur_cmds = String::new();
+    let mut cur_has_draw = false;
+    let mut subpath_has_point = false;
+    let mut cur_no_fill = false;
+    let mut cur_no_stroke = false;
+    let mut any_draw = false;
+    let mut cur_x = 0.0_f64;
+    let mut cur_y = 0.0_f64;
+    let mut sub_start_x = 0.0_f64;
+    let mut sub_start_y = 0.0_f64;
+    let mut cmd_count = 0usize;
+
+    let ensure_move_to = |cur_cmds: &mut String,
+                          subpath_has_point: &mut bool,
+                          sub_start_x: &mut f64,
+                          sub_start_y: &mut f64,
+                          cur_x: f64,
+                          cur_y: f64| {
+        if !*subpath_has_point {
+            let (px, py) = map_pt(cur_x, cur_y);
+            cur_cmds.push_str(&format!(
+                r#"<a:moveTo><a:pt x="{px}" y="{py}"/></a:moveTo>"#
+            ));
+            *sub_start_x = cur_x;
+            *sub_start_y = cur_y;
+            *subpath_has_point = true;
+        }
+    };
+
+    let flush_subpath = |subpaths: &mut String,
+                         cur_cmds: &mut String,
+                         cur_has_draw: &mut bool,
+                         subpath_has_point: &mut bool,
+                         cur_no_fill: &mut bool,
+                         cur_no_stroke: &mut bool| {
+        if *cur_has_draw && !cur_cmds.is_empty() {
+            subpaths.push_str(&format!(r#"<a:path w="{cw}" h="{ch}""#));
+            if *cur_no_fill {
+                subpaths.push_str(r#" fill="none""#);
+            }
+            if *cur_no_stroke {
+                subpaths.push_str(r#" stroke="0""#);
+            }
+            subpaths.push('>');
+            subpaths.push_str(cur_cmds);
+            subpaths.push_str("</a:path>");
+        }
+        cur_cmds.clear();
+        *cur_has_draw = false;
+        *subpath_has_point = false;
+        *cur_no_fill = false;
+        *cur_no_stroke = false;
+    };
+
+    while i < bytes.len() && cmd_count < MAX_VML_PATH_COMMANDS {
+        skip_ws(&mut i);
+        if i >= bytes.len() {
+            break;
+        }
+        if !bytes[i].is_ascii_alphabetic() {
+            i += 1;
+            continue;
+        }
+        let b0 = bytes[i].to_ascii_lowercase();
+        let b1 = bytes.get(i + 1).map(u8::to_ascii_lowercase);
+        let two = match (b0, b1) {
+            (b'n', Some(b'f'))
+            | (b'n', Some(b's'))
+            | (b'q', Some(b'b' | b'x' | b'y'))
+            | (b'a', Some(b'e' | b'l' | b'r' | b't'))
+            | (b'w', Some(b'a' | b'r'))
+            | (b'h', Some(b'a' | b'b')) => Some([b0, b1.unwrap()]),
+            _ => None,
+        };
+        if let Some(cmd2) = two {
+            i += 2;
+            let nums = read_nums(&mut i);
+            cmd_count += 1;
+            match &cmd2 {
+                b"nf" => cur_no_fill = true,
+                b"ns" => cur_no_stroke = true,
+                b"qb" => {
+                    // VML `qb` defines a TrueType-style quadratic B-spline:
+                    // `pts[0..k-1]` are off-curve control points with implied
+                    // on-curve midpoints between consecutive control points, and
+                    // `pts[k-1]` is the final on-curve point. Elevate each
+                    // quadratic segment `(p0, q, p1)` to an exact `<a:cubicBezTo>`
+                    // because `oxml-drawing` evaluates cubic Bezier commands.
+                    let pts: Vec<(f64, f64)> = nums.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+                    if pts.len() >= 2 {
+                        ensure_move_to(
+                            &mut cur_cmds,
+                            &mut subpath_has_point,
+                            &mut sub_start_x,
+                            &mut sub_start_y,
+                            cur_x,
+                            cur_y,
+                        );
+                        let mut p0 = (cur_x, cur_y);
+                        let last_ctrl = pts.len() - 2;
+                        for idx in 0..=last_ctrl {
+                            let q = pts[idx];
+                            let p1 = if idx == last_ctrl {
+                                pts[pts.len() - 1]
+                            } else {
+                                ((q.0 + pts[idx + 1].0) * 0.5, (q.1 + pts[idx + 1].1) * 0.5)
+                            };
+                            let c1 = (
+                                p0.0 + (2.0 / 3.0) * (q.0 - p0.0),
+                                p0.1 + (2.0 / 3.0) * (q.1 - p0.1),
+                            );
+                            let c2 = (
+                                p1.0 + (2.0 / 3.0) * (q.0 - p1.0),
+                                p1.1 + (2.0 / 3.0) * (q.1 - p1.1),
+                            );
+                            let (x1, y1) = map_pt(c1.0, c1.1);
+                            let (x2, y2) = map_pt(c2.0, c2.1);
+                            let (x3, y3) = map_pt(p1.0, p1.1);
+                            cur_cmds.push_str(&format!(
+                                r#"<a:cubicBezTo><a:pt x="{x1}" y="{y1}"/><a:pt x="{x2}" y="{y2}"/><a:pt x="{x3}" y="{y3}"/></a:cubicBezTo>"#
+                            ));
+                            p0 = p1;
+                            cur_has_draw = true;
+                            any_draw = true;
+                        }
+                        cur_x = p0.0;
+                        cur_y = p0.1;
+                    }
+                }
+                b"qx" | b"qy" => {
+                    const K: f64 = 0.552_284_75;
+                    for pair in nums.chunks_exact(2) {
+                        ensure_move_to(
+                            &mut cur_cmds,
+                            &mut subpath_has_point,
+                            &mut sub_start_x,
+                            &mut sub_start_y,
+                            cur_x,
+                            cur_y,
+                        );
+                        let (ex, ey) = (pair[0], pair[1]);
+                        let (c1, c2) = if &cmd2 == b"qx" {
+                            (
+                                (cur_x + (ex - cur_x) * K, cur_y),
+                                (ex, ey - (ey - cur_y) * K),
+                            )
+                        } else {
+                            (
+                                (cur_x, cur_y + (ey - cur_y) * K),
+                                (ex - (ex - cur_x) * K, ey),
+                            )
+                        };
+                        let (x1, y1) = map_pt(c1.0, c1.1);
+                        let (x2, y2) = map_pt(c2.0, c2.1);
+                        let (x3, y3) = map_pt(ex, ey);
+                        cur_cmds.push_str(&format!(
+                            r#"<a:cubicBezTo><a:pt x="{x1}" y="{y1}"/><a:pt x="{x2}" y="{y2}"/><a:pt x="{x3}" y="{y3}"/></a:cubicBezTo>"#
+                        ));
+                        cur_x = ex;
+                        cur_y = ey;
+                        cur_has_draw = true;
+                        any_draw = true;
+                    }
+                }
+                b"ae" | b"al" => {
+                    for chunk in nums.chunks_exact(6) {
+                        let (cx, cy, rx, ry) = (chunk[0], chunk[1], chunk[2].abs(), chunk[3].abs());
+                        if rx < 1e-4 || ry < 1e-4 {
+                            continue;
+                        }
+                        let st_deg = -(chunk[4] / 65_536.0);
+                        let sw_deg = -(chunk[5] / 65_536.0);
+                        if sw_deg.abs() < 1e-3 {
+                            continue;
+                        }
+                        let st_rad = st_deg.to_radians();
+                        let end_rad = (st_deg + sw_deg).to_radians();
+                        let sx_pt = cx + rx * st_rad.cos();
+                        let sy_pt = cy + ry * st_rad.sin();
+                        let (mx, my) = map_pt(sx_pt, sy_pt);
+                        if &cmd2 == b"ae" {
+                            cur_cmds.push_str(&format!(
+                                r#"<a:moveTo><a:pt x="{mx}" y="{my}"/></a:moveTo>"#
+                            ));
+                            sub_start_x = sx_pt;
+                            sub_start_y = sy_pt;
+                            subpath_has_point = true;
+                        } else {
+                            ensure_move_to(
+                                &mut cur_cmds,
+                                &mut subpath_has_point,
+                                &mut sub_start_x,
+                                &mut sub_start_y,
+                                cur_x,
+                                cur_y,
+                            );
+                            cur_cmds.push_str(&format!(
+                                r#"<a:lnTo><a:pt x="{mx}" y="{my}"/></a:lnTo>"#
+                            ));
+                        }
+                        let wr = (rx * sx).round().max(1.0) as i64;
+                        let hr = (ry * sy).round().max(1.0) as i64;
+                        let st_60k = (st_deg * 60_000.0).round() as i64;
+                        let sw_60k = (sw_deg * 60_000.0).round() as i64;
+                        cur_cmds.push_str(&format!(
+                            r#"<a:arcTo wR="{wr}" hR="{hr}" stAng="{st_60k}" swAng="{sw_60k}"/>"#
+                        ));
+                        cur_x = cx + rx * end_rad.cos();
+                        cur_y = cy + ry * end_rad.sin();
+                        cur_has_draw = true;
+                        any_draw = true;
+                    }
+                }
+                b"at" | b"ar" | b"wa" | b"wr" => {
+                    let is_move = matches!(&cmd2, b"ar" | b"wr");
+                    let is_cw = matches!(&cmd2, b"wa" | b"wr");
+                    for chunk in nums.chunks_exact(8) {
+                        let (l, t, r, b) = (chunk[0], chunk[1], chunk[2], chunk[3]);
+                        let (sx_ref, sy_ref, ex_ref, ey_ref) =
+                            (chunk[4], chunk[5], chunk[6], chunk[7]);
+                        let cx = (l + r) * 0.5;
+                        let cy = (t + b) * 0.5;
+                        let rx = ((r - l) * 0.5).abs();
+                        let ry = ((b - t) * 0.5).abs();
+                        if rx < 1e-4 || ry < 1e-4 {
+                            continue;
+                        }
+                        let sdx = (sx_ref - cx) / rx;
+                        let sdy = (sy_ref - cy) / ry;
+                        let edx = (ex_ref - cx) / rx;
+                        let edy = (ey_ref - cy) / ry;
+                        if (sdx.abs() < 1e-9 && sdy.abs() < 1e-9)
+                            || (edx.abs() < 1e-9 && edy.abs() < 1e-9)
+                        {
+                            continue;
+                        }
+                        let st_rad = sdy.atan2(sdx);
+                        let en_rad = edy.atan2(edx);
+                        let st_deg = st_rad.to_degrees().rem_euclid(360.0);
+                        let en_deg = en_rad.to_degrees().rem_euclid(360.0);
+                        let mut sw_deg = if is_cw {
+                            (en_deg - st_deg).rem_euclid(360.0)
+                        } else {
+                            -((st_deg - en_deg).rem_euclid(360.0))
+                        };
+                        if sw_deg.abs() < 1e-3 {
+                            sw_deg = if is_cw { 360.0 } else { -360.0 };
+                        }
+                        let sx_pt = cx + rx * st_rad.cos();
+                        let sy_pt = cy + ry * st_rad.sin();
+                        let (mx, my) = map_pt(sx_pt, sy_pt);
+                        if is_move {
+                            cur_cmds.push_str(&format!(
+                                r#"<a:moveTo><a:pt x="{mx}" y="{my}"/></a:moveTo>"#
+                            ));
+                            sub_start_x = sx_pt;
+                            sub_start_y = sy_pt;
+                            subpath_has_point = true;
+                        } else {
+                            ensure_move_to(
+                                &mut cur_cmds,
+                                &mut subpath_has_point,
+                                &mut sub_start_x,
+                                &mut sub_start_y,
+                                cur_x,
+                                cur_y,
+                            );
+                            cur_cmds.push_str(&format!(
+                                r#"<a:lnTo><a:pt x="{mx}" y="{my}"/></a:lnTo>"#
+                            ));
+                        }
+                        let wr = (rx * sx).round().max(1.0) as i64;
+                        let hr = (ry * sy).round().max(1.0) as i64;
+                        let st_60k = (st_deg * 60_000.0).round() as i64;
+                        let sw_60k = (sw_deg * 60_000.0).round() as i64;
+                        cur_cmds.push_str(&format!(
+                            r#"<a:arcTo wR="{wr}" hR="{hr}" stAng="{st_60k}" swAng="{sw_60k}"/>"#
+                        ));
+                        cur_x = cx + rx * en_rad.cos();
+                        cur_y = cy + ry * en_rad.sin();
+                        cur_has_draw = true;
+                        any_draw = true;
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        i += 1;
+        let nums = read_nums(&mut i);
+        cmd_count += 1;
+        match b0 {
+            b'm' => {
+                if nums.len() >= 2 {
+                    cur_x = nums[0];
+                    cur_y = nums[1];
+                    sub_start_x = cur_x;
+                    sub_start_y = cur_y;
+                    subpath_has_point = true;
+                    let (px, py) = map_pt(cur_x, cur_y);
+                    cur_cmds.push_str(&format!(
+                        r#"<a:moveTo><a:pt x="{px}" y="{py}"/></a:moveTo>"#
+                    ));
+                }
+            }
+            b't' => {
+                if nums.len() >= 2 {
+                    cur_x += nums[0];
+                    cur_y += nums[1];
+                    sub_start_x = cur_x;
+                    sub_start_y = cur_y;
+                    subpath_has_point = true;
+                    let (px, py) = map_pt(cur_x, cur_y);
+                    cur_cmds.push_str(&format!(
+                        r#"<a:moveTo><a:pt x="{px}" y="{py}"/></a:moveTo>"#
+                    ));
+                }
+            }
+            b'l' => {
+                for pair in nums.chunks_exact(2) {
+                    ensure_move_to(
+                        &mut cur_cmds,
+                        &mut subpath_has_point,
+                        &mut sub_start_x,
+                        &mut sub_start_y,
+                        cur_x,
+                        cur_y,
+                    );
+                    cur_x = pair[0];
+                    cur_y = pair[1];
+                    let (px, py) = map_pt(cur_x, cur_y);
+                    cur_cmds.push_str(&format!(r#"<a:lnTo><a:pt x="{px}" y="{py}"/></a:lnTo>"#));
+                    cur_has_draw = true;
+                    any_draw = true;
+                }
+            }
+            b'r' => {
+                for pair in nums.chunks_exact(2) {
+                    ensure_move_to(
+                        &mut cur_cmds,
+                        &mut subpath_has_point,
+                        &mut sub_start_x,
+                        &mut sub_start_y,
+                        cur_x,
+                        cur_y,
+                    );
+                    cur_x += pair[0];
+                    cur_y += pair[1];
+                    let (px, py) = map_pt(cur_x, cur_y);
+                    cur_cmds.push_str(&format!(r#"<a:lnTo><a:pt x="{px}" y="{py}"/></a:lnTo>"#));
+                    cur_has_draw = true;
+                    any_draw = true;
+                }
+            }
+            b'c' => {
+                for chunk in nums.chunks_exact(6) {
+                    ensure_move_to(
+                        &mut cur_cmds,
+                        &mut subpath_has_point,
+                        &mut sub_start_x,
+                        &mut sub_start_y,
+                        cur_x,
+                        cur_y,
+                    );
+                    let (x1, y1) = map_pt(chunk[0], chunk[1]);
+                    let (x2, y2) = map_pt(chunk[2], chunk[3]);
+                    let (x3, y3) = map_pt(chunk[4], chunk[5]);
+                    cur_cmds.push_str(&format!(
+                        r#"<a:cubicBezTo><a:pt x="{x1}" y="{y1}"/><a:pt x="{x2}" y="{y2}"/><a:pt x="{x3}" y="{y3}"/></a:cubicBezTo>"#
+                    ));
+                    cur_x = chunk[4];
+                    cur_y = chunk[5];
+                    cur_has_draw = true;
+                    any_draw = true;
+                }
+            }
+            b'v' => {
+                for chunk in nums.chunks_exact(6) {
+                    ensure_move_to(
+                        &mut cur_cmds,
+                        &mut subpath_has_point,
+                        &mut sub_start_x,
+                        &mut sub_start_y,
+                        cur_x,
+                        cur_y,
+                    );
+                    let (x1, y1) = map_pt(cur_x + chunk[0], cur_y + chunk[1]);
+                    let (x2, y2) = map_pt(cur_x + chunk[2], cur_y + chunk[3]);
+                    let (x3, y3) = map_pt(cur_x + chunk[4], cur_y + chunk[5]);
+                    cur_cmds.push_str(&format!(
+                        r#"<a:cubicBezTo><a:pt x="{x1}" y="{y1}"/><a:pt x="{x2}" y="{y2}"/><a:pt x="{x3}" y="{y3}"/></a:cubicBezTo>"#
+                    ));
+                    cur_x += chunk[4];
+                    cur_y += chunk[5];
+                    cur_has_draw = true;
+                    any_draw = true;
+                }
+            }
+            b'x' => {
+                if subpath_has_point {
+                    cur_cmds.push_str("<a:close/>");
+                    cur_x = sub_start_x;
+                    cur_y = sub_start_y;
+                }
+            }
+            b'e' => {
+                flush_subpath(
+                    &mut subpaths,
+                    &mut cur_cmds,
+                    &mut cur_has_draw,
+                    &mut subpath_has_point,
+                    &mut cur_no_fill,
+                    &mut cur_no_stroke,
+                );
+            }
+            _ => {}
+        }
+    }
+    flush_subpath(
+        &mut subpaths,
+        &mut cur_cmds,
+        &mut cur_has_draw,
+        &mut subpath_has_point,
+        &mut cur_no_fill,
+        &mut cur_no_stroke,
+    );
+
+    if !any_draw || subpaths.is_empty() {
+        return None;
+    }
+    Some(format!(
+        r#"<a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pathLst>{subpaths}</a:pathLst></a:custGeom>"#
+    ))
+}
+
+fn vml_points_to_cust_geom(
+    points: &[(f64, f64)],
+    is_cubic: bool,
+) -> Option<(f64, f64, f64, f64, String)> {
+    if (is_cubic && points.len() != 4) || (!is_cubic && points.len() < 2) {
+        return None;
+    }
+    let mut min_x = f64::INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for &(x, y) in points {
+        min_x = min_x.min(x);
+        min_y = min_y.min(y);
+        max_x = max_x.max(x);
+        max_y = max_y.max(y);
+    }
+    let span_x = (max_x - min_x).max(0.0);
+    let span_y = (max_y - min_y).max(0.0);
+    if !span_x.is_finite() || !span_y.is_finite() || (span_x < 1e-4 && span_y < 1e-4) {
+        return None;
+    }
+    let box_w = span_x.max(1.0);
+    let box_h = span_y.max(1.0);
+    let scale = 10_000.0;
+    let map = |(x, y): (f64, f64)| -> (i64, i64) {
+        (
+            (((x - min_x) / box_w) * scale).round() as i64,
+            (((y - min_y) / box_h) * scale).round() as i64,
+        )
+    };
+    let (mx, my) = map(points[0]);
+    let mut cmds = format!(r#"<a:moveTo><a:pt x="{mx}" y="{my}"/></a:moveTo>"#);
+    if is_cubic {
+        let (x1, y1) = map(points[1]);
+        let (x2, y2) = map(points[2]);
+        let (x3, y3) = map(points[3]);
+        cmds.push_str(&format!(
+            r#"<a:cubicBezTo><a:pt x="{x1}" y="{y1}"/><a:pt x="{x2}" y="{y2}"/><a:pt x="{x3}" y="{y3}"/></a:cubicBezTo>"#
+        ));
+    } else {
+        for &pt in &points[1..] {
+            let (px, py) = map(pt);
+            cmds.push_str(&format!(r#"<a:lnTo><a:pt x="{px}" y="{py}"/></a:lnTo>"#));
+        }
+    }
+    let geom = format!(
+        r#"<a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pathLst><a:path w="10000" h="10000">{cmds}</a:path></a:pathLst></a:custGeom>"#
+    );
+    Some((min_x, min_y, box_w, box_h, geom))
+}
+
+fn vml_arc_to_cust_geom(start_deg_vml: f64, end_deg_vml: f64) -> Option<String> {
+    if !start_deg_vml.is_finite() || !end_deg_vml.is_finite() {
+        return None;
+    }
+    let sw_deg = end_deg_vml - start_deg_vml;
+    if sw_deg.abs() < 1e-3 {
+        return None;
+    }
+    let st_deg = start_deg_vml - 90.0;
+    let st_rad = st_deg.to_radians();
+    let sx = (10_800.0 + 10_800.0 * st_rad.cos()).round() as i64;
+    let sy = (10_800.0 + 10_800.0 * st_rad.sin()).round() as i64;
+    let st_60k = (st_deg * 60_000.0).round() as i64;
+    let sw_60k = (sw_deg * 60_000.0).round() as i64;
+    Some(format!(
+        r#"<a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="{sx}" y="{sy}"/></a:moveTo><a:arcTo wR="10800" hR="10800" stAng="{st_60k}" swAng="{sw_60k}"/></a:path></a:pathLst></a:custGeom>"#
+    ))
+}
+
+fn capture_vml_ns_element(reader: &mut NsReader<&[u8]>, start: &BytesStart<'_>) -> Option<Vec<u8>> {
+    let mut writer = Writer::new(Vec::new());
+    writer.write_event(Event::Start(start.to_owned())).ok()?;
+    let mut depth = 1usize;
+    let mut buf = Vec::new();
+    loop {
+        let event = reader.read_event_into(&mut buf).ok()?;
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                writer.write_event(Event::Start(e.to_owned())).ok()?;
+            }
+            Event::End(ref e) => {
+                depth = depth.saturating_sub(1);
+                writer.write_event(Event::End(e.to_owned())).ok()?;
+                if depth == 0 {
+                    break;
+                }
+            }
+            Event::Empty(ref e) => {
+                writer.write_event(Event::Empty(e.to_owned())).ok()?;
+            }
+            Event::Text(ref t) => {
+                writer.write_event(Event::Text(t.to_owned())).ok()?;
+            }
+            Event::CData(ref c) => {
+                writer.write_event(Event::CData(c.to_owned())).ok()?;
+            }
+            Event::Comment(ref c) => {
+                writer.write_event(Event::Comment(c.to_owned())).ok()?;
+            }
+            Event::PI(ref pi) => {
+                writer.write_event(Event::PI(pi.to_owned())).ok()?;
+            }
+            Event::Eof => return None,
+            _ => {}
+        }
+        buf.clear();
+    }
+    Some(writer.into_inner())
+}
+
+fn parse_vml_txbx_content(
+    reader: &mut NsReader<&[u8]>,
+    start: &BytesStart<'_>,
+) -> Option<crate::document::CT_Body> {
+    let mut bindings = Vec::new();
+    let mut bindings_ok = true;
+    for (prefix, namespace) in reader.resolver().bindings() {
+        let Ok(prefix) = (match prefix {
+            quick_xml::name::PrefixDeclaration::Default => Ok(""),
+            quick_xml::name::PrefixDeclaration::Named(prefix) => std::str::from_utf8(prefix),
+        }) else {
+            bindings_ok = false;
+            break;
+        };
+        let Ok(ns_str) = std::str::from_utf8(namespace.as_ref()) else {
+            bindings_ok = false;
+            break;
+        };
+        let Ok(namespace) = quick_xml::escape::unescape(ns_str) else {
+            bindings_ok = false;
+            break;
+        };
+        bindings.push((prefix.to_owned(), namespace.into_owned()));
+    }
+    // Always consume `<w:txbxContent>...</w:txbxContent>` before returning so the
+    // outer reader depth stays synchronized even on invalid bindings.
+    let captured = capture_vml_ns_element(reader, start)?;
+    if !bindings_ok {
+        return None;
+    }
+    let (raw, _, _) =
+        raw_with_external_bindings_and_map(&captured, &bindings, None, None, None).ok()?;
+    crate::document::admit_word_xml(&raw, &[], None).ok()?;
+    let mut body_reader = Reader::from_reader(raw.as_slice());
+    let mut buf = Vec::new();
+    let Event::Start(root) = body_reader.read_event_into(&mut buf).ok()? else {
+        return None;
+    };
+    let prefixes = crate::numbering::word_prefixes_at(&root, &[], None)
+        .ok()?
+        .into_owned();
+    crate::document::CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+        &mut body_reader,
+        &prefixes,
+        &bindings,
+        b"txbxContent",
+        None,
+    )
+    .ok()
+}
+
+struct ParsedVmlTextbox {
+    body: crate::document::CT_Body,
+    insets_emu: [i64; 4],
+    fit_shape_to_text: bool,
+}
+
+fn parse_vml_inset_emu(raw: &str) -> [i64; 4] {
+    // VML default textbox insets: 0.1in left/right (91440 EMU), 0.05in top/bottom (45720 EMU).
+    let mut insets = [91_440_i64, 45_720, 91_440, 45_720];
+    for (idx, part) in raw.split(',').take(4).enumerate() {
+        let trimmed = part.trim();
+        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
+            continue;
+        }
+        if let Some(pt) = parse_vml_css_length_pt(trimmed, true)
+            && pt.is_finite()
+            && pt >= 0.0
+            && let Some(emu) = vml_pt_to_emu(pt, false)
+        {
+            insets[idx] = emu.max(0);
+        }
+    }
+    insets
+}
+
+fn parse_vml_fill_color_attr(
+    val: &str,
+    fill_color: &mut Option<String>,
+    fill_color_none: &mut bool,
+) {
+    let first = val.split_whitespace().next().unwrap_or("");
+    if first.eq_ignore_ascii_case("none") || first.eq_ignore_ascii_case("transparent") {
+        *fill_color = None;
+        *fill_color_none = true;
+    } else if let Some(parsed) = parse_vml_color(val) {
+        *fill_color = Some(parsed);
+        *fill_color_none = false;
+    }
+}
+
+fn parse_vml_textbox_style_autofit(style: &str) -> Option<bool> {
+    let mut fit = None;
+    for decl in style.trim().split_terminator(';') {
+        if let Some((name, value)) = decl.split_once(':')
+            && name.trim().eq_ignore_ascii_case("mso-fit-shape-to-text")
+            && let Some(parsed) = parse_vml_bool(value.trim())
+        {
+            fit = Some(parsed);
+        }
+    }
+    fit
+}
+
+fn parse_vml_textbox_element(
+    reader: &mut NsReader<&[u8]>,
+    elem: &BytesStart<'_>,
+) -> Option<ParsedVmlTextbox> {
+    let mut insets_emu = [91_440_i64, 45_720, 91_440, 45_720];
+    let mut fit_shape_to_text = false;
+    for attr in elem.attributes().flatten() {
+        if let Ok(val) = attr.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        {
+            match attr.key.as_ref() {
+                b"inset" => insets_emu = parse_vml_inset_emu(&val),
+                b"style" => {
+                    if let Some(fit) = parse_vml_textbox_style_autofit(&val) {
+                        fit_shape_to_text = fit;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut buf = Vec::new();
+    let mut depth = 0usize;
+    let mut result = None;
+    loop {
+        let (ns, event) = reader.read_resolved_event_into(&mut buf).ok()?;
+        match event {
+            Event::Start(ref e) => {
+                if depth == 0
+                    && resolved_name_matches(
+                        &ns,
+                        e.local_name().as_ref(),
+                        crate::namespace::W_NS.as_bytes(),
+                        b"txbxContent",
+                    )
+                    && result.is_none()
+                {
+                    let start = e.to_owned();
+                    result = parse_vml_txbx_content(reader, &start);
+                    buf.clear();
+                    continue;
+                }
+                depth += 1;
+            }
+            Event::End(_) => {
+                if depth == 0 {
+                    break;
+                }
+                depth -= 1;
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    result.map(|body| ParsedVmlTextbox {
+        body,
+        insets_emu,
+        fit_shape_to_text,
+    })
+}
+
+fn extract_vml_rel_id(reader: &NsReader<&[u8]>, elem: &BytesStart<'_>) -> Option<String> {
+    for attribute in elem.attributes() {
+        let Ok(attribute) = attribute else {
+            continue;
+        };
+        let raw_key = attribute.key.as_ref();
+        if raw_key == b"xmlns" || raw_key.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+        let is_rel = resolved_name_matches(&attr_ns, attr_local.as_ref(), R_NS.as_bytes(), b"id")
+            || resolved_name_matches(&attr_ns, attr_local.as_ref(), R_NS.as_bytes(), b"embed")
+            || resolved_name_matches(&attr_ns, attr_local.as_ref(), R_NS.as_bytes(), b"pict")
+            || resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"relid");
+        if is_rel
+            && let Ok(val) =
+                attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_owned());
+            }
+        }
+    }
+    None
+}
+
+fn extract_vml_crop(elem: &BytesStart<'_>) -> Option<crate::drawing::SourceRect> {
+    let mut rect = crate::drawing::SourceRect::default();
+    let mut any = false;
+    for attribute in elem.attributes().flatten() {
+        let key = attribute.key.as_ref();
+        let Ok(val) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        else {
+            continue;
+        };
+        match key {
+            b"croptop" => {
+                if let Some(v) = parse_vml_crop_thousandths(&val) {
+                    rect.top = v;
+                    any = true;
+                }
+            }
+            b"cropbottom" => {
+                if let Some(v) = parse_vml_crop_thousandths(&val) {
+                    rect.bottom = v;
+                    any = true;
+                }
+            }
+            b"cropleft" => {
+                if let Some(v) = parse_vml_crop_thousandths(&val) {
+                    rect.left = v;
+                    any = true;
+                }
+            }
+            b"cropright" => {
+                if let Some(v) = parse_vml_crop_thousandths(&val) {
+                    rect.right = v;
+                    any = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    any.then_some(rect)
+}
+
+#[derive(Default)]
+struct VmlWrapInfo {
+    explicit_inline: bool,
+    wrap_type: crate::drawing::WrapType,
+    wrap_text: crate::drawing::WrapTextSide,
+    anchor_x: Option<crate::drawing::ST_RelativeFromH>,
+    anchor_y: Option<crate::drawing::ST_RelativeFromV>,
+}
+
+fn parse_vml_wrap_element(elem: &BytesStart<'_>) -> VmlWrapInfo {
+    use crate::drawing::{WrapTextSide, WrapType};
+    let mut info = VmlWrapInfo::default();
+    for attribute in elem.attributes().flatten() {
+        let Ok(val) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        else {
+            continue;
+        };
+        match attribute.key.as_ref() {
+            b"type" => match val.trim().to_ascii_lowercase().as_str() {
+                "inline" => info.explicit_inline = true,
+                "square" => info.wrap_type = WrapType::Square,
+                "tight" => info.wrap_type = WrapType::Tight,
+                "through" => info.wrap_type = WrapType::Through,
+                "topandbottom" => info.wrap_type = WrapType::TopAndBottom,
+                _ => {}
+            },
+            b"side" => match val.trim().to_ascii_lowercase().as_str() {
+                "left" => info.wrap_text = WrapTextSide::Left,
+                "right" => info.wrap_text = WrapTextSide::Right,
+                "largest" => info.wrap_text = WrapTextSide::Largest,
+                "both" | "bothsides" => info.wrap_text = WrapTextSide::BothSides,
+                _ => {}
+            },
+            b"anchorx" => info.anchor_x = parse_vml_rel_h(&val),
+            b"anchory" => info.anchor_y = parse_vml_rel_v(&val),
+            _ => {}
+        }
+    }
+    info
+}
+
+fn record_vml_shapetype(
+    reader: &mut NsReader<&[u8]>,
+    elem: &BytesStart<'_>,
+    is_start: bool,
+    types: &mut std::collections::HashMap<String, VmlShapeTypeDefaults>,
+) {
+    let mut id = None;
+    let mut defaults = VmlShapeTypeDefaults::default();
+    for attribute in elem.attributes().flatten() {
+        let raw_key = attribute.key.as_ref();
+        if raw_key == b"xmlns" || raw_key.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+        let Ok(val) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        else {
+            continue;
+        };
+        if matches!(attr_ns, ResolveResult::Unbound) {
+            match attr_local.as_ref() {
+                b"id" => id = Some(val.trim().to_owned()),
+                b"filled" => defaults.filled = parse_vml_bool(&val),
+                b"stroked" => defaults.stroked = parse_vml_bool(&val),
+                b"fillcolor" => parse_vml_fill_color_attr(
+                    &val,
+                    &mut defaults.fill_color,
+                    &mut defaults.fill_color_none,
+                ),
+                b"strokecolor" => defaults.stroke_color = parse_vml_color(&val),
+                b"strokeweight" => {
+                    defaults.stroke_width_emu =
+                        parse_vml_css_length_pt(&val, true).and_then(|pt| vml_pt_to_emu(pt, false));
+                }
+                b"path" if !is_standard_vml_rect_path(&val) => {
+                    defaults.has_custom_path = true;
+                    defaults.custom_path_v = Some(val.into_owned());
+                }
+                b"coordorigin" => {
+                    defaults.coord_origin = parse_vml_pair(&val);
+                }
+                b"coordsize" => {
+                    defaults.coord_size = parse_vml_pair(&val);
+                }
+                _ => {}
+            }
+        } else if resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"spt") {
+            defaults.spt = val.trim().parse::<u32>().ok();
+        }
+    }
+    if is_start {
+        let mut buf = Vec::new();
+        let mut depth = 0usize;
+        while let Ok((ns, event)) = reader.read_resolved_event_into(&mut buf) {
+            match event {
+                Event::Start(ref child) | Event::Empty(ref child) => {
+                    let child_is_start = matches!(event, Event::Start(_));
+                    if depth == 0
+                        && resolved_name_matches(
+                            &ns,
+                            child.local_name().as_ref(),
+                            VML_NAMESPACE,
+                            b"fill",
+                        )
+                    {
+                        for attr in child.attributes().flatten() {
+                            if let Ok(val) = attr.decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                child.decoder(),
+                            ) {
+                                match attr.key.as_ref() {
+                                    b"on" => defaults.filled = parse_vml_bool(&val),
+                                    b"color" => parse_vml_fill_color_attr(
+                                        &val,
+                                        &mut defaults.fill_color,
+                                        &mut defaults.fill_color_none,
+                                    ),
+                                    _ => {}
+                                }
+                            }
+                        }
+                    } else if depth == 0
+                        && resolved_name_matches(
+                            &ns,
+                            child.local_name().as_ref(),
+                            VML_NAMESPACE,
+                            b"stroke",
+                        )
+                    {
+                        for attr in child.attributes().flatten() {
+                            if let Ok(val) = attr.decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                child.decoder(),
+                            ) {
+                                match attr.key.as_ref() {
+                                    b"on" => defaults.stroked = parse_vml_bool(&val),
+                                    b"color" => defaults.stroke_color = parse_vml_color(&val),
+                                    b"weight" => {
+                                        defaults.stroke_width_emu =
+                                            parse_vml_css_length_pt(&val, true)
+                                                .and_then(|pt| vml_pt_to_emu(pt, false));
+                                    }
+                                    b"dashstyle" => {
+                                        let trimmed = val.trim();
+                                        if !trimmed.is_empty() {
+                                            defaults.stroke_dash = Some(trimmed.to_owned());
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        let mut head_override = VmlArrowOverride::default();
+                        let mut tail_override = VmlArrowOverride::default();
+                        parse_vml_stroke_arrows(child, &mut head_override, &mut tail_override);
+                        defaults.head_end =
+                            resolve_vml_line_end(&head_override, defaults.head_end.as_ref());
+                        defaults.tail_end =
+                            resolve_vml_line_end(&tail_override, defaults.tail_end.as_ref());
+                    } else if depth == 0
+                        && resolved_name_matches(
+                            &ns,
+                            child.local_name().as_ref(),
+                            VML_NAMESPACE,
+                            b"path",
+                        )
+                    {
+                        for attr in child.attributes().flatten() {
+                            if attr.key.as_ref() == b"v"
+                                && let Ok(val) = attr.decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    child.decoder(),
+                                )
+                                && !is_standard_vml_rect_path(&val)
+                            {
+                                defaults.has_custom_path = true;
+                                defaults.custom_path_v = Some(val.into_owned());
+                            }
+                        }
+                    }
+                    if child_is_start {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buf.clear();
+        }
+    }
+    if let Some(id) = id.filter(|id| !id.is_empty()) {
+        types.insert(id, defaults);
+    }
+}
+
+enum ParsedVmlElement {
+    Picture {
+        embed_id: String,
+        source_rect: Option<crate::drawing::SourceRect>,
+    },
+    Shape(crate::drawing::CT_Shape),
+    Group(crate::drawing::CT_GroupShape),
+}
+
+struct ParsedVmlNode {
+    style: VmlStyle,
+    wrap: VmlWrapInfo,
+    from_attr: Option<String>,
+    to_attr: Option<String>,
+    is_line: bool,
+    payload: ParsedVmlElement,
+}
+
+fn vml_spt_to_preset(spt: Option<u32>) -> Option<&'static str> {
+    match spt? {
+        4 => Some("diamond"),
+        5 => Some("triangle"),
+        6 => Some("rtTriangle"),
+        7 => Some("parallelogram"),
+        8 => Some("trapezoid"),
+        9 => Some("hexagon"),
+        10 => Some("octagon"),
+        11 => Some("plus"),
+        12 => Some("star5"),
+        13 => Some("rightArrow"),
+        15 => Some("homePlate"),
+        16 => Some("cube"),
+        17 => Some("wedgeRoundRectCallout"),
+        19 => Some("arc"),
+        21 => Some("plaque"),
+        22 => Some("can"),
+        23 => Some("donut"),
+        32 => Some("straightConnector1"),
+        55 => Some("chevron"),
+        56 => Some("pentagon"),
+        57 => Some("noSmoking"),
+        61 => Some("wedgeRectCallout"),
+        62 => Some("wedgeRoundRectCallout"),
+        63 => Some("wedgeEllipseCallout"),
+        64 => Some("wave"),
+        66 => Some("leftArrow"),
+        67 => Some("downArrow"),
+        68 => Some("upArrow"),
+        69 => Some("leftRightArrow"),
+        70 => Some("upDownArrow"),
+        71 => Some("irregularSeal1"),
+        72 => Some("irregularSeal2"),
+        73 => Some("lightningBolt"),
+        74 => Some("heart"),
+        76 => Some("quadArrow"),
+        77 => Some("leftArrowCallout"),
+        78 => Some("rightArrowCallout"),
+        79 => Some("upArrowCallout"),
+        80 => Some("downArrowCallout"),
+        81 => Some("leftRightArrowCallout"),
+        82 => Some("upDownArrowCallout"),
+        83 => Some("quadArrowCallout"),
+        84 => Some("bevel"),
+        85 => Some("leftBracket"),
+        86 => Some("rightBracket"),
+        87 => Some("leftBrace"),
+        88 => Some("rightBrace"),
+        89 => Some("leftUpArrow"),
+        90 => Some("bentUpArrow"),
+        91 => Some("bentArrow"),
+        92 => Some("star24"),
+        93 => Some("stripedRightArrow"),
+        94 => Some("notchedRightArrow"),
+        95 => Some("blockArc"),
+        96 => Some("smileyFace"),
+        97 => Some("verticalScroll"),
+        98 => Some("horizontalScroll"),
+        99 => Some("circularArrow"),
+        106 => Some("cloudCallout"),
+        109 => Some("flowChartProcess"),
+        110 => Some("flowChartDecision"),
+        111 => Some("flowChartInputOutput"),
+        112 => Some("flowChartPredefinedProcess"),
+        113 => Some("flowChartInternalStorage"),
+        114 => Some("flowChartDocument"),
+        115 => Some("flowChartMultidocument"),
+        116 => Some("flowChartTerminator"),
+        117 => Some("flowChartPreparation"),
+        118 => Some("flowChartManualInput"),
+        119 => Some("flowChartManualOperation"),
+        120 => Some("flowChartConnector"),
+        176 => Some("flowChartAlternateProcess"),
+        183 => Some("sun"),
+        184 => Some("moon"),
+        185 => Some("bracketPair"),
+        186 => Some("bracePair"),
+        187 => Some("star4"),
+        188 => Some("doubleWave"),
+        _ => None,
+    }
+}
+
+fn parse_vml_leaf_shape(
+    reader: &mut NsReader<&[u8]>,
+    elem: &BytesStart<'_>,
+    local_name: &[u8],
+    is_start: bool,
+    types: &std::collections::HashMap<String, VmlShapeTypeDefaults>,
+    group_pt_to_coord: Option<(f64, f64)>,
+) -> Option<ParsedVmlNode> {
+    let mut style_str = String::new();
+    let mut type_ref: Option<String> = None;
+    let mut filled: Option<bool> = None;
+    let mut stroked: Option<bool> = None;
+    let mut fill_color: Option<String> = None;
+    let mut fill_zero_opacity = false;
+    let mut has_v_fill_opacity = false;
+    let mut fill_color_none = false;
+    let mut has_textpath = false;
+    let mut stroke_color: Option<String> = None;
+    let mut stroke_width_emu: Option<i64> = None;
+    let mut stroke_dash: Option<String> = None;
+    let mut head_end = VmlArrowOverride::default();
+    let mut tail_end = VmlArrowOverride::default();
+    let mut spt: Option<u32> = None;
+    let mut has_custom_path = false;
+    let mut custom_path_v: Option<String> = None;
+    let mut coord_origin: Option<(f64, f64)> = None;
+    let mut coord_size: Option<(f64, f64)> = None;
+    let mut points_attr: Option<String> = None;
+    let mut control1_attr: Option<String> = None;
+    let mut control2_attr: Option<String> = None;
+    let mut start_angle_attr: Option<f64> = None;
+    let mut end_angle_attr: Option<f64> = None;
+    let mut from_attr: Option<String> = None;
+    let mut to_attr: Option<String> = None;
+    let mut image_rel_id: Option<String> = None;
+    let mut image_crop: Option<crate::drawing::SourceRect> = None;
+    let mut fill_rel_id: Option<String> = None;
+    let mut skip = false;
+
+    for attribute in elem.attributes().flatten() {
+        let raw_key = attribute.key.as_ref();
+        if raw_key == b"xmlns" || raw_key.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+        let Ok(val) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        else {
+            continue;
+        };
+        if matches!(attr_ns, ResolveResult::Unbound) {
+            match attr_local.as_ref() {
+                b"id" => {
+                    if is_watermark_shape_id(val.trim()) {
+                        skip = true;
+                    }
+                }
+                b"type" => type_ref = Some(val.trim().trim_start_matches('#').to_owned()),
+                b"style" => style_str = val.into_owned(),
+                b"filled" => filled = parse_vml_bool(&val),
+                b"stroked" => stroked = parse_vml_bool(&val),
+                b"fillcolor" => {
+                    parse_vml_fill_color_attr(&val, &mut fill_color, &mut fill_color_none);
+                }
+                b"strokecolor" => stroke_color = parse_vml_color(&val),
+                b"strokeweight" => {
+                    stroke_width_emu =
+                        parse_vml_css_length_pt(&val, true).and_then(|pt| vml_pt_to_emu(pt, false));
+                }
+                b"path" => {
+                    if !is_standard_vml_rect_path(&val) {
+                        has_custom_path = true;
+                        custom_path_v = Some(val.into_owned());
+                    }
+                }
+                b"coordorigin" => coord_origin = parse_vml_pair(&val),
+                b"coordsize" => coord_size = parse_vml_pair(&val),
+                b"points" => points_attr = Some(val.into_owned()),
+                b"control1" => control1_attr = Some(val.into_owned()),
+                b"control2" => control2_attr = Some(val.into_owned()),
+                b"startangle" => start_angle_attr = val.trim().parse::<f64>().ok(),
+                b"endangle" => end_angle_attr = val.trim().parse::<f64>().ok(),
+                b"from" => from_attr = Some(val.into_owned()),
+                b"to" => to_attr = Some(val.into_owned()),
+                _ => {}
+            }
+        } else if resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"hr") {
+            if parse_vml_bool(&val) == Some(true) {
+                skip = true;
+            }
+        } else if resolved_name_matches(&attr_ns, attr_local.as_ref(), OFFICE_NAMESPACE, b"spt") {
+            spt = val.trim().parse::<u32>().ok();
+        }
+    }
+
+    if local_name == b"image" {
+        image_rel_id = extract_vml_rel_id(reader, elem);
+        image_crop = extract_vml_crop(elem);
+    }
+
+    let mut wrap = VmlWrapInfo::default();
+    let mut parsed_textbox: Option<ParsedVmlTextbox> = None;
+
+    if is_start {
+        let mut buf = Vec::new();
+        let mut depth = 0usize;
+        while let Ok((ns, event)) = reader.read_resolved_event_into(&mut buf) {
+            match event {
+                Event::Start(ref child) | Event::Empty(ref child) => {
+                    let child_is_start = matches!(event, Event::Start(_));
+                    let child_local = child.local_name();
+                    if depth == 0 {
+                        if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            VML_NAMESPACE,
+                            b"imagedata",
+                        ) {
+                            if image_rel_id.is_none() {
+                                image_rel_id = extract_vml_rel_id(reader, child);
+                            }
+                            if image_crop.is_none() {
+                                image_crop = extract_vml_crop(child);
+                            }
+                        } else if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            VML_NAMESPACE,
+                            b"textbox",
+                        ) && child_is_start
+                        {
+                            if parsed_textbox.is_none() {
+                                parsed_textbox = parse_vml_textbox_element(reader, child);
+                            } else {
+                                let _ = reader.read_to_end(child.name());
+                            }
+                            buf.clear();
+                            continue;
+                        } else if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            WORD_VML_WRAP_NAMESPACE,
+                            b"wrap",
+                        ) {
+                            wrap = parse_vml_wrap_element(child);
+                        } else if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            VML_NAMESPACE,
+                            b"fill",
+                        ) {
+                            let mut fill_type = None;
+                            for attr in child.attributes().flatten() {
+                                if let Ok(val) = attr.decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    child.decoder(),
+                                ) {
+                                    match attr.key.as_ref() {
+                                        b"on" => filled = parse_vml_bool(&val),
+                                        b"color" => {
+                                            parse_vml_fill_color_attr(
+                                                &val,
+                                                &mut fill_color,
+                                                &mut fill_color_none,
+                                            );
+                                        }
+                                        b"type" => {
+                                            fill_type = Some(val.trim().to_ascii_lowercase())
+                                        }
+                                        b"opacity" => {
+                                            has_v_fill_opacity = true;
+                                            if vml_opacity_is_zero(&val) {
+                                                fill_zero_opacity = true;
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                            if fill_rel_id.is_none()
+                                && fill_type
+                                    .as_deref()
+                                    .is_none_or(|t| matches!(t, "frame" | "tile" | "pattern"))
+                            {
+                                fill_rel_id = extract_vml_rel_id(reader, child);
+                            }
+                        } else if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            VML_NAMESPACE,
+                            b"path",
+                        ) {
+                            for attr in child.attributes().flatten() {
+                                if attr.key.as_ref() == b"v"
+                                    && let Ok(val) = attr.decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        child.decoder(),
+                                    )
+                                    && !is_standard_vml_rect_path(&val)
+                                {
+                                    has_custom_path = true;
+                                    custom_path_v = Some(val.into_owned());
+                                }
+                            }
+                        } else if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            VML_NAMESPACE,
+                            b"textpath",
+                        ) {
+                            has_textpath = true;
+                        } else if resolved_name_matches(
+                            &ns,
+                            child_local.as_ref(),
+                            VML_NAMESPACE,
+                            b"stroke",
+                        ) {
+                            for attr in child.attributes().flatten() {
+                                if let Ok(val) = attr.decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    child.decoder(),
+                                ) {
+                                    match attr.key.as_ref() {
+                                        b"on" => stroked = parse_vml_bool(&val),
+                                        b"color" => stroke_color = parse_vml_color(&val),
+                                        b"weight" => {
+                                            stroke_width_emu = parse_vml_css_length_pt(&val, true)
+                                                .and_then(|pt| vml_pt_to_emu(pt, false));
+                                        }
+                                        b"dashstyle" => {
+                                            let trimmed = val.trim();
+                                            if !trimmed.is_empty() {
+                                                stroke_dash = Some(trimmed.to_owned());
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                            parse_vml_stroke_arrows(child, &mut head_end, &mut tail_end);
+                        }
+                    }
+                    if child_is_start {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buf.clear();
+        }
+    }
+
+    if skip || has_textpath {
+        return None;
+    }
+
+    let mut style = parse_vml_style(&style_str);
+    if style.hidden || style.invalid_geometry {
+        return None;
+    }
+
+    let (text_body, textbox_insets, textbox_autofit) = match parsed_textbox {
+        Some(tb) => (Some(tb.body), Some(tb.insets_emu), tb.fit_shape_to_text),
+        None => (None, None, false),
+    };
+
+    // Pure picture (imagedata / v:image without textbox).
+    if let Some(rel_id) = image_rel_id.as_ref()
+        && text_body.is_none()
+    {
+        if style.has_style_opacity || has_v_fill_opacity {
+            return None;
+        }
+        return Some(ParsedVmlNode {
+            style,
+            wrap,
+            from_attr,
+            to_attr,
+            is_line: false,
+            payload: ParsedVmlElement::Picture {
+                embed_id: rel_id.clone(),
+                source_rect: image_crop,
+            },
+        });
+    }
+
+    let defaults = type_ref.as_deref().and_then(|id| types.get(id));
+    let builtin_spt = type_ref
+        .as_deref()
+        .and_then(|id| id.strip_prefix("_x0000_t"))
+        .and_then(|digits| digits.parse::<u32>().ok());
+    let effective_spt = spt.or_else(|| defaults.and_then(|d| d.spt)).or(builtin_spt);
+    let effective_fill_color = if fill_color_none {
+        None
+    } else {
+        fill_color.or_else(|| {
+            defaults
+                .filter(|d| !d.fill_color_none)
+                .and_then(|d| d.fill_color.clone())
+        })
+    };
+    let effective_filled = filled
+        .or_else(|| defaults.and_then(|d| d.filled))
+        .or_else(|| {
+            (effective_spt == Some(75) && effective_fill_color.is_none() && fill_rel_id.is_none())
+                .then_some(false)
+        });
+    let effective_stroked = stroked.or_else(|| defaults.and_then(|d| d.stroked));
+    let effective_fill_color_none = fill_color_none
+        || (effective_fill_color.is_none() && defaults.is_some_and(|d| d.fill_color_none));
+    let effective_stroke_color =
+        stroke_color.or_else(|| defaults.and_then(|d| d.stroke_color.clone()));
+    let effective_stroke_width =
+        stroke_width_emu.or_else(|| defaults.and_then(|d| d.stroke_width_emu));
+    let effective_stroke_dash =
+        stroke_dash.or_else(|| defaults.and_then(|d| d.stroke_dash.clone()));
+    let effective_head_end =
+        resolve_vml_line_end(&head_end, defaults.and_then(|d| d.head_end.as_ref()));
+    let effective_tail_end =
+        resolve_vml_line_end(&tail_end, defaults.and_then(|d| d.tail_end.as_ref()));
+    let effective_custom_path = has_custom_path || defaults.is_some_and(|d| d.has_custom_path);
+    let effective_custom_path_v =
+        custom_path_v.or_else(|| defaults.and_then(|d| d.custom_path_v.clone()));
+    let effective_coord_origin = coord_origin
+        .or_else(|| defaults.and_then(|d| d.coord_origin))
+        .unwrap_or((0.0, 0.0));
+    let effective_coord_size = coord_size
+        .or_else(|| defaults.and_then(|d| d.coord_size))
+        .unwrap_or((21_600.0, 21_600.0));
+
+    let is_line = local_name == b"line" || effective_spt == Some(20);
+    if is_line {
+        if effective_stroked == Some(false) {
+            return None;
+        }
+        let shape = crate::drawing::CT_Shape {
+            preset: Some("line".to_owned()),
+            solid_fill: None,
+            image_fill_embed_id: None,
+            image_fill_source_rect: None,
+            stroke_color: Some(effective_stroke_color.unwrap_or_else(|| "000000".to_owned())),
+            stroke_width_emu: Some(effective_stroke_width.unwrap_or(9_525)),
+            stroke_dash: effective_stroke_dash,
+            head_end: effective_head_end,
+            tail_end: effective_tail_end,
+            ..crate::drawing::CT_Shape::default()
+        };
+        return Some(ParsedVmlNode {
+            style,
+            wrap,
+            from_attr,
+            to_attr,
+            is_line: true,
+            payload: ParsedVmlElement::Shape(shape),
+        });
+    }
+
+    let is_open_primitive =
+        matches!(local_name, b"polyline" | b"curve" | b"arc") || effective_spt == Some(19);
+    let mut custom_geom_xml = if local_name == b"polyline" {
+        let pts = points_attr
+            .as_deref()
+            .map(|s| parse_vml_polyline_points(s, group_pt_to_coord))
+            .unwrap_or_default();
+        if let Some((min_x, min_y, box_w, box_h, geom)) = vml_points_to_cust_geom(&pts, false) {
+            apply_vml_bounds_to_style(&mut style, min_x, min_y, box_w, box_h, group_pt_to_coord);
+            Some(geom)
+        } else {
+            None
+        }
+    } else if local_name == b"curve" {
+        let pts = match (
+            from_attr
+                .as_deref()
+                .and_then(|s| parse_vml_point(s, group_pt_to_coord)),
+            control1_attr
+                .as_deref()
+                .and_then(|s| parse_vml_point(s, group_pt_to_coord)),
+            control2_attr
+                .as_deref()
+                .and_then(|s| parse_vml_point(s, group_pt_to_coord)),
+            to_attr
+                .as_deref()
+                .and_then(|s| parse_vml_point(s, group_pt_to_coord)),
+        ) {
+            (Some(p0), Some(p1), Some(p2), Some(p3)) => Some([p0, p1, p2, p3]),
+            _ => None,
+        };
+        if let Some(pts) = pts
+            && let Some((min_x, min_y, box_w, box_h, geom)) = vml_points_to_cust_geom(&pts, true)
+        {
+            apply_vml_bounds_to_style(&mut style, min_x, min_y, box_w, box_h, group_pt_to_coord);
+            Some(geom)
+        } else {
+            None
+        }
+    } else if local_name == b"arc" {
+        vml_arc_to_cust_geom(
+            start_angle_attr.unwrap_or(0.0),
+            end_angle_attr.unwrap_or(90.0),
+        )
+    } else {
+        None
+    };
+
+    let vml_mapped_preset = vml_spt_to_preset(effective_spt);
+    if custom_geom_xml.is_none()
+        && vml_mapped_preset.is_none()
+        && !matches!(local_name, b"oval" | b"roundrect" | b"rect")
+        && let Some(ref v_str) = effective_custom_path_v
+    {
+        custom_geom_xml =
+            vml_path_to_cust_geom(v_str, effective_coord_origin, effective_coord_size);
+    }
+
+    let is_rect_like = matches!(local_name, b"rect")
+        || matches!(effective_spt, Some(1 | 75 | 202))
+        || text_body.is_some()
+        || (effective_spt.is_none() && !effective_custom_path && !is_open_primitive);
+
+    let preset = if custom_geom_xml.is_some() {
+        None
+    } else if local_name == b"oval" || effective_spt == Some(3) {
+        Some("ellipse".to_owned())
+    } else if local_name == b"roundrect" || effective_spt == Some(2) {
+        Some("roundRect".to_owned())
+    } else if let Some(mapped) = vml_mapped_preset {
+        Some(mapped.to_owned())
+    } else if is_rect_like {
+        Some("rect".to_owned())
+    } else {
+        None
+    };
+
+    let fill_enabled = if is_open_primitive {
+        (effective_filled == Some(true)
+            || (effective_filled.is_none() && effective_fill_color.is_some()))
+            && !effective_fill_color_none
+            && !fill_zero_opacity
+    } else {
+        effective_filled != Some(false) && !effective_fill_color_none && !fill_zero_opacity
+    };
+    let final_image_fill = image_rel_id.or_else(|| fill_enabled.then_some(fill_rel_id).flatten());
+    let drawable_preset = preset.is_some() || custom_geom_xml.is_some();
+    let solid_fill = if fill_enabled {
+        effective_fill_color.or_else(|| {
+            (!is_open_primitive
+                && final_image_fill.is_none()
+                && (drawable_preset || text_body.is_some()))
+            .then(|| "FFFFFF".to_owned())
+        })
+    } else {
+        None
+    };
+
+    let default_stroked = matches!(local_name, b"rect" | b"roundrect" | b"oval")
+        || is_open_primitive
+        || custom_geom_xml.is_some()
+        || matches!(effective_spt, Some(1 | 2 | 3 | 202))
+        || vml_mapped_preset.is_some()
+        || effective_stroked == Some(true)
+        || effective_stroke_color.is_some();
+    let stroke_color = if effective_stroked == Some(false) || !default_stroked {
+        None
+    } else {
+        Some(effective_stroke_color.unwrap_or_else(|| "000000".to_owned()))
+    };
+    let stroke_width_emu = stroke_color
+        .as_ref()
+        .map(|_| effective_stroke_width.unwrap_or(9_525));
+    let stroke_dash = stroke_color.as_ref().and(effective_stroke_dash);
+    let head_end = stroke_color.as_ref().and(effective_head_end);
+    let tail_end = stroke_color.as_ref().and(effective_tail_end);
+
+    if text_body.is_none()
+        && final_image_fill.is_none()
+        && (!drawable_preset || (solid_fill.is_none() && stroke_color.is_none()))
+    {
+        return None;
+    }
+
+    let body_pr = text_body.as_ref().map(|_| {
+        let insets = textbox_insets.unwrap_or([91_440, 45_720, 91_440, 45_720]);
+        crate::drawing::CT_TextBodyPr {
+            l_ins_emu: insets[0],
+            t_ins_emu: insets[1],
+            r_ins_emu: insets[2],
+            b_ins_emu: insets[3],
+            anchor: style.v_text_anchor.clone(),
+            sp_auto_fit: textbox_autofit || style.fit_shape_to_text,
+            wrap_none: style.wrap_none,
+            ..crate::drawing::CT_TextBodyPr::default()
+        }
+    });
+
+    let shape = crate::drawing::CT_Shape {
+        preset,
+        custom_geom_xml,
+        solid_fill,
+        image_fill_embed_id: final_image_fill,
+        image_fill_source_rect: image_crop,
+        stroke_color,
+        stroke_width_emu,
+        stroke_dash,
+        head_end,
+        tail_end,
+        body_pr,
+        text_body,
+        ..crate::drawing::CT_Shape::default()
+    };
+
+    Some(ParsedVmlNode {
+        style,
+        wrap,
+        from_attr,
+        to_attr,
+        is_line: false,
+        payload: ParsedVmlElement::Shape(shape),
+    })
+}
+
+fn parse_vml_group_element(
+    reader: &mut NsReader<&[u8]>,
+    elem: &BytesStart<'_>,
+    is_start: bool,
+    types: &mut std::collections::HashMap<String, VmlShapeTypeDefaults>,
+    depth: usize,
+    parent_pt_to_coord: Option<(f64, f64)>,
+) -> Option<ParsedVmlNode> {
+    if depth >= MAX_VML_GROUP_DEPTH {
+        if is_start {
+            let _ = reader.read_to_end(elem.name());
+        }
+        return None;
+    }
+
+    let mut style_str = String::new();
+    let mut coord_origin = (0.0_f64, 0.0_f64);
+    let mut coord_size = (1000.0_f64, 1000.0_f64);
+    let mut skip = false;
+
+    for attribute in elem.attributes().flatten() {
+        let raw_key = attribute.key.as_ref();
+        if raw_key == b"xmlns" || raw_key.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+        let Ok(val) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, elem.decoder())
+        else {
+            continue;
+        };
+        if matches!(attr_ns, ResolveResult::Unbound) {
+            match attr_local.as_ref() {
+                b"id" => {
+                    if is_watermark_shape_id(val.trim()) {
+                        skip = true;
+                    }
+                }
+                b"style" => style_str = val.into_owned(),
+                b"coordorigin" => {
+                    if let Some(pair) = parse_vml_pair(&val) {
+                        coord_origin = pair;
+                    }
+                }
+                b"coordsize" => {
+                    if let Some((cx, cy)) = parse_vml_pair(&val)
+                        && cx > 0.0
+                        && cy > 0.0
+                    {
+                        coord_size = (cx, cy);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let style = parse_vml_style(&style_str);
+    let own_width_pt = style.width_pt.filter(|w| *w > 0.0).or_else(|| {
+        let (parent_sx, _) = parent_pt_to_coord?;
+        let raw = style.raw_width.as_deref()?.trim().parse::<f64>().ok()?;
+        (raw.is_finite() && raw > 0.0 && parent_sx.is_finite() && parent_sx > 0.0)
+            .then_some(raw / parent_sx)
+    });
+    let own_height_pt = style.height_pt.filter(|h| *h > 0.0).or_else(|| {
+        let (_, parent_sy) = parent_pt_to_coord?;
+        let raw = style.raw_height.as_deref()?.trim().parse::<f64>().ok()?;
+        (raw.is_finite() && raw > 0.0 && parent_sy.is_finite() && parent_sy > 0.0)
+            .then_some(raw / parent_sy)
+    });
+    let pt_to_coord_x = own_width_pt.map_or(1.0, |w| coord_size.0 / w);
+    let pt_to_coord_y = own_height_pt.map_or(1.0, |h| coord_size.1 / h);
+    let mut wrap = VmlWrapInfo::default();
+    let mut raw_children = Vec::new();
+
+    if is_start {
+        let mut buf = Vec::new();
+        while let Ok((ns, event)) = reader.read_resolved_event_into(&mut buf) {
+            match event {
+                Event::Start(ref child) | Event::Empty(ref child) => {
+                    let child_is_start = matches!(event, Event::Start(_));
+                    let child_local = child.local_name().as_ref().to_vec();
+                    let child_owned = child.to_owned();
+                    if resolved_name_matches(&ns, &child_local, VML_NAMESPACE, b"shapetype") {
+                        record_vml_shapetype(reader, &child_owned, child_is_start, types);
+                    } else if resolved_name_matches(
+                        &ns,
+                        &child_local,
+                        WORD_VML_WRAP_NAMESPACE,
+                        b"wrap",
+                    ) {
+                        wrap = parse_vml_wrap_element(&child_owned);
+                        if child_is_start {
+                            let _ = reader.read_to_end(child_owned.name());
+                        }
+                    } else if resolved_name_matches(&ns, &child_local, VML_NAMESPACE, b"group") {
+                        if let Some(node) = parse_vml_group_element(
+                            reader,
+                            &child_owned,
+                            child_is_start,
+                            types,
+                            depth + 1,
+                            Some((pt_to_coord_x, pt_to_coord_y)),
+                        ) {
+                            raw_children.push(node);
+                        }
+                    } else if matches!(ns, ResolveResult::Bound(Namespace(uri)) if uri == VML_NAMESPACE)
+                        && matches!(
+                            child_local.as_slice(),
+                            b"shape"
+                                | b"rect"
+                                | b"roundrect"
+                                | b"oval"
+                                | b"line"
+                                | b"polyline"
+                                | b"curve"
+                                | b"arc"
+                                | b"image"
+                        )
+                    {
+                        if let Some(node) = parse_vml_leaf_shape(
+                            reader,
+                            &child_owned,
+                            &child_local,
+                            child_is_start,
+                            types,
+                            Some((pt_to_coord_x, pt_to_coord_y)),
+                        ) {
+                            raw_children.push(node);
+                        }
+                    } else if child_is_start {
+                        let _ = reader.read_to_end(child_owned.name());
+                    }
+                }
+                Event::End(_) | Event::Eof => break,
+                _ => {}
+            }
+            buf.clear();
+        }
+    }
+
+    if skip || style.hidden || style.invalid_geometry || raw_children.is_empty() {
+        return None;
+    }
+
+    let ch_off_x = vml_pt_to_emu(coord_origin.0, false)?;
+    let ch_off_y = vml_pt_to_emu(coord_origin.1, false)?;
+    let ch_ext_cx = vml_pt_to_emu(coord_size.0, true)?;
+    let ch_ext_cy = vml_pt_to_emu(coord_size.1, true)?;
+
+    let mut children = Vec::new();
+    for child in raw_children {
+        let Some(xfrm) = compute_vml_group_child_xfrm(&child, (pt_to_coord_x, pt_to_coord_y))
+        else {
+            continue;
+        };
+        match child.payload {
+            ParsedVmlElement::Picture {
+                embed_id,
+                source_rect,
+            } => {
+                children.push(crate::drawing::GroupChild::Picture {
+                    xfrm,
+                    embed_id,
+                    source_rect,
+                    preset: None,
+                    adjust_values: Vec::new(),
+                    custom_geom_xml: None,
+                    stroke_color: None,
+                    stroke_color_spec: None,
+                    explicit_no_stroke: false,
+                    stroke_width_emu: None,
+                    stroke_dash: None,
+                });
+            }
+            ParsedVmlElement::Shape(shape) => {
+                children.push(crate::drawing::GroupChild::Shape { xfrm, shape });
+            }
+            ParsedVmlElement::Group(mut nested) => {
+                nested.xfrm = xfrm;
+                children.push(crate::drawing::GroupChild::Group(nested));
+            }
+        }
+    }
+
+    if children.is_empty() {
+        return None;
+    }
+
+    let group = crate::drawing::CT_GroupShape {
+        xfrm: crate::drawing::GroupTransform {
+            off_x: oxml_core::units::Emu(0),
+            off_y: oxml_core::units::Emu(0),
+            ext_cx: oxml_core::units::Emu(ch_ext_cx),
+            ext_cy: oxml_core::units::Emu(ch_ext_cy),
+            rot_60k: (style.rotation_deg * 60_000.0).round() as i64,
+            flip_h: style.flip_h,
+            flip_v: style.flip_v,
+        },
+        ch_off_x: oxml_core::units::Emu(ch_off_x),
+        ch_off_y: oxml_core::units::Emu(ch_off_y),
+        ch_ext_cx: oxml_core::units::Emu(ch_ext_cx),
+        ch_ext_cy: oxml_core::units::Emu(ch_ext_cy),
+        children,
+    };
+
+    Some(ParsedVmlNode {
+        style,
+        wrap,
+        from_attr: None,
+        to_attr: None,
+        is_line: false,
+        payload: ParsedVmlElement::Group(group),
+    })
+}
+
+fn compute_vml_group_child_xfrm(
+    node: &ParsedVmlNode,
+    pt_to_coord: (f64, f64),
+) -> Option<crate::drawing::GroupTransform> {
+    let mut flip_h = node.style.flip_h;
+    let mut flip_v = node.style.flip_v;
+    let (x, y, w, h) = if node.is_line
+        && let (Some(from), Some(to)) = (node.from_attr.as_deref(), node.to_attr.as_deref())
+        && let (Some((x1, y1)), Some((x2, y2))) = (
+            parse_vml_point(from, Some(pt_to_coord)),
+            parse_vml_point(to, Some(pt_to_coord)),
+        ) {
+        if x1 > x2 {
+            flip_h = !flip_h;
+        }
+        if y1 > y2 {
+            flip_v = !flip_v;
+        }
+        (x1.min(x2), y1.min(y2), (x2 - x1).abs(), (y2 - y1).abs())
+    } else {
+        let x = node
+            .style
+            .raw_left
+            .as_deref()
+            .and_then(|v| parse_vml_group_coord(v, pt_to_coord.0))
+            .unwrap_or(0.0);
+        let y = node
+            .style
+            .raw_top
+            .as_deref()
+            .and_then(|v| parse_vml_group_coord(v, pt_to_coord.1))
+            .unwrap_or(0.0);
+        let w = node
+            .style
+            .raw_width
+            .as_deref()
+            .and_then(|v| parse_vml_group_coord(v, pt_to_coord.0))?;
+        let h = node
+            .style
+            .raw_height
+            .as_deref()
+            .and_then(|v| parse_vml_group_coord(v, pt_to_coord.1))?;
+        (x, y, w, h)
+    };
+    if !x.is_finite()
+        || !y.is_finite()
+        || !w.is_finite()
+        || !h.is_finite()
+        || w < 0.0
+        || h < 0.0
+        || (!node.is_line && (w <= 0.0 || h <= 0.0))
+        || (node.is_line && w == 0.0 && h == 0.0)
+    {
+        return None;
+    }
+    Some(crate::drawing::GroupTransform {
+        off_x: oxml_core::units::Emu(vml_pt_to_emu(x, false)?),
+        off_y: oxml_core::units::Emu(vml_pt_to_emu(y, false)?),
+        ext_cx: oxml_core::units::Emu(vml_pt_to_emu(w, !node.is_line)?),
+        ext_cy: oxml_core::units::Emu(vml_pt_to_emu(h, !node.is_line)?),
+        rot_60k: (node.style.rotation_deg * 60_000.0).round() as i64,
+        flip_h,
+        flip_v,
+    })
+}
+
+fn build_vml_drawing(
+    node: ParsedVmlNode,
+    force_inline: bool,
+) -> Option<crate::drawing::CT_Drawing> {
+    use crate::drawing::{
+        CT_Anchor, CT_Drawing, CT_GroupShape, CT_Inline, GroupChild, GroupTransform,
+        ST_RelativeFromH, ST_RelativeFromV, WrapType,
+    };
+    use oxml_core::units::Emu;
+
+    let mut flip_h = node.style.flip_h;
+    let mut flip_v = node.style.flip_v;
+    let (x_pt, y_pt, w_pt, h_pt) = if node.is_line
+        && let (Some(from), Some(to)) = (node.from_attr.as_deref(), node.to_attr.as_deref())
+        && let (Some((x1, y1)), Some((x2, y2))) =
+            (parse_vml_point(from, None), parse_vml_point(to, None))
+    {
+        if x1 > x2 {
+            flip_h = !flip_h;
+        }
+        if y1 > y2 {
+            flip_v = !flip_v;
+        }
+        let base_x = node
+            .style
+            .margin_left_pt
+            .or(node.style.pos_left_pt)
+            .unwrap_or(0.0);
+        let base_y = node
+            .style
+            .margin_top_pt
+            .or(node.style.pos_top_pt)
+            .unwrap_or(0.0);
+        (
+            base_x + x1.min(x2),
+            base_y + y1.min(y2),
+            (x2 - x1).abs(),
+            (y2 - y1).abs(),
+        )
+    } else {
+        let fallback_text_box_height = match &node.payload {
+            ParsedVmlElement::Shape(shape) => shape
+                .text_body
+                .as_ref()
+                .map(|tb| 14.0_f64 * tb.paragraphs().count().max(1) as f64),
+            _ => None,
+        };
+        (
+            node.style
+                .margin_left_pt
+                .or(node.style.pos_left_pt)
+                .unwrap_or(0.0),
+            node.style
+                .margin_top_pt
+                .or(node.style.pos_top_pt)
+                .unwrap_or(0.0),
+            node.style.width_pt?,
+            node.style
+                .height_pt
+                .filter(|h| *h > 0.0)
+                .or(fallback_text_box_height)?,
+        )
+    };
+
+    if !x_pt.is_finite()
+        || !y_pt.is_finite()
+        || !w_pt.is_finite()
+        || !h_pt.is_finite()
+        || w_pt < 0.0
+        || h_pt < 0.0
+        || (!node.is_line && (w_pt <= 0.0 || h_pt <= 0.0))
+        || (node.is_line && w_pt == 0.0 && h_pt == 0.0)
+    {
+        return None;
+    }
+
+    let cx = vml_pt_to_emu(w_pt, !node.is_line)?;
+    let cy = vml_pt_to_emu(h_pt, !node.is_line)?;
+    let off_x = vml_pt_to_emu(x_pt, false)?;
+    let off_y = vml_pt_to_emu(y_pt, false)?;
+
+    let rot_60k = (node.style.rotation_deg * 60_000.0).round() as i64;
+    let node_xfrm = (rot_60k != 0 || flip_h || flip_v).then_some(GroupTransform {
+        off_x: Emu(0),
+        off_y: Emu(0),
+        ext_cx: Emu(cx),
+        ext_cy: Emu(cy),
+        rot_60k,
+        flip_h,
+        flip_v,
+    });
+
+    // Preserve upward-sloping non-degenerate diagonal <v:line> orientation via a 1-child group flip.
+    let payload = match node.payload {
+        ParsedVmlElement::Shape(shape) if node.is_line && cx > 0 && cy > 0 && (flip_h ^ flip_v) => {
+            let group = CT_GroupShape {
+                xfrm: GroupTransform {
+                    off_x: Emu(0),
+                    off_y: Emu(0),
+                    ext_cx: Emu(cx),
+                    ext_cy: Emu(cy),
+                    rot_60k,
+                    flip_h: false,
+                    flip_v: false,
+                },
+                ch_off_x: Emu(0),
+                ch_off_y: Emu(0),
+                ch_ext_cx: Emu(cx.max(1)),
+                ch_ext_cy: Emu(cy.max(1)),
+                children: vec![GroupChild::Shape {
+                    xfrm: GroupTransform {
+                        off_x: Emu(0),
+                        off_y: Emu(0),
+                        ext_cx: Emu(cx),
+                        ext_cy: Emu(cy),
+                        rot_60k: 0,
+                        flip_h,
+                        flip_v,
+                    },
+                    shape,
+                }],
+            };
+            ParsedVmlElement::Group(group)
+        }
+        ParsedVmlElement::Shape(mut shape) => {
+            if let Some(xfrm) = node_xfrm {
+                shape.xfrm = Some(xfrm);
+            }
+            ParsedVmlElement::Shape(shape)
+        }
+        ParsedVmlElement::Group(mut group) => {
+            if let Some(xfrm) = node_xfrm {
+                group.xfrm.rot_60k = xfrm.rot_60k;
+                group.xfrm.flip_h = xfrm.flip_h;
+                group.xfrm.flip_v = xfrm.flip_v;
+            }
+            ParsedVmlElement::Group(group)
+        }
+        other => other,
+    };
+
+    let is_floating = !force_inline && node.style.position_absolute && !node.wrap.explicit_inline;
+
+    if is_floating {
+        let mut anchor = CT_Anchor::background("", cx, cy);
+        anchor.behind_doc = node.style.z_index.is_some_and(|z| z < 0);
+        if let Some(z) = node.style.z_index {
+            anchor.relative_height = if z >= 0 {
+                z as u32
+            } else {
+                (z as u32).wrapping_add(0x8000_0000)
+            };
+        }
+        anchor.pos_h_relative_from = node
+            .wrap
+            .anchor_x
+            .or(node.style.pos_h_rel)
+            .unwrap_or(ST_RelativeFromH::Column);
+        anchor.pos_h_offset = Emu(off_x);
+        anchor.pos_h_align = node.style.pos_h_align;
+        anchor.pos_v_relative_from = node
+            .wrap
+            .anchor_y
+            .or(node.style.pos_v_rel)
+            .unwrap_or(ST_RelativeFromV::Paragraph);
+        anchor.pos_v_offset = Emu(off_y);
+        anchor.pos_v_align = node.style.pos_v_align;
+        anchor.wrap = node.wrap.wrap_type;
+        anchor.wrap_text = node.wrap.wrap_text;
+        let default_lr = if anchor.wrap != WrapType::None {
+            114_300
+        } else {
+            0
+        };
+        anchor.dist_l = Emu(node.style.dist_l.unwrap_or(default_lr));
+        anchor.dist_r = Emu(node.style.dist_r.unwrap_or(default_lr));
+        anchor.dist_t = Emu(node.style.dist_t.unwrap_or(0));
+        anchor.dist_b = Emu(node.style.dist_b.unwrap_or(0));
+        anchor.description = None;
+        anchor.name = None;
+        match payload {
+            ParsedVmlElement::Picture {
+                embed_id,
+                source_rect,
+            } => {
+                anchor.embed_id = embed_id;
+                anchor.source_rect = source_rect;
+                if let Some(xfrm) = node_xfrm {
+                    anchor.shape = Some(crate::drawing::CT_Shape {
+                        xfrm: Some(xfrm),
+                        ..crate::drawing::CT_Shape::default()
+                    });
+                }
+            }
+            ParsedVmlElement::Shape(shape) => {
+                anchor.shape = Some(shape);
+            }
+            ParsedVmlElement::Group(group) => {
+                anchor.group = Some(group);
+            }
+        }
+        Some(CT_Drawing::anchor(anchor))
+    } else {
+        let mut inline = CT_Inline::new("", cx, cy);
+        match payload {
+            ParsedVmlElement::Picture {
+                embed_id,
+                source_rect,
+            } => {
+                inline.embed_id = embed_id;
+                inline.source_rect = source_rect;
+                if let Some(xfrm) = node_xfrm {
+                    inline.shape = Some(crate::drawing::CT_Shape {
+                        xfrm: Some(xfrm),
+                        ..crate::drawing::CT_Shape::default()
+                    });
+                }
+            }
+            ParsedVmlElement::Shape(shape) => {
+                inline.shape = Some(shape);
+            }
+            ParsedVmlElement::Group(group) => {
+                inline.group = Some(group);
+            }
+        }
+        Some(CT_Drawing::inline(inline))
+    }
+}
+
+fn read_vml_container_drawings(
+    reader: &mut NsReader<&[u8]>,
+    force_inline: bool,
+    types: &mut std::collections::HashMap<String, VmlShapeTypeDefaults>,
+    out: &mut Vec<crate::drawing::CT_Drawing>,
+) {
+    let mut buf = Vec::new();
+    while let Ok((ns, event)) = reader.read_resolved_event_into(&mut buf) {
+        match event {
+            Event::Start(ref elem) | Event::Empty(ref elem) => {
+                let is_start = matches!(event, Event::Start(_));
+                let local = elem.local_name().as_ref().to_vec();
+                let owned = elem.to_owned();
+                if resolved_name_matches(&ns, &local, VML_NAMESPACE, b"shapetype") {
+                    record_vml_shapetype(reader, &owned, is_start, types);
+                } else if resolved_name_matches(&ns, &local, VML_NAMESPACE, b"group") {
+                    if let Some(node) =
+                        parse_vml_group_element(reader, &owned, is_start, types, 0, None)
+                        && let Some(drawing) = build_vml_drawing(node, force_inline)
+                    {
+                        out.push(drawing);
+                    }
+                } else if matches!(ns, ResolveResult::Bound(Namespace(uri)) if uri == VML_NAMESPACE)
+                    && matches!(
+                        local.as_slice(),
+                        b"shape"
+                            | b"rect"
+                            | b"roundrect"
+                            | b"oval"
+                            | b"line"
+                            | b"polyline"
+                            | b"curve"
+                            | b"arc"
+                            | b"image"
+                    )
+                {
+                    if let Some(node) =
+                        parse_vml_leaf_shape(reader, &owned, &local, is_start, types, None)
+                        && let Some(drawing) = build_vml_drawing(node, force_inline)
+                    {
+                        out.push(drawing);
+                    }
+                } else if is_start {
+                    let _ = reader.read_to_end(owned.name());
+                }
+            }
+            Event::End(_) | Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+}
+
+fn read_legacy_drawings_from_xml(
+    xml: &[u8],
+    types: &mut std::collections::HashMap<String, VmlShapeTypeDefaults>,
+    out: &mut Vec<crate::drawing::CT_Drawing>,
+) {
+    let mut reader = NsReader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut buf = Vec::new();
+    let Ok((ns, Event::Start(root))) = reader.read_resolved_event_into(&mut buf) else {
+        return;
+    };
+    let local = root.local_name().as_ref().to_vec();
+    if resolved_name_matches(&ns, &local, crate::namespace::W_NS.as_bytes(), b"pict") {
+        read_vml_container_drawings(&mut reader, false, types, out);
+    } else if resolved_name_matches(&ns, &local, crate::namespace::W_NS.as_bytes(), b"object") {
+        read_vml_container_drawings(&mut reader, true, types, out);
+    } else if resolved_name_matches(
+        &ns,
+        &local,
+        crate::namespace::MC_NS.as_bytes(),
+        b"AlternateContent",
+    ) {
+        let mut depth = 0usize;
+        let mut in_fallback = false;
+        buf.clear();
+        while let Ok((child_ns, event)) = reader.read_resolved_event_into(&mut buf) {
+            match event {
+                Event::Start(ref e) => {
+                    let child_local = e.local_name().as_ref().to_vec();
+                    if depth == 0 {
+                        in_fallback = resolved_name_matches(
+                            &child_ns,
+                            &child_local,
+                            crate::namespace::MC_NS.as_bytes(),
+                            b"Fallback",
+                        );
+                        depth += 1;
+                    } else if depth == 1
+                        && in_fallback
+                        && resolved_name_matches(
+                            &child_ns,
+                            &child_local,
+                            crate::namespace::W_NS.as_bytes(),
+                            b"pict",
+                        )
+                    {
+                        read_vml_container_drawings(&mut reader, false, types, out);
+                    } else if depth == 1
+                        && in_fallback
+                        && resolved_name_matches(
+                            &child_ns,
+                            &child_local,
+                            crate::namespace::W_NS.as_bytes(),
+                            b"object",
+                        )
+                    {
+                        read_vml_container_drawings(&mut reader, true, types, out);
+                    } else {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                    if depth == 0 {
+                        in_fallback = false;
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buf.clear();
+        }
+    }
+}
+
+fn raw_slot_is_legacy_drawing_candidate(raw: &[u8]) -> bool {
+    let mut reader = Reader::from_reader(raw);
+    matches!(
+        reader.read_event(),
+        Ok(Event::Start(root))
+            if matches!(
+                root.local_name().as_ref(),
+                b"pict" | b"object" | b"AlternateContent"
+            )
+    )
+}
+
 #[allow(non_snake_case)]
 impl CT_R {
     pub fn new(text: &str) -> Self {
@@ -17311,6 +21220,167 @@ impl CT_R {
             run.extra_xml_positions.push(RAW_ROOT_ATTRIBUTES_FLAG);
         }
         Ok(run)
+    }
+
+    /// Project legacy VML drawings (`<w:pict>`, `<w:object>`, and non-DrawingML
+    /// `<mc:AlternateContent>` fallbacks) for layout without mutating retained XML.
+    #[doc(hidden)]
+    pub fn legacy_drawings(&self) -> Vec<crate::drawing::CT_Drawing> {
+        self.legacy_drawings_with_positions()
+            .into_iter()
+            .map(|(_, drawing)| drawing)
+            .collect()
+    }
+
+    /// Project legacy VML drawings along with each raw slot's decoded child
+    /// boundary position in `CT_R` (including `properties` offset when present).
+    #[doc(hidden)]
+    pub fn legacy_drawings_with_positions(&self) -> Vec<(usize, crate::drawing::CT_Drawing)> {
+        self.legacy_drawings_with_positions_excluding_alt(&[])
+    }
+
+    /// Project legacy VML drawings while additionally suppressing `<mc:Fallback>`
+    /// entries for `<mc:AlternateContent>` slots whose index is marked `true` in
+    /// `skip_alt` (for example SmartArt choices resolved via `drawing*.xml`).
+    #[doc(hidden)]
+    pub fn legacy_drawings_with_positions_excluding_alt(
+        &self,
+        skip_alt: &[bool],
+    ) -> Vec<(usize, crate::drawing::CT_Drawing)> {
+        if self.extra_xml.is_empty() || self.extra_xml_positions.len() != self.extra_xml.len() {
+            return Vec::new();
+        }
+        let mut alt_idx = 0usize;
+        let mut candidate_indices = Vec::new();
+        for (slot_idx, (&encoded, raw)) in self
+            .extra_xml_positions
+            .iter()
+            .zip(&self.extra_xml)
+            .enumerate()
+        {
+            if Self::raw_child_has_alternate_content_drawing(encoded) {
+                let renderable = skip_alt.get(alt_idx).copied().unwrap_or(false)
+                    || self
+                        .alt_drawings
+                        .get(alt_idx)
+                        .is_some_and(crate::drawing::CT_Drawing::has_renderable_payload);
+                alt_idx += 1;
+                if renderable {
+                    continue;
+                }
+            }
+            if !Self::raw_child_is_root_attributes(encoded)
+                && !Self::raw_child_is_legacy_horizontal_rule(encoded)
+                && raw_slot_is_legacy_drawing_candidate(raw)
+            {
+                candidate_indices.push((slot_idx, Self::raw_child_position(encoded)));
+            }
+        }
+        if candidate_indices.is_empty() {
+            return Vec::new();
+        }
+        let mut bindings =
+            std::collections::BTreeMap::from([("w".to_owned(), crate::namespace::W_NS.to_owned())]);
+        for (_, record) in self
+            .extra_xml_positions
+            .iter()
+            .copied()
+            .zip(&self.extra_xml)
+            .filter(|(position, _)| Self::raw_child_is_root_attributes(*position))
+        {
+            let mut reader = Reader::from_reader(record.as_slice());
+            if let Ok(Event::Empty(record)) = reader.read_event()
+                && let Ok(decls) = raw_namespace_declarations(&record, None)
+            {
+                bindings.extend(decls);
+            }
+        }
+        let mut out = Vec::new();
+        let mut shared_types = std::collections::HashMap::new();
+        for (slot_idx, pos) in candidate_indices {
+            if let Ok(xml) = crate::document::close_content_fragment_namespaces(
+                &self.extra_xml[slot_idx],
+                &bindings,
+            ) {
+                let mut slot_drawings = Vec::new();
+                read_legacy_drawings_from_xml(&xml, &mut shared_types, &mut slot_drawings);
+                for drawing in slot_drawings {
+                    out.push((pos, drawing));
+                }
+            }
+        }
+        out
+    }
+
+    /// Project a picture-only legacy run for layout without changing its retained XML.
+    #[doc(hidden)]
+    pub fn legacy_inline_picture(&self) -> Option<crate::drawing::CT_Inline> {
+        let (relationship, geometry) = self.legacy_picture()?;
+        if geometry.floating.is_some() {
+            return None;
+        }
+        Some(crate::drawing::CT_Inline::new(
+            &relationship,
+            geometry.width,
+            geometry.height,
+        ))
+    }
+
+    /// Project a qualified legacy floating picture without changing the run.
+    #[doc(hidden)]
+    pub fn legacy_floating_picture(&self) -> Option<crate::drawing::CT_Anchor> {
+        use crate::drawing::{CT_Anchor, ST_RelativeFromH, ST_RelativeFromV};
+        use oxml_core::units::Emu;
+
+        let (relationship, geometry) = self.legacy_picture()?;
+        let position = geometry.floating?;
+        let mut anchor = CT_Anchor::background(&relationship, geometry.width, geometry.height);
+        anchor.behind_doc = position.behind_text;
+        anchor.pos_h_relative_from = ST_RelativeFromH::Column;
+        anchor.pos_h_offset = Emu(position.x);
+        anchor.pos_v_relative_from = ST_RelativeFromV::Paragraph;
+        anchor.pos_v_offset = Emu(position.y);
+        anchor.description = None;
+        anchor.name = None;
+        Some(anchor)
+    }
+
+    fn legacy_picture(&self) -> Option<(String, LegacyPictureGeometry)> {
+        if !self.content.is_empty() || self.extra_xml_positions.len() != self.extra_xml.len() {
+            return None;
+        }
+        let slots = self
+            .extra_xml_positions
+            .iter()
+            .copied()
+            .zip(&self.extra_xml);
+        let mut children = slots
+            .clone()
+            .filter(|(position, _)| !Self::raw_child_is_root_attributes(*position));
+        let (_, raw) = children.next()?;
+        if children.next().is_some() {
+            return None;
+        }
+        let mut reader = Reader::from_reader(raw.as_slice());
+        let Event::Start(root) = reader.read_event().ok()? else {
+            return None;
+        };
+        if !matches!(root.local_name().as_ref(), b"pict" | b"object") {
+            return None;
+        }
+        let mut bindings =
+            std::collections::BTreeMap::from([("w".to_owned(), crate::namespace::W_NS.to_owned())]);
+        for (_, record) in
+            slots.filter(|(position, _)| Self::raw_child_is_root_attributes(*position))
+        {
+            let mut reader = Reader::from_reader(record.as_slice());
+            let Event::Empty(record) = reader.read_event().ok()? else {
+                return None;
+            };
+            bindings.extend(raw_namespace_declarations(&record, None).ok()?);
+        }
+        let xml = crate::document::close_content_fragment_namespaces(raw, &bindings).ok()?;
+        read_legacy_picture(&xml)
     }
 
     /// Decode a raw-child boundary stored in `extra_xml_positions`.
@@ -17857,6 +21927,9 @@ impl CT_R {
                         let encoded_start = reader.buffer_position() as usize;
                         let encoded = reader.read_text(name)?;
                         let encoded_range = encoded_start..encoded_start + encoded.as_ref().len();
+                        let embedded_paragraphs =
+                            parse_embedded_text_paragraphs(encoded.as_ref(), &prefixes)
+                                .map(Box::new);
                         let text = decode_run_text_span(&encoded)?;
                         match content.last_mut() {
                             Some(RunContent::FootnoteRef {
@@ -17879,6 +21952,7 @@ impl CT_R {
                                 content.push(RunContent::Text(CT_Text {
                                     text,
                                     preserve_space: preserve,
+                                    embedded_paragraphs,
                                 }));
                             }
                         }
@@ -17894,6 +21968,7 @@ impl CT_R {
                         content.push(RunContent::DeletedText(CT_Text {
                             text,
                             preserve_space: preserve,
+                            embedded_paragraphs: None,
                         }));
                         modeled_children += 1;
                     } else if action == RunChildAction::Drawing {
@@ -18535,6 +22610,10 @@ impl CT_R {
                             BreakType::Page => e.push_word(&word_prefix, "type", "page")?,
                             BreakType::Column => e.push_word(&word_prefix, "type", "column")?,
                             BreakType::Line => {}
+                            BreakType::LineClear(clear) => {
+                                e.push_word(&word_prefix, "type", "textWrapping")?;
+                                e.push_word(&word_prefix, "clear", clear.as_str())?;
+                            }
                         }
                         e.write(writer, true)?;
                     }
@@ -21168,7 +25247,7 @@ fn simple_result_run_display(
                     display.get_or_insert_default().push('\t');
                 } else if is_word_element(start.name().as_ref(), b"br", &prefixes) {
                     let marker = match field_break_type(&start, &prefixes) {
-                        BreakType::Line => '\n',
+                        BreakType::Line | BreakType::LineClear(_) => '\n',
                         BreakType::Page => '\u{000c}',
                         BreakType::Column => '\u{000b}',
                     };
@@ -21199,7 +25278,7 @@ fn simple_result_run_display(
                     display.get_or_insert_default().push('\t');
                 } else if is_word_element(element.name().as_ref(), b"br", &prefixes) {
                     let marker = match field_break_type(&element, &prefixes) {
-                        BreakType::Line => '\n',
+                        BreakType::Line | BreakType::LineClear(_) => '\n',
                         BreakType::Page => '\u{000c}',
                         BreakType::Column => '\u{000b}',
                     };
@@ -22603,7 +26682,7 @@ fn complex_field_events(
                                 match field_break_type(&root, &prefixes) {
                                     BreakType::Page => "\u{000c}",
                                     BreakType::Column => "\u{000b}",
-                                    BreakType::Line => "\n",
+                                    BreakType::Line | BreakType::LineClear(_) => "\n",
                                 },
                             ));
                         }
@@ -23762,6 +27841,7 @@ pub(crate) struct LegacyFormParagraphNames {
 
 #[derive(Default)]
 pub(crate) struct WordParagraphReadOutput<'a> {
+    pub(crate) direct_document_body: bool,
     pub(crate) form_names: Option<&'a mut LegacyFormParagraphNames>,
     pub(crate) tab_positions: Option<&'a crate::borders::TabPositionFacts>,
     pub(crate) tab_position_output: Option<&'a mut crate::borders::TabPositionFacts>,
@@ -26836,6 +30916,50 @@ pub(crate) fn paragraph_wrapper_prefixes(paragraph: &CT_P) -> Option<Vec<String>
     Some(prefixes)
 }
 
+fn retained_direct_line_break(raw: &[u8], scope: &[String]) -> bool {
+    let mut reader = Reader::from_reader(raw);
+    let (element, paired) = match reader.read_event() {
+        Ok(Event::Empty(element)) => (element, false),
+        Ok(Event::Start(element)) => (element, true),
+        _ => return false,
+    };
+    if element.local_name().as_ref() != b"br" {
+        return false;
+    }
+    let Ok(prefixes) = word_prefixes_at(&element, scope, None) else {
+        return false;
+    };
+    if !is_word_element(element.name().as_ref(), b"br", &prefixes)
+        || (paired
+            && !matches!(reader.read_event(), Ok(Event::End(end)) if end.name() == element.name()))
+        || !matches!(reader.read_event(), Ok(Event::Eof))
+    {
+        return false;
+    }
+    let mut typed = false;
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let key = attribute.key.as_ref();
+        if namespace_declaration(key) {
+            continue;
+        }
+        if typed
+            || !is_field_word_attribute(key, b"type", &prefixes)
+            || attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .as_deref()
+                .ok()
+                != Some("textWrapping")
+        {
+            return false;
+        }
+        typed = true;
+    }
+    true
+}
+
 /// Whether `raw` is a smart tag or an inline custom XML element with
 /// content, read with the conventional `w` prefix and those it declares.
 fn is_run_wrapper(raw: &[u8], inherited: &[String]) -> bool {
@@ -28075,6 +32199,52 @@ impl CT_P {
             paragraph.extra_xml.push((ROOT_ATTRIBUTES_POSITION, record));
         }
         Ok(paragraph)
+    }
+
+    fn has_direct_line_break_projection_owners(&self) -> bool {
+        self.revisions.is_empty()
+            && self.content_controls.is_empty()
+            && self.equations.is_empty()
+            && self.hyperlinks.is_empty()
+            && self.comment_ranges.is_empty()
+            && self.bookmark_markers.is_empty()
+            && !self.runs.iter().any(|run| {
+                run.content
+                    .iter()
+                    .any(|item| matches!(item, RunContent::Field(_)))
+            })
+    }
+
+    /// Project known direct Word line breaks for body layout while retaining
+    /// the original paragraph children and their run boundaries.
+    #[doc(hidden)]
+    pub fn retained_body_line_break_boundaries(&self) -> Vec<usize> {
+        if !self.has_direct_line_break_projection_owners() {
+            return Vec::new();
+        }
+        let Ok((true, bindings)) = paragraph_namespace_records(self) else {
+            return Vec::new();
+        };
+        let scope = bindings
+            .into_iter()
+            .filter(|(_, namespace)| crate::namespace::is_word_namespace_str(namespace))
+            .map(|(prefix, _)| prefix)
+            .collect::<Vec<_>>();
+        let mut boundary_counts = Vec::new();
+        for (boundary, raw) in &self.extra_xml {
+            if *boundary > self.runs.len() || !retained_direct_line_break(raw, &scope) {
+                continue;
+            }
+            if boundary_counts.is_empty() {
+                boundary_counts.resize(self.runs.len() + 1, 0);
+            }
+            boundary_counts[*boundary] += 1;
+        }
+        boundary_counts
+            .into_iter()
+            .enumerate()
+            .flat_map(|(boundary, count)| std::iter::repeat_n(boundary, count))
+            .collect()
     }
 
     /// Get the combined text of all runs in this paragraph.
@@ -31422,6 +35592,7 @@ impl CT_P {
                 nested_maps: None,
                 reference_order: None,
                 delimiters: None,
+                direct_document_body: false,
             },
         )
     }
@@ -31439,6 +35610,7 @@ impl CT_P {
             .as_ref()
             .and_then(|input| input.start(reader).map(|observer| (observer, input)));
         let WordParagraphReadOutput {
+            direct_document_body,
             mut form_names,
             tab_positions,
             mut tab_position_output,
@@ -31474,6 +35646,7 @@ impl CT_P {
         let mut bookmark_markers = Vec::new();
         let mut extra_xml = Vec::new();
         let mut retain_wrapper_frame = false;
+        let mut retain_line_break_frame = false;
         let mut content_controls = Vec::new();
         let mut revisions = Vec::new();
         let mut projected_run_count = 0usize;
@@ -32013,6 +36186,9 @@ impl CT_P {
                             || matches_local_name(name.as_ref(), b"customXml");
                         // Capture unknown elements (bookmarks, comments, etc.) as raw XML.
                         let raw = capture_element(reader, e)?;
+                        retain_line_break_frame |= direct_document_body
+                            && matches_local_name(name.as_ref(), b"br")
+                            && retained_direct_line_break(&raw, word_prefixes);
                         if let Some(facts) = source_facts.as_deref_mut()
                             && crate::revision::revision_kind(e.name().as_ref(), &prefixes)
                                 .is_some()
@@ -32147,6 +36323,9 @@ impl CT_P {
                     } else if !matches_local_name(name.as_ref(), b"p") {
                         let raw_before = raw_xml_count_at(&extra_xml, runs.len());
                         let raw = capture_empty_element(e)?;
+                        retain_line_break_frame |= direct_document_body
+                            && matches_local_name(name.as_ref(), b"br")
+                            && retained_direct_line_break(&raw, word_prefixes);
                         if (is_word_element(name.as_ref(), b"ins", &prefixes)
                             || is_word_element(name.as_ref(), b"del", &prefixes)
                             || is_word_element(name.as_ref(), b"moveFrom", &prefixes)
@@ -32376,12 +36555,25 @@ impl CT_P {
             extra_xml.push((ROOT_ATTRIBUTES_POSITION, record));
         }
 
-        if retain_wrapper_frame || retain_legacy_namespace_frame {
+        let mut paragraph = CT_P {
+            properties,
+            runs,
+            hyperlinks,
+            comment_ranges,
+            bookmark_markers,
+            extra_xml,
+            content_controls,
+            revisions,
+            equations,
+        };
+        let retain_line_break_frame =
+            retain_line_break_frame && paragraph.has_direct_line_break_projection_owners();
+        if retain_wrapper_frame || retain_line_break_frame || retain_legacy_namespace_frame {
             // The consumed runs previously carried bindings for their raw
             // children. Retain the actual paragraph frame, including the
             // external end marker and opaque siblings. Local declarations
             // still shadow it, and no child scope is hoisted here.
-            let mut bindings = if retain_wrapper_frame {
+            let mut bindings = if retain_wrapper_frame || retain_line_break_frame {
                 namespace_bindings(word_prefixes)
             } else {
                 bindings_outside_retained_root(
@@ -32410,7 +36602,7 @@ impl CT_P {
                     };
                     record.push_attribute((name.as_str(), uri.as_str()));
                 }
-                extra_xml.push((
+                paragraph.extra_xml.push((
                     ROOT_ATTRIBUTES_POSITION,
                     capture_standalone_event(Event::Empty(record))?,
                 ));
@@ -32440,11 +36632,11 @@ impl CT_P {
             *output = projection_maps
                 .as_mut()
                 .map_or_else(Vec::new, |maps| std::mem::take(&mut maps.texts));
-            output.resize_with(runs.len(), || None);
+            output.resize_with(paragraph.runs.len(), || None);
         }
         if let Some(output) = extra_maps {
             *output = projection_maps.map_or_else(Vec::new, |maps| maps.extras);
-            output.resize(extra_xml.len(), None);
+            output.resize(paragraph.extra_xml.len(), None);
         }
         if let Some(namespace) = namespace_reader {
             namespace.finished_properties(property_sources);
@@ -32455,17 +36647,7 @@ impl CT_P {
         if let Some(delimiters) = delimiters {
             *delimiters = opening.zip(close_start);
         }
-        Ok(CT_P {
-            properties,
-            runs,
-            hyperlinks,
-            comment_ranges,
-            bookmark_markers,
-            extra_xml,
-            content_controls,
-            revisions,
-            equations,
-        })
+        Ok(paragraph)
     }
 
     /// Validate borrowed owners before cloning or serializing this paragraph.
@@ -40177,6 +44359,7 @@ impl FieldResultPart<'_> {
             Self::Text(value) => RunContent::Text(CT_Text {
                 text: value.to_owned(),
                 preserve_space: needs_space_preservation(value),
+                embedded_paragraphs: None,
             }),
             Self::Tab => RunContent::Tab,
             Self::Break(kind) => RunContent::Break(kind),
@@ -40267,7 +44450,7 @@ fn write_owned_field_result_content<W: std::io::Write>(
                 continue;
             }
             FieldResultPart::Tab => ("w:tab", None),
-            FieldResultPart::Break(BreakType::Line) => ("w:br", None),
+            FieldResultPart::Break(BreakType::Line | BreakType::LineClear(_)) => ("w:br", None),
             FieldResultPart::Break(BreakType::Page) => ("w:br", Some("page")),
             FieldResultPart::Break(BreakType::Column) => ("w:br", Some("column")),
         };
@@ -42558,7 +46741,7 @@ fn attribute_in_namespace(name: &[u8], local: &[u8], namespace: &str, scope: &[S
             .map(|(_, value)| value)
     });
     match bound_namespace {
-        Some(value) => value == namespace,
+        Some(value) => oxml_core::xml::is_same_ooxml_namespace_str(value, namespace),
         None if namespace == crate::namespace::W_NS => {
             scope.iter().any(|candidate| candidate.as_bytes() == prefix)
         }
@@ -46880,6 +51063,78 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn fx463_direct_breaks_keep_original_scope_and_raw_children() {
+        use crate::document::{BodyContent, CT_Document};
+
+        let xml = br#"<alt:document xmlns:alt="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w="urn:other"><alt:body><alt:p><alt:r><alt:t>BEFORE</alt:t></alt:r><w:br/><alt:br></alt:br><alt:br alt:type="textWrappin&#103;"/><alt:br alt:type="page"/><alt:r><alt:t>AFTER</alt:t></alt:r></alt:p></alt:body></alt:document>"#;
+        let assert_raw = |document: &CT_Document| {
+            let BodyContent::Paragraph(p) = document.body.content[0].as_ref() else {
+                panic!("expected direct paragraph");
+            };
+            assert_eq!(p.retained_body_line_break_boundaries(), [1, 1]);
+            let raw = p
+                .extra_xml
+                .iter()
+                .filter(|(boundary, _)| *boundary == 1)
+                .map(|(_, raw)| raw.as_slice())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                raw,
+                [
+                    b"<w:br/>".as_slice(),
+                    b"<alt:br></alt:br>",
+                    br#"<alt:br alt:type="textWrappin&#103;"/>"#,
+                    br#"<alt:br alt:type="page"/>"#
+                ]
+            );
+        };
+        let document = CT_Document::from_xml(xml).unwrap();
+        assert_raw(&document);
+        let written = document.to_xml().unwrap();
+        assert_raw(&CT_Document::from_xml(&written).unwrap());
+
+        let negative = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:other="urn:other"><w:body><w:p><other:br/><w:br w:type="page"/><w:br><w:r/></w:br></w:p></w:body></w:document>"#;
+        let document = CT_Document::from_xml(negative).unwrap();
+        let BodyContent::Paragraph(p) = document.body.content[0].as_ref() else {
+            panic!("expected direct paragraph");
+        };
+        assert!(p.retained_body_line_break_boundaries().is_empty());
+        assert!(
+            !p.extra_xml
+                .iter()
+                .any(|(at, raw)| CT_P::raw_is_root_attributes(*at, raw))
+        );
+
+        let compound = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>BEFORE</w:t></w:r><w:br/><w:hyperlink w:anchor="target"><w:r><w:t>LINK</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#;
+        let document = CT_Document::from_xml(compound).unwrap();
+        let BodyContent::Paragraph(p) = document.body.content[0].as_ref() else {
+            panic!("expected direct hyperlink paragraph");
+        };
+        assert_eq!(p.hyperlinks.len(), 1);
+        assert!(p.retained_body_line_break_boundaries().is_empty());
+        assert!(
+            !p.extra_xml
+                .iter()
+                .any(|(at, raw)| CT_P::raw_is_root_attributes(*at, raw))
+        );
+        assert!(
+            p.extra_xml
+                .iter()
+                .any(|(at, raw)| *at == 1 && raw == b"<w:br/>")
+        );
+
+        let related = CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:br/></w:p>"#).unwrap();
+        assert!(related.retained_body_line_break_boundaries().is_empty());
+        assert!(
+            !related
+                .extra_xml
+                .iter()
+                .any(|(at, raw)| CT_P::raw_is_root_attributes(*at, raw))
+        );
+    }
+
     #[cfg(debug_assertions)]
     #[test]
     fn fx394_lower_field_counts_owned_run_fragment_copies() {
@@ -54647,6 +58902,7 @@ mod tests {
                 super::RunContent::Text(super::CT_Text {
                     text: "A".into(),
                     preserve_space: false,
+                    embedded_paragraphs: None,
                 }),
                 super::RunContent::Break(super::BreakType::Line),
             ]
@@ -73465,5 +77721,1045 @@ mod tests {
 
         let new_field = Field::new("PAGE", "7");
         assert!(unchanged_parsed_field_source(&new_field).is_none());
+    }
+
+    #[test]
+    fn fx492_legacy_inline_picture_accepts_ole_objects_and_relaxed_vml_pict_and_rejects_watermarks()
+    {
+        let word = crate::namespace::W_NS;
+        let rels = crate::namespace::R_NS;
+        let vml = "urn:schemas-microsoft-com:vml";
+        let off = "urn:schemas-microsoft-com:office:office";
+        let w10 = "urn:schemas-microsoft-com:office:word";
+        let w14 = "http://schemas.microsoft.com/office/word/2010/wordml";
+
+        // 1. <w:object> with <v:shapetype>, <v:shape o:ole="">, and trailing <o:OLEObject>/<w:control>.
+        let obj_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:object w:dxaOrig="2800" w:dyaOrig="1200"><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"/><v:shape id="_x0000_i1025" type="#_x0000_t75" style="width:140pt;height:60pt" o:ole=""><v:imagedata r:id="rId1" o:title=""/></v:shape><o:OLEObject Type="Embed" ProgID="Package" ShapeID="_x0000_i1025" DrawAspect="Content" ObjectID="_1" r:id="rId2"/></w:object></w:r></w:p>"##
+        );
+        let obj_para = CT_P::from_xml_fragment(obj_xml.as_bytes()).unwrap();
+        let obj_pic = obj_para.runs[0]
+            .legacy_inline_picture()
+            .expect("OLE object preview should project as inline picture");
+        assert_eq!(obj_pic.embed_id, "rId1");
+        assert_eq!(obj_pic.extent_cx, oxml_core::units::Emu::from_pt(140.0));
+        assert_eq!(obj_pic.extent_cy, oxml_core::units::Emu::from_pt(60.0));
+        let mut writer = Writer::new(Vec::new());
+        obj_para.to_xml(&mut writer).unwrap();
+        let saved_obj = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(saved_obj.contains("<o:OLEObject"));
+        assert!(saved_obj.contains(r#"w:dxaOrig="2800""#));
+
+        // 2. <w:object> without explicit type="#_x0000_t75" and using o:relid + inch/mm dimensions.
+        let obj_no_type = format!(
+            r#"<w:p xmlns:w="{word}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:object><v:shape id="_x0000_i1026" style="width:2in;height:25.4mm" o:ole=""><v:imagedata o:relid="rId9"/></v:shape></w:object></w:r></w:p>"#
+        );
+        let obj_no_type_para = CT_P::from_xml_fragment(obj_no_type.as_bytes()).unwrap();
+        let pic2 = obj_no_type_para.runs[0]
+            .legacy_inline_picture()
+            .expect("OLE object preview without type attribute should project");
+        assert_eq!(pic2.embed_id, "rId9");
+        assert_eq!(pic2.extent_cx, oxml_core::units::Emu::from_pt(144.0));
+        assert_eq!(pic2.extent_cy, oxml_core::units::Emu::from_pt(72.0));
+
+        // 3. Relaxed <w:pict> with o:spid, stroked="f", visibility, mso-wrap-style, <w10:wrap type="inline"/>, <o:lock/>, cm/px units.
+        let relaxed_pict = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}" xmlns:w10="{w10}" xmlns:w14="{w14}"><w:r><w:pict w14:anchorId="5CD9DD32"><v:shape id="Picture 4" o:spid="_x0000_i1028" type="#_x0000_t75" stroked="f" style="width:2.54cm;height:96px;visibility:visible;mso-wrap-style:square"><w10:wrap type="inline"/><v:imagedata r:id="rId4" o:title=""/><o:lock v:ext="edit" rotation="t"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let relaxed_para = CT_P::from_xml_fragment(relaxed_pict.as_bytes()).unwrap();
+        let pic3 = relaxed_para.runs[0]
+            .legacy_inline_picture()
+            .expect("relaxed inline VML picture should project");
+        assert_eq!(pic3.embed_id, "rId4");
+        assert_eq!(pic3.extent_cx, oxml_core::units::Emu::from_pt(72.0));
+        assert_eq!(pic3.extent_cy, oxml_core::units::Emu::from_pt(72.0));
+
+        // 4. Watermarks and non-picture VML shapes must not project as inline pictures.
+        for (label, inner) in [
+            (
+                "rdocx-watermark",
+                r##"<w:pict><v:shape id="rdocx-watermark" type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+            (
+                "word-picture-watermark",
+                r##"<w:pict><v:shape id="WordPictureWatermark1" type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+            (
+                "rotation",
+                r##"<w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt;rotation:0"><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+            (
+                "fill-opacity",
+                r##"<w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt"><v:fill opacity=".25"/><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+            (
+                "textbox-t202",
+                r##"<w:pict><v:shape type="#_x0000_t202" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+            (
+                "absolute-without-inline-wrap",
+                r##"<w:pict><v:shape type="#_x0000_t75" style="position:absolute;width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}"><w:r>{inner}</w:r></w:p>"#
+            );
+            let para = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+            assert!(
+                para.runs[0].legacy_inline_picture().is_none(),
+                "{label} must not project as an inline picture"
+            );
+        }
+
+        // 5. Case-insensitive CSS units and inline-wrap casing work consistently.
+        let ci_pict = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:w10="{w10}"><w:r><w:pict><v:shape type="#_x0000_t75" style="position:ABSOLUTE;width:2IN;height:96PX"><w10:wrap type="INLINE"/><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let ci_para = CT_P::from_xml_fragment(ci_pict.as_bytes()).unwrap();
+        let ci_pic = ci_para.runs[0]
+            .legacy_inline_picture()
+            .expect("case-insensitive CSS units and inline wrap should project inline");
+        assert_eq!(ci_pic.extent_cx, oxml_core::units::Emu::from_pt(144.0));
+        assert_eq!(ci_pic.extent_cy, oxml_core::units::Emu::from_pt(72.0));
+
+        // 6. Non-75 o:spt is rejected on both <w:object> and <w:pict> (D4).
+        for (label, inner) in [
+            (
+                "object-spt-202",
+                r#"<w:object><v:shape o:spt="202" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape></w:object>"#,
+            ),
+            (
+                "pict-t75-spt-202",
+                r##"<w:pict><v:shape type="#_x0000_t75" o:spt="202" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape></w:pict>"##,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r>{inner}</w:r></w:p>"#
+            );
+            let para = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+            assert!(
+                para.runs[0].legacy_inline_picture().is_none(),
+                "{label} must be rejected"
+            );
+        }
+
+        // 7. Inline-only CSS declarations must not leak into floating <w:pict> (D2),
+        // and <w:object> must never project as a floating anchor (D3).
+        let floating_aligned_pict = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}"><w:r><w:pict><v:shape type="#_x0000_t75" style="position:absolute;margin-left:0pt;margin-top:0pt;width:150pt;height:60pt;z-index:1;mso-position-horizontal:right;mso-position-horizontal-relative:text;mso-position-vertical:bottom;mso-position-vertical-relative:text"><v:imagedata r:id="rId1"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let floating_aligned_para =
+            CT_P::from_xml_fragment(floating_aligned_pict.as_bytes()).unwrap();
+        assert!(
+            floating_aligned_para.runs[0]
+                .legacy_floating_picture()
+                .is_none(),
+            "floating VML picture with mso-position-horizontal/vertical must not drop alignment"
+        );
+        let floating_obj = format!(
+            r#"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}"><w:r><w:object><v:shape style="position:absolute;margin-left:10pt;margin-top:20pt;width:100pt;height:50pt;z-index:1;mso-position-horizontal-relative:text;mso-position-vertical-relative:text"><v:imagedata r:id="rId1"/></v:shape></w:object></w:r></w:p>"#
+        );
+        let floating_obj_para = CT_P::from_xml_fragment(floating_obj.as_bytes()).unwrap();
+        assert!(
+            floating_obj_para.runs[0]
+                .legacy_floating_picture()
+                .is_none(),
+            "OLE <w:object> must never project as a floating anchor"
+        );
+
+        // 8. F-X502: benign Office border/display attributes on inline VML <v:shape> are admitted,
+        // while unknown foreign attributes remain rejected.
+        let border_pict = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:pict><v:shape id="_x0000_i1025" type="#_x0000_t75" o:bordertopcolor="this" o:borderleftcolor="this" o:borderbottomcolor="this" o:borderrightcolor="this" o:allowincell="t" o:bwmode="auto" style="width:300pt;height:360pt"><v:imagedata r:id="rId9"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let border_para = CT_P::from_xml_fragment(border_pict.as_bytes()).unwrap();
+        let border_pic = border_para.runs[0]
+            .legacy_inline_picture()
+            .expect("inline VML picture with o:border*color must project");
+        assert_eq!(border_pic.embed_id, "rId9");
+        assert_eq!(border_pic.extent_cx, oxml_core::units::Emu::from_pt(300.0));
+        assert_eq!(border_pic.extent_cy, oxml_core::units::Emu::from_pt(360.0));
+
+        let unknown_attr_pict = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:pict><v:shape type="#_x0000_t75" o:unknownattr="1" style="width:100pt;height:100pt"><v:imagedata r:id="rId9"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let unknown_attr_para = CT_P::from_xml_fragment(unknown_attr_pict.as_bytes()).unwrap();
+        assert!(
+            unknown_attr_para.runs[0].legacy_inline_picture().is_none(),
+            "unknown Office attributes on VML shape must stay rejected"
+        );
+    }
+
+    #[test]
+    fn fx509_legacy_drawings_projects_vml_textboxes_shapes_groups_and_fallbacks_preserving_xml() {
+        use crate::drawing::{GroupChild, ST_RelativeFromH, ST_RelativeFromV, WrapType};
+        use oxml_core::units::Emu;
+
+        let word = crate::namespace::W_NS;
+        let rels = crate::namespace::R_NS;
+        let mc = crate::namespace::MC_NS;
+        let vml = "urn:schemas-microsoft-com:vml";
+        let off = "urn:schemas-microsoft-com:office:office";
+        let w10 = "urn:schemas-microsoft-com:office:word";
+        let wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        let a = "http://schemas.openxmlformats.org/drawingml/2006/main";
+        let pic = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+
+        // 1. Floating VML textbox with unitless margin-left:0, o:gfxdata, <w10:wrap type="square"/>,
+        // mixed alongside <w:t> in the same run, and round-trip preservation.
+        let textbox_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}" xmlns:w10="{w10}"><w:r><w:t>Lead</w:t><w:pict><v:shape id="Text Box 1" type="#_x0000_t202" o:gfxdata="AAAA" fillcolor="#f2f4f8 [3204]" strokecolor="navy" strokeweight="1.5pt" style="position:absolute;margin-left:0;margin-top:12pt;width:180pt;height:48pt;z-index:2;mso-position-horizontal-relative:margin;mso-position-vertical-relative:paragraph"><v:textbox><w:txbxContent><w:p><w:r><w:t>Box Hello</w:t></w:r></w:p></w:txbxContent></v:textbox><w10:wrap type="square" anchorx="margin" anchory="paragraph"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let tb_para = CT_P::from_xml_fragment(textbox_xml.as_bytes()).unwrap();
+        let tb_drawings = tb_para.runs[0].legacy_drawings();
+        assert_eq!(tb_drawings.len(), 1);
+        let anchor = tb_drawings[0].anchor.as_ref().expect("floating textbox");
+        assert_eq!(anchor.extent_cx, Emu::from_pt(180.0));
+        assert_eq!(anchor.extent_cy, Emu::from_pt(48.0));
+        assert_eq!(anchor.pos_h_offset, Emu(0));
+        assert_eq!(anchor.pos_v_offset, Emu::from_pt(12.0));
+        assert_eq!(anchor.pos_h_relative_from, ST_RelativeFromH::Margin);
+        assert_eq!(anchor.pos_v_relative_from, ST_RelativeFromV::Paragraph);
+        assert_eq!(anchor.wrap, WrapType::Square);
+        let shape = anchor.shape.as_ref().expect("textbox shape");
+        assert_eq!(shape.solid_fill.as_deref(), Some("F2F4F8"));
+        assert_eq!(shape.stroke_color.as_deref(), Some("000080"));
+        assert_eq!(shape.stroke_width_emu, Some(Emu::from_pt(1.5).0));
+        let body = shape.text_body.as_ref().expect("textbox body");
+        assert_eq!(body.content.len(), 1);
+        let mut writer = Writer::new(Vec::new());
+        tb_para.to_xml(&mut writer).unwrap();
+        let saved = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(saved.contains(r#"o:gfxdata="AAAA""#));
+        assert!(saved.contains("Box Hello"));
+
+        // 2. VML group with coordorigin/coordsize containing picture, rect, line, and textbox.
+        let group_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:pict><v:group style="width:200pt;height:100pt" coordorigin="100,200" coordsize="2000,1000"><v:rect style="left:100;top:200;width:800;height:400" fillcolor="red" stroked="f"/><v:line from="100,200" to="1100,200" strokecolor="blue" strokeweight="2pt"/><v:shape type="#_x0000_t75" style="left:1000;top:200;width:500;height:500"><v:imagedata r:id="rIdPic1" cropleft="10%" croptop="6553.6f"/></v:shape><v:shape type="#_x0000_t202" style="left:100;top:650;width:1000;height:300"><v:textbox><w:txbxContent><w:p><w:r><w:t>InGroup</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></v:group></w:pict></w:r></w:p>"##
+        );
+        let grp_para = CT_P::from_xml_fragment(group_xml.as_bytes()).unwrap();
+        let grp_drawings = grp_para.runs[0].legacy_drawings();
+        assert_eq!(grp_drawings.len(), 1);
+        let inline_grp = grp_drawings[0].inline.as_ref().expect("inline group");
+        let group = inline_grp.group.as_ref().expect("group payload");
+        assert_eq!(group.children.len(), 4);
+        assert!(matches!(
+            &group.children[0],
+            GroupChild::Shape { shape, .. } if shape.solid_fill.as_deref() == Some("FF0000")
+        ));
+        assert!(matches!(
+            &group.children[1],
+            GroupChild::Shape { shape, .. } if shape.preset.as_deref() == Some("line")
+        ));
+        assert!(matches!(
+            &group.children[2],
+            GroupChild::Picture { embed_id, source_rect, .. }
+                if embed_id == "rIdPic1"
+                    && source_rect.is_some_and(|r| r.left == 10_000 && r.top == 10_000)
+        ));
+        assert!(matches!(
+            &group.children[3],
+            GroupChild::Shape { shape, .. } if shape.text_body.is_some()
+        ));
+
+        // 3. mc:AlternateContent with DrawingML mc:Choice must NOT duplicate via legacy_drawings,
+        // while non-DrawingML mc:Choice falls back to mc:Fallback <w:pict>.
+        let choice_drawing_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}"><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Pic"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdChoice"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:72pt"><v:imagedata r:id="rIdFallback"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
+        );
+        let choice_para = CT_P::from_xml_fragment(choice_drawing_xml.as_bytes()).unwrap();
+        assert_eq!(choice_para.runs[0].alt_drawings.len(), 1);
+        assert!(
+            choice_para.runs[0].legacy_drawings().is_empty(),
+            "mc:AlternateContent with parsed DrawingML Choice must not duplicate Fallback VML"
+        );
+
+        let fallback_only_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}"><w:r><mc:AlternateContent><mc:Choice Requires="w14"><w:custom/></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rIdFallbackOnly"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
+        );
+        let fallback_para = CT_P::from_xml_fragment(fallback_only_xml.as_bytes()).unwrap();
+        assert!(fallback_para.runs[0].alt_drawings.is_empty());
+        let fb_drawings = fallback_para.runs[0].legacy_drawings();
+        assert_eq!(fb_drawings.len(), 1);
+        assert_eq!(
+            fb_drawings[0].inline.as_ref().unwrap().embed_id,
+            "rIdFallbackOnly"
+        );
+
+        // 4. Watermarks (id, opacity, textpath) and horizontal rules stay excluded.
+        let excluded_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:pict><v:rect o:hr="t" style="width:100pt;height:2pt"/></w:pict><w:pict><v:shape id="PowerPlusWaterMarkObject1" style="width:100pt;height:50pt"><v:textpath string="DRAFT"/></v:shape></w:pict><w:pict><v:shape style="width:72pt;height:36pt"><v:fill opacity=".5"/><v:imagedata r:id="rIdWm"/></v:shape></w:pict></w:r></w:p>"##
+        );
+        let excluded_para = CT_P::from_xml_fragment(excluded_xml.as_bytes()).unwrap();
+        assert!(excluded_para.runs[0].legacy_drawings().is_empty());
+
+        // 5. <v:roundrect>, <v:oval>, <v:image>, o:relid, r:pict, <v:fill r:id> (enabled & disabled),
+        // <w:object> inline enforcement, and exact byte-identical round-trip.
+        let shapes_doc_xml = format!(
+            r##"<w:document xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:body><w:p><w:r><w:pict><v:roundrect style="width:80pt;height:40pt" fillcolor="#123456" strokecolor="green"/><v:oval style="width:60pt;height:30pt" fillcolor="yellow" strokecolor="blue"/><v:image style="width:50pt;height:25pt" r:id="rIdVImg"/><v:shape type="#_x0000_t75" style="width:40pt;height:20pt"><v:imagedata o:relid="rIdORel"/></v:shape><v:shape type="#_x0000_t75" style="width:40pt;height:20pt"><v:imagedata r:pict="rIdRPict"/></v:shape><v:rect style="width:40pt;height:20pt" stroked="f"><v:fill type="frame" r:id="rIdFillImg"/></v:rect><v:rect style="width:40pt;height:20pt" filled="f" stroked="f"><v:fill type="frame" r:id="rIdDisabledFill"/></v:rect><v:rect style="width:40pt;height:20pt" stroked="f"><v:fill type="frame" opacity="0.00" r:id="rIdZeroOpacityFill"/></v:rect></w:pict><w:object><v:shape style="position:absolute;width:90pt;height:45pt"><v:imagedata r:id="rIdObjInline"/></v:shape></w:object></w:r></w:p></w:body></w:document>"##
+        );
+        let shapes_doc = crate::document::CT_Document::from_xml(shapes_doc_xml.as_bytes()).unwrap();
+        let rt_bytes = shapes_doc.to_xml().unwrap();
+        let rt_reopened = crate::document::CT_Document::from_xml(&rt_bytes).unwrap();
+        assert_eq!(
+            rt_reopened.to_xml().unwrap(),
+            rt_bytes,
+            "retained VML XML round-trip must be byte-identical"
+        );
+        let crate::document::BodyContent::Paragraph(shapes_para) =
+            shapes_doc.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let sd = shapes_para.runs[0].legacy_drawings();
+        assert_eq!(
+            sd.len(),
+            7,
+            "disabled/zero-opacity v:fill rects must be dropped"
+        );
+        assert_eq!(
+            sd[0]
+                .inline
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .solid_fill
+                .as_deref(),
+            Some("123456")
+        );
+        let oval_shape = sd[1].inline.as_ref().unwrap().shape.as_ref().unwrap();
+        assert_eq!(oval_shape.preset.as_deref(), Some("ellipse"));
+        assert_eq!(oval_shape.solid_fill.as_deref(), Some("FFFF00"));
+        assert_eq!(oval_shape.stroke_color.as_deref(), Some("0000FF"));
+        assert_eq!(sd[2].inline.as_ref().unwrap().embed_id, "rIdVImg");
+        assert_eq!(sd[3].inline.as_ref().unwrap().embed_id, "rIdORel");
+        assert_eq!(sd[4].inline.as_ref().unwrap().embed_id, "rIdRPict");
+        assert_eq!(
+            sd[5]
+                .inline
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .image_fill_embed_id
+                .as_deref(),
+            Some("rIdFillImg")
+        );
+        assert!(
+            sd[6].inline.is_some() && sd[6].anchor.is_none(),
+            "<w:object> must stay inline even when style has position:absolute"
+        );
+        assert_eq!(sd[6].inline.as_ref().unwrap().embed_id, "rIdObjInline");
+
+        // 6. <v:line> axis-aligned flipped stays direct CT_Shape (not 0-height group),
+        // diagonal upward-sloping wraps in flipped group; _x0000_t13 maps to `rightArrow`
+        // (never misclassified as a solid rect), custom <v:path v> projects to
+        // `custom_geom_xml`, and benign CSS auto and margin-left vs left:0 work.
+        let lines_and_css_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:v="{vml}"><w:r><w:pict><v:line from="100pt,10pt" to="0pt,10pt" strokecolor="red" strokeweight="2pt"/><v:line from="10pt,100pt" to="10pt,0pt" strokecolor="blue"/><v:line from="0pt,40pt" to="80pt,0pt" strokecolor="green"/><v:shape type="#_x0000_t13" fillcolor="red" style="width:50pt;height:50pt"/><v:shape fillcolor="red" style="width:50pt;height:50pt"><v:path v="m0,0l100,50l0,100xe"/></v:shape><v:rect fillcolor="navy" style="position:absolute;margin-left:120pt;left:0;margin-top:auto;top:15pt;width:60pt;height:20pt"/></w:pict></w:r></w:p>"##
+        );
+        let lc_para = CT_P::from_xml_fragment(lines_and_css_xml.as_bytes()).unwrap();
+        let lcd = lc_para.runs[0].legacy_drawings();
+        assert_eq!(lcd.len(), 6);
+        assert!(
+            lcd[0].inline.as_ref().unwrap().shape.is_some()
+                && lcd[0].inline.as_ref().unwrap().group.is_none(),
+            "horizontal RTL <v:line> must stay direct shape"
+        );
+        assert!(
+            lcd[1].inline.as_ref().unwrap().shape.is_some()
+                && lcd[1].inline.as_ref().unwrap().group.is_none(),
+            "vertical BTT <v:line> must stay direct shape"
+        );
+        assert!(
+            lcd[2].inline.as_ref().unwrap().group.is_some(),
+            "upward-sloping diagonal <v:line> uses flipped group"
+        );
+        assert_eq!(
+            lcd[3]
+                .inline
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .preset
+                .as_deref(),
+            Some("rightArrow"),
+            "_x0000_t13 must project as rightArrow preset, never rect"
+        );
+        assert!(
+            lcd[4]
+                .inline
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .custom_geom_xml
+                .is_some(),
+            "custom <v:path v> shape projects to custom_geom_xml"
+        );
+        let anchored_rect = lcd[5]
+            .anchor
+            .as_ref()
+            .expect("margin-left:120pt;left:0;margin-top:auto rect");
+        assert_eq!(anchored_rect.pos_h_offset, Emu::from_pt(120.0));
+        assert_eq!(anchored_rect.pos_v_offset, Emu::from_pt(15.0));
+
+        // 6b. F-X553 VML standalone rotation/flip/z-index/dashstyle, rotated VML
+        // picture, and MS-ODRAW MSOSPT mapping (including rejecting WordArt 25).
+        let vml_fx553_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:v="{vml}" xmlns:o="{off}"><w:r><w:pict>
+                <v:shape type="#_x0000_t75" style="position:absolute;width:60pt;height:40pt;rotation:30;flip:x y;z-index:-200"><v:imagedata r:id="rIdRotPic"/></v:shape>
+                <v:rect style="position:absolute;width:40pt;height:20pt;z-index:-50" fillcolor="blue"><v:stroke dashstyle="shortDash"/></v:rect>
+                <v:shape o:spt="21" fillcolor="red" style="width:20pt;height:20pt"/>
+                <v:shape o:spt="23" fillcolor="red" style="width:20pt;height:20pt"/>
+                <v:shape o:spt="57" fillcolor="red" style="width:20pt;height:20pt"/>
+                <v:shape o:spt="106" fillcolor="red" style="width:20pt;height:20pt"/>
+                <v:shape o:spt="176" fillcolor="red" style="width:20pt;height:20pt"/>
+                <v:shape o:spt="25" fillcolor="red" style="width:20pt;height:20pt"/>
+            </w:pict></w:r></w:p>"##
+        );
+        let fx553_para = CT_P::from_xml_fragment(vml_fx553_xml.as_bytes()).unwrap();
+        let fx553_drawings = fx553_para.runs[0].legacy_drawings();
+        assert_eq!(
+            fx553_drawings.len(),
+            7,
+            "WordArt spt=25 must be dropped while rotated picture and 5 valid MSOSPT shapes project"
+        );
+        let rot_pic = fx553_drawings[0].anchor.as_ref().expect("rotated VML pic");
+        assert_eq!(rot_pic.embed_id, "rIdRotPic");
+        assert!(rot_pic.behind_doc);
+        let rot_xfrm = rot_pic.shape.as_ref().unwrap().xfrm.expect("pic xfrm");
+        assert_eq!(rot_xfrm.rot_60k, 1_800_000);
+        assert!(rot_xfrm.flip_h && rot_xfrm.flip_v);
+        let front_neg = fx553_drawings[1].anchor.as_ref().expect("z=-50 rect");
+        assert!(front_neg.behind_doc);
+        assert!(
+            rot_pic.relative_height < front_neg.relative_height,
+            "negative VML z-index -200 must sort before -50 ({} < {})",
+            rot_pic.relative_height,
+            front_neg.relative_height
+        );
+        assert_eq!(
+            front_neg.shape.as_ref().unwrap().stroke_dash.as_deref(),
+            Some("shortDash")
+        );
+        let presets: Vec<Option<&str>> = fx553_drawings[2..]
+            .iter()
+            .map(|d| {
+                d.inline
+                    .as_ref()
+                    .unwrap()
+                    .shape
+                    .as_ref()
+                    .unwrap()
+                    .preset
+                    .as_deref()
+            })
+            .collect();
+        assert_eq!(
+            presets,
+            vec![
+                Some("plaque"),
+                Some("donut"),
+                Some("noSmoking"),
+                Some("cloudCallout"),
+                Some("flowChartAlternateProcess"),
+            ]
+        );
+
+        // 7. Nested <v:group> preserves physical scale and rejects extreme/tiny coordsize.
+        let nested_grp_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:v="{vml}"><w:r><w:pict><v:group style="width:200pt;height:100pt" coordorigin="0,0" coordsize="2000,1000"><v:group style="left:0;top:0;width:1000;height:1000" coordorigin="0,0" coordsize="500,500"><v:rect style="left:0;top:0;width:50pt;height:50pt" fillcolor="red"/></v:group></v:group><v:group style="width:100pt;height:100pt" coordsize="1e20,1e20"><v:rect style="left:0;top:0;width:10;height:10" fillcolor="red"/></v:group><v:group style="width:100pt;height:100pt" coordsize="1e-6,1e-6"><v:rect style="left:0;top:0;width:10;height:10" fillcolor="red"/></v:group></w:pict></w:r></w:p>"##
+        );
+        let ng_para = CT_P::from_xml_fragment(nested_grp_xml.as_bytes()).unwrap();
+        let ngd = ng_para.runs[0].legacy_drawings();
+        assert_eq!(
+            ngd.len(),
+            1,
+            "extreme/tiny coordsize groups must be rejected"
+        );
+        let outer = ngd[0].inline.as_ref().unwrap().group.as_ref().unwrap();
+        let GroupChild::Group(inner) = &outer.children[0] else {
+            panic!("expected nested group");
+        };
+        let GroupChild::Shape { xfrm, .. } = &inner.children[0] else {
+            panic!("expected nested rect");
+        };
+        // Outer width 200pt -> coord 2000 (10 coord/pt), inner width 1000 (=100pt) -> coord 500 (5 coord/pt),
+        // so 50pt child width maps to 250 inner coords (half of inner group).
+        assert_eq!(xfrm.ext_cx, Emu::from_pt(250.0));
+        assert_eq!(xfrm.ext_cy, Emu::from_pt(250.0));
+
+        // 8. Deeply nested <v:textbox><w:txbxContent> exceeding admit_word_xml 32-table limit is rejected cleanly
+        // both at ingress (`CT_P::from_xml_fragment`) and directly inside `CT_R::legacy_drawings()`.
+        let mut deep_tbl = String::new();
+        for _ in 0..34 {
+            deep_tbl.push_str("<w:tbl><w:tr><w:tc>");
+        }
+        deep_tbl.push_str("<w:p><w:r><w:t>TooDeep</w:t></w:r></w:p>");
+        for _ in 0..34 {
+            deep_tbl.push_str("</w:tc></w:tr></w:tbl>");
+        }
+        let deep_pict = format!(
+            r##"<w:pict xmlns:w="{word}" xmlns:v="{vml}"><v:shape type="#_x0000_t202" filled="f" stroked="f" style="width:100pt;height:50pt"><v:textbox><w:txbxContent>{deep_tbl}</w:txbxContent></v:textbox></v:shape></w:pict>"##
+        );
+        let deep_xml = format!(r#"<w:p xmlns:w="{word}"><w:r>{deep_pict}</w:r></w:p>"#);
+        assert!(
+            CT_P::from_xml_fragment(deep_xml.as_bytes()).is_err(),
+            "ingress admit_word_xml must reject 34 nested tables inside VML textbox"
+        );
+        let mut direct_deep_run = CT_R::new("");
+        direct_deep_run.content.clear();
+        direct_deep_run.extra_xml.push(deep_pict.into_bytes());
+        direct_deep_run.extra_xml_positions.push(0);
+        assert!(
+            direct_deep_run.legacy_drawings().is_empty(),
+            "legacy_drawings admit_word_xml must reject 34 nested tables inside VML textbox"
+        );
+    }
+
+    #[test]
+    fn fx525_vml_auto_height_textbox_preserves_text_body() {
+        let word = crate::namespace::W_NS;
+        let vml = "urn:schemas-microsoft-com:vml";
+        let xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:v="{vml}"><w:r><w:pict>
+                <v:shape type="#_x0000_t202" style="width:180pt;mso-fit-shape-to-text:t" filled="f" stroked="f">
+                    <v:textbox><w:txbxContent>
+                        <w:p><w:r><w:t>AutoHeightLine1</w:t></w:r></w:p>
+                        <w:p><w:r><w:t>AutoHeightLine2</w:t></w:r></w:p>
+                    </w:txbxContent></v:textbox>
+                </v:shape>
+            </w:pict></w:r></w:p>"##
+        );
+        let p = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+        let legacy = p.runs[0].legacy_drawings();
+        assert_eq!(
+            legacy.len(),
+            1,
+            "VML textbox without explicit CSS height must not be dropped"
+        );
+        let inline = legacy[0].inline.as_ref().unwrap();
+        assert!(inline.extent_cy.0 > 0);
+        let tb = inline.shape.as_ref().unwrap().text_body.as_ref().unwrap();
+        let paras: Vec<_> = tb.paragraphs().collect();
+        assert_eq!(paras.len(), 2);
+        assert!(paras[0].text().contains("AutoHeightLine1"));
+        assert!(paras[1].text().contains("AutoHeightLine2"));
+
+        // Zero CSS height on a VML textbox also uses the auto-height fallback (S1).
+        let zero_h_xml = xml.replace(
+            "width:180pt;mso-fit-shape-to-text:t",
+            "width:180pt;height:0pt",
+        );
+        let p_zero = CT_P::from_xml_fragment(zero_h_xml.as_bytes()).unwrap();
+        assert_eq!(p_zero.runs[0].legacy_drawings().len(), 1);
+
+        // Negative control: non-textbox VML shape missing height remains rejected.
+        let non_tb_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:v="{vml}"><w:r><w:pict><v:rect style="width:100pt" fillcolor="#FF0000"/></w:pict></w:r></w:p>"##
+        );
+        let p_non_tb = CT_P::from_xml_fragment(non_tb_xml.as_bytes()).unwrap();
+        assert!(
+            p_non_tb.runs[0].legacy_drawings().is_empty(),
+            "non-textbox VML shape without height must remain rejected"
+        );
+    }
+
+    #[test]
+    fn fx532_clearing_line_break_parses_serializes_and_preserves_raw_xml() {
+        let word = crate::namespace::W_NS;
+        let xml = format!(
+            r#"<w:p xmlns:w="{word}"><w:r><w:br w:type="textWrapping" w:clear="all"/><w:br w:clear="left"/><w:br w:type="textWrapping" w:clear="right"/><w:br w:type="textWrapping" w:clear="none"/><w:br w:type="page" w:clear="all"/></w:r></w:p>"#
+        );
+        let parsed = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+        assert_eq!(
+            parsed.runs[0].content,
+            vec![
+                RunContent::Break(BreakType::LineClear(BreakClear::All)),
+                RunContent::Break(BreakType::LineClear(BreakClear::Left)),
+                RunContent::Break(BreakType::LineClear(BreakClear::Right)),
+                RunContent::Break(BreakType::Line),
+                RunContent::Break(BreakType::Page),
+            ]
+        );
+
+        // Programmatic serialization writes explicit w:type="textWrapping" and w:clear.
+        let mut run = CT_R::new("");
+        run.content = vec![
+            RunContent::Break(BreakType::LineClear(BreakClear::All)),
+            RunContent::Break(BreakType::LineClear(BreakClear::Left)),
+            RunContent::Break(BreakType::LineClear(BreakClear::Right)),
+        ];
+        let mut para = CT_P::new();
+        para.runs.push(run);
+        let mut doc = crate::document::CT_Document::new();
+        doc.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(para)),
+        ));
+        let written = String::from_utf8(doc.to_xml().unwrap()).unwrap();
+        assert!(
+            written.contains(r#"w:type="textWrapping" w:clear="all""#)
+                && written.contains(r#"w:type="textWrapping" w:clear="left""#)
+                && written.contains(r#"w:type="textWrapping" w:clear="right""#),
+            "expected clearing breaks in serialized XML, got {written}"
+        );
+
+        // Model round-trip retains every clearing side across from_xml -> to_xml -> from_xml.
+        let doc_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:br w:type="textWrapping" w:clear="all"/><w:br w:clear="left"/><w:br w:type="textWrapping" w:clear="right"/></w:r></w:p></w:body></w:document>"#
+        );
+        let roundtrip_doc = crate::document::CT_Document::from_xml(doc_xml.as_bytes()).unwrap();
+        let roundtrip = roundtrip_doc.to_xml().unwrap();
+        let roundtrip_str = String::from_utf8(roundtrip.clone()).unwrap();
+        assert!(
+            roundtrip_str.contains(r#"<w:br w:type="textWrapping" w:clear="all"/>"#)
+                && roundtrip_str.contains(r#"<w:br w:type="textWrapping" w:clear="left"/>"#)
+                && roundtrip_str.contains(r#"<w:br w:type="textWrapping" w:clear="right"/>"#),
+            "model serialization must retain every clearing side, got {roundtrip_str}"
+        );
+        let reparsed = crate::document::CT_Document::from_xml(&roundtrip).unwrap();
+        let crate::document::BodyContent::Paragraph(reparsed_para) =
+            reparsed.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        assert_eq!(
+            reparsed_para.runs[0].content,
+            vec![
+                RunContent::Break(BreakType::LineClear(BreakClear::All)),
+                RunContent::Break(BreakType::LineClear(BreakClear::Left)),
+                RunContent::Break(BreakType::LineClear(BreakClear::Right)),
+            ]
+        );
+        // Raw source preservation keeps w:clear out of source_modeled_attributes so
+        // Document::save retains authored `<w:br w:clear="left"/>` verbatim.
+        assert!(
+            !super::source_modeled_attributes(b"r", b"br")
+                .unwrap()
+                .contains(&b"clear".as_slice()),
+            "w:clear must remain unmodeled in source-preservation fast path so authored XML stays verbatim"
+        );
+    }
+
+    #[test]
+    fn fx537_unescaped_embedded_paragraphs_in_text_recover_without_touching_escaped_markup() {
+        let word = crate::namespace::W_NS;
+        // 1. Unescaped <w:p>...</w:p> inside <w:t> recovers both paragraphs,
+        //    decodes inner XML entities, trims unpreserved leading tab, and
+        //    keeps CT_Text serialization verbatim without duplicating elements.
+        let raw_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:t><w:p><w:pPr><w:jc w:val="both"/></w:pPr><w:r><w:t>	First &amp; Heading</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve"> Second &lt;item&gt; </w:t></w:r></w:p></w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let doc = crate::document::CT_Document::from_xml(raw_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(para) = doc.body.content[0].as_ref() else {
+            panic!("expected paragraph");
+        };
+        let RunContent::Text(ct_text) = &para.runs[0].content[0] else {
+            panic!("expected text run");
+        };
+        let embedded = ct_text
+            .embedded_paragraphs
+            .as_deref()
+            .expect("unescaped <w:p> inside <w:t> must populate embedded_paragraphs");
+        assert_eq!(embedded.len(), 2);
+        assert_eq!(embedded[0].text(), "First & Heading");
+        assert_eq!(
+            embedded[0].properties.as_ref().and_then(|p| p.jc),
+            Some(crate::ST_Jc::Both)
+        );
+        assert_eq!(embedded[1].text(), " Second <item> ");
+
+        // split_off_at clears embedded_paragraphs on edited runs.
+        let mut split_copy = ct_text.clone();
+        let tail = split_copy.split_off_at(4);
+        assert!(split_copy.embedded_paragraphs.is_none());
+        assert!(tail.embedded_paragraphs.is_none());
+
+        // Serialization preserves the original text content (never emits extra <w:p> siblings).
+        let written = String::from_utf8(doc.to_xml().unwrap()).unwrap();
+        assert_eq!(
+            written.matches("<w:p>").count() + written.matches("<w:p ").count(),
+            1,
+            "serialization must not duplicate recovered paragraphs: {written}"
+        );
+
+        // 2. Negative control: properly XML-escaped &lt;w:p&gt; stays literal text.
+        let escaped_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:t>&lt;w:p&gt;&lt;w:r&gt;&lt;w:t&gt;Literal&lt;/w:t&gt;&lt;/w:r&gt;&lt;/w:p&gt;</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let escaped_doc = crate::document::CT_Document::from_xml(escaped_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(escaped_para) =
+            escaped_doc.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let RunContent::Text(escaped_text) = &escaped_para.runs[0].content[0] else {
+            panic!("expected text");
+        };
+        assert!(
+            escaped_text.embedded_paragraphs.is_none(),
+            "XML-escaped &lt;w:p&gt; must never be treated as embedded markup"
+        );
+        assert_eq!(
+            escaped_text.text,
+            "<w:p><w:r><w:t>Literal</w:t></w:r></w:p>"
+        );
+
+        // 3. Mixed non-paragraph body markup is rejected cleanly (returns None).
+        let mixed_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:t><w:p><w:r><w:t>A</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p><w:r><w:t>B</w:t></w:r></w:p></w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let mixed_doc = crate::document::CT_Document::from_xml(mixed_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(mixed_para) =
+            mixed_doc.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let RunContent::Text(mixed_text) = &mixed_para.runs[0].content[0] else {
+            panic!("expected text");
+        };
+        assert!(
+            mixed_text.embedded_paragraphs.is_none(),
+            "mixed non-paragraph body content inside <w:t> must not recover"
+        );
+
+        // 4. Inherited non-Word namespaces (m:, w14:, mc:) survive synthetic wrapper
+        //    decoding without NUL-byte attribute corruption, proved via namespace-resolved
+        //    OfficeMath parsing (`m:oMath`).
+        let ns_xml = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body><w:p><w:r><w:t><w:p w14:paraId="12345678"><w:r><w:t>InheritedNS</w:t></w:r><m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></w:p></w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let ns_doc = crate::document::CT_Document::from_xml(ns_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(ns_para) = ns_doc.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let RunContent::Text(ns_text) = &ns_para.runs[0].content[0] else {
+            panic!("expected text");
+        };
+        let ns_embedded = ns_text
+            .embedded_paragraphs
+            .as_deref()
+            .expect("inherited m/w14/mc namespaces must recover cleanly");
+        assert_eq!(ns_embedded.len(), 1);
+        assert_eq!(ns_embedded[0].text(), "InheritedNS");
+        assert!(
+            !ns_embedded[0].equations.is_empty(),
+            "inherited xmlns:m must survive synthetic wrapper so m:oMath parses into equations"
+        );
+
+        // 5. Custom Word prefix alias with shadowed `w:` bound to a non-Word URI.
+        //    A sibling `<w:r><w:t>Shadowed</w:t></w:r>` belongs to `urn:example:shadow`
+        //    and must NOT be parsed as a WordprocessingML run.
+        let alias_xml = format!(
+            r#"<word:document xmlns:word="{word}" xmlns:w="urn:example:shadow"><word:body><word:p><word:r><word:t><word:p><w:r><w:t>Shadowed</w:t></w:r><word:r><word:t>AliasRecovered</word:t></word:r></word:p></word:t></word:r></word:p></word:body></word:document>"#
+        );
+        let alias_doc = crate::document::CT_Document::from_xml(alias_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(alias_para) =
+            alias_doc.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let RunContent::Text(alias_text) = &alias_para.runs[0].content[0] else {
+            panic!("expected text");
+        };
+        let alias_embedded = alias_text
+            .embedded_paragraphs
+            .as_deref()
+            .expect("custom Word prefix alias must recover even when w: is shadowed");
+        assert_eq!(alias_embedded.len(), 1);
+        assert_eq!(
+            alias_embedded[0].text(),
+            "AliasRecovered",
+            "shadowed w: element must not be clobbered into WordprocessingML"
+        );
+
+        // 6. Recursion guard prevents nested embedded <w:t><w:p> from recursing past depth 1.
+        let nested_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:t><w:p><w:r><w:t><w:p><w:r><w:t>TooDeep</w:t></w:r></w:p></w:t></w:r></w:p></w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let nested_doc = crate::document::CT_Document::from_xml(nested_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(nested_para) =
+            nested_doc.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let RunContent::Text(nested_outer) = &nested_para.runs[0].content[0] else {
+            panic!("expected text");
+        };
+        let level1 = nested_outer
+            .embedded_paragraphs
+            .as_deref()
+            .expect("outer level-1 embedded paragraph must recover");
+        assert_eq!(level1.len(), 1);
+        let RunContent::Text(level1_text) = &level1[0].runs[0].content[0] else {
+            panic!("expected inner text");
+        };
+        assert!(
+            level1_text.embedded_paragraphs.is_none(),
+            "EmbeddedTextRecoveryGuard must stop nested recovery at depth 1"
+        );
+    }
+
+    #[test]
+    fn fx571_vml_textbox_body_pr_default_fill_and_wrap_side() {
+        let word = crate::namespace::W_NS;
+        let vml = "urn:schemas-microsoft-com:vml";
+        let w10 = "urn:schemas-microsoft-com:office:word";
+        let xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:v="{vml}" xmlns:w10="{w10}"><w:r><w:pict>
+                <v:shape type="#_x0000_t202" style="position:absolute;margin-left:10pt;margin-top:5pt;width:150pt;height:30pt">
+                    <v:textbox><w:txbxContent><w:p><w:r><w:t>DEFAULT_BOX</w:t></w:r></w:p></w:txbxContent></v:textbox>
+                </v:shape>
+                <v:shape type="#_x0000_t202" fillcolor="none" style="position:absolute;margin-left:10pt;margin-top:40pt;width:150pt;height:30pt;v-text-anchor:middle;mso-wrap-style:none">
+                    <v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:t"><w:txbxContent><w:p><w:r><w:t>CUSTOM_BOX</w:t></w:r></w:p></w:txbxContent></v:textbox>
+                    <w10:wrap type="square" side="left"/>
+                </v:shape>
+                <v:rect filled="f" strokecolor="black" style="position:absolute;margin-left:10pt;margin-top:80pt;width:80pt;height:20pt">
+                    <w10:wrap type="tight" side="right"/>
+                </v:rect>
+            </w:pict></w:r></w:p>"##
+        );
+        let para = CT_P::from_xml_fragment(xml.as_bytes()).expect("parse vml");
+        let drawings = para.runs[0].legacy_drawings();
+        assert_eq!(drawings.len(), 3);
+
+        // 1. Default VML textbox gets 0.1in/0.05in insets (91440/45720 EMU) and opaque white fill.
+        let a0 = drawings[0].anchor.as_ref().expect("box 0 anchor");
+        let s0 = a0.shape.as_ref().expect("box 0 shape");
+        assert_eq!(s0.solid_fill.as_deref(), Some("FFFFFF"));
+        let bp0 = s0.body_pr.as_ref().expect("box 0 body_pr");
+        assert_eq!(
+            (bp0.l_ins_emu, bp0.t_ins_emu, bp0.r_ins_emu, bp0.b_ins_emu),
+            (91_440, 45_720, 91_440, 45_720)
+        );
+        assert!(!bp0.sp_auto_fit);
+        assert!(!bp0.wrap_none);
+        assert_eq!(bp0.anchor, None);
+
+        // 2. Explicit inset=0, fillcolor=none, v-text-anchor=middle, mso-wrap-style=none,
+        //    mso-fit-shape-to-text=t, and w10:wrap side=left.
+        let a1 = drawings[1].anchor.as_ref().expect("box 1 anchor");
+        assert_eq!(a1.wrap, crate::drawing::WrapType::Square);
+        assert_eq!(a1.wrap_text, crate::drawing::WrapTextSide::Left);
+        let s1 = a1.shape.as_ref().expect("box 1 shape");
+        assert_eq!(
+            s1.solid_fill, None,
+            "fillcolor=\"none\" must remain unfilled"
+        );
+        let bp1 = s1.body_pr.as_ref().expect("box 1 body_pr");
+        assert_eq!(
+            (bp1.l_ins_emu, bp1.t_ins_emu, bp1.r_ins_emu, bp1.b_ins_emu),
+            (0, 0, 0, 0)
+        );
+        assert_eq!(bp1.anchor.as_deref(), Some("ctr"));
+        assert!(bp1.sp_auto_fit);
+        assert!(bp1.wrap_none);
+
+        // 3. Explicit filled="f" stays unfilled and w10:wrap side="right" wires WrapTextSide::Right.
+        let a2 = drawings[2].anchor.as_ref().expect("rect anchor");
+        assert_eq!(a2.wrap, crate::drawing::WrapType::Tight);
+        assert_eq!(a2.wrap_text, crate::drawing::WrapTextSide::Right);
+        assert_eq!(a2.shape.as_ref().expect("rect shape").solid_fill, None);
+
+        // 4. Edge cases: partial/auto/negative/mixed-unit inset, shapetype fillcolor="none",
+        //    attribute-order invariance (fillcolor="none" filled="t" vs filled="t" fillcolor="none"),
+        //    child <v:fill color="red"/> overriding fillcolor="none", spt=19 open arc unfilled,
+        //    and CSS last-declaration-wins on mso-fit-shape-to-text / mso-wrap-style.
+        let edge_xml = format!(
+            r##"<w:p xmlns:w="{word}" xmlns:v="{vml}"><w:r><w:pict>
+                <v:shapetype id="t_none" fillcolor="none" stroked="t"/>
+                <v:shape type="#t_none" style="position:absolute;width:80pt;height:40pt"/>
+                <v:shape fillcolor="none" filled="t" strokecolor="black" style="position:absolute;width:80pt;height:40pt"/>
+                <v:shape filled="t" fillcolor="none" strokecolor="black" style="position:absolute;width:80pt;height:40pt"/>
+                <v:shape fillcolor="none" style="position:absolute;width:80pt;height:40pt"><v:fill color="red"/></v:shape>
+                <v:shape type="#_x0000_t19" strokecolor="black" style="position:absolute;width:50pt;height:50pt"/>
+                <v:shape type="#_x0000_t202" style="position:absolute;width:100pt;height:40pt;mso-wrap-style:none;mso-wrap-style:square">
+                    <v:textbox inset="10pt,auto,-5pt,0.25in" style="mso-fit-shape-to-text:t;mso-fit-shape-to-text:f"><w:txbxContent><w:p><w:r><w:t>EDGE_TB</w:t></w:r></w:p></w:txbxContent></v:textbox>
+                </v:shape>
+            </w:pict></w:r></w:p>"##
+        );
+        let edge_para = CT_P::from_xml_fragment(edge_xml.as_bytes()).expect("parse edge vml");
+        let ed = edge_para.runs[0].legacy_drawings();
+        assert_eq!(ed.len(), 6);
+        assert_eq!(
+            ed[0]
+                .anchor
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .solid_fill,
+            None,
+            "shapetype fillcolor=\"none\" must stay unfilled"
+        );
+        assert_eq!(
+            ed[1]
+                .anchor
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .solid_fill,
+            None,
+            "fillcolor=\"none\" filled=\"t\" must stay unfilled"
+        );
+        assert_eq!(
+            ed[2]
+                .anchor
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .solid_fill,
+            None,
+            "filled=\"t\" fillcolor=\"none\" must match reversed attribute order"
+        );
+        assert_eq!(
+            ed[3]
+                .anchor
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .solid_fill
+                .as_deref(),
+            Some("FF0000"),
+            "child <v:fill color=\"red\"/> must override parent fillcolor=\"none\""
+        );
+        assert_eq!(
+            ed[4]
+                .anchor
+                .as_ref()
+                .unwrap()
+                .shape
+                .as_ref()
+                .unwrap()
+                .solid_fill,
+            None,
+            "open primitive spt=19 (arc) must not receive default white fill"
+        );
+        let ed5_bp = ed[5]
+            .anchor
+            .as_ref()
+            .unwrap()
+            .shape
+            .as_ref()
+            .unwrap()
+            .body_pr
+            .as_ref()
+            .expect("edge textbox body_pr");
+        assert_eq!(
+            (
+                ed5_bp.l_ins_emu,
+                ed5_bp.t_ins_emu,
+                ed5_bp.r_ins_emu,
+                ed5_bp.b_ins_emu
+            ),
+            (127_000, 45_720, 91_440, 228_600),
+            "10pt=127000, auto=default 45720, negative -5pt=default 91440, 0.25in=228600"
+        );
+        assert!(
+            !ed5_bp.sp_auto_fit,
+            "CSS last-declaration-wins must honor mso-fit-shape-to-text:f after :t"
+        );
+        assert!(
+            !ed5_bp.wrap_none,
+            "CSS last-declaration-wins must honor mso-wrap-style:square after :none"
+        );
+    }
+
+    #[test]
+    fn fx586_vml_shapetype_shared_across_pict_slots_and_t75_default() {
+        let xml = r##"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:v="urn:schemas-microsoft-com:vml"
+            xmlns:o="urn:schemas-microsoft-com:office:office">
+            <w:r>
+                <w:pict>
+                    <v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" filled="f" stroked="f"/>
+                </w:pict>
+                <w:pict>
+                    <v:shape id="s1" type="#_x0000_t202" style="width:100pt;height:40pt">
+                        <v:textbox><w:txbxContent><w:p><w:r><w:t>SHARED</w:t></w:r></w:p></w:txbxContent></v:textbox>
+                    </v:shape>
+                </w:pict>
+                <w:pict>
+                    <v:shape id="s2" type="#_x0000_t75" style="width:50pt;height:50pt"/>
+                </w:pict>
+                <w:pict>
+                    <v:shape id="s3" type="#_x0000_t75" fillcolor="#123456" style="width:50pt;height:50pt"/>
+                </w:pict>
+                <w:pict>
+                    <v:shape id="s4" type="#_x0000_t75" style="width:50pt;height:50pt">
+                        <v:fill xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId9"/>
+                    </v:shape>
+                </w:pict>
+                <w:pict>
+                    <v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" fillcolor="#224466"/>
+                    <v:shape id="s5" type="#_x0000_t75" style="width:50pt;height:50pt"/>
+                </w:pict>
+            </w:r>
+        </w:p>"##;
+        let para = CT_P::from_xml_fragment(xml.as_bytes()).expect("parse vml pict slots");
+        let drawings = para.runs[0].legacy_drawings();
+        assert_eq!(
+            drawings.len(),
+            4,
+            "s1 (shared shapetype), s3 (explicit fillcolor), s4 (v:fill r:id), and s5 (inherited fillcolor) project; unfilled s2 is suppressed"
+        );
+        let s1 = drawings[0]
+            .inline
+            .as_ref()
+            .and_then(|i| i.shape.as_ref())
+            .expect("s1 shape");
+        assert_eq!(
+            s1.solid_fill, None,
+            "sibling w:pict shape must inherit filled='f' from earlier w:pict shapetype"
+        );
+        assert_eq!(
+            s1.stroke_color, None,
+            "sibling w:pict shape must inherit stroked='f' from earlier w:pict shapetype"
+        );
+        let s3 = drawings[1]
+            .inline
+            .as_ref()
+            .and_then(|i| i.shape.as_ref())
+            .expect("s3 shape");
+        assert_eq!(
+            s3.solid_fill.as_deref(),
+            Some("123456"),
+            "explicit fillcolor on _x0000_t75 must still paint"
+        );
+        let s4 = drawings[2]
+            .inline
+            .as_ref()
+            .and_then(|i| i.shape.as_ref())
+            .expect("s4 shape");
+        assert_eq!(
+            s4.image_fill_embed_id.as_deref(),
+            Some("rId9"),
+            "D5: _x0000_t75 with v:fill r:id must retain image_fill_embed_id"
+        );
+        let s5 = drawings[3]
+            .inline
+            .as_ref()
+            .and_then(|i| i.shape.as_ref())
+            .expect("s5 shape");
+        assert_eq!(
+            s5.solid_fill.as_deref(),
+            Some("224466"),
+            "D5: _x0000_t75 inheriting fillcolor from shapetype must paint"
+        );
     }
 }

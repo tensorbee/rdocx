@@ -156,11 +156,12 @@ pub use rdocx_layout::{RevisionStyle, RevisionView};
 pub use rdocx_oxml::document::{CT_DocGrid, CT_SectPr, ST_DocGrid};
 pub use rdocx_oxml::header_footer::HdrFtrType;
 pub use rdocx_oxml::math::{
-    CT_OMath, CT_OMathPara, FractionType, LimitLocation, MathAccent, MathArgument, MathDelimiter,
-    MathExpression, MathFraction, MathJustification, MathLimit, MathMatrix, MathMatrixProperties,
-    MathMatrixRow, MathNary, MathParagraphProperties, MathPreSubSuperscript, MathProperties,
-    MathRadical, MathRun, MathRunProperties, MathScript, MathScriptStyle, MathStyle,
-    MathSubSuperscript, MatrixBaseJustification, OfficeMath,
+    CT_OMath, CT_OMathPara, FractionType, LimitLocation, MathAccent, MathArgument, MathBar,
+    MathBarPosition, MathBorderBox, MathBox, MathDelimiter, MathEquationArray, MathExpression,
+    MathFraction, MathFunction, MathGroupCharacter, MathJustification, MathLimit, MathMatrix,
+    MathMatrixProperties, MathMatrixRow, MathNary, MathParagraphProperties, MathPhantom,
+    MathPreSubSuperscript, MathProperties, MathRadical, MathRun, MathRunProperties, MathScript,
+    MathScriptStyle, MathStyle, MathSubSuperscript, MatrixBaseJustification, OfficeMath,
 };
 pub use rdocx_oxml::properties::{
     CT_EastAsianLayout, CT_FitText, CT_PPr, CT_RPr, ST_Em, ST_TextEffect,

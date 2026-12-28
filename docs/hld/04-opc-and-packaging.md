@@ -1752,6 +1752,15 @@ invariants when the reader moves to `oxml-media`.
 
 ## Package integrity
 
+When ordinary whole-paragraph publication wraps a modeled retained
+insertion in a deletion, its directly owned Word run text uses
+`w:delText`. Qualified paragraph and hyperlink ownership is retained.
+The conversion changes only the text element name and preserves its
+prefix, attributes, text bytes and enclosing revision identity. A qualified
+ordinary retained insertion with an author and a positive signed 64-bit
+decimal ID above i32::MAX receives the same spelling. Its resolver status
+and ID bytes stay as imported.
+
 ### Stored-package validation and damaged-input refusal
 
 Both package read routes refuse physical exact duplicate ZIP part names
@@ -4495,4 +4504,9 @@ serialization and parsing, identifier scans compute all 30 mandatory
 `DocumentIdentifiers` fields without relying on `scanned_parts`, and authored
 new documents, shadowed-namespace refusals, duplicate-part refusals, signed
 packages, embedded parts and atomic invalid-character refusals produce exact
-byte-identical packages and identical error payloads.
+byte-identical packages and identical error payloads. Layout, story discovery,
+hyperlink, HTML, theme, embedded-font and DrawingML extraction match both
+Transitional and ISO/IEC 29500-1 Strict relationship URIs and attribute
+namespaces so Strict OOXML packages retain their authored themes, headers,
+footers, images, charts, diagrams, footnotes, endnotes, hyperlinks and embedded
+fonts.

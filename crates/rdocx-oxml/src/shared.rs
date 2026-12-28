@@ -84,10 +84,18 @@ pub enum ST_Underline {
     Double,
     Thick,
     Dotted,
+    DottedHeavy,
     Dash,
+    DashedHeavy,
+    DashLong,
+    DashLongHeavy,
     DotDash,
+    DashDotHeavy,
     DotDotDash,
+    DashDotDotHeavy,
     Wave,
+    WavyHeavy,
+    WavyDouble,
 }
 
 impl ST_Underline {
@@ -99,10 +107,18 @@ impl ST_Underline {
             "double" => Ok(ST_Underline::Double),
             "thick" => Ok(ST_Underline::Thick),
             "dotted" => Ok(ST_Underline::Dotted),
+            "dottedHeavy" => Ok(ST_Underline::DottedHeavy),
             "dash" => Ok(ST_Underline::Dash),
+            "dashedHeavy" => Ok(ST_Underline::DashedHeavy),
+            "dashLong" => Ok(ST_Underline::DashLong),
+            "dashLongHeavy" => Ok(ST_Underline::DashLongHeavy),
             "dotDash" => Ok(ST_Underline::DotDash),
+            "dashDotHeavy" => Ok(ST_Underline::DashDotHeavy),
             "dotDotDash" => Ok(ST_Underline::DotDotDash),
+            "dashDotDotHeavy" => Ok(ST_Underline::DashDotDotHeavy),
             "wave" => Ok(ST_Underline::Wave),
+            "wavyHeavy" => Ok(ST_Underline::WavyHeavy),
+            "wavyDouble" => Ok(ST_Underline::WavyDouble),
             _ => Err(OxmlError::InvalidValue(format!(
                 "invalid ST_Underline: {s}"
             ))),
@@ -117,10 +133,18 @@ impl ST_Underline {
             ST_Underline::Double => "double",
             ST_Underline::Thick => "thick",
             ST_Underline::Dotted => "dotted",
+            ST_Underline::DottedHeavy => "dottedHeavy",
             ST_Underline::Dash => "dash",
+            ST_Underline::DashedHeavy => "dashedHeavy",
+            ST_Underline::DashLong => "dashLong",
+            ST_Underline::DashLongHeavy => "dashLongHeavy",
             ST_Underline::DotDash => "dotDash",
+            ST_Underline::DashDotHeavy => "dashDotHeavy",
             ST_Underline::DotDotDash => "dotDotDash",
+            ST_Underline::DashDotDotHeavy => "dashDotDotHeavy",
             ST_Underline::Wave => "wave",
+            ST_Underline::WavyHeavy => "wavyHeavy",
+            ST_Underline::WavyDouble => "wavyDouble",
         }
     }
 }

@@ -1,5 +1,9 @@
 # rdocx-cli
 
+<p>
+  <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
+</p>
+
 `rdocx-cli` turns DOCX files into inspectable and scriptable shell artifacts.
 It extracts content, reports structure, validates packages, applies changes,
 and produces fixed or flow output without an Office host.
@@ -48,7 +52,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-cli | 149,922 compressed bytes, 733,456 member bytes, 8 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-cli` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-19 |
+| Crates.io archive: rdocx-cli | 150,417 compressed bytes, 735,593 member bytes, 8 members | 0.19.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-cli` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 
 ## Use it when
 
@@ -64,7 +68,7 @@ conventions with `rpptx-cli` through `oxml-cli-support`.
 ## Example
 
 ```sh
-cargo install rdocx-cli --version '^0.18.0'
+cargo install rdocx-cli --version '^0.19.0'
 
 rdocx inspect report.docx
 rdocx text report.docx
@@ -109,9 +113,10 @@ write an optional `--date` RFC 3339 timestamp as the comment date. An invalid
 timestamp exits unsuccessfully without creating the output, and without
 `--date` the comment stays undated.
 
-`compare` replaces each changed run whole by default (`--granularity run`),
-like the Rust and Python APIs. `--granularity word` marks only the changed
-words, and `--granularity character` marks only the changed characters.
+`compare` marks only the changed words by default (`--granularity word`),
+matching Word Compare's word-level redlines. `--granularity run` replaces each
+changed run whole (the Rust and Python API default), and `--granularity
+character` marks only the changed characters.
 `--ignore-formatting`, `--ignore-whitespace`, `--ignore-fields`,
 and `--ignore-comments` keep the original side of those differences.
 `--ignore-comments` keeps the original's comments and anchors and drops the

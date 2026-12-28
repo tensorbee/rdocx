@@ -588,9 +588,12 @@ impl PreparedFieldFont {
                 bold: self.font.data.bold,
                 italic: self.font.data.italic,
                 underline: None,
+                underline_color: None,
                 strike: false,
                 dstrike: false,
                 highlight: None,
+                char_border: None,
+                horizontal_scale: None,
                 baseline_offset: 0.0,
                 hyperlink_url: None,
                 field_kind: None,
@@ -1508,7 +1511,11 @@ pub(crate) fn write_pdf_impl(
                 Some(owner) => (Some(owner), None),
                 None => (
                     None,
-                    decode_job(page_idx, (current_idx, &**encoded, content_type)),
+                    decode_job(
+                        page_idx,
+                        (current_idx, &**encoded, content_type),
+                        &layout.fonts,
+                    ),
                 ),
             },
             Some(decoded) => {
@@ -1575,7 +1582,12 @@ pub(crate) fn write_pdf_impl(
                     continue;
                 };
                 let later = (current_idx, &**data, content_type.as_str());
-                match decode_pair(page_idx, (earlier.0, &**earlier.1, earlier.2), later) {
+                match decode_pair(
+                    page_idx,
+                    (earlier.0, &**earlier.1, earlier.2),
+                    later,
+                    &layout.fonts,
+                ) {
                     Some((decoded, later_decoded)) => {
                         record(page_idx, earlier.0, earlier.1, earlier.2, Some(decoded));
                         let later_decoded = later_decoded
@@ -1618,6 +1630,85 @@ pub(crate) fn write_pdf_impl(
                 record(page_idx, current_idx, data, content_type, None);
             }
         });
+    }
+
+    // ── Group shadow XObjects (Effect::OuterShadow / GaussianRectShadow) ──
+    struct ShadowEntry {
+        page_idx: usize,
+        group_idx: usize,
+        name: String,
+        rect: oxml_layout::Rect,
+        decoded: image::DecodedImage,
+        xobject_ref: Ref,
+        smask_ref: Option<Ref>,
+    }
+    let mut shadow_entries: Vec<ShadowEntry> = Vec::new();
+    fn collect_group_shadows(
+        page_idx: usize,
+        elements: &[PositionedElement],
+        fonts: &[oxml_layout::FontData],
+        accumulated_transform: oxml_layout::Transform,
+        group_idx: &mut usize,
+        alloc: &mut impl FnMut() -> Ref,
+        entries: &mut Vec<ShadowEntry>,
+    ) {
+        for element in elements {
+            match element {
+                PositionedElement::Group(group) => {
+                    let current = *group_idx;
+                    *group_idx += 1;
+                    let group_world = group.transform.then(accumulated_transform);
+                    if let Some((rect, decoded)) =
+                        crate::raster::render_group_shadow_for_pdf(group, fonts, group_world)
+                    {
+                        let xobject_ref = alloc();
+                        let smask_ref = decoded.alpha.is_some().then(&mut *alloc);
+                        entries.push(ShadowEntry {
+                            page_idx,
+                            group_idx: current,
+                            name: format!("ImS{page_idx}_{current}"),
+                            rect,
+                            decoded,
+                            xobject_ref,
+                            smask_ref,
+                        });
+                    }
+                    collect_group_shadows(
+                        page_idx,
+                        &group.children,
+                        fonts,
+                        group_world,
+                        group_idx,
+                        alloc,
+                        entries,
+                    );
+                }
+                PositionedElement::MarkedContent { children, .. } => {
+                    collect_group_shadows(
+                        page_idx,
+                        children,
+                        fonts,
+                        accumulated_transform,
+                        group_idx,
+                        alloc,
+                        entries,
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+    for (page_idx, page) in layout.pages.iter().enumerate() {
+        let mut group_idx = 0usize;
+        collect_group_shadows(
+            page_idx,
+            &page.elements,
+            &layout.fonts,
+            oxml_layout::Transform::IDENTITY,
+            &mut group_idx,
+            &mut alloc,
+            &mut shadow_entries,
+        );
     }
 
     // ── Annotation refs ──────────────────────────────────────────────
@@ -1927,6 +2018,9 @@ pub(crate) fn write_pdf_impl(
             img.height(dec.height as i32);
             set_color_space(&mut img, dec.color_space);
             img.bits_per_component(8);
+            if dec.invert_cmyk {
+                img.decode([1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]);
+            }
             img.finish();
         } else {
             // Raw pixel data, compress with Deflate. Color may pair with this
@@ -1977,6 +2071,32 @@ pub(crate) fn write_pdf_impl(
         }
     }
 
+    for entry in &shadow_entries {
+        let dec = &entry.decoded;
+        let compressed = deflate_job(&dec.data, 0);
+        let mut img = pdf.image_xobject(entry.xobject_ref, &compressed);
+        img.filter(Filter::FlateDecode);
+        img.width(dec.width as i32);
+        img.height(dec.height as i32);
+        set_color_space(&mut img, dec.color_space);
+        img.bits_per_component(8);
+        if let Some(smask_ref) = entry.smask_ref {
+            img.s_mask(smask_ref);
+        }
+        img.finish();
+
+        if let (Some(alpha), Some(smask_ref)) = (&dec.alpha, entry.smask_ref) {
+            let compressed_alpha = deflate_job(alpha, 1);
+            let mut mask = pdf.image_xobject(smask_ref, &compressed_alpha);
+            mask.filter(Filter::FlateDecode);
+            mask.width(dec.width as i32);
+            mask.height(dec.height as i32);
+            mask.color_space().device_gray();
+            mask.bits_per_component(8);
+            mask.finish();
+        }
+    }
+
     for entry in &alpha_states.entries {
         let mut state = pdf.ext_graphics(entry.reference);
         state.stroking_alpha(entry.alpha);
@@ -1987,10 +2107,20 @@ pub(crate) fn write_pdf_impl(
     write_gradient_objects(&mut pdf, &gradients, &alpha_states);
 
     // ── Write pages ──────────────────────────────────────────────────
+    let shadow_draw_map: HashMap<(usize, usize), (String, oxml_layout::Rect)> = shadow_entries
+        .iter()
+        .map(|entry| {
+            (
+                (entry.page_idx, entry.group_idx),
+                (entry.name.clone(), entry.rect),
+            )
+        })
+        .collect();
     let content_resources = PageContentResources {
         prepared_fonts: &prepared_fonts,
         font_names: &font_names,
         image_map: &image_map,
+        shadow_map: &shadow_draw_map,
         alpha_states: &alpha_states,
         gradients: &gradients,
         structure: tagged.as_ref(),
@@ -2036,7 +2166,7 @@ pub(crate) fn write_pdf_impl(
                 .map(|((_, ei), img_idx)| (*ei, *img_idx))
                 .collect();
             page_images.sort_unstable();
-            let page_image_names: Vec<(String, Ref)> = page_images
+            let mut page_image_names: Vec<(String, Ref)> = page_images
                 .into_iter()
                 .map(|(ei, img_idx)| {
                     (
@@ -2045,6 +2175,9 @@ pub(crate) fn write_pdf_impl(
                     )
                 })
                 .collect();
+            for entry in shadow_entries.iter().filter(|e| e.page_idx == page_idx) {
+                page_image_names.push((entry.name.clone(), entry.xobject_ref));
+            }
 
             if !page_image_names.is_empty() {
                 let mut xobjects = resources.x_objects();
@@ -2619,12 +2752,13 @@ fn direct_decode_page(elements: &[PositionedElement]) -> bool {
 fn decode_job(
     page_idx: usize,
     (current_idx, data, content_type): (usize, &[u8], &str),
+    fonts: &[oxml_layout::FontData],
 ) -> Option<image::DecodedImage> {
     #[cfg(test)]
     let job = crate::fx305_job("image-decode", (page_idx << 16) | current_idx);
     #[cfg(not(test))]
     let _ = (page_idx, current_idx);
-    let decoded = image::decode_image(data, content_type);
+    let decoded = image::decode_image_with_fonts(data, content_type, fonts);
     #[cfg(test)]
     job.done(decoded.as_ref().map_or(0, |decoded| {
         decoded.data.capacity() + decoded.alpha.as_ref().map_or(0, Vec::capacity)
@@ -2642,6 +2776,7 @@ fn decode_pair(
     page_idx: usize,
     earlier: (usize, &[u8], &str),
     later: (usize, &[u8], &str),
+    fonts: &[oxml_layout::FontData],
 ) -> Option<(
     Option<image::DecodedImage>,
     std::thread::Result<Option<image::DecodedImage>>,
@@ -2653,11 +2788,11 @@ fn decode_pair(
             .spawn_scoped(scope, move || {
                 #[cfg(test)]
                 let _probe = crate::fx305_install_worker(probe);
-                decode_job(page_idx, later)
+                decode_job(page_idx, later, fonts)
             })
             .ok()?;
         let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            decode_job(page_idx, earlier)
+            decode_job(page_idx, earlier, fonts)
         }));
         Some((earlier, worker.join()))
     })?;
@@ -2670,6 +2805,7 @@ fn decode_pair(
     _: usize,
     _: (usize, &[u8], &str),
     _: (usize, &[u8], &str),
+    _: &[oxml_layout::FontData],
 ) -> Option<(
     Option<image::DecodedImage>,
     std::thread::Result<Option<image::DecodedImage>>,
@@ -2683,6 +2819,7 @@ struct PageContentResources<'a> {
     prepared_fonts: &'a BTreeMap<FontId, PreparedFont>,
     font_names: &'a BTreeMap<FontId, String>,
     image_map: &'a HashMap<(usize, usize), usize>,
+    shadow_map: &'a HashMap<(usize, usize), (String, oxml_layout::Rect)>,
     alpha_states: &'a AlphaStates,
     gradients: &'a GradientRegistry,
     structure: Option<&'a PreparedStructure<'a>>,
@@ -2705,9 +2842,11 @@ fn build_page_content(
         prepared_fonts: resources.prepared_fonts,
         font_names: resources.font_names,
         image_map: resources.image_map,
+        shadow_map: resources.shadow_map,
         alpha_states: resources.alpha_states,
         gradients: resources.gradients,
         leaf_index: 0,
+        group_index: 0,
         structure: resources.structure,
         next_mcid: 0,
     };
@@ -2763,9 +2902,11 @@ struct EmitState<'a> {
     prepared_fonts: &'a BTreeMap<FontId, PreparedFont>,
     font_names: &'a BTreeMap<FontId, String>,
     image_map: &'a HashMap<(usize, usize), usize>,
+    shadow_map: &'a HashMap<(usize, usize), (String, oxml_layout::Rect)>,
     alpha_states: &'a AlphaStates,
     gradients: &'a GradientRegistry,
     leaf_index: usize,
+    group_index: usize,
     structure: Option<&'a PreparedStructure<'a>>,
     next_mcid: i32,
 }
@@ -2855,6 +2996,13 @@ fn emit_elements(
                     );
                     content.begin_text();
                     content.set_font(Name(font_name.as_bytes()), run.font_size as f32);
+                    let sx = run
+                        .horizontal_scale
+                        .filter(|s| s.is_finite() && *s > 0.0)
+                        .unwrap_or(1.0);
+                    if (sx - 1.0).abs() > 1e-6 {
+                        content.set_horizontal_scaling((sx * 100.0) as f32);
+                    }
 
                     // Cancel the page flip so glyphs remain upright.
                     content.set_text_matrix([
@@ -2872,8 +3020,9 @@ fn emit_elements(
                         &run.glyph_ids,
                         &run.advances,
                         run.font_size,
+                        sx,
                         &prepared.remapper,
-                        &prepared.widths,
+                        &prepared.width_by_new_gid,
                     );
 
                     content.end_text();
@@ -2934,12 +3083,20 @@ fn emit_elements(
                     );
                     content.begin_text();
                     content.set_font(Name(font_name.as_bytes()), run.font_size as f32);
+                    let sx = run
+                        .horizontal_scale
+                        .filter(|s| s.is_finite() && *s > 0.0)
+                        .unwrap_or(1.0);
+                    if (sx - 1.0).abs() > 1e-6 {
+                        content.set_horizontal_scaling((sx * 100.0) as f32);
+                    }
                     emit_multilingual_glyphs(
                         content,
                         run,
                         transform_array(text_matrix),
+                        sx,
                         &prepared.remapper,
-                        &prepared.widths,
+                        &prepared.width_by_new_gid,
                     );
                     content.end_text();
                     content.end_marked_content();
@@ -3010,6 +3167,8 @@ fn emit_elements(
                 );
             }
             PositionedElement::Group(group) => {
+                let current_group = state.group_index;
+                state.group_index += 1;
                 content.save_state();
                 content.transform([
                     group.transform.a as f32,
@@ -3019,7 +3178,12 @@ fn emit_elements(
                     group.transform.e as f32,
                     group.transform.f as f32,
                 ]);
-                if let Some(clip) = &group.clip {
+                apply_alpha(content, group.opacity, state.alpha_states);
+                let clip_before_shadow = group
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, oxml_layout::Effect::GaussianRectShadow { .. }));
+                if clip_before_shadow && let Some(clip) = &group.clip {
                     emit_path_geometry(content, clip);
                     match clip.fill_rule {
                         FillRule::NonZero => content.clip_nonzero(),
@@ -3027,7 +3191,29 @@ fn emit_elements(
                     };
                     content.end_path();
                 }
-                apply_alpha(content, group.opacity, state.alpha_states);
+                if let Some((shadow_name, srect)) =
+                    state.shadow_map.get(&(state.page_idx, current_group))
+                {
+                    content.save_state();
+                    content.transform([
+                        srect.width as f32,
+                        0.0,
+                        0.0,
+                        -srect.height as f32,
+                        srect.x as f32,
+                        (srect.y + srect.height) as f32,
+                    ]);
+                    content.x_object(Name(shadow_name.as_bytes()));
+                    content.restore_state();
+                }
+                if !clip_before_shadow && let Some(clip) = &group.clip {
+                    emit_path_geometry(content, clip);
+                    match clip.fill_rule {
+                        FillRule::NonZero => content.clip_nonzero(),
+                        FillRule::EvenOdd => content.clip_even_odd(),
+                    };
+                    content.end_path();
+                }
                 emit_elements(
                     content,
                     &group.children,
@@ -3247,15 +3433,13 @@ fn emit_glyphs(
     glyph_ids: &[u16],
     advances: &[f64],
     font_size: f64,
+    horizontal_scale: f64,
     remapper: &subsetter::GlyphRemapper,
-    widths: &[(u16, f64)],
+    width_by_new_gid: &[f64],
 ) {
     if glyph_ids.is_empty() {
         return;
     }
-
-    // Build a lookup from new_gid → declared width (in 1000ths of em)
-    let width_map: HashMap<u16, f64> = widths.iter().copied().collect();
 
     let mut positioned = content.show_positioned();
     let mut items = positioned.items();
@@ -3269,11 +3453,14 @@ fn emit_glyphs(
 
         // Calculate adjustment for next glyph
         if i + 1 < glyph_ids.len() {
-            let advance_pt = advances[i];
+            let advance_pt = advances[i] / horizontal_scale;
             // declared_width is the width PDF will auto-advance by (in 1000ths of em)
             // default_width is 0.0, so glyphs not in W table get no auto-advance
-            let declared_width = width_map.get(&new_gid).copied().unwrap_or(0.0);
-            // We want net advance = advance_pt
+            let declared_width = width_by_new_gid
+                .get(usize::from(new_gid))
+                .copied()
+                .unwrap_or(0.0);
+            // We want net advance = advance_pt (in unscaled text space, which Tz scales by horizontal_scale)
             // net = (declared_width - adjustment) / 1000 * font_size = advance_pt
             // => adjustment = declared_width - advance_pt / font_size * 1000
             let adjustment = (declared_width - advance_pt / font_size * 1000.0) as f32;
@@ -3288,16 +3475,16 @@ fn emit_glyphs(
 fn emit_horizontally_positioned_multilingual_glyphs(
     content: &mut Content,
     run: &oxml_layout::output::MultilingualGlyphRun,
+    horizontal_scale: f64,
     remapper: &subsetter::GlyphRemapper,
-    widths: &[(u16, f64)],
+    width_by_new_gid: &[f64],
 ) {
-    let width_map: HashMap<u16, f64> = widths.iter().copied().collect();
     let mut positioned = content.show_positioned();
     let mut items = positioned.items();
     let mut advance = 0.0;
     let mut current = 0.0;
     for (index, &glyph_id) in run.glyph_ids.iter().enumerate() {
-        let target = advance + run.x_offsets[index];
+        let target = (advance + run.x_offsets[index]) / horizontal_scale;
         let adjustment = (current - target) / run.font_size * 1000.0;
         if adjustment != 0.0 {
             items.adjust(adjustment as f32);
@@ -3305,7 +3492,11 @@ fn emit_horizontally_positioned_multilingual_glyphs(
         let new_gid = remapper.get(glyph_id).unwrap_or(0);
         let bytes = new_gid.to_be_bytes();
         items.show(Str(&bytes));
-        current = target + width_map.get(&new_gid).copied().unwrap_or(0.0) / 1000.0 * run.font_size;
+        let declared_width = width_by_new_gid
+            .get(usize::from(new_gid))
+            .copied()
+            .unwrap_or(0.0);
+        current = target + declared_width / 1000.0 * run.font_size;
         advance += run.x_advances[index];
     }
     items.finish();
@@ -3378,8 +3569,9 @@ fn emit_multilingual_glyphs(
     content: &mut Content,
     run: &oxml_layout::output::MultilingualGlyphRun,
     text_matrix: [f32; 6],
+    horizontal_scale: f64,
     remapper: &subsetter::GlyphRemapper,
-    widths: &[(u16, f64)],
+    width_by_new_gid: &[f64],
 ) {
     if !run.is_valid() {
         return;
@@ -3388,7 +3580,13 @@ fn emit_multilingual_glyphs(
     if run.y_advances.iter().all(|value| *value == 0.0)
         && run.y_offsets.iter().all(|value| *value == 0.0)
     {
-        emit_horizontally_positioned_multilingual_glyphs(content, run, remapper, widths);
+        emit_horizontally_positioned_multilingual_glyphs(
+            content,
+            run,
+            horizontal_scale,
+            remapper,
+            width_by_new_gid,
+        );
         return;
     }
     let mut advance_x = 0.0;
@@ -3408,8 +3606,9 @@ fn emit_multilingual_glyphs(
             std::slice::from_ref(&glyph_id),
             std::slice::from_ref(&run.x_advances[index]),
             run.font_size,
+            horizontal_scale,
             remapper,
-            widths,
+            width_by_new_gid,
         );
         positioned_x = target_x;
         positioned_y = target_y;
@@ -3895,6 +4094,7 @@ mod tests {
                 note: None,
                 note_reference_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
             })
         };
         let layout = LayoutResult::new(
@@ -4118,6 +4318,7 @@ mod tests {
                 note: None,
                 note_reference_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
             })
         };
         for (grouped, empty) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -4692,6 +4893,40 @@ mod tests {
                 reference
             })
         });
+        let mut shadow_map: HashMap<(usize, usize), (String, oxml_layout::Rect)> = HashMap::new();
+        fn collect_test_shadows(
+            elements: &[PositionedElement],
+            accumulated_transform: oxml_layout::Transform,
+            group_idx: &mut usize,
+            map: &mut HashMap<(usize, usize), (String, oxml_layout::Rect)>,
+        ) {
+            for element in elements {
+                match element {
+                    PositionedElement::Group(group) => {
+                        let current = *group_idx;
+                        *group_idx += 1;
+                        let group_world = group.transform.then(accumulated_transform);
+                        if let Some((rect, _)) =
+                            crate::raster::render_group_shadow_for_pdf(group, &[], group_world)
+                        {
+                            map.insert((0, current), (format!("ImS0_{current}"), rect));
+                        }
+                        collect_test_shadows(&group.children, group_world, group_idx, map);
+                    }
+                    PositionedElement::MarkedContent { children, .. } => {
+                        collect_test_shadows(children, accumulated_transform, group_idx, map);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut group_idx = 0usize;
+        collect_test_shadows(
+            &page.elements,
+            oxml_layout::Transform::IDENTITY,
+            &mut group_idx,
+            &mut shadow_map,
+        );
         String::from_utf8(build_page_content(
             0,
             &page,
@@ -4699,6 +4934,7 @@ mod tests {
                 prepared_fonts: &BTreeMap::new(),
                 font_names: &BTreeMap::new(),
                 image_map: &HashMap::new(),
+                shadow_map: &shadow_map,
                 alpha_states: &alpha_states,
                 gradients: &gradients,
                 structure: structure.as_ref(),
@@ -4767,6 +5003,7 @@ mod tests {
             field_source: None,
             note: None,
             note_reference_source: None,
+            horizontal_scale: None,
         }
     }
 
@@ -4792,6 +5029,11 @@ mod tests {
             remapper,
             cmap_bytes: Vec::new(),
             widths: (1..=64).map(|glyph_id| (glyph_id, 500.0)).collect(),
+            width_by_new_gid: crate::font::build_width_by_new_gid(
+                &(1..=64)
+                    .map(|glyph_id| (glyph_id, 500.0))
+                    .collect::<Vec<_>>(),
+            ),
         };
         let page = Arc::new(page_with(elements));
         let prepared_fonts = BTreeMap::from([(font_id, prepared)]);
@@ -4814,6 +5056,7 @@ mod tests {
                 prepared_fonts: &prepared_fonts,
                 font_names: &font_names,
                 image_map: &HashMap::new(),
+                shadow_map: &HashMap::new(),
                 alpha_states: &alpha_states,
                 gradients: &gradients,
                 structure: None,
@@ -5535,6 +5778,7 @@ mod tests {
             note: None,
             note_reference_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
         });
         let mut layout = LayoutResult::new(
             vec![
@@ -5668,6 +5912,7 @@ mod tests {
                         note: None,
                         note_reference_source: None,
                         tab_aligned: None,
+                        horizontal_scale: None,
                     })],
                 }])
                 .into(),
@@ -5965,22 +6210,167 @@ mod tests {
     }
 
     #[test]
-    fn group_effects_do_not_change_pdf_output_yet() {
+    fn group_outer_shadow_emits_soft_masked_xobject_before_children() {
         let plain = group(Transform::IDENTITY, vec![alpha_rect(1.0)]);
         let mut with_effect = match plain.clone() {
             PositionedElement::Group(group) => group,
             _ => unreachable!(),
         };
         with_effect.effects.push(Effect::OuterShadow {
-            dx: 1.0,
-            dy: 2.0,
-            blur: 3.0,
-            color: Color::BLACK,
+            dx: 2.0,
+            dy: 3.0,
+            blur: 2.0,
+            color: Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.5,
+            },
         });
 
-        assert_eq!(
-            content_for(vec![plain]),
-            content_for(vec![PositionedElement::Group(with_effect)])
+        let content = content_for(vec![PositionedElement::Group(with_effect.clone())]);
+        let shadow_do = content
+            .find("/ImS0_0 Do")
+            .expect("outer shadow XObject must be drawn in PDF stream");
+        let child_rect = content
+            .find("0 0 10 10 re")
+            .expect("child rectangle must still be drawn");
+        assert!(
+            shadow_do < child_rect,
+            "outer shadow XObject must render underneath group children: {content}"
+        );
+
+        let scene = oxml_layout::LayoutResult::new(
+            vec![std::sync::Arc::new(page_with(vec![
+                PositionedElement::Group(with_effect),
+            ]))],
+            vec![],
+            None,
+            vec![],
+        );
+        let pdf = write_pdf(&scene);
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(
+            text.contains("/ImS0_0 "),
+            "page /XObject dictionary must register shadow XObject"
+        );
+        assert!(
+            text.contains("/SMask "),
+            "outer shadow XObject must carry an alpha /SMask"
+        );
+
+        let mut gaussian_group = match plain {
+            PositionedElement::Group(group) => group,
+            _ => unreachable!(),
+        };
+        gaussian_group.effects.push(Effect::GaussianRectShadow {
+            bounds: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 10.0,
+                height: 10.0,
+            },
+            dx: 2.0,
+            dy: 3.0,
+            blur: 2.0,
+            color: Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.4,
+            },
+            rotate_with_shape: false,
+        });
+        let gaussian_content = content_for(vec![PositionedElement::Group(gaussian_group.clone())]);
+        let g_do = gaussian_content
+            .find("/ImS0_0 Do")
+            .expect("gaussian rect shadow XObject must be drawn");
+        let g_rect = gaussian_content
+            .find("0 0 10 10 re")
+            .expect("child rectangle must still be drawn");
+        assert!(
+            g_do < g_rect,
+            "gaussian rect shadow must render underneath group children: {gaussian_content}"
+        );
+        let g_scene = oxml_layout::LayoutResult::new(
+            vec![std::sync::Arc::new(page_with(vec![
+                PositionedElement::Group(gaussian_group),
+            ]))],
+            vec![],
+            None,
+            vec![],
+        );
+        let g_pdf = write_pdf(&g_scene);
+        let g_text = String::from_utf8_lossy(&g_pdf);
+        assert!(g_text.contains("/ImS0_0 "), "{g_text}");
+        assert!(g_text.contains("/SMask "), "{g_text}");
+
+        // D1: GaussianRectShadow with rotate_with_shape=false on a 90-deg rotated group keeps
+        // slide-axis offset (dx=0, dy=+4 -> local (+4, 0) so M*(+4, 0) = (0, +4)).
+        let rotated_gaussian = GroupElement {
+            transform: Transform::rotate_about(90.0, 50.0, 50.0),
+            clip: None,
+            opacity: 1.0,
+            effects: vec![Effect::GaussianRectShadow {
+                bounds: Rect {
+                    x: 40.0,
+                    y: 40.0,
+                    width: 20.0,
+                    height: 20.0,
+                },
+                dx: 0.0,
+                dy: 4.0,
+                blur: 0.0,
+                color: Color {
+                    r: 0.0,
+                    g: 0.0,
+                    b: 0.0,
+                    a: 0.5,
+                },
+                rotate_with_shape: false,
+            }],
+            children: vec![alpha_rect(1.0)],
+        };
+        let (rot_rect, _) = crate::raster::render_group_shadow_for_pdf(
+            &rotated_gaussian,
+            &[],
+            rotated_gaussian.transform,
+        )
+        .expect("rotated gaussian shadow");
+        let world_center = rotated_gaussian.transform.apply(Point {
+            x: rot_rect.x + rot_rect.width * 0.5,
+            y: rot_rect.y + rot_rect.height * 0.5,
+        });
+        assert!(
+            (world_center.x - 50.0).abs() < 1.0 && (world_center.y - 54.0).abs() < 1.0,
+            "rotate_with_shape=false must keep slide-axis +Y offset after 90-deg rotation: world_center={world_center:?}, local_rect={rot_rect:?}"
+        );
+
+        // N3: zero-opacity group emits no shadow XObject.
+        let mut hidden_shadow = match group(Transform::IDENTITY, vec![alpha_rect(1.0)]) {
+            PositionedElement::Group(g) => g,
+            _ => unreachable!(),
+        };
+        hidden_shadow.opacity = 0.0;
+        hidden_shadow.effects.push(Effect::OuterShadow {
+            dx: 2.0,
+            dy: 3.0,
+            blur: 2.0,
+            color: Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.5,
+            },
+        });
+        assert!(
+            crate::raster::render_group_shadow_for_pdf(
+                &hidden_shadow,
+                &[],
+                hidden_shadow.transform
+            )
+            .is_none(),
+            "zero-opacity group must not rasterize or embed a shadow XObject"
         );
     }
 
@@ -6003,6 +6393,7 @@ mod tests {
             note: None,
             note_reference_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
         });
         let layout = LayoutResult::new(
             vec![page_with(vec![group(Transform::IDENTITY, vec![text])]).into()],
@@ -6243,6 +6634,7 @@ mod tests {
                 prepared_fonts: &BTreeMap::new(),
                 font_names: &BTreeMap::new(),
                 image_map: &image_map,
+                shadow_map: &HashMap::new(),
                 alpha_states: &alpha_states,
                 gradients: &gradients,
                 structure: None,
@@ -6435,6 +6827,7 @@ mod tests {
             remapper,
             cmap_bytes: Vec::new(),
             widths: vec![(0, 500.0)],
+            width_by_new_gid: vec![500.0],
         };
         let elements = vec![
             PositionedElement::Text(GlyphRun {
@@ -6453,6 +6846,7 @@ mod tests {
                 note: None,
                 note_reference_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
             }),
             PositionedElement::Image {
                 rect: Rect {
@@ -6489,6 +6883,7 @@ mod tests {
                 prepared_fonts: &prepared_fonts,
                 font_names: &font_names,
                 image_map: &image_map,
+                shadow_map: &HashMap::new(),
                 alpha_states: &alpha_states,
                 gradients: &gradients,
                 structure: None,
@@ -6839,6 +7234,7 @@ mod tests {
                 field_kind: None,
                 field_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
                 note: None,
                 note_reference_source: None,
             })
@@ -7396,5 +7792,64 @@ mod tests {
             ));
         }
         assert_eq!(observed, expected);
+    }
+
+    #[test]
+    fn fx554_horizontal_scale_emits_tz_and_omits_when_default() {
+        let make_text = |horizontal_scale: Option<f64>| {
+            PositionedElement::Text(GlyphRun {
+                origin: Point { x: 10.0, y: 20.0 },
+                font_id: FontId(9),
+                font_size: 12.0,
+                glyph_ids: vec![1, 2],
+                advances: vec![3.0, 3.0],
+                color: Color::BLACK,
+                bold: false,
+                italic: false,
+                text: "ab".to_owned(),
+                source: None,
+                field_kind: None,
+                field_source: None,
+                note: None,
+                note_reference_source: None,
+                tab_aligned: None,
+                horizontal_scale,
+            })
+        };
+
+        let unscaled = content_for_multilingual_runs(vec![make_text(None)]);
+        assert!(
+            !unscaled.contains("Tz"),
+            "default None scale must omit Tz: {unscaled}"
+        );
+
+        let identity = content_for_multilingual_runs(vec![make_text(Some(1.0))]);
+        assert!(
+            !identity.contains("Tz"),
+            "unit 1.0 scale must omit Tz: {identity}"
+        );
+
+        let scaled = content_for_multilingual_runs(vec![make_text(Some(0.5)), make_text(None)]);
+        assert_eq!(
+            scaled.matches("50 Tz").count(),
+            1,
+            "50% scale must emit 50 Tz inside its own q/Q state: {scaled}"
+        );
+        assert!(
+            scaled.contains("[(\\000\\001) 0 (\\000\\002)] TJ")
+                || scaled.contains("(\\000\\001\\000\\002) Tj"),
+            "scaled advances should match scaled natural glyph width with zero kerning: {scaled}"
+        );
+
+        let mut ml_scaled = multilingual_run("ab", 0, Point { x: 10.0, y: 40.0 }, None);
+        ml_scaled.x_advances = vec![3.0, 3.0];
+        ml_scaled.horizontal_scale = Some(0.5);
+        let ml_content =
+            content_for_multilingual_runs(vec![PositionedElement::MultilingualText(ml_scaled)]);
+        assert_eq!(
+            ml_content.matches("50 Tz").count(),
+            1,
+            "multilingual 50% scale must emit 50 Tz: {ml_content}"
+        );
     }
 }

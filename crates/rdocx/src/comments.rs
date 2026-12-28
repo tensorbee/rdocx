@@ -2201,7 +2201,7 @@ impl Document {
             included_ids.contains(&comment.id)
                 && !already_imported.contains(&comment.id.to_string())
         }) {
-            let new_id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
+            let new_id = self.reserve_authored_comment_id()?;
             remap.insert(comment.id.to_string(), new_id.to_string());
             for old_para_id in comment.paragraph_ids.iter().flatten() {
                 let new_para_id = allocate_para_id_from_occupied(&mut reserved_para_ids)?;
@@ -2729,7 +2729,7 @@ impl Document {
                     | crate::StoryKind::TextBox
             )
         {
-            let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
+            let id = self.reserve_authored_comment_id()?;
             self.anchor_story_range(&range, RangeAnchor::Comment(id), "comment", false, None)?;
             self.ensure_comment_models()?;
             self.ensure_comment_relationships()?;
@@ -2758,7 +2758,7 @@ impl Document {
             ));
         }
 
-        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
+        let id = self.reserve_authored_comment_id()?;
         if range.start.location == range.end.location {
             anchor_paragraph_range(
                 &mut start,
@@ -2807,7 +2807,7 @@ impl Document {
         self.validate_run_range(range)?;
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
-        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
+        let id = self.reserve_authored_comment_id()?;
         self.push_comment_definition(id, author, initials, text, date)?;
         anchor_body_range(
             &mut self.document.body.content,
@@ -2870,7 +2870,7 @@ impl Document {
         }
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
-        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
+        let id = self.reserve_authored_comment_id()?;
         self.anchor_existing_comment_on_text(id, anchor, occurrence)?;
         self.push_comment_definition(id, author, initials, text, CommentDate::Explicit(date))?;
         self.comments_dirty = true;
@@ -3356,7 +3356,7 @@ impl Document {
         drop(read);
         #[cfg(test)]
         drop(parent_read_phase);
-        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
+        let id = self.reserve_authored_comment_id()?;
         let projected = StoryRunRange {
             start: parent.start,
             end,
@@ -3760,6 +3760,11 @@ impl Document {
             }
         }
         Ok(())
+    }
+
+    fn reserve_authored_comment_id(&mut self) -> Result<i32> {
+        let retained = crate::revision::pending_retained_comment_ids(self)?;
+        Arc::make_mut(&mut self.identifiers).reserve_comment_id_around(&retained)
     }
 
     fn ensure_comment_models(&mut self) -> Result<()> {
@@ -7418,6 +7423,80 @@ impl Document {
         Ok(())
     }
 
+    /// Prune orphaned or unbalanced root comments from the main story after
+    /// best-effort body-level fallback comparison rebuilds changed paragraphs.
+    pub(crate) fn prune_orphaned_comments_for_fallback(&mut self) {
+        if self.validate_comment_ownership().is_ok() {
+            return;
+        }
+        let owner = self.doc_part_name.clone();
+        if let Ok(ownership) = self.comment_ownership_at(&owner) {
+            let counts = CommentOwnership::marker_counts(&ownership.markers);
+            let mut to_remove = HashSet::new();
+            for (&id, parent) in &ownership.parents {
+                let count = counts.get(&id).copied().unwrap_or_default();
+                if (parent.is_none() && count == [0; 3])
+                    || count.iter().any(|c| *c > 1)
+                    || count[0] != count[1]
+                    || (count[0] > 0 && count[2] == 0)
+                {
+                    to_remove.extend(ownership.descendants(id));
+                }
+            }
+            if !to_remove.is_empty()
+                && self
+                    .remove_comment_ids_staged_at(&owner, &to_remove)
+                    .is_ok()
+                && self.validate_comment_ownership().is_ok()
+            {
+                return;
+            }
+        }
+        const FALLBACK_COMMENT_REL_TYPES: [&str; 4] = [
+            oxml_opc::relationship::rel_types::COMMENTS,
+            COMMENTS_EXTENDED_REL_TYPE,
+            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+            "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+        ];
+        let mut removed_parts = Vec::new();
+        let mut removed_rel_ids = Vec::new();
+        if let Some(rels) = self.package.get_part_rels_mut(&owner) {
+            rels.items.retain(|r| {
+                if FALLBACK_COMMENT_REL_TYPES.contains(&r.rel_type.as_str()) {
+                    removed_parts.push(OpcPackage::resolve_rel_target(&owner, &r.target));
+                    removed_rel_ids.push(r.id.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            if rels.items.is_empty() {
+                self.package.remove_part_rels(&owner);
+            }
+        }
+        Arc::make_mut(&mut self.identifiers)
+            .retire_authored_story_relationships(&owner, removed_rel_ids);
+        for part in removed_parts {
+            self.package.remove_part(&part);
+            self.package.remove_part_rels(&part);
+            self.package.content_types.remove_override(&part);
+            Arc::make_mut(&mut self.identifiers).retire_authored_part(&part);
+        }
+        self.comments = None;
+        self.comments_part_name = None;
+        self.comments_extended = None;
+        self.comments_extended_part_name = None;
+        self.comments_dirty = false;
+        self.comments_owned = false;
+        self.comments_extended_owned = false;
+        if let Some(xml) = self.package.get_part(&owner).map(|bytes| bytes.to_vec())
+            && let Ok(stripped) = Self::omit_comment_markers(&xml)
+        {
+            let _ = crate::document::set_story_source_xml(self, &owner, stripped);
+        }
+        self.invalidate_layout();
+    }
+
     /// Prove the same actual non-reply definition and its selected companion
     /// and relationship ownership on both sides of this fragment factory.
     pub(crate) fn template_same_comment_copy_definition(
@@ -8177,6 +8256,77 @@ impl Document {
             )));
         }
         Ok(())
+    }
+
+    pub(crate) fn comparison_comment_markers_use_main_story(&self) -> bool {
+        self.glossary_part_name.is_none()
+            && self
+                .comment_ownership_at(&self.doc_part_name)
+                .is_ok_and(|ownership| {
+                    ownership
+                        .markers
+                        .iter()
+                        .all(|(part, markers)| part == &self.doc_part_name || markers.is_empty())
+                })
+            && self.validate_comment_ownership().is_ok()
+    }
+
+    /// Settle the retained threads against the live physical graph. Other
+    /// authored threads keep their definitions and companion parts.
+    pub(crate) fn resolve_retained_comparison_comments(
+        &mut self,
+        original: &CT_Comments,
+        accept: bool,
+    ) -> Result<bool> {
+        let owner = self.doc_part_name.clone();
+        let live = self
+            .comment_relationship_part_at(&owner, oxml_opc::relationship::rel_types::COMMENTS)?
+            .map(|part| CT_Comments::from_xml(self.package.get_part(&part).expect("checked part")))
+            .transpose()?
+            .unwrap_or_default();
+        let archived: BTreeMap<_, _> = original
+            .comments
+            .iter()
+            .map(|definition| (definition.id, definition))
+            .collect();
+        if archived.is_empty() || archived.len() != original.comments.len() {
+            return Err(Error::Other(
+                "invalid retained comparison comment identities".into(),
+            ));
+        }
+        let mut retained_ids = HashSet::new();
+        for live_definition in &live.comments {
+            if let Some(source) = archived.get(&live_definition.id)
+                && (*source != live_definition || !retained_ids.insert(live_definition.id))
+            {
+                return Err(Error::Other(format!(
+                    "retained comparison comment {} was changed",
+                    live_definition.id
+                )));
+            }
+        }
+        if !accept {
+            if retained_ids.len() != archived.len() {
+                return Err(Error::Other(
+                    "cannot reject retained comparison comments after their source anchors were removed".into(),
+                ));
+            }
+            self.validate_comment_ownership()?;
+            return Ok(false);
+        }
+        if !retained_ids.is_empty() {
+            let ownership = self.comment_ownership_at(&owner)?;
+            if ownership.parents.iter().any(|(id, parent)| {
+                !retained_ids.contains(id)
+                    && parent.is_some_and(|parent_id| retained_ids.contains(&parent_id))
+            }) {
+                return Err(Error::Other(
+                    "cannot remove retained comparison comments with a new reply".into(),
+                ));
+            }
+            self.remove_comment_ids_staged_at(&owner, &retained_ids)?;
+        }
+        Ok(retained_ids.len() == live.comments.len())
     }
 
     fn remove_comment_ids_staged_at(&mut self, owner: &str, ids: &HashSet<i32>) -> Result<()> {

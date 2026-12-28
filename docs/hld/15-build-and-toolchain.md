@@ -348,7 +348,7 @@ weight400-versus700 discrimination. It establishes no general browser result.
 | `rpptx` | `html-import` | on | The bounded HTML importer and `scraper`. Enables `default-template` |
 | `rdocx` | `render` | on | The 29 PDF, PNG and raster output methods. Layout, SVG and the layout image classifier stay unconditional |
 | `rdocx` | `html-import` | on | The `html` module, `scraper` and `pulldown-cmark`: HTML, Markdown and MHTML import, MHTML export and `insert_html_fragment` |
-| `rdocx-wasm` | `render` | on | `toPdf`. A local reduced artifact built without it omits only `toPdf` |
+| `rdocx-wasm` | `render` | on | `toPdf` and `toPdfWithOptions` (enables `rdocx/render` and `dep:js-sys`). A local reduced artifact built without it omits only `toPdf` and `toPdfWithOptions` |
 | `rpptx` | `render` | on | Pulls in `rpptx-render`, `oxml-pdf`, and the private bounded PDF importer |
 | `rpptx-wasm` | `render` | off | Adds `toPdf` through the deterministic facade renderer |
 | `rdocx-py`, `rpptx-py` | `extension-module` | off | Must stay off for `cargo test` |
@@ -577,10 +577,10 @@ that version. The original 14-package family is published at the immutable
 0.1.3 and 0.2.0 boundaries.
 
 `oxml-py-support`, `rpptx-py`, and `rpptx-wasm` are not reserved on crates.io.
-The binding crates are not published there. `rpptx-wasm` is an implemented
-workspace crate with no crates.io publication path. Its reviewed npm surface is
-the local `@tensorbee/rpptx-wasm` bundler tarball. Registry publication remains
-unconfigured and unauthorized.
+The binding and WASM crates are not published there. `rpptx-wasm` is an
+implemented workspace crate with no crates.io publication path. Its reviewed
+npm package is `@tensorbee-io/rpptx-wasm`, aligned with the incubating family
+version (`0.17.0`) and published through the unified family workflow.
 
 The exact incubating crates.io allowlist now contains 15 implemented shared
 and PowerPoint packages. They are
@@ -593,8 +593,9 @@ reviewed SHA `58ca5a279277f7cd8de0b8f250fb4650de14371b`. The earlier 0.11.0, 0.1
 and 0.4.0 registry releases remain available, and no existing version or tag
 was moved. Manifest eligibility and allowlist membership do not authorize a
 later publication without a separately approved `/release` invocation at the
-exact reviewed SHA. The unpublished `rpptx-wasm` preparation member remains at
-0.12.1 without gaining another publication path. The failed immutable
+exact reviewed SHA. The `rpptx-wasm` crate is aligned to the incubating
+`0.17.0` family version for npm packaging (`@tensorbee-io/rpptx-wasm`) while
+staying `publish = false` on crates.io. The failed immutable
 `rpptx-v0.12.0` tag
 published no registry packages and created no GitHub release.
 
@@ -665,21 +666,22 @@ keeps archive verification enabled. Registry waits separate dependency layers,
 and authentication, network, compilation and duplicate-version failures fail
 the job.
 
-A single `wheels.yml` tag run builds the selected Rust CLI, Python wheels and
-source distribution. The six CLI and seven Python build jobs attest their
-produced files using GitHub build provenance with job-scoped OIDC and
-attestation permissions. The aggregate job validates exactly thirteen
-selected-family payloads, verifies each downloaded subject with `gh attestation
-verify FILE -R tensorbee/rdocx` against the workflow and tag source SHA, and
-writes one `SHA256SUMS` over all thirteen files. Both registry publication
-jobs depend on that gate. Only the crates.io job receives
-`CARGO_REGISTRY_TOKEN`. The PyPI job stays directly in `wheels.yml`, under
-`pypi` environment OIDC, to preserve its trusted publisher filename.
-The GitHub release job waits for both registry jobs and publishes the thirteen
-payloads, checksum file and reviewed notes as one release. A partial registry
-publication retains the immutable tag and leaves the GitHub release absent.
-All third-party actions are pinned to reviewed full commit SHAs. The CLI
-manifest cargo-binstall URLs point to these same family tags and archives.
+A single `wheels.yml` tag run builds the selected Rust CLI, Python wheels,
+Python source distribution, and npm WASM tarball. The six CLI, seven Python,
+and one npm build jobs attest their produced files using GitHub build
+provenance with job-scoped OIDC and attestation permissions. The aggregate job
+validates exactly fourteen selected-family payloads, verifies each downloaded
+subject with `gh attestation verify FILE -R tensorbee/rdocx` against the
+workflow and tag source SHA, and writes one `SHA256SUMS` over all fourteen
+files. All three registry publication jobs depend on that gate. Only the
+crates.io job receives `CARGO_REGISTRY_TOKEN`. The PyPI and npm jobs stay
+directly in `wheels.yml`, under `pypi` and `npm` environment OIDC, to preserve
+their trusted publisher filename. The GitHub release job waits for all three
+registry jobs and publishes the fourteen payloads, checksum file and reviewed
+notes as one release. A partial registry publication retains the immutable tag
+and leaves the GitHub release absent. All third-party actions are pinned to
+reviewed full commit SHAs. The CLI manifest cargo-binstall URLs point to these
+same family tags and archives.
 
 The generated archives remain subject to the crates.io 10 MiB ceiling.
 `oxml-layout` contains all 27 bundled fonts and their required legal files, and
@@ -700,16 +702,17 @@ Two new release tag namespaces:
 
 | Tag | Workflow | Publishes |
 |---|---|---|
-| `v*` | `wheels.yml` | stable crates.io family, `rdocx` CLI and PyPI distribution |
-| `rpptx-v*` | `wheels.yml` | incubating crates.io family, `rpptx` CLI and PyPI distribution |
+| `v*` | `wheels.yml` | stable crates.io family, `rdocx` CLI, PyPI distribution, and `@tensorbee-io/rdocx-wasm` on npm |
+| `rpptx-v*` | `wheels.yml` | incubating crates.io family, `rpptx` CLI, PyPI distribution, and `@tensorbee-io/rpptx-wasm` on npm |
 
 The historical `py-rdocx-v*` and `py-rpptx-v*` tags remain immutable release
 records, but do not trigger new publication. Manual `wheels.yml` dispatch
-builds both Python distributions and uploads twelve `cp39-abi3` wheels and two
-source distributions without registry or GitHub release authority. A new
-family tag builds only the selected Python project cells. The selected
-project's six wheels and one source distribution are validated before PyPI
-publishes them through OIDC. There is no long-lived PyPI secret.
+builds both Python distributions and both npm WASM packages and uploads twelve
+`cp39-abi3` wheels, two source distributions, and two npm tarballs without
+registry or GitHub release authority. A new family tag builds only the selected
+Python and npm project cells. The selected project's six wheels, one source
+distribution, and one npm tarball are validated before PyPI and npm publish
+them through OIDC. There is no long-lived PyPI or npm secret.
 
 ## Release process
 
@@ -723,9 +726,9 @@ that inherit `[workspace.package].version`, including the unpublished
 `rdocx-wasm`, `rdocx-py`, and `oxml-py-support` packages, use cargo-release's
 effective `workspace` shared-version group and the `v{{version}}` tag template.
 That shared-version group, the `rdocx` Python project and rdocx WASM
-contract literals are prepared at `0.18.0`, together with the exact
+contract literals are prepared at `0.19.0`, together with the exact
 seven-package stable family. Its release notes come from `/release-notes`.
-The prepared stable packages require shared OOXML `0.16.0`. The previous
+The prepared stable packages require shared OOXML `0.17.0`. The previous
 unified releases `v0.17.0` and `rpptx-v0.15.0` are immutable at reviewed
 main `eb980e94c`. Earlier complete unified
 stable releases, including immutable `v0.16.4` at
@@ -747,10 +750,9 @@ immutable registry releases, including the complete 0.12.0 family, remain
 available. No binding, WASM, Python, npm, or
 incubating package gained publication authority from the stable release.
 The 15 publishable `oxml-*` and `rpptx*` package manifests and the unpublished
-`rpptx-py` binding crate use explicit version `0.16.0`, the named `incubating`
-group and the `rpptx-v{{version}}` tag template. The previous
-`rpptx-v0.15.0` release is immutable at `eb980e94c`. The unpublished `rpptx-wasm`
-crate remains at 0.12.1 with its separate npm boundary. The crates.io
+`rpptx-py` and `rpptx-wasm` crates use explicit version `0.17.0`, the named
+`incubating` group and the `rpptx-v{{version}}` tag template. The previous
+`rpptx-v0.15.0` release is immutable at `eb980e94c`. The crates.io
 allowlist remains exactly 15 packages. Earlier complete unified releases,
 including immutable `rpptx-v0.14.4` at `24af95d3d94c25e95f61a75e7e21f18fa95b6363`,
 remain available. The
@@ -772,10 +774,11 @@ AppVersion stamp and the CLI version.
 Current local verification checks all22 locally patched published archives,
 normalized inventory and exact source payloads below10MiB. Fresh local wheels
 and source distributions for both families run clean Python3.9/3.12 runtime and
-Python3.12 typing checks. Both WASM bindings and current npm carrier contracts
-retain their existing separate authority. Final integrated full verification,
+Python3.12 typing checks. Both WASM npm packages (`@tensorbee-io/rdocx-wasm`
+and `@tensorbee-io/rpptx-wasm`) align with their family versions and publish
+through `wheels.yml` under `/release`. Final integrated full verification,
 sprint review and SHA-bound hosted build-only rehearsal remain mandatory before
-close. The shared `0.16.0` family publishes before Word `0.18.0` because the verified
+close. The shared `0.17.0` family publishes before Word `0.19.0` because the verified
 internal pins and Word's calls to new shared OPC functions require it, each
 with its own approval at reviewed main. The patched local packaging dry run
 cannot show that order.
@@ -823,17 +826,18 @@ unchanged bundles and embedded approved roots, with no hidden network fetch.
 The running gate requires completed native/sign jobs without requiring its own
 future completion. External consumers require actual successful final-source
 CI and reject newer relevant failures. SemVer proof artifacts stay outside all
-product distribution directories and checksum globs. The twenty-six build-only
-payloads and four skipped publication jobs keep their existing contract.
+product distribution directories and checksum globs. The twenty-eight build-only payloads and five skipped downstream jobs keep
+their existing build-only isolation contract.
 
 
 `/release {vX.Y.Z | rpptx-vX.Y.Z}` is the only command allowed to create or
-push a new family release tag or start crates.io or PyPI publication. It
-selects one Rust allowlist, one CLI and one Python distribution at a matching
-version. The tagged run must contain six CLI archives, six `cp39-abi3` wheels,
-one source distribution, one complete checksum file and verifiable build
-provenance for every payload. The selected PyPI trusted publisher remains
-`wheels.yml` in the `pypi` environment.
+push a new family release tag or start crates.io, PyPI, or npm publication. It
+selects one Rust allowlist, one CLI, one Python distribution, and one npm WASM
+package at a matching version. The tagged run must contain six CLI archives,
+six `cp39-abi3` wheels, one source distribution, one npm tarball, one complete
+checksum file and verifiable build provenance for every payload. The selected
+PyPI trusted publisher remains `wheels.yml` in the `pypi` environment, and the
+selected npm trusted publisher uses `wheels.yml` in the `npm` environment.
 
 `/release-notes TAG` is the deliberate preparation ceremony for the two
 new unified namespaces. It derives human-written highlights, additions, fixes,
@@ -909,19 +913,22 @@ source for each F-ID's title and size. It refreshes those fields and adds newly
 listed F-IDs while preserving the existing phase, feature state, owner, wave,
 worker handoff, review, and verification records.
 
-A new family release tag starts `wheels.yml`. Before either registry job, the
+A new family release tag starts `wheels.yml`. Before any registry job, the
 asset job proves that the tag points to the current `main` commit and its
 closed sprint tag. It checks the exact selected publishable workspace crates,
 their lockfile versions and their unpacked package inventory after the full
 workspace publication dry run. Cargo removes dry-run `.crate` files on a fresh
 target directory, so the selected inventory checks each package directory and
-its manifest. The job also checks all thirteen assets and their
+its manifest. The job also checks all fourteen assets and their
 producer attestations. The Rust job reproduces the deterministic hash baseline
 before crates.io publication. The Python job publishes through the existing
-PyPI trusted publisher. A successful release requires every selected registry
-entry and owner to report the requested version, plus one matching GitHub
-release at the reviewed `main` SHA. `rdocx-wasm` inherits the stable workspace version
-but stays `publish = false` because its distribution path is npm.
+PyPI trusted publisher, and the npm job publishes the selected
+`@tensorbee-io/<family>-wasm` tarball through the npm trusted publisher with
+provenance. A successful release requires every selected registry entry and
+owner to report the requested version, plus one matching GitHub release at the
+reviewed `main` SHA. `rdocx-wasm` inherits the stable workspace version and
+`rpptx-wasm` tracks the incubating family version, while both stay
+`publish = false` on crates.io because their distribution path is npm.
 
 The current Python release boundary is reviewed SHA
 `58ca5a279277f7cd8de0b8f250fb4650de14371b`. Immutable tags
@@ -1154,15 +1161,17 @@ places its `wasm-opt` on `PATH`, and verifies the exact official identity
 
 Both WASM manifests use release optimization arguments `-Oz`,
 `--enable-bulk-memory`, and `--enable-nontrapping-float-to-int`. The job builds
-the exact scoped release bundler packages with locked dependencies, packs each
-one locally, installs it into a separate fresh consumer with an isolated cache
-and scripts disabled, and checks exact identity, WASM, JavaScript glue, public
-TypeScript declarations, and imports. The package gate grants no registry
-authentication, token, OIDC, publication, release, or tag authority. The
-document suite also requires generated `toPdf` to return a complete PDF with an
-embedded bundled Carlito font. Checkout, setup-node, the Rust toolchain, and the
-Rust cache use reviewed full commit SHAs. The presentation render-profile and
-optimized-size gates remain local.
+the exact `@tensorbee-io/rdocx-wasm` and `@tensorbee-io/rpptx-wasm` release
+web packages with locked dependencies, stages each via `stage-npm-package`,
+packs each one locally, validates it with `npm-release-artifacts`, installs it
+into a separate fresh consumer with an isolated cache and scripts disabled, and
+checks exact identity, WASM, JavaScript glue, `node.mjs` wrapper, public
+TypeScript declarations, and standard Node ESM execution. The package gate
+grants no registry authentication, token, OIDC, publication, release, or tag
+authority. The document suite also requires generated `toPdf` to return a
+complete PDF with an embedded bundled Carlito font. Checkout, setup-node, the
+Rust toolchain, and the Rust cache use reviewed full commit SHAs. The
+presentation render-profile and optimized-size gates remain local.
 
 **A dedicated Python artifact workflow.** Its product matrix is the Cartesian
 product of `rdocx` and `rpptx` with manylinux_2_28 x86_64 and aarch64,
@@ -1577,8 +1586,8 @@ decode of the shipping wasm32 build remains a final gate. A new or changed face
 needs a new admitted asset, its parsed metadata and the exhaustive decode test,
 never an extended table alone.
 
-The measured `oxml-layout` 0.16.0 crate archive is 9,725,988 bytes,
-leaving 759,772 bytes under the 10,485,760-byte crates.io limit.
+The measured `oxml-layout` 0.16.0 crate archive is 9,726,966 bytes,
+leaving 758,794 bytes under the 10,485,760-byte crates.io limit.
 The roughly 4.8 MB archive growth over the prior release comes from retaining
 the original TTF files beside the encoded `.ttf.zlib` assets in the published
 crate tarball for custody. Account for this headroom when adding a bundled face.

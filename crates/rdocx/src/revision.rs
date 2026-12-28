@@ -1820,6 +1820,22 @@ fn comment_comparison_record(
     Ok(Some((record, metadata)))
 }
 
+pub(crate) fn pending_retained_comment_ids(document: &Document) -> Result<Vec<i32>> {
+    let Some((record, _)) = comment_comparison_record(document)? else {
+        return Ok(Vec::new());
+    };
+    if record.get("version").and_then(serde_json::Value::as_u64)
+        != Some(crate::comparison::RETAINED_COMMENT_COMPARISON_VERSION)
+    {
+        return Ok(Vec::new());
+    }
+    Ok(crate::comparison::retained_comparison_comments(&record)?
+        .comments
+        .into_iter()
+        .map(|comment| comment.id)
+        .collect())
+}
+
 pub(crate) fn comment_comparison_revision(
     document: &Document,
     story: StoryId,
@@ -4386,7 +4402,21 @@ impl Document {
         if let Some((record, metadata)) = comment_comparison_record(&candidate)?
             && scope.matches(&metadata)
         {
-            if matches!(resolution, Resolution::Reject) {
+            let version = record.get("version").and_then(serde_json::Value::as_u64);
+            if version == Some(crate::comparison::RETAINED_COMMENT_COMPARISON_VERSION) {
+                let original = crate::comparison::retained_comparison_comments(&record)?;
+                let clear_bundle = candidate.resolve_retained_comparison_comments(
+                    &original,
+                    matches!(resolution, Resolution::Accept),
+                )?;
+                if clear_bundle {
+                    crate::comparison::apply_comment_snapshot(
+                        &mut candidate,
+                        &serde_json::Value::Array(Vec::new()),
+                        true,
+                    )?;
+                }
+            } else if matches!(resolution, Resolution::Reject) {
                 if let Some(ids) = record
                     .get("added_reply_ids")
                     .and_then(serde_json::Value::as_array)
@@ -4406,7 +4436,7 @@ impl Document {
                     record.get("original").ok_or_else(|| {
                         Error::Other("missing original comment snapshot".to_owned())
                     })?,
-                    record.get("version").and_then(serde_json::Value::as_u64) == Some(2),
+                    version == Some(2),
                 )?;
             }
             candidate
@@ -4944,6 +4974,51 @@ impl RevisionScope<'_> {
     }
 }
 
+#[test]
+fn whole_paragraph_deletion_spells_retained_insertion_text_for_word() {
+    let retained = r#"<w:ins w:id="73" w:author="Earlier"><w:r><w:t xml:space="preserve"> kept </w:t></w:r></w:ins>"#;
+    let foreign = r#"<f:inline xmlns:f="urn:other"><w:ins w:id="1778776725728" w:author="Earlier"><w:r><w:t>opaque</w:t></w:r></w:ins></f:inline>"#;
+    let linked = retained.replace(r#"id="73""#, r#"id="75""#);
+    let aliased = format!(
+        r#"<q:ins xmlns:q="{WORD_NS}" xmlns:w="urn:producer" q:id="1778776725727" q:author="Earlier"><q:r><q:t>aliased</q:t><w:t>foreign leaf</w:t></q:r></q:ins>"#
+    );
+    let lower = r#"<w:hyperlink w:anchor="lower"><w:ins w:id="1778776725729" w:author="Earlier"><w:r><w:t>opaque link</w:t></w:r></w:ins></w:hyperlink>"#;
+    let source = format!(
+        r#"<w:p>{retained}<w:hyperlink w:anchor="here">{linked}</w:hyperlink>{foreign}{aliased}<w:sdt><w:sdtContent>{lower}</w:sdtContent></w:sdt></w:p>"#
+    );
+    let tracked = tracked_paragraph_children(
+        &source,
+        true,
+        false,
+        &mut |content| Ok(format!("<w:del>{content}</w:del>")),
+        None,
+    )
+    .unwrap();
+    for source in [retained, linked.as_str()] {
+        assert!(
+            tracked.contains(&source.replace("w:t", "w:delText")),
+            "{tracked}"
+        );
+    }
+    assert!(tracked.contains(foreign), "{tracked}");
+    assert!(tracked.contains(lower), "{tracked}");
+    assert!(
+        tracked.contains(&aliased.replace("q:t", "q:delText")),
+        "{tracked}"
+    );
+    let inserted = tracked_paragraph_children(
+        &source,
+        false,
+        false,
+        &mut |content| Ok(format!("<w:ins>{content}</w:ins>")),
+        None,
+    )
+    .unwrap();
+    for source in [retained, linked.as_str(), aliased.as_str()] {
+        assert!(inserted.contains(source), "{inserted}");
+    }
+}
+
 /// Track actual paragraph-content owners without moving a simple field or
 /// hyperlink into the narrower run-revision grammar. The adaptor supplies only
 /// the caller's paragraph root and canonical writer binding, not a new resolver root.
@@ -5144,15 +5219,48 @@ pub(crate) fn tracked_paragraph_children(
                     "comparison cannot track nested hyperlinks in a whole paragraph".into(),
                 ));
             }
-            if deleted
-                && element.word
-                && matches!(element.local.as_str(), "t" | "instrText")
-                && element.parent.is_some_and(|parent| {
-                    inline_source[parent]
-                        && tree.elements[parent].modeled
-                        && tree.elements[parent].word
-                        && tree.elements[parent].local == "r"
+            if !deleted || !element.word || !matches!(element.local.as_str(), "t" | "instrText") {
+                continue;
+            }
+            let Some(parent) = element.parent else {
+                continue;
+            };
+            let run = &tree.elements[parent];
+            if !run.word || run.local != "r" {
+                continue;
+            }
+            if run.modeled && inline_source[parent] {
+                renames.push(index);
+                continue;
+            }
+            if element.local != "t" {
+                continue;
+            }
+            let Some(insertion_index) = run.parent else {
+                continue;
+            };
+            let insertion = &tree.elements[insertion_index];
+            if !insertion.word
+                || insertion.local != "ins"
+                || !insertion.parent.is_some_and(|owner| {
+                    inline_source[owner] && modeled_child(&tree.elements[owner], true, "ins")
                 })
+            {
+                continue;
+            }
+            // Word can open these ordinary retained insertion IDs even when
+            // they exceed the resolver's i32 range. Recognize text spelling
+            // only here, without assigning a resolver identity.
+            if (insertion.modeled && run.modeled)
+                || (tree
+                    .word_attribute(insertion_index, "id")?
+                    .is_some_and(|id| {
+                        id.bytes().all(|byte| byte.is_ascii_digit())
+                            && id.parse::<i64>().is_ok_and(|id| id > i64::from(i32::MAX))
+                    })
+                    && tree
+                        .word_attribute(insertion_index, "author")?
+                        .is_some_and(|author| !author.is_empty()))
             {
                 renames.push(index);
             }

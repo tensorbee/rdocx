@@ -95,3 +95,60 @@ pub(crate) fn property_reject_writer_conflicts(
     }
     Ok(())
 }
+
+/// Parse an OOXML DrawingML percentage value into thousandths of a percent (`Percent1000`).
+///
+/// Accepts both Transitional integer thousandths (`"50000"`, `"-20000"`) and
+/// ISO/IEC 29500-1 Strict `%`-suffixed decimal percentages (`"0%"`, `"67%"`,
+/// `"62.5%"`, `"-20%"`, `"800%"`).
+pub(crate) fn parse_ooxml_percent_i32(raw: &str) -> Option<i32> {
+    let Some(body) = raw.strip_suffix('%') else {
+        return raw.parse::<i32>().ok();
+    };
+    let (negative, unsigned) = match body.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, body),
+    };
+    let (int_part, frac_part) = match unsigned.split_once('.') {
+        Some((int_str, frac_str)) => (int_str, Some(frac_str)),
+        None => (unsigned, None),
+    };
+    if int_part.is_empty() || !int_part.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if let Some(frac) = frac_part
+        && (frac.is_empty() || !frac.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    let mut integer = 0u64;
+    for byte in int_part.bytes() {
+        integer = integer
+            .checked_mul(10)?
+            .checked_add(u64::from(byte - b'0'))?;
+    }
+    let mut magnitude = integer.checked_mul(1_000)?;
+    if let Some(frac) = frac_part {
+        let bytes = frac.as_bytes();
+        let d0 = u64::from(bytes[0] - b'0');
+        let d1 = bytes.get(1).map_or(0, |&b| u64::from(b - b'0'));
+        let d2 = bytes.get(2).map_or(0, |&b| u64::from(b - b'0'));
+        let round_up = u64::from(bytes.get(3).is_some_and(|&b| b >= b'5'));
+        magnitude = magnitude.checked_add(d0 * 100 + d1 * 10 + d2 + round_up)?;
+    }
+    if negative {
+        let min_mag = (i32::MAX as u64) + 1;
+        if magnitude > min_mag {
+            return None;
+        }
+        if magnitude == min_mag {
+            Some(i32::MIN)
+        } else {
+            Some(-(magnitude as i32))
+        }
+    } else if magnitude <= i32::MAX as u64 {
+        Some(magnitude as i32)
+    } else {
+        None
+    }
+}

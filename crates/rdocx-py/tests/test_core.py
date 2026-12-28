@@ -860,6 +860,70 @@ def test_revision_style_colours_only_the_tracked_view():
             render(revision_view="tracked", revision_style="color")
 
 
+def test_fx504_word_revision_style_and_best_effort_compare():
+    import rdocx
+
+    original = rdocx.Document()
+    original.add_paragraph("Keep OLDWORD here.")
+    edited = rdocx.Document()
+    edited.add_paragraph("Keep NEWWORD here.")
+    original.compare(edited, "Reviewer", "2026-09-30T12:00:00Z")
+    for render in (
+        lambda **view: original.to_pdf(**view),
+        lambda **view: original.render_page_to_png(0, 24.0, **view),
+        lambda **view: original.render_all_pages(24.0, **view),
+        lambda **view: original.render_pages(dpi=24.0, **view),
+    ):
+        plain = render(revision_view="tracked", revision_style="plain")
+        legal = render(revision_view="tracked", revision_style="legal")
+        word = render(revision_view="tracked", revision_style="word")
+        assert plain != word
+        assert word != legal
+        for view in ({}, {"revision_view": "accepted"}):
+            with pytest.raises(ValueError, match="revision_style applies only"):
+                render(revision_style="word", **view)
+
+    # Structurally divergent related-story shells (footer only on edited) make strict
+    # compare refuse while best_effort succeeds on edited's shell and round-trips through
+    # accept_all() and reject_all().
+    base = rdocx.Document()
+    base.add_paragraph("Clause one original.")
+    next_doc = rdocx.Document()
+    next_doc.set_footer("Edited Footer")
+    next_doc.add_paragraph("Clause one revised.")
+
+    with pytest.raises(rdocx.RdocxError):
+        base.compare(next_doc, "Reviewer", "2026-09-30T12:00:00Z")
+
+    base_for_ctx = rdocx.Document.from_bytes(base.to_bytes())
+    base.compare(
+        next_doc,
+        "Reviewer",
+        "2026-09-30T12:00:00Z",
+        granularity="word",
+        best_effort=True,
+    )
+    redline_bytes = base.to_bytes()
+    assert base.section(0).footer.paragraphs[0].text == "Edited Footer"
+    assert base.to_pdf(revision_view="tracked", revision_style="word").startswith(b"%PDF-")
+
+    accepted = rdocx.Document.from_bytes(redline_bytes)
+    accepted.accept_all()
+    assert [p.text for p in accepted.paragraphs] == ["Clause one revised."]
+
+    rejected = rdocx.Document.from_bytes(redline_bytes)
+    rejected.reject_all()
+    assert [p.text for p in rejected.paragraphs] == ["Clause one original."]
+
+    ctx = rdocx.CollaborationContext("Reviewer", "2026-09-30T12:00:00Z")
+    base_for_ctx.compare_with_context(
+        next_doc, ctx, granularity="word", best_effort=True
+    )
+    assert base_for_ctx.section(0).footer.paragraphs[0].text == "Edited Footer"
+    base_for_ctx.accept_all()
+    assert [p.text for p in base_for_ctx.paragraphs] == ["Clause one revised."]
+
+
 def test_issue_253_selected_view_controls_page_count():
     import rdocx
 

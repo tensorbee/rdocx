@@ -31658,12 +31658,19 @@ fn empty_story_layout_input() -> rdocx_layout::LayoutInput {
         sequence_snapshot: None,
         automatic_hyphenation: false,
         clamp_tabs_past_margin: false,
+        wp_justification: false,
         legacy_table_positioning: false,
         modern_footnote_layout: false,
         footnote_layout_like_word8: false,
         mirror_margins: false,
         gutter_at_top: false,
         do_not_use_html_paragraph_auto_spacing: false,
+        do_not_expand_shift_return: false,
+        display_background_shape: false,
+        do_not_use_indent_as_numbering_tab_stop: false,
+        allow_space_of_same_style_in_table: false,
+        split_pg_break_and_para_mark: false,
+        diagram_drawings: std::collections::HashMap::new(),
         default_tab_stop: None,
         math_properties: None,
         note_defaults: [None, None],
@@ -44075,12 +44082,19 @@ mod advanced_table_geometry_regressions {
             sequence_snapshot: None,
             automatic_hyphenation: false,
             clamp_tabs_past_margin: false,
+            wp_justification: false,
             legacy_table_positioning: false,
             modern_footnote_layout: false,
             footnote_layout_like_word8: false,
             mirror_margins: false,
             gutter_at_top: false,
             do_not_use_html_paragraph_auto_spacing: false,
+            do_not_expand_shift_return: false,
+            display_background_shape: false,
+            do_not_use_indent_as_numbering_tab_stop: false,
+            allow_space_of_same_style_in_table: false,
+            split_pg_break_and_para_mark: false,
+            diagram_drawings: std::collections::HashMap::new(),
             default_tab_stop: None,
             math_properties: None,
             note_defaults: [None, None],
@@ -428778,7 +428792,7 @@ fn comment_balloons_scale_page_and_draw_non_overlapping_cards() {
         "missing top-level prefix in {joined}"
     );
     assert!(
-        joined.contains("Commented [BJ1R2]:"),
+        joined.contains("Commented [1R2]:"),
         "missing reply prefix in {joined}"
     );
     assert!(
@@ -430876,9 +430890,9 @@ fn fx413e_compare_best_effort_handles_mismatched_stories_tables_strict_ooxml_and
         "best-effort fallback must emit diagnostic"
     );
     assert_eq!(
-        base.header_text().as_deref(),
-        Some("Original Base Header"),
-        "unserialized in-memory base header must survive best-effort fallback"
+        base.footer_text().as_deref(),
+        Some("Only in edited footer"),
+        "unserialized in-memory edited footer must survive best-effort fallback"
     );
     assert_accept_reject_parity(
         &mut base,
@@ -442106,4 +442120,240 @@ fn s99_compare_width_only_grids_follow_formatting_policy_and_resolve() {
     let mut rejected = Document::from_bytes(&bytes).unwrap();
     rejected.reject_all().unwrap();
     assert!(!document_xml(&mut rejected).contains("Cell 1"));
+}
+
+#[test]
+fn fx485_cropped_word_pictures_render_visible_quadrants_to_pdf_and_png() {
+    use oxml_layout::{Color, LayoutResult, PageFrame, PositionedElement, Rect};
+    use rdocx::{
+        DrawingHorizontalRelativeFrom, DrawingVerticalRelativeFrom, DrawingWrap, Length,
+        PictureAnchor, PictureCrop, PictureOptions,
+    };
+    use std::sync::Arc;
+
+    // Build a 16x16 4-quadrant PNG: TL red, TR green, BL blue, BR yellow.
+    let quad_layout = LayoutResult::new(
+        vec![Arc::new(PageFrame::new(
+            1,
+            16.0,
+            16.0,
+            vec![
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("DC2828"),
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 8.0,
+                        y: 0.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("28B43C"),
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 8.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("285ADC"),
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 8.0,
+                        y: 8.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("E6C81E"),
+                },
+            ],
+        ))],
+        Vec::new(),
+        None,
+        Vec::new(),
+    );
+    let png = oxml_pdf::render_page_to_png(&quad_layout, 0, 72.0).expect("encode quadrant png");
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Crop control");
+    let body = doc
+        .paragraph_story_location(0)
+        .unwrap()
+        .unwrap()
+        .story()
+        .clone();
+    doc.add_picture_with_options(
+        &body,
+        &png,
+        "quadrants.png",
+        PictureOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(144.0),
+            crop: Some(PictureCrop {
+                left: 50_000,
+                top: 50_000,
+                right: 0,
+                bottom: 0,
+            }),
+            anchor: None,
+            name: Some("InlineCrop".into()),
+            description: None,
+            title: None,
+            decorative: false,
+        },
+    )
+    .unwrap();
+    let body = doc
+        .paragraph_story_location(0)
+        .unwrap()
+        .unwrap()
+        .story()
+        .clone();
+    doc.add_picture_with_options(
+        &body,
+        &png,
+        "quadrants.png",
+        PictureOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(144.0),
+            crop: Some(PictureCrop {
+                left: 0,
+                top: 0,
+                right: 50_000,
+                bottom: 50_000,
+            }),
+            anchor: Some(PictureAnchor {
+                horizontal_relative_from: DrawingHorizontalRelativeFrom::Margin,
+                horizontal_offset: Length::pt(216.0),
+                horizontal_alignment: None,
+                vertical_relative_from: DrawingVerticalRelativeFrom::Margin,
+                vertical_offset: Length::pt(144.0),
+                vertical_alignment: None,
+                wrap: DrawingWrap::None,
+                distance_top: Length::pt(0.0),
+                distance_bottom: Length::pt(0.0),
+                distance_left: Length::pt(0.0),
+                distance_right: Length::pt(0.0),
+                relative_height: 0,
+                behind_text: false,
+            }),
+            name: Some("AnchorCrop".into()),
+            description: None,
+            title: None,
+            decorative: false,
+        },
+    )
+    .unwrap();
+
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let xml = {
+        let mut copy = Document::from_bytes(&saved).unwrap();
+        document_xml(&mut copy)
+    };
+    assert!(xml.contains("a:srcRect"), "saved xml must retain a:srcRect");
+
+    let pdf = reopened.to_pdf_deterministic().unwrap();
+    assert!(!pdf.is_empty());
+
+    // Inflate PDF content streams and verify writer.rs emitted both clip paths and
+    // both expanded 288x288 image transforms.
+    let mut inflated_streams = String::new();
+    let mut pos = 0usize;
+    while let Some(rel) = pdf[pos..].windows(6).position(|w| w == b"stream") {
+        let start = pos + rel + 6;
+        let data_start = if pdf.get(start..start + 2) == Some(b"\r\n") {
+            start + 2
+        } else if pdf.get(start) == Some(&b'\n') {
+            start + 1
+        } else {
+            pos = start;
+            continue;
+        };
+        let Some(end_rel) = pdf[data_start..].windows(9).position(|w| w == b"endstream") else {
+            break;
+        };
+        let raw = &pdf[data_start..data_start + end_rel];
+        let trimmed = raw
+            .strip_suffix(b"\r\n")
+            .or_else(|| raw.strip_suffix(b"\n"))
+            .unwrap_or(raw);
+        if let Ok(decompressed) = miniz_oxide::inflate::decompress_to_vec_zlib(trimmed)
+            && let Ok(text) = std::str::from_utf8(&decompressed)
+        {
+            inflated_streams.push_str(text);
+            inflated_streams.push('\n');
+        }
+        pos = data_start + end_rel + 9;
+    }
+    let clip_ops =
+        inflated_streams.matches("\nW\nn").count() + inflated_streams.matches(" W n").count();
+    assert!(
+        clip_ops >= 2,
+        "PDF content stream must emit at least two clip operators (W n), got {clip_ops}"
+    );
+    assert!(
+        inflated_streams.contains("144 0 l") && inflated_streams.contains("144 144 l"),
+        "PDF content stream must clip to the 144x144 picture extent"
+    );
+    assert!(
+        inflated_streams.contains("288 0 0 -288 -144 144 cm"),
+        "PDF content stream must emit inline expanded image matrix"
+    );
+    assert!(
+        inflated_streams.contains("288 0 0 -288 0 288 cm"),
+        "PDF content stream must emit anchored expanded image matrix"
+    );
+
+    let layout = reopened.layout_deterministic().unwrap();
+    assert_eq!(layout.layout.pages.len(), 1);
+    let rgb = oxml_pdf::render_page_to_rgb(&layout.layout, 0, 72.0).unwrap();
+    let sample = |x: u32, y: u32| -> [u8; 3] {
+        let idx = ((y * rgb.width + x) * 3) as usize;
+        [rgb.rgb[idx], rgb.rgb[idx + 1], rgb.rgb[idx + 2]]
+    };
+    // Inline crop (l=50%, t=50%) occupies margin+(0..144, ~14..158) -> center (144, 150) is YELLOW.
+    let inline_px = sample(144, 150);
+    assert!(
+        inline_px[0] > 200 && inline_px[1] > 170 && inline_px[2] < 60,
+        "inline cropped quadrant should be yellow, got {inline_px:?}"
+    );
+    // Anchor crop (r=50%, b=50%) occupies margin+(216..360, 144..288) -> center (360, 288) is RED.
+    let anchor_px = sample(360, 288);
+    assert!(
+        anchor_px[0] > 190 && anchor_px[1] < 70 && anchor_px[2] < 70,
+        "anchored cropped quadrant should be red, got {anchor_px:?}"
+    );
+    // Outside both the inline clip box (x=50, y=150) and anchored clip box [288..432, 216..360]
+    // (x=450, y=288 and x=360, y=380) must stay pure white.
+    assert_eq!(sample(50, 150), [255, 255, 255]);
+    assert_eq!(sample(450, 288), [255, 255, 255]);
+    assert_eq!(sample(360, 380), [255, 255, 255]);
+
+    // Bounded single-page PNG output must match full render byte-for-byte.
+    let full_png = oxml_pdf::render_page_to_png(&layout.layout, 0, 72.0).unwrap();
+    let bounded = reopened
+        .render_pages_deterministic(
+            &[0],
+            oxml_pdf::RasterOptions {
+                dpi: 72.0,
+                format: oxml_pdf::RasterFormat::Png {
+                    transparent_background: false,
+                },
+            },
+        )
+        .unwrap();
+    let oxml_pdf::RasterOutput::SeparatePages(bounded_pages) = bounded else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(bounded_pages.len(), 1);
+    assert_eq!(full_png, bounded_pages[0]);
 }

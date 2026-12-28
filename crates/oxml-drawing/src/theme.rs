@@ -37,6 +37,193 @@ mod tests {
     }
 
     #[test]
+    fn fx580_strict_theme_percentages_parse() {
+        use crate::color::{ColorChoice, ColorTransform};
+        use crate::fill::{BlipMode, Fill};
+        use crate::line::{LineDash, LineJoin};
+        use crate::namespace::parse_ooxml_percent_i32;
+        use oxml_core::units::Percent1000;
+
+        assert_eq!(parse_ooxml_percent_i32("0%"), Some(0));
+        assert_eq!(parse_ooxml_percent_i32("-0%"), Some(0));
+        assert_eq!(parse_ooxml_percent_i32("67%"), Some(67_000));
+        assert_eq!(parse_ooxml_percent_i32("62.5%"), Some(62_500));
+        assert_eq!(parse_ooxml_percent_i32("12.3456%"), Some(12_346));
+        assert_eq!(parse_ooxml_percent_i32("-20%"), Some(-20_000));
+        assert_eq!(parse_ooxml_percent_i32("-2147483.648%"), Some(i32::MIN));
+        assert_eq!(parse_ooxml_percent_i32("800%"), Some(800_000));
+        assert_eq!(parse_ooxml_percent_i32("50000"), Some(50_000));
+        for bad in [
+            "",
+            "%",
+            "-%",
+            "+50%",
+            "100.%",
+            ".5%",
+            "abc%",
+            "2147483.648%",
+            "99999999%",
+        ] {
+            assert_eq!(parse_ooxml_percent_i32(bad), None, "must reject {bad:?}");
+        }
+
+        let strict_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://purl.oclc.org/ooxml/drawingml/main" name="Strict Office Theme">
+  <a:themeElements>
+    <a:clrScheme name="Office">
+      <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+      <a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="44546A"/></a:dk2>
+      <a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>
+      <a:accent1><a:srgbClr val="4472C4"/></a:accent1>
+      <a:accent2><a:srgbClr val="ED7D31"/></a:accent2>
+      <a:accent3><a:srgbClr val="A5A5A5"/></a:accent3>
+      <a:accent4><a:srgbClr val="FFC000"/></a:accent4>
+      <a:accent5><a:srgbClr val="5B9BD5"/></a:accent5>
+      <a:accent6><a:srgbClr val="70AD47"/></a:accent6>
+      <a:hlink><a:srgbClr val="0563C1"/></a:hlink>
+      <a:folHlink><a:srgbClr val="954F72"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="Office">
+      <a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+      <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+    </a:fontScheme>
+    <a:fmtScheme name="Office">
+      <a:fillStyleLst>
+        <a:gradFill rotWithShape="1">
+          <a:gsLst>
+            <a:gs pos="0%"><a:schemeClr val="phClr"><a:lumMod val="110%"/><a:satMod val="105%"/><a:tint val="67%"/></a:schemeClr></a:gs>
+            <a:gs pos="50.5%"><a:schemeClr val="phClr"><a:alpha val="63%"/></a:schemeClr></a:gs>
+            <a:gs pos="100%"><a:schemeClr val="phClr"><a:shade val="78%"/></a:schemeClr></a:gs>
+          </a:gsLst>
+          <a:lin ang="5400000" scaled="0"/>
+        </a:gradFill>
+        <a:blipFill>
+          <a:blip r:embed="rId1" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships"><a:alphaModFix amt="30%"/></a:blip>
+          <a:srcRect l="10%" t="20%" r="15%" b="25%"/>
+          <a:tile sx="120%" sy="80.5%"/>
+        </a:blipFill>
+      </a:fillStyleLst>
+      <a:lnStyleLst>
+        <a:ln w="12700">
+          <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+          <a:custDash><a:ds d="400%" sp="200%"/></a:custDash>
+          <a:miter lim="800%"/>
+        </a:ln>
+      </a:lnStyleLst>
+      <a:effectStyleLst>
+        <a:effectStyle>
+          <a:effectLst>
+            <a:outerShdw blurRad="57150" dist="19050" dir="5400000" sx="105%" sy="95%">
+              <a:srgbClr val="000000"><a:alpha val="63%"/></a:srgbClr>
+            </a:outerShdw>
+          </a:effectLst>
+        </a:effectStyle>
+      </a:effectStyleLst>
+      <a:bgFillStyleLst>
+        <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+      </a:bgFillStyleLst>
+    </a:fmtScheme>
+  </a:themeElements>
+</a:theme>"#;
+
+        let parsed = CT_OfficeStyleSheet::from_xml(strict_xml.as_bytes()).unwrap();
+        assert_eq!(
+            parsed.theme_elements.font_scheme.major_font.latin.typeface,
+            "Calibri Light"
+        );
+        assert_eq!(
+            parsed.theme_elements.font_scheme.minor_font.latin.typeface,
+            "Calibri"
+        );
+
+        let fmt = &parsed.theme_elements.format_scheme;
+        let Fill::Gradient(grad) = &fmt.fill_styles[0] else {
+            panic!("expected gradient fill");
+        };
+        assert_eq!(grad.stops[0].position, Percent1000(0));
+        assert_eq!(grad.stops[1].position, Percent1000(50_500));
+        assert_eq!(grad.stops[2].position, Percent1000(100_000));
+        let Some(ColorChoice::Scheme { transforms, .. }) = &grad.stops[0].color else {
+            panic!("expected scheme color on stop 0");
+        };
+        assert_eq!(
+            transforms,
+            &[
+                ColorTransform::LuminanceModulation(Percent1000(110_000)),
+                ColorTransform::SaturationModulation(Percent1000(105_000)),
+                ColorTransform::Tint(Percent1000(67_000)),
+            ]
+        );
+        let Some(ColorChoice::Scheme {
+            transforms: stop1_transforms,
+            ..
+        }) = &grad.stops[1].color
+        else {
+            panic!("expected scheme color on stop 1");
+        };
+        assert_eq!(
+            stop1_transforms,
+            &[ColorTransform::Alpha(Percent1000(63_000))]
+        );
+        let Some(ColorChoice::Scheme {
+            transforms: stop2_transforms,
+            ..
+        }) = &grad.stops[2].color
+        else {
+            panic!("expected scheme color on stop 2");
+        };
+        assert_eq!(
+            stop2_transforms,
+            &[ColorTransform::Shade(Percent1000(78_000))]
+        );
+
+        let Fill::Blip(pic) = &fmt.fill_styles[1] else {
+            panic!("expected blip fill");
+        };
+        assert_eq!(
+            pic.blip.as_ref().unwrap().alpha_modulation_fix,
+            Some(Percent1000(30_000))
+        );
+        let src_rect = pic.source_rect.as_ref().unwrap();
+        assert_eq!(src_rect.left, Some(Percent1000(10_000)));
+        assert_eq!(src_rect.top, Some(Percent1000(20_000)));
+        assert_eq!(src_rect.right, Some(Percent1000(15_000)));
+        assert_eq!(src_rect.bottom, Some(Percent1000(25_000)));
+        let Some(BlipMode::Tile(tile)) = &pic.mode else {
+            panic!("expected tile mode");
+        };
+        assert_eq!(tile.scale_x, Some(Percent1000(120_000)));
+        assert_eq!(tile.scale_y, Some(Percent1000(80_500)));
+
+        let line = &fmt.line_styles[0];
+        let Some(LineDash::Custom(dash)) = &line.dash else {
+            panic!("expected custom dash");
+        };
+        assert_eq!(dash.stops[0].dash, 400_000);
+        assert_eq!(dash.stops[0].space, 200_000);
+        assert!(matches!(
+            line.join,
+            Some(LineJoin::Miter {
+                limit: Some(800_000),
+                ..
+            })
+        ));
+
+        let shadow = fmt.effect_styles[0]
+            .effect_list
+            .as_ref()
+            .and_then(|e| e.outer_shadow.as_ref())
+            .expect("outer shadow");
+        assert_eq!(shadow.scale_x, Some(Percent1000(105_000)));
+        assert_eq!(shadow.scale_y, Some(Percent1000(95_000)));
+
+        // Out-of-range Strict percentage on gradient stop position must still be rejected.
+        let invalid_pos = strict_xml.replace(r#"pos="50.5%""#, r#"pos="150%""#);
+        assert!(CT_OfficeStyleSheet::from_xml(invalid_pos.as_bytes()).is_err());
+    }
+
+    #[test]
     #[ignore = "requires RDOCX_POWERPOINT_ORACLE_SHELL and pinned Microsoft PowerPoint"]
     fn office_default_theme_is_accepted_by_powerpoint() {
         assert_powerpoint_build();

@@ -627,6 +627,7 @@ jobs:
         shell: bash
         run: |
           wasm-pack test --node crates/rdocx-wasm
+          wasm-pack test --node --release crates/rdocx-wasm
           wasm-pack test --node crates/rpptx-wasm
       - name: Build and install local WASM packages
         shell: bash
@@ -635,8 +636,10 @@ jobs:
           tarball_root="${RUNNER_TEMP}/wasm-tarballs"
           npm_cache="${RUNNER_TEMP}/npm-cache"
           mkdir -p "$package_root" "$tarball_root" "$npm_cache"
-          wasm-pack build --target bundler --scope tensorbee --release --out-dir "$package_root/rdocx-wasm" crates/rdocx-wasm --locked
-          wasm-pack build --target bundler --scope tensorbee --release --out-dir "$package_root/rpptx-wasm" crates/rpptx-wasm --locked
+          wasm-pack build --target web --scope tensorbee-io --release --out-dir "$package_root/rdocx-wasm" crates/rdocx-wasm --locked
+          wasm-pack build --target web --scope tensorbee-io --release --out-dir "$package_root/rpptx-wasm" crates/rpptx-wasm --locked
+          python3 scripts/sprint_workflow.py stage-npm-package rdocx "$package_root/rdocx-wasm"
+          python3 scripts/sprint_workflow.py stage-npm-package rpptx "$package_root/rpptx-wasm"
 
           assert_inventory() {
             local inventory_root="$1"
@@ -655,6 +658,10 @@ jobs:
             `${stem}_bg.wasm`,
             `${stem}.js`,
             `${stem}.d.ts`,
+            `${stem}_bg.wasm.d.ts`,
+            "node.mjs",
+            "README.md",
+            "LICENSE",
           ]) {
             if (!existsSync(`${inventoryRoot}/${file}`)) {
               throw new Error(`missing package file ${file}`);
@@ -668,18 +675,47 @@ jobs:
             local expected_name="$2"
             local expected_version="$3"
             local stem="$4"
+            local tag="$5"
             local tarball
             local consumer_root
             local installed_root
+            local stage_tarball_dir
             assert_inventory "$package_dir" "$expected_name" "$expected_version" "$stem"
-            tarball="$(npm pack "$package_dir" --cache "$npm_cache" --ignore-scripts --pack-destination "$tarball_root")"
+            stage_tarball_dir="$(mktemp -d "${RUNNER_TEMP}/${stem}-pack.XXXXXX")"
+            tarball="$(npm pack "$package_dir" --cache "$npm_cache" --ignore-scripts --pack-destination "$stage_tarball_dir")"
+            python3 scripts/sprint_workflow.py npm-release-artifacts "$tag" "$stage_tarball_dir"
+            cp "$stage_tarball_dir/$tarball" "$tarball_root/$tarball"
             consumer_root="$(mktemp -d "${RUNNER_TEMP}/${stem}-consumer.XXXXXX")"
             npm install --prefix "$consumer_root" --cache "$npm_cache" --ignore-scripts --no-audit --no-fund --package-lock=false "$tarball_root/$tarball"
             installed_root="$consumer_root/node_modules/$expected_name"
             assert_inventory "$installed_root" "$expected_name" "$expected_version" "$stem"
             (
               cd "$consumer_root"
-              node --experimental-wasm-modules --input-type=module --eval "import(\"$expected_name\")"
+              if [[ "$stem" == "rdocx_wasm" ]]; then
+                node --input-type=module -e '
+                  import init, { WasmDocument } from "@tensorbee-io/rdocx-wasm";
+                  const wasm = await init();
+                  if (!(wasm?.memory instanceof WebAssembly.Memory)) throw new Error("init() did not return InitOutput");
+                  const doc = new WasmDocument();
+                  doc.addParagraph("Hello npm WASM");
+                  if (doc.paragraphCount() !== 1) throw new Error("unexpected paragraphCount");
+                  const pdf = doc.toPdf();
+                  if (pdf.length < 100) throw new Error("unexpected pdf size");
+                  doc.free();
+                '
+              else
+                node --input-type=module -e '
+                  import init, { WasmPresentation } from "@tensorbee-io/rpptx-wasm";
+                  const wasm = await init();
+                  if (!(wasm?.memory instanceof WebAssembly.Memory)) throw new Error("init() did not return InitOutput");
+                  const deck = new WasmPresentation();
+                  deck.addSlide(0);
+                  if (deck.slideCount() !== 1) throw new Error("unexpected slideCount");
+                  const bytes = deck.toBytes();
+                  if (bytes.length < 100) throw new Error("unexpected pptx size");
+                  deck.free();
+                '
+              fi
             )
           }
 
@@ -710,9 +746,9 @@ jobs:
           NODE
           }
 
-          verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" "0.18.0" "rdocx_wasm"
-          verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" "0.12.1" "rpptx_wasm"
-          assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" "constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,toHtmlFragment,toMarkdown,replacePlaceholder"
+          verify_package "$package_root/rdocx-wasm" "@tensorbee-io/rdocx-wasm" "0.19.0" "rdocx_wasm" "v0.19.0"
+          verify_package "$package_root/rpptx-wasm" "@tensorbee-io/rpptx-wasm" "0.17.0" "rpptx_wasm" "rpptx-v0.17.0"
+          assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" "constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,addTable,getText,paragraphCount,toDocxBytes,toPdf,toPdfWithOptions,compareToDocxBytes,acceptAllRevisions,rejectAllRevisions,toHtml,toHtmlFragment,toMarkdown,replacePlaceholder"
           assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" "constructor,fromBytes,toBytes,slideCount,addSlide"
 
   release-regressions:

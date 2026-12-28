@@ -612,7 +612,21 @@ impl CT_Slide {
 
     /// Returns the modern-comment relationship referenced by the slide extension.
     pub fn modern_comment_relationship_id(&self) -> Result<Option<String>> {
-        find_modern_comment_relationship(&self.to_xml()?)
+        // Only the root `p:extLst` children can carry `p188:commentRel`, so the
+        // scan reads the preserved raw extension list instead of serializing
+        // the entire slide model back to XML.
+        let mut writer = Writer::new(Vec::new());
+        write_root_start(
+            &mut writer,
+            RootKind::Slide,
+            self.show,
+            self.show_master_shapes,
+            &self.raw_attributes,
+        )?;
+        emit_raw(&mut writer, self.raw_children.at(4))?;
+        emit_raw(&mut writer, self.raw_children.at(5))?;
+        writer.write_event(Event::End(BytesEnd::new(RootKind::Slide.tag())))?;
+        find_modern_comment_relationship(&writer.into_inner())
     }
 
     /// Adds the schema-final modern-comment extension if it is absent.
@@ -2812,5 +2826,42 @@ mod stack_tests {
             std::mem::size_of::<ParsedRoot>() < 4 * 1024,
             "slide root parse state must remain small enough for nested producer content"
         );
+    }
+
+    #[test]
+    fn modern_comment_relationship_id_scans_root_extensions_with_root_namespaces_and_duplicates() {
+        use super::{COMMENT_EXTENSION_URI, CT_Slide, P188_NS};
+        use crate::namespace::{P_NS, R_NS};
+        use oxml_drawing::namespace::A_NS;
+
+        // 1. Single p:extLst using root-declared p188 and r namespaces.
+        let single = format!(
+            r#"<p:sld xmlns:p="{P_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}" xmlns:p188="{P188_NS}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:extLst><p:ext uri="{COMMENT_EXTENSION_URI}"><p188:commentRel r:id="rId9"/></p:ext></p:extLst></p:sld>"#
+        );
+        let parsed = CT_Slide::from_xml(single.as_bytes()).unwrap();
+        assert_eq!(
+            parsed.modern_comment_relationship_id().unwrap().as_deref(),
+            Some("rId9")
+        );
+
+        // 2. Second root p:extLst (stored in raw_children slot 5) carrying p188:commentRel.
+        let second_ext = format!(
+            r#"<p:sld xmlns:p="{P_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}" xmlns:p188="{P188_NS}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:extLst><p:ext uri="{{00000000-0000-0000-0000-000000000001}}"/></p:extLst><p:extLst><p:ext uri="{COMMENT_EXTENSION_URI}"><p188:commentRel r:id="rId12"/></p:ext></p:extLst></p:sld>"#
+        );
+        let parsed_second = CT_Slide::from_xml(second_ext.as_bytes()).unwrap();
+        assert_eq!(
+            parsed_second
+                .modern_comment_relationship_id()
+                .unwrap()
+                .as_deref(),
+            Some("rId12")
+        );
+
+        // 3. Duplicate p188:commentRel across two root p:extLst elements must error.
+        let duplicate_ext = format!(
+            r#"<p:sld xmlns:p="{P_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}" xmlns:p188="{P188_NS}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:extLst><p:ext uri="{COMMENT_EXTENSION_URI}"><p188:commentRel r:id="rId9"/></p:ext></p:extLst><p:extLst><p:ext uri="{COMMENT_EXTENSION_URI}"><p188:commentRel r:id="rId12"/></p:ext></p:extLst></p:sld>"#
+        );
+        let parsed_dup = CT_Slide::from_xml(duplicate_ext.as_bytes()).unwrap();
+        assert!(parsed_dup.modern_comment_relationship_id().is_err());
     }
 }

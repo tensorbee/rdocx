@@ -1,5 +1,98 @@
 # Changelog
 
+## v0.19.0
+
+### Highlights
+
+Word 0.19.0 improves DOCX layout and tracked markup, and brings DOCX rendering
+and redline comparison to the `@tensorbee-io/rdocx-wasm` npm package for
+browsers and Node.js. The release includes the Rust crates, CLI and Python
+package at matching versions.
+
+### Added
+
+- Open and serialize DOCX, compare documents, and accept or reject revisions
+  from WebAssembly. Render accepted or tracked PDFs with optional caller fonts
+  and export HTML and Markdown.
+- Render equations inside tracked revisions and inline content controls in
+  source order. Show tracked table cell insertion balloons and preserve inner
+  hyperlink targets.
+
+### Fixed
+
+- Improve column and table flow, line wrapping, floating drawing clearance,
+  and pagination in the DOCX-to-PDF paths exercised by
+  [#456](https://github.com/tensorbee/rdocx/issues/456).
+- Match common Office font fallbacks and keep caller-supplied family labels
+  available for fallback lookup, building on
+  [PR #466](https://github.com/tensorbee/rdocx/pull/466). Keep eligible
+  slash-joined text together as proposed in
+  [PR #468](https://github.com/tensorbee/rdocx/pull/468).
+- Improve Word-style comment balloon placement and rounding, revision change
+  bars, and double-underline geometry.
+
+### Compatibility
+
+Use `--system-fonts` with the native converter when comparing against a Word
+installation. Select `--revision-view tracked` for the markup lane. In the
+browser and Node.js, `toPdf()` renders the accepted view with bundled fonts.
+Use `toPdfWithOptions()` to select the revision view and supply licensed font
+bytes. The native CLI comparison defaults to strict mode. Report `--best-effort`
+as a separate benchmark lane.
+
+### Contributors
+
+- [@arthrod](https://github.com/arthrod) provided the Word reference and
+  platform details in [#456](https://github.com/tensorbee/rdocx/issues/456).
+- [@raychl](https://github.com/raychl) contributed the caller font family and
+  slash-joined line-breaking fixes in
+  [PR #466](https://github.com/tensorbee/rdocx/pull/466) and
+  [PR #468](https://github.com/tensorbee/rdocx/pull/468).
+
+## rpptx-v0.17.0
+
+### Highlights
+
+PowerPoint 0.17.0 improves slide rendering and publishes the
+`@tensorbee-io/rpptx-wasm` package for browser and Node.js deck workflows.
+The release includes the shared OOXML and PowerPoint Rust crates, CLI and
+Python package at matching versions.
+
+### Added
+
+- Create and reopen PowerPoint packages in WebAssembly, add slides from deck
+  layouts, and serialize PPTX bytes through `WasmPresentation`.
+
+### Fixed
+
+- Handle zero miter limits and zero-radius custom geometry arcs in DrawingML,
+  following [PR #463](https://github.com/tensorbee/rdocx/pull/463) and
+  [PR #465](https://github.com/tensorbee/rdocx/pull/465).
+- Resolve caller font labels in fallback and preserve eligible slash-joined
+  text across lines, following
+  [PR #466](https://github.com/tensorbee/rdocx/pull/466) and
+  [PR #468](https://github.com/tensorbee/rdocx/pull/468).
+- Keep the first duplicate presentation behavior attribute, honor negative
+  picture stretch insets, advance tabs to the intended slide text stops,
+  choose the Latin face for ASCII spaces after CJK text, and read slide
+  modern comment references. These changes incorporate
+  [PR #464](https://github.com/tensorbee/rdocx/pull/464),
+  [PR #467](https://github.com/tensorbee/rdocx/pull/467),
+  [PR #469](https://github.com/tensorbee/rdocx/pull/469),
+  [PR #470](https://github.com/tensorbee/rdocx/pull/470), and
+  [PR #471](https://github.com/tensorbee/rdocx/pull/471).
+
+### Compatibility
+
+The default npm package covers deck creation and package round trips. Use
+`rpptx-cli` for native PDF rendering or enable the `render` feature for a local
+WASM build. Word 0.19.0 consumes the shared OOXML crates in this family.
+
+### Contributors
+
+- [@raychl](https://github.com/raychl) contributed the DrawingML, shared
+  layout, PowerPoint import, and slide rendering fixes linked above.
+
 ## v0.18.0
 
 ### Highlights

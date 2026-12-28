@@ -1667,7 +1667,7 @@ fn collect_run_pieces(
             }
             RunContent::Tab => raw.push('\t'),
             RunContent::Break(bt) => match bt {
-                BreakType::Line | BreakType::Column => {
+                BreakType::Line | BreakType::LineClear(_) | BreakType::Column => {
                     push_piece(pieces, &std::mem::take(&mut raw), marks);
                     pieces.push((String::new(), Marks::default()));
                     pieces.push((LINE_BREAK.to_owned(), Marks::default()));

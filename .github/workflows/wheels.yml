@@ -286,6 +286,165 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
+  build-wasm-npm:
+    name: ${{ matrix.package.distribution }} npm wasm
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - { distribution: rdocx, crate: rdocx-wasm, stem: rdocx_wasm }
+          - { distribution: rpptx, crate: rpptx-wasm, stem: rpptx_wasm }
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+        with:
+          toolchain: 1.97.1
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+      - name: Set up Node 24.11.1
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24.11.1"
+      - name: Install wasm-pack 0.15.0 and wasm-opt 125
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+        shell: bash
+        run: |
+          cargo install wasm-pack --version 0.15.0 --locked
+          binaryen_archive="${RUNNER_TEMP}/binaryen-version_125-x86_64-linux.tar.gz"
+          binaryen_root="${RUNNER_TEMP}/binaryen-version_125"
+          curl --fail --location --silent --show-error "https://github.com/WebAssembly/binaryen/releases/download/version_125/binaryen-version_125-x86_64-linux.tar.gz" --output "$binaryen_archive"
+          echo "7c3bc16599c8274a04d34a504fe4be2047884f900e0e2da2f6fb9cd667183be4  $binaryen_archive" | sha256sum --check
+          mkdir -p "$binaryen_root"
+          tar --extract --gzip --file "$binaryen_archive" --directory "$binaryen_root" --strip-components=1
+          echo "$binaryen_root/bin" >> "$GITHUB_PATH"
+          test "$("$binaryen_root/bin/wasm-opt" --version)" = "wasm-opt version 125 (version_125)"
+      - name: Build, stage, validate, and smoke-test npm tarball
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+        shell: bash
+        run: |
+          pkg_dir="${RUNNER_TEMP}/${{ matrix.package.crate }}-pkg"
+          npm_cache="${RUNNER_TEMP}/npm-cache"
+          mkdir -p "$pkg_dir" "$npm_cache" dist
+          wasm-pack build --target web --scope tensorbee-io --release --out-dir "$pkg_dir" "crates/${{ matrix.package.crate }}" --locked
+          python3 scripts/sprint_workflow.py stage-npm-package "${{ matrix.package.distribution }}" "$pkg_dir"
+          tarball="$(npm pack "$pkg_dir" --cache "$npm_cache" --ignore-scripts --pack-destination dist)"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            selected_tag="${GITHUB_REF_NAME}"
+          else
+            version=$(python3 - "crates/${{ matrix.package.crate }}/Cargo.toml" <<'PY_VER'
+          from pathlib import Path
+          import sys, tomllib
+          manifest = tomllib.loads(Path(sys.argv[1]).read_text())
+          version = manifest["package"]["version"]
+          if isinstance(version, dict):
+              version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+          print(version)
+          PY_VER
+            )
+            if [[ "${{ matrix.package.distribution }}" == "rdocx" ]]; then
+              selected_tag="v${version}"
+            else
+              selected_tag="rpptx-v${version}"
+            fi
+          fi
+          python3 scripts/sprint_workflow.py npm-release-artifacts "$selected_tag" dist
+          consumer_root="$(mktemp -d "${RUNNER_TEMP}/npm-smoke.XXXXXX")"
+          npm install --prefix "$consumer_root" --cache "$npm_cache" --ignore-scripts --no-audit --no-fund --package-lock=false "dist/$tarball"
+          (
+            cd "$consumer_root"
+            if [[ "${{ matrix.package.distribution }}" == "rdocx" ]]; then
+              node --input-type=module -e '
+                import init, { WasmDocument } from "@tensorbee-io/rdocx-wasm";
+                const wasm = await init();
+                if (!(wasm?.memory instanceof WebAssembly.Memory)) throw new Error("init() did not return InitOutput");
+                const doc = new WasmDocument();
+                doc.addParagraph("Smoke test");
+                if (doc.paragraphCount() !== 1) throw new Error("unexpected paragraphCount");
+                const bytes = doc.toDocxBytes();
+                const reopened = WasmDocument.fromBytes(bytes);
+                if (!reopened.getText().includes("Smoke test")) throw new Error("missing text");
+                if (reopened.toPdf().length < 100) throw new Error("pdf too small");
+                doc.free();
+                reopened.free();
+              '
+            else
+              node --input-type=module -e '
+                import init, { WasmPresentation } from "@tensorbee-io/rpptx-wasm";
+                const wasm = await init();
+                if (!(wasm?.memory instanceof WebAssembly.Memory)) throw new Error("init() did not return InitOutput");
+                const deck = new WasmPresentation();
+                deck.addSlide(0);
+                if (deck.slideCount() !== 1) throw new Error("unexpected slideCount");
+                const bytes = deck.toBytes();
+                const reopened = WasmPresentation.fromBytes(bytes);
+                if (reopened.slideCount() !== 1) throw new Error("reopened slideCount mismatch");
+                deck.free();
+                reopened.free();
+              '
+            fi
+          )
+      - name: Attest built artifact
+        if: github.event_name == 'push' && ((matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v')))
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Upload npm tarball
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: artifact-npm-${{ matrix.package.distribution }}
+          path: dist/*.tgz
+          if-no-files-found: error
+
+  publish-npm:
+    name: Publish selected npm WASM package
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/rpptx-v'))
+    needs: release-assets
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up Node 24.11.1
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24.11.1"
+          registry-url: "https://registry.npmjs.org"
+      - name: Select tagged distribution
+        id: selected
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            v*) distribution=rdocx ;;
+            rpptx-v*) distribution=rpptx ;;
+            *) exit 1 ;;
+          esac
+          echo "distribution=${distribution}" >> "${GITHUB_OUTPUT}"
+      - name: Download selected npm tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: artifact-npm-${{ steps.selected.outputs.distribution }}
+          path: dist
+      - name: Validate selected npm tarball
+        shell: bash
+        run: |
+          python3 scripts/sprint_workflow.py npm-release-artifacts "${GITHUB_REF_NAME}" dist
+      - name: Publish to npm with trusted publishing
+        shell: bash
+        run: |
+          npm publish dist/*.tgz --provenance --access public
+
   publish-pypi:
     name: Publish selected Python distribution
     if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/rpptx-v'))
@@ -311,8 +470,13 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
-          pattern: artifact-*-${{ steps.selected.outputs.distribution }}*
+          pattern: artifact-wheel-${{ steps.selected.outputs.distribution }}*
           merge-multiple: true
+      - name: Download selected source distribution
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: artifact-sdist-${{ steps.selected.outputs.distribution }}
+          path: dist
       - name: Validate selected publication set
         shell: bash
         run: |
@@ -753,7 +917,7 @@ jobs:
   release-assets:
     name: Verify unified release assets
     if: github.event_name == 'push'
-    needs: [cli-assets, build-wheels, build-sdists, semver-evidence]
+    needs: [cli-assets, build-wheels, build-sdists, build-wasm-npm, semver-evidence]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -796,12 +960,23 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: python-dist
-          pattern: artifact-*-${{ steps.selected.outputs.distribution }}*
+          pattern: artifact-wheel-${{ steps.selected.outputs.distribution }}*
           merge-multiple: true
-      - name: Validate thirteen subjects and write checksums
+      - name: Download selected Python sdist
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: artifact-sdist-${{ steps.selected.outputs.distribution }}
+          path: python-dist
+      - name: Download selected npm tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: artifact-npm-${{ steps.selected.outputs.distribution }}
+          path: npm-dist
+      - name: Validate fourteen subjects and write checksums
         shell: bash
         run: |
           python3 scripts/sprint_workflow.py python-release-artifacts "${GITHUB_REF_NAME}" python-dist
+          python3 scripts/sprint_workflow.py npm-release-artifacts "${GITHUB_REF_NAME}" npm-dist
           python3 - <<'PY'
           from hashlib import sha256
           import os
@@ -811,6 +986,7 @@ jobs:
           binary = "rpptx" if tag.startswith("rpptx-v") else "rdocx"
           cli = Path("dist")
           python = Path("python-dist")
+          npm = Path("npm-dist")
           expected_cli = {
               f"{binary}-{target}{suffix}"
               for target, suffix in {
@@ -824,11 +1000,15 @@ jobs:
           }
           assert {path.name for path in cli.iterdir()} == expected_cli
           assert len(list(python.iterdir())) == 7
-          assert not ({path.name for path in cli.iterdir()} & {path.name for path in python.iterdir()})
-          for path in python.iterdir():
+          assert len(list(npm.iterdir())) == 1
+          cli_names = {path.name for path in cli.iterdir()}
+          py_names = {path.name for path in python.iterdir()}
+          npm_names = {path.name for path in npm.iterdir()}
+          assert not (cli_names & py_names) and not (cli_names & npm_names) and not (py_names & npm_names)
+          for path in (*python.iterdir(), *npm.iterdir()):
               path.rename(cli / path.name)
           subjects = sorted(cli.iterdir())
-          assert len(subjects) == 13
+          assert len(subjects) == 14
           (cli / "SHA256SUMS").write_text(
               "".join(f"{sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in subjects),
               encoding="utf-8",
@@ -990,7 +1170,7 @@ jobs:
   release:
     name: GitHub Release
     if: github.event_name == 'push'
-    needs: [publish-crates, publish-pypi, release-assets]
+    needs: [publish-crates, publish-pypi, publish-npm, release-assets]
     runs-on: ubuntu-latest
     permissions:
       contents: write

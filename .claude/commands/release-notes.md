@@ -1,5 +1,5 @@
 ---
-description: Prepare and validate meaningful reviewed release notes in CHANGELOG.md for one unified Rust and Python family tag.
+description: Prepare and validate meaningful reviewed release notes in CHANGELOG.md for one unified Rust, Python, and npm WASM family tag.
 ---
 
 # /release-notes {vX.Y.Z | rpptx-vX.Y.Z}
@@ -13,9 +13,10 @@ create a GitHub release.
 
 Choose exactly one complete family from the requested tag:
 
-- `vX.Y.Z` is the stable rdocx crates, CLI and Python distribution.
-- `rpptx-vX.Y.Z` is the incubating OOXML and PowerPoint crates, CLI and
-  Python distribution.
+- `vX.Y.Z` is the stable rdocx crates, CLI, Python distribution, and
+  `@tensorbee-io/rdocx-wasm` npm package.
+- `rpptx-vX.Y.Z` is the incubating OOXML and PowerPoint crates, CLI, Python
+  distribution, and `@tensorbee-io/rpptx-wasm` npm package.
 
 Historical `py-*` changelog sections remain readable, but no new Python-only
 release tag is prepared.
@@ -42,9 +43,9 @@ Build the notes from reviewed repository evidence, not memory:
 4. Read the current compatibility and migration contract in `CHANGELOG.md`,
    the release plan, and the relevant HLD sections.
 5. Separate changes for the selected family from changes for the other
-   families. Family notes cover the selected Rust, CLI and Python surfaces together,
-   excluding the other family and npm packages. Exclude internal workflow work unless it changes a user-visible
-   release or compatibility promise.
+   families. Family notes cover the selected Rust, CLI, Python, and npm WASM
+   surfaces together, excluding the other family. Exclude internal workflow
+   work unless it changes a user-visible release or compatibility promise.
 6. Build one contribution inventory for the selected family. For each included
    GitHub record, capture its URL, authenticated author handle, user-visible
    outcome, whether it landed directly or through a hardened equivalent, and

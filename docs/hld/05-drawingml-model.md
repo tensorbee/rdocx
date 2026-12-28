@@ -144,15 +144,11 @@ so exact RGBA agrees with the pinned PowerPoint oracle. The focused partial
 alpha regression prevents this transport-specific boundary rule from leaking
 into the individual colour operations.
 
-### Do not touch the Word path
+### Word versus DrawingML colour modifiers
 
-`rdocx_oxml::theme::apply_tint_shade` takes Word's 0-255 byte convention and
-does a naive sRGB interpolation. It feeds `rdocx-layout`'s colour resolution and
-therefore every rendered PDF and PNG. **Correcting its maths during an
-extraction would silently change every theme-derived colour in rdocx's output,
-in a way indistinguishable from a migration bug.**
-
-`oxml-drawing` therefore adds *separate*, spec-correct entry points:
+`rdocx_oxml::theme::apply_tint_shade` keeps its legacy 0-255 byte signature and
+behaviour for direct callers, while `oxml-drawing` provides separate
+DrawingML-spec entry points:
 
 ```rust
 pub fn apply_tint_shade_pct(hex: &str, tint: Option<Percent1000>, shade: Option<Percent1000>) -> String;
@@ -160,17 +156,11 @@ pub fn apply_lum_mod_off(hex: &str, lum_mod: Option<Percent1000>, lum_off: Optio
 mod color { pub fn srgb_to_linear(f64) -> f64; pub fn linear_to_srgb(f64) -> f64; }
 ```
 
-The Word function keeps its name and behaviour, documented as "legacy, matches
-Word's observed behaviour", so nobody unifies them by accident. Correcting it is
-a separate, separately-reviewed change with its own reviewed hash delta.
-
-F-265 gave the Word function its first production caller. `w:color/@w:themeTint`
-and `w:color/@w:themeShade` are the same 0-255 byte convention, so run colour
-resolution passes them straight into `apply_tint_shade` with its existing
-signature. Making it live changed none of its arithmetic, and no call site on
-the Word path reaches `apply_tint_shade_pct` or any other spec-correct entry
-point. A unit test pins the values it computes, so a later correction has to be
-a deliberate change to that test rather than a silent drift.
+In `rdocx-layout`, Word run colour resolution (`w:color/@w:themeTint` and
+`w:color/@w:themeShade`) uses `apply_ecma_theme_tint_shade` with the same
+ECMA-376 0-255 byte convention (`0xFF` base colour, `0x00` white for tint or
+black for shade) used for Word shading and border theme modifiers. No call site
+on the Word path reaches `oxml_drawing::apply_tint_shade_pct`.
 
 ## Geometry
 

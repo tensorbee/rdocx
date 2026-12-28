@@ -3493,6 +3493,14 @@ impl StyleFormatting {
                 9 => ST_Underline::DotDash,
                 10 => ST_Underline::DotDotDash,
                 11 => ST_Underline::Wave,
+                20 => ST_Underline::DottedHeavy,
+                23 => ST_Underline::DashedHeavy,
+                25 => ST_Underline::DashDotHeavy,
+                26 => ST_Underline::DashDotDotHeavy,
+                27 => ST_Underline::WavyHeavy,
+                39 => ST_Underline::DashLong,
+                43 => ST_Underline::WavyDouble,
+                55 => ST_Underline::DashLongHeavy,
                 _ => return Err(PyValueError::new_err("unsupported underline style")),
             });
         }
@@ -6153,6 +6161,7 @@ fn pure_primitive_block(block: &rdocx_oxml::BodyContent) -> bool {
                         RunContent::Text(CT_Text {
                             text: _,
                             preserve_space: _,
+                            embedded_paragraphs: None,
                         })
                         | RunContent::Tab
                         | RunContent::Break(_)
@@ -6161,7 +6170,11 @@ fn pure_primitive_block(block: &rdocx_oxml::BodyContent) -> bool {
                             char_code: _,
                         }
                         | RunContent::SpecialCharacter(_) => true,
-                        RunContent::DeletedText(_)
+                        RunContent::Text(CT_Text {
+                            embedded_paragraphs: Some(_),
+                            ..
+                        })
+                        | RunContent::DeletedText(_)
                         | RunContent::Drawing(_)
                         | RunContent::Field(_)
                         | RunContent::FootnoteRef { .. }
@@ -18570,6 +18583,7 @@ impl PyDocument {
         ignore_fields = false,
         ignore_comments = false,
         ignored_stories = None,
+        best_effort = false,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn compare<'py>(
@@ -18584,6 +18598,7 @@ impl PyDocument {
         ignore_fields: bool,
         ignore_comments: bool,
         ignored_stories: Option<Vec<String>>,
+        best_effort: bool,
     ) -> PyResult<Bound<'py, PyTuple>> {
         let mut candidate = self.inner.clone_for_staging();
         let (diagnostics, changed) = py
@@ -18601,8 +18616,11 @@ impl PyDocument {
                         .collect::<rdocx::Result<_>>()?,
                 };
                 let before = candidate.to_bytes()?;
-                let diagnostics =
-                    candidate.compare_with_options(&edited.inner, author, timestamp, &options)?;
+                let diagnostics = if best_effort {
+                    candidate.compare_best_effort(&edited.inner, author, timestamp, &options)?
+                } else {
+                    candidate.compare_with_options(&edited.inner, author, timestamp, &options)?
+                };
                 let changed = candidate.to_bytes()? != before;
                 Ok::<_, rdocx::Error>((diagnostics, changed))
             })
@@ -18637,6 +18655,7 @@ impl PyDocument {
         ignore_fields = false,
         ignore_comments = false,
         ignored_stories = None,
+        best_effort = false,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn compare_with_context<'py>(
@@ -18650,6 +18669,7 @@ impl PyDocument {
         ignore_fields: bool,
         ignore_comments: bool,
         ignored_stories: Option<Vec<String>>,
+        best_effort: bool,
     ) -> PyResult<Bound<'py, PyTuple>> {
         self.compare(
             edited,
@@ -18662,6 +18682,7 @@ impl PyDocument {
             ignore_fields,
             ignore_comments,
             ignored_stories,
+            best_effort,
         )
     }
 
@@ -22346,9 +22367,10 @@ fn parse_render_options(
     let revision_style = match revision_style {
         "plain" => rdocx::RevisionStyle::Plain,
         "legal" => rdocx::RevisionStyle::Legal,
+        "word" => rdocx::RevisionStyle::WordAuthors,
         other => {
             return Err(PyValueError::new_err(format!(
-                "unknown revision style {other:?}, expected plain or legal"
+                "unknown revision style {other:?}, expected plain, legal, or word"
             )));
         }
     };

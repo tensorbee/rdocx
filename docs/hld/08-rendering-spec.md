@@ -15,7 +15,7 @@ A completed PowerPoint sequential entrance wipe with fill hold keeps its alpha a
 
 LinearOpacityMask carries finite positive child-local bounds, finite distinct endpoints and at least two ordered 0 through 1 stops with finite 0 through 1 alpha. RGB is ignored, interpolation is linear in alpha with pad extension, and paint outside bounds is transparent. Invalid masks make the raster/SVG group contribution transparent. Multiple masks multiply over the whole composited scene, including original effects and overlapping descendants, before one group opacity application. Raster and SVG share this contract without copying the scene or its text.
 
-PDF group effects remain unsupported. The ordinary PDF writer ignores the mask while emitting child text once and retaining ordinary clips, transforms and opacity. Checked conformance refuses the unsupported effect. Authored partial soft wipes disclose this limitation in the existing frame diagnostic vector. No soft-wipe PDF fidelity is promised.
+The ordinary PDF writer ignores `LinearOpacityMask` while emitting child text once and retaining ordinary clips, transforms and opacity. Checked conformance refuses the unsupported effect. Authored partial soft wipes disclose this limitation in the existing frame diagnostic vector. No soft-wipe PDF fidelity is promised.
 
 SmartArt profiles use their independent native text owners. Cycle text frames are 135.703070866 pt squares with 4.6 pt body insets. Pyramid text frames use 192, 249.6 and 374.4 pt widths with 4.4 pt insets, independently of their painted trapezoids. List preserves its roundRect preset text rectangle and uses 15.24/0/15.24/0 body insets. Hierarchy and relationship use 12 pt insets and matrix 8.7 pt. Native defaults use90 percent line spacing, zero before and35 percent after, with first/last paragraph spacing suppressed unless explicitly assigned. Explicit data paragraph values remain authoritative. Native qualification and shadow paint-domain fidelity stay separate.
 
@@ -55,9 +55,20 @@ is meaningful only within the result that allocated it. `char_start` and
 `char_end` are exclusive Unicode-scalar offsets, not byte, UTF-16, grapheme, or
 glyph-cluster positions. Word assigns spans before shaping. Its initial text
 projection assigns one shaped segment to each formatting and provenance span.
-The shared line breaker alone discovers UAX 14 opportunities, reshapes each
-exact byte slice, and subdivides the scalar source range, so every wrapped
-fragment retains an exact contiguous source range. U+0020 spaces that end a
+The shared line breaker alone discovers UAX 14 opportunities (including across
+adjacent legacy text run boundaries so mid-word run splits do not introduce
+artificial break opportunities, while in Word mode also allowing Word's break
+after ASCII U+0020 spaces before UAX 14 LB13 punctuation outside opening-bracket
+`OP SP*` contexts while leaving UAX 14 LB15 and LB17 intact), reshapes each exact byte slice, and
+subdivides the scalar source range, so every wrapped fragment retains an exact
+contiguous source range. When a plain or legacy-shaped uninterrupted Word text
+group (without opaque origins, fields, or notes) still exceeds `line.limit` on
+an empty, non-float-narrowed line (`line_prefix_width == 0` and
+`line_suffix_width == 0`), Word mode wraps it at the farthest fitting grapheme
+cluster boundary (taking at least one cluster per line and keeping trailing
+hanging spaces attached) while preserving formatting, hyphenation break points,
+and source spans. Float-narrowed lines stay unsplit so pagination can clear
+below floating obstacles. U+0020 spaces that end a
 line hang past it, as on the rich path and in Word and PowerPoint. The fit test
 leaves them out, the breaker splits their glyphs off the last fragment without
 reshaping it, and alignment and justification leave them out. Word paints no
@@ -89,16 +100,24 @@ pub enum RasterFormat {
 }
 pub struct RasterOptions { pub dpi: f64, pub format: RasterFormat }
 pub enum RasterOutput { SeparatePages(Vec<Vec<u8>>), MultiPageTiff(Vec<u8>) }
+pub struct RgbPage { pub width: u32, pub height: u32, pub rgb: Vec<u8> }
 pub fn render_pages(layout: &LayoutResult,
                     page_indices: &[usize],
                     options: RasterOptions) -> Result<RasterOutput, RasterError>;
+pub fn render_page_to_rgb(layout: &LayoutResult,
+                          page_index: usize,
+                          dpi: f64) -> Option<RgbPage>;
 ```
 
 The backend validates finite positive DPI, non-empty selections, duplicate
 indices, bounds and JPEG quality before encoding. Caller order is preserved.
 PNG can keep unpainted pixels transparent, although an authored page background
 still paints normally. The default opaque PNG wrappers remain byte-identical to
-the historical entry points. JPEG composites alpha over white. TIFF is one
+the historical entry points. `render_page_to_rgb` reuses the shared raster
+pipeline to emit packed row-major RGB888 pixels (`width * height * 3`, stride
+`width * 3`) flattened over white without PNG encoding, returning `None` for
+out-of-range page indexes, non-finite or non-positive DPI or page dimensions,
+or pixel counts exceeding 64 megapixels. JPEG composites alpha over white. TIFF is one
 opaque, deterministic and lossless multi-page stream.
 
 **A slide is a page with a fixed size.** Font subsetting, ToUnicode CMaps, JPEG
@@ -439,10 +458,10 @@ reconstructs every row, filter 0 to 4 only, to compare it with the ordinary
 decoded pixels. Only then is the unchanged IDAT written with `FlateDecode` and
 the PNG optimum predictor, so the pixels are exactly the old ones. Alpha,
 palette, Adam7, ancillary chunks, loose filters, trailing data and any
-declined reservation take the old raw compression path. The ordinary decoder
-already refuses a bit depth other than 8, so a 16-bit PNG never reaches the
-proof and keeps its old omission. No new refusal or size
-limit is added. The proof runs on the caller when an entry is published, and a
+declined reservation take the old raw compression path. The PNG predictor
+proof requires 8-bit grayscale or RGB, so 1-bit, 2-bit, 4-bit and 16-bit
+PNGs decoded by the ordinary decoder take the raw compression path. No new
+refusal or size limit is added. The proof runs on the caller when an entry is published, and a
 qualified image forms no colour and alpha compression pair. JPEG pass-through
 is unchanged.
 
@@ -555,8 +574,11 @@ group effect. It renders the composited group subtree to a transparent layer,
 uses the layer alpha as the shadow silhouette, applies a deterministic
 device-scale box blur, offsets and tints the result, then composites the
 unchanged group content above it. Resolved colour alpha is part of the shadow.
-Group opacity applies once to the shadow and content together. PDF group
-effects remain unsupported.
+Group opacity applies once to the shadow and content together. The PDF backend
+renders `OuterShadow` and `GaussianRectShadow` into bounded Flate-compressed
+RGB+`/SMask` XObjects beneath group children (preserving slide axes when
+`GaussianRectShadow` sets `rotate_with_shape: false`), while ignoring
+`LinearOpacityMask` in unchecked output.
 
 The PowerPoint exact solid rectangle path can select a separate finite
 Gaussian effect. It uses authored radius divided by three as the standard
@@ -718,6 +740,13 @@ emit the bounding rectangle **and still lay out the text inside it**, recording
 a diagnostic. The invariant is *never lose a shape, never lose its text, only
 ever lose its silhouette*.
 
+Zero-radius custom or preset geometry arcs when both radii are zero
+(`width_radius == 0.0 && height_radius == 0.0`, such as `roundRect` with
+`adj=0`) flatten to an empty segment list, single-axis-zero arcs preserve
+their straight chord and endpoint advancement, and negative arc radii remain
+invalid. Line join parsing accepts `<a:miter lim="0"/>` and preserves zero on
+round-trip while negative miter limits remain malformed.
+
 ## Text in a shape
 
 Slide text is not flow text. It is a fixed box with anchoring, insets, optional
@@ -770,8 +799,36 @@ each line within one paragraph. A text layout failure names the slide and the
 shape's position in draw order, inherited layout and master shapes included.
 Slide text layout as data names the shape id instead.
 
+In ordinary direct body w:t content, each literal U+000A shapes as a
+single U+0020. This preserves the source scalar span and serialized
+linefeed. Paragraphs with hyperlinks keep their existing projection.
+An explicit Word line break still advances to the next line. When a malformed
+producer emits unescaped `<w:p>...</w:p>` markup directly inside `<w:t>`,
+layout recovers and expands the embedded paragraphs while XML serialization
+preserves the original text verbatim and XML-escaped `&lt;w:p&gt;` remains
+literal text. Comment anchor positioning tracks per-item offsets across tabs
+and forced breaks so anchors before a page or line break stay on the line
+preceding the break rather than moving to a post-break sentinel line. Tracked
+comment balloons place the right markup band 9.0 pt past the unscaled text
+right edge with a 257.2 pt unscaled band width and 9.0 pt right margin, inset
+cards 22.33 * scale from the band left and 4.55 * scale from the band right
+with 4.55 * scale horizontal text padding, emit numeric-only labels when
+`w:initials` is absent or blank, fall back to the document theme minor Latin
+font or Aptos when no run or default font is declared, project comment
+paragraphs in accepted view so `<w:del>` runs are omitted, preserve interior
+blank comment paragraphs, and paint authored run color, underline, and
+strikethrough on unresolved balloons.
+Tracked inline drawings (`<w:ins>`, `<w:del>`, `<w:moveTo>`, and `<w:moveFrom>`)
+paint author-colored insertion underlines below the image baseline and deletion
+strikethroughs across the image midpoint without changing the inline object
+line extent.
+
 Word uses the same paragraph-wide rich shaping and line path when a paragraph
-contains Arabic, Hebrew, Devanagari, Thai, Hangul, Kana, or Han text. The Word
+contains Arabic, Hebrew, Devanagari, Thai, Hangul, Kana, or Han text. Adjacent
+identically-styled runs meeting at an Arabic, Syriac, NKo, or Mandaic joining
+boundary with no field or note metadata and compatible contiguous source spans
+coalesce before shaping so cursive forms join intact across run splits while
+style changes and non-Arabic runs stay separate. The Word
 projection selects the effective direct, bidirectional, or East Asian language
 value for each run and retains exact logical source intervals. Hangul takes the
 East Asian language slot, which is where Word puts it, and the language table
@@ -794,8 +851,42 @@ Document-embedded aliases identify the embedded bytes. Caller bytes qualify
 when the requested family appears in the selected face's OpenType family
 names (IDs 1, 16 or 21). Byte-free aliases and substitutions use the Windows
 split, including at the resolution cache ceiling.
-A face that sets `USE_TYPO_METRICS` is measured on
-its typographic values. Actual resolved faces advertising OS/2 codepage bits
+A face that sets `USE_TYPO_METRICS` (`OS/2` `fsSelection` bit 7 `0x0080`,
+including `OS/2` versions earlier than 4 such as `Cambria Math` when typographic
+ascender is positive and descender is non-positive) is measured on
+its typographic values. An Apple AAT face carrying a `morx` or `mort` table
+with `USE_TYPO_METRICS` clear, valid `hhea` metrics (`ascender > 0`,
+`descender <= 0`), and `hhea` ascender and descender matching `OS/2`
+typographic ascender and descender uses its `hhea` ascent, negated descent, and
+nonnegative line gap, matching Word on macOS while leaving divergent AAT faces
+(such as Helvetica) and Windows, Office, and bundled fonts on the OS/2 Windows
+branch. On macOS in system-font mode, file-backed Microsoft Office `DFonts`
+faces whose `USE_TYPO_METRICS` flag is clear and whose `hhea` total is strictly
+below `usWinAscent + usWinDescent` use their `hhea` ascent, negated descent,
+and nonnegative line gap (matching Word on macOS for Book Antiqua, Corbel,
+Wide Latin, Mistral, and Bell MT), while synthetic 3:1 placeholder `hhea`
+faces (such as Baskerville Old Face), non-DFont system fonts (such as Symbol),
+embedded faces, caller faces, and deterministic bundled mode remain on the
+OS/2 Windows branch. Weight and style suffix stripping runs on non-comma font names and
+single-comma PostScript weight/style forms (such as `Arial,Bold` or
+`TimesNewRoman,Bold`) before `fontTable.xml` `altName` fallback so suffixed
+family names keep their promoted weight and style, while explicit
+`fontTable.xml` `altName` entries take precedence over multi-entry CSS
+comma-list candidate parsing just as Word resolves them (with `altName` equal
+to `Times New Roman` declined for mapped sans-serif families including Aptos,
+Aptos Display, Aptos Narrow, Open Sans, Lato, Montserrat, Inter, Poppins,
+Ubuntu, Source Sans, Noto Sans, and DM Sans). Single-weight symbol families (`Symbol`, `Segoe UI Symbol`, `Wingdings`,
+`Wingdings 2`, `Wingdings 3`, and `Webdings`) suppress `synthetic_bold` to
+match Word output. In system-font mode, unbundled sans-serif cloud families
+prefer metric-matched installed faces before falling back to bundled fonts
+(`Roboto` prefers `Arial` and `Helvetica` before `Carlito`, `Source Sans Pro`
+and `Lato` prefer `Aptos` before `Carlito` or `Arial`, `DM Sans` prefers
+`Carlito`, and `Open Sans` prefers `Avenir` and `Avenir Next` before `Carlito`),
+with substituted web-sans `WordLineUnits` calibration applied in system-font
+mode for `Roboto`, `Source Sans Pro`/`Source Sans 3`, `Poppins`, `Lato`,
+`Open Sans`, and `DM Sans`, while
+deterministic mode retains bundled font resolution unchanged. Actual
+resolved faces advertising OS/2 codepage bits
 17 through 20, for CP932, CP936, CP949 or CP950, instead use gap-free `hhea`
 ascent and positive descent. Word adds fifteen percent of that extent above
 and below the baseline independently, with no additional line gap. This is a
@@ -858,10 +949,20 @@ that resolved font and size. Nonempty paragraphs continue to use their first
 effective run. `cap="all"` transforms run and field text to Unicode uppercase
 before script-specific font selection and shaping. Small caps applies the
 selected physical face's `smcp` feature when an applicable substitution exists.
-Otherwise lowercase graphemes use an explicit 80 percent uppercase fallback
-with a diagnostic, while original logical text and cluster ownership remain
-available to selection and extraction. A paragraph with no visible text or
-field emits no bullet, but it retains its empty line metrics.
+Otherwise lowercase graphemes use an explicit 80 percent uppercase fallback,
+while original logical text and cluster ownership remain available to selection
+and extraction (PowerPoint records a diagnostic when that fallback runs). Word
+`<w:smallCaps/>` uses this same shared shaping path (with `w:caps` taking
+precedence over `w:smallCaps`), preserves 100 percent nominal Word line height,
+baseline placement, and uniform underline and strikethrough metrics, and keeps
+exact-spacing multilingual baseline override gated on script and bidi runs. Word
+text defaults optional OpenType `liga` and `clig` ligatures off unless enabled
+through `<w14:ligatures>` in the style cascade (`docDefaults`, paragraph style,
+table style, character style, or direct run properties, with `none` overriding
+inherited values), while keeping required script ligatures (`rlig`, such as
+Arabic Lam-Alef) active and leaving neutral PowerPoint shaping unchanged. A
+paragraph with no visible text or field emits no bullet, but it retains its
+empty line metrics.
 
 Highlight paints the resolved owned colour behind its actual text spans.
 Caps projection preserves selected physical bytes, face index, variation
@@ -918,8 +1019,12 @@ against that one character rather than against the run's family, so the
 existing script-aware fallback replaces a family without the glyph. `w:cr`
 emits a line break. `w:noBreakHyphen` emits U+2011, whose Unicode line-break
 class is GL, so the hyphen is drawn without becoming a break opportunity that
-U+002D would create. `w:ptab` places the following content at the next tab
-position the tab resolver computes. `w:softHyphen` is modeled and round-tripped
+U+002D would create. When the selected font face lacks a native U+2011 glyph
+but covers ASCII U+002D, coverage checks accept the face without switching
+fonts and shaping maps U+2011 to U+002D so glyphs and advance widths match
+ASCII hyphen while preserving U+2011 logical text and non-breaking behavior. `w:ptab` aligns the following content left, centre or right against the section
+margins or paragraph indents with its authored leader, wrapping to a new line
+when the cursor has already passed the target stop. `w:softHyphen` is modeled and round-tripped
 with no render projection, because the line breaker takes no discretionary
 break input. `w:effect`, `w:noProof`, `w:webHidden`, `w:specVanish`, and
 `w:oMath` are modeled, authored, and round-tripped with no visible render
@@ -942,7 +1047,12 @@ punctuation, symbols, digits, Greek and Cyrillic that belong to no script in
 particular, and there the hint decides. That is what the attribute is for, so
 classifying the ambiguous set by codepoint would leave it inert on exactly the
 characters a document writes it for. Without a hint the seven-bit range keeps
-`w:ascii` and everything above it takes `w:hAnsi`.
+`w:ascii` and everything above it takes `w:hAnsi`. When a run sets `w:rtl` or
+`w:cs` with no explicit `w:rFonts/@w:hint`, the ambiguous pass defaults its
+hint to `cs` so non-alphabetic runs such as RTL punctuation or digits resolve
+through `w:cs` while alphabetic Latin letters still stay in `w:ascii`. Runs
+resolving to the complex-script slot honor `w:szCs` (falling back to `w:sz`),
+`w:bCs` (falling back to `w:b`), and `w:iCs` (falling back to `w:i`).
 
 The slot boundaries are not the language-slot boundaries, because Word draws
 Devanagari and Thai from `w:cs` while their language still comes from
@@ -951,8 +1061,10 @@ claims the same set the font table does, since a character East Asian to one
 and unclaimed by the other would be attached to the preceding slot and take
 the wrong language.
 
-One family is resolved per run, since coverage fallback already replaces one
-face for a whole run. Only an alphabetic character claims a slot, so spaces,
+One family is resolved per run, and when a run mixes characters covered by that
+primary face with characters it cannot draw, text emission splits only the
+uncovered spans onto a covering fallback face while keeping the covered spans
+and run base metrics on the primary face. Only an alphabetic character claims a slot, so spaces,
 digits, and punctuation take whatever the rest of the run takes. A run with no
 letter at all has nothing to follow, so its own remaining characters decide
 under the same consensus rule, after the `w:ascii` candidates among them are
@@ -976,16 +1088,23 @@ resolves exactly as it did before slots existed.
 
 Each slot reads its own theme attribute, so `majorEastAsia`, `minorEastAsia`,
 `majorBidi`, and `minorBidi` come from `w:eastAsiaTheme` and `w:cstheme`
-rather than collapsing onto whatever `w:asciiTheme` named. Those four name the
-theme's `a:ea` and `a:cs` typefaces, and the `Theme` model carries only
-`a:latin`, so inside a slot they resolve to nothing and fall through to the
-run's own `w:ascii` family. Answering with the Latin typeface there would be
-worse than declining, because it is a face that usually cannot draw the text
-and it would outrank the family the author named. Word behaves the same way,
-since `a:cs` is empty in every stock Office theme. `majorAscii`, `majorHAnsi`,
-`minorAscii`, and `minorHAnsi` do name `a:latin` and resolve normally, and a
-slot with no theme attribute of its own falls back to `w:asciiTheme`,
-mirroring the explicit fallback.
+rather than collapsing onto whatever `w:asciiTheme` named. During paragraph,
+field, and annotation layout, `majorEastAsia` and `minorEastAsia` resolve
+against the loaded DrawingML theme font scheme (`a:ea` when non-empty, or
+`<a:font script="..."/>` for `Jpan`, `Hang`/`Kore`, `Hant`, or `Hans` selected
+from `w:themeFontLang w:eastAsia`, then `w:lang w:eastAsia`, then unambiguous
+Kana, Hangul, or Bopomofo script when the run text contains at least one
+EastAsian/CJK glyph) whenever `w:eastAsia` is omitted and a theme is present.
+Non-CJK punctuation and Latin runs on documents with an empty `a:ea` decline
+supplemental EastAsia script fonts and keep their Latin family. Localized CJK
+typeface names from theme supplemental fonts or authored runs map to their
+installed Office equivalents in `oxml-layout`. Standalone `resolve_font_family`
+(which takes only the Latin `Theme` summary) and `majorBidi`/`minorBidi` decline
+inside the slot so a Latin typeface never outranks a family the author named,
+falling through to `w:ascii`. `majorAscii`, `majorHAnsi`, `minorAscii`, and
+`minorHAnsi` name `a:latin` and resolve normally, and a slot with no theme
+attribute of its own falls back to `w:asciiTheme`, mirroring the explicit
+fallback.
 
 Declining inside the slot is what keeps the Latin face from outranking a named
 family, not a refusal to use it at all. After both the character's slot and
@@ -1003,7 +1122,10 @@ projection is the remaining work on DOCX-032. `w:em`, `w:eastAsianLayout`,
 
 **The section character grid.** A `w:sectPr/w:docGrid` of type `lines`,
 `linesAndChars` or `snapToChars` puts line advance on `w:linePitch`, so a line
-takes the whole number of grid rows its natural height needs. The last two
+takes the whole number of grid rows its natural height needs, except when the
+paragraph specifies exact line spacing (`w:lineRule="exact"`) or zero minimum
+line spacing (`w:line="0"` with `w:lineRule="atLeast"`), which opts out of
+grid-pitch snapping. The last two
 types also add `w:charSpace` to every eligible advance of a run's own text, on
 the same step that applies the run's own `w:spacing`. The stored
 `w:charSpace` is a signed integer in 1/4096 point units. For example,
@@ -1023,10 +1145,15 @@ and authored, and at their default on value the UAX#14 line breaker already
 does what they ask: it refuses to start a line with East Asian closing
 punctuation, refuses to end one with an opening bracket, and breaks a Latin
 word only at a break opportunity. `w:topLinePunct` is modeled and authored and
-defaults to off, which asks for nothing. `w:overflowPunct`,
-`w:autoSpaceDE` and `w:autoSpaceDN` are modeled and authored and their default
-hanging punctuation and inter-script spacing are not applied, which is the
-remaining metric work the DOCX-033 row records.
+defaults to off, which asks for nothing.
+`w:autoSpaceDE` and `w:autoSpaceDN` are modeled, authored, and applied in Word
+line layout (defaulting to enabled when omitted): each East Asian (Han,
+Hiragana, Katakana, Hangul, or Bopomofo) transition adjacent to a Latin letter
+(`w:autoSpaceDE`) or ASCII digit (`w:autoSpaceDN`) on the same line inserts
+`0.25 * ea_font_size` on the preceding glyph advance without adding a trailing
+gap across line wraps or next to punctuation. `w:overflowPunct` remains modeled
+and authored without hanging punctuation, which is the remaining metric work
+the DOCX-033 row records.
 
 **`w:eastAsianLayout`.** One base-character advance is one em of the run's own
 size, which is the character cell ECMA's two-lines-in-one fits a run into. It
@@ -1071,7 +1198,29 @@ rounding is unchanged.
 For example, numbering-level `left=1440, hanging=360` followed by direct
 paragraph `left=0, firstLine=720` places the number 36 pt past the page margin.
 Wrapped text starts at the margin because the direct first-line value clears
-the inherited hanging value.
+the inherited hanging value. When a paragraph receives its numbering solely
+through a paragraph style, `docDefaults`, or table properties (no direct
+`w:numId` or `w:ilvl` on the paragraph), the winning numbering level's `w:pPr`
+merges immediately before the most derived style that binds `w:numId` or
+`w:ilvl` (or before the style chain when bound by `docDefaults` or table
+properties) so explicit indents on that style and its derived styles override
+the level's indents, while direct paragraph `w:numPr` continues to merge after
+the paragraph style chain and before direct paragraph properties.
+
+Paragraph shading and paragraph borders enclose the paragraph's hanging first
+line on the start side (`indent_left - hanging` for LTR, `indent_right -
+hanging` for explicit `<w:bidi/>` RTL) independently of floating wrap
+obstacles, and adjacent border grouping compares those effective box bounds. On
+explicit `<w:bidi/>` paragraphs, `w:ind/@w:left` and `w:ind/@w:right` act as
+logical start (visual right) and end (visual left) indents when
+`w:start`/`w:end` are absent, `w:firstLine` and `w:hanging` adjust the visual
+right edge through the first line's measure without shifting its visual left
+edge, Transitional `w:jc="left"` and `w:jc="right"` act as logical start
+(visual right) and logical end (visual left) just like `start` and `end`,
+tab stops and implicit hanging tab stops resolve from the logical start edge
+(`ind_right`, adjusted by `ind_first_line` or `ind_hanging` on the first line),
+omitted `w:jc` defaults to right alignment, and the non-justified final
+line of a justified RTL paragraph aligns flush-right.
 
 ## Word automatic text colour
 
@@ -1083,8 +1232,10 @@ colour. A nearer literal or theme selector replaces the whole inherited
 style's theme selector, tint or shade. This rule reaches ordinary runs, stored
 field segments and generated styles through the shared model merge. Within
 one winning declaration, a resolvable theme still takes precedence over its
-cached literal fallback. Existing textFill precedence and tint/shade arithmetic
-are unchanged.
+cached literal fallback, and `w:themeTint`/`w:themeShade` apply the ECMA-376
+0-255 byte convention (`0xFF` base colour, `0x00` white for tint or black for
+shade) shared with shading and borders. Existing textFill precedence is
+unchanged.
 Black fills and dark navy fills produce white text, a light grey fill produces
 black text, and an unshaded cell or paragraph produces black text. The fill is
 the cell's resolved shading, including a paragraph shading inside that cell, and
@@ -1122,7 +1273,10 @@ border is the first row's band, and its bottom border is a band the last row
 adds below its content. A vertical merge has no edge where it continues. A
 border is `w:sz` eighths of a point, and a `double` border counts three times
 that, two lines and their gap. An automatic or minimum row height gains its
-band above, and an exact height already includes it. Content starts below the
+band above, and an exact height already includes it. Vertical merge growth
+evaluates spans in ascending `last_row` order and credits interior horizontal
+border bands between merged rows so shorter overlapping merges grow first and
+interior border bands are not double-counted. Content starts below the
 band and each horizontal line fills the band below its boundary. Vertical
 borders do not shift the table or its content.
 
@@ -1366,9 +1520,10 @@ is `w:wBefore` when present and otherwise the width of the `w:gridBefore`
 columns, measured on the row's own leading side, which is the trailing side of
 the logical grid for a bidirectional table. The table origin, the table width
 and every other row are unchanged, and the row's remaining cells occupy the
-grid columns they actually cover. A resolved `w:tblCellSpacing` adds half its
-width to every cell margin, so adjacent content boxes are one whole gap apart
-and the table edge carries half. A row-level value wins over the table's.
+grid columns they actually cover. A resolved `w:tblCellSpacing` follows ECMA-376 section 17.4.45 half-distance
+semantics: each cell edge carries one spacing width (`2 * w` between adjacent
+cells), and outer table edges carry twice the spacing width (`2 * w` between
+the table perimeter and outermost cells). A row-level value wins over the table's.
 
 A `w:tblpPr` table is positioned rather than flowed. Its origin comes entirely
 from the resolved anchor, so `w:tblInd` does not contribute, and the flow
@@ -1377,13 +1532,19 @@ without it. `w:horzAnchor` and `w:vertAnchor` lower onto the same anchor frames
 a floating drawing uses, with `margin`, `page` and `text` reading as the margin
 frame, the page frame, and the text column or the anchoring block.
 `w:tblpXSpec` and `w:tblpYSpec` are alignments against that frame and win over
-the offset. `tblpYSpec="inline"` is how the grammar spells not floating, and an
+the offset, except that paragraph- and line-relative vertical alignments
+(`vertAnchor="text"`, `ST_RelativeFromV::Paragraph`, `ST_RelativeFromV::Line`)
+anchor at the paragraph or line top rather than offsetting by full page text
+height. `tblpYSpec="inline"` is how the grammar spells not floating, and an
 absent `w:tblpPr` means the same, so both leave the table in the flow.
 
 A float pushes one square keep-out band onto the page, carrying
 `w:leftFromText`, `w:rightFromText`, `w:topFromText` and `w:bottomFromText`.
 Text flows around it through the same reflow the wrapping drawings use, and a
-float anchored to a later block still pushes the text above it aside. A float
+float anchored to a later block still pushes the text above it aside, except
+that any look-ahead obstacle that cannot be cleared vertically obeys the
+minimum wrap-sliver width guard atomically so full-width obstacles never shred
+earlier lines into slivers. A float
 measured from its own block has no vertical position until the flow places that
 block, so the first pagination pass records where it landed and the second
 offers that rect to the text above it. Those are the same two passes a
@@ -1393,11 +1554,32 @@ built, and only a float measured from its own block is re-offered across the
 two passes, so a float that moves to the next page for any other reason leaves
 the text above it holding a band it no longer needs.
 
-A float whose rect runs past the bottom of the body moves whole to the next
-page, which is what Word does. It is never split and it never repeats a header
-row, because it never crosses a page boundary. Only a float measured from its
-own block can move, because a page or margin frame resolves to the same place
-on every page.
+A floating table whose opening unit (header prefix plus first body row, or its
+single row) cannot fit or split on the current page moves whole to the next page.
+Page-anchored floating tables (`vertAnchor="page"`) extend to `page_height` when
+`compatibilityMode <= 14` (`!modern_compat`) and the page has no footer blocks,
+and otherwise to `max(body_bottom, page_height - footer_distance)`. Legacy (`compatibilityMode < 15`) margin-anchored, text-anchored, or
+omitted-`horzAnchor` non-`bidiVisual` floating tables with omitted `tblpX` and
+`tblpXSpec` overhang by `-first.margin_left`. Splittable floating tables clamp
+their wrap-settlement height to the page body height (extending down to the page
+bottom when anchored above the top margin), split ordinary rows across
+continuation pages using the same row-splitting and `keep_with_next` contract
+as flowed tables, re-resolve horizontal position on continuation pages, and
+repeat preceding header rows whenever the continuation row fits or splits
+beneath them. A page-relative or margin-relative floating table normally stays
+on its anchored page because its frame resolves to the same coordinates on
+every page, except that an indivisible page-relative or margin-relative
+floating table without explicit vertical alignment or prior floats on the page
+pulls upward against `page_height` (clamped to the top margin) when its height
+fits within `page_height - margin_top` but its explicit `w:tblpY` origin would
+overflow `page_height`, and a full-width page-overflowing floating table whose
+top overlaps earlier painted content moves to the next page and is omitted from
+look-ahead wrapping of those preceding paragraphs. Consecutive nested tables
+inside a table cell carrying cell-text-anchored `w:tblpPr`
+(`vertAnchor="text"` and column/character or `horzAnchor="margin"` horizontal
+anchor) share one vertical band side by side when their horizontal spans within
+the cell do not overlap, while overlapping or page/margin vertically anchored
+nested tables stack vertically.
 
 `w:tblOverlap` is a rule between floating tables, resolved within one page. Two
 floats that both allow the overlap are left intersecting, and otherwise the
@@ -1406,19 +1588,42 @@ Facing-page and section-scoped resolution is not modelled.
 
 Two limits are deliberate. A table that does not float still takes the full
 measure beside a float rather than narrowing its columns inside the keep-out
-band, because that is a re-layout rather than a re-position. A flowed ordinary
+band, because that is a re-layout rather than a re-position, and therefore drops
+below any floating table or non-`none` wrapping drawing, shape, text box, or
+body frame on the same page (including non-paragraph-relative lookahead wraps
+that fit within the page band on single-page flowed tables) whose keep-out band
+overlaps a flowed row (`WrapType::TopAndBottom` on vertical overlap alone, and
+`Square`, `Tight`, or `Through` on both horizontal and vertical overlap, while
+skipping full-page-height backdrop wraps, wraps starting at or below
+`page_bottom` such as footer frames, and `w:framePr w:wrap="none"` furniture
+frames, and never pushing an un-fittable row off an otherwise empty page or
+fresh continuation page). A flowed ordinary
 row breaks across pages at complete paragraph boundaries or at line boundaries
-that preserve widow and orphan minima. Each cell advances independently at a
+that preserve widow and orphan minima (two leading lines and two trailing lines
+in modern compatibility modes 15 and above, and pulling a `3 + 1` split back to
+`2 + 2`), while allowing a three-line cell paragraph to split `2 + 1` when two
+lines fit in legacy compatibility modes below 15 (`legacy_table_positioning`),
+and still honoring `w:keepLines` and intra-cell `w:keepNext` chains. Each cell
+advances independently at a
 safe boundary, and a continuation fragment retains the same logical row and
 cell ownership. A page break repeats preceding header rows, records another
 body-layout fragment, and extends vertical borders and fill without adding a
 horizontal border at the artificial break. Whole-row barriers are `w:cantSplit`,
-header rows, merges, nested tables, clipped and exact-height rows, rotated and anchored
-content, keep-next, and page-break-before. An unsplittable row taller than a
+header rows, nested tables, clipped and exact-height rows, rotated and anchored
+content, malformed implicit merges, and page-break-before. When a paragraph-only
+`w:cantSplit` row is still taller than an entire fresh empty or continuation
+page (having already moved off any non-empty page), pagination overrides
+`w:cantSplit` and splits the row across continuation pages rather than clipping
+overflowing lines off the bottom of the paper, whereas `w:cantSplit` rows
+containing a nested table remain unsplit. Intra-cell `keepNext` chains stay together by backing
+the split boundary before the chain (or moving the row whole when no earlier cell
+paragraph fits), while `keepNext` on a cell's final paragraph does not block
+intra-paragraph splitting. An unsplittable row taller than a
 fresh page paints once with visible overflow rather than retrying indefinitely.
-Merged, rotated, anchored, nested-table and exact-height rows keep their
-whole-row placement, including exact-height clipping, until those cases have
-a safe fragment model.
+Rotated, anchored, nested-table and exact-height rows keep their
+whole-row placement, including exact-height clipping, while non-`cantSplit`
+`vMerge` rows split across page breaks with clamped and materialized merged
+boxes.
 
 ### Row splitting and vertical alignment
 
@@ -1427,9 +1632,16 @@ line boundaries whether or not it carries `w:vAlign`. Vertical alignment
 positions the cell content inside the space the row occupies. It does not make
 the row unsplittable and does not change the lines each page carries.
 `w:vAlign` is not a whole-row barrier. The barriers are `w:cantSplit`, header
-rows, merges, nested tables, clipped and exact-height rows, rotation, anchored
-content, keep-next, and page-break-before. The continuation fragment keeps the same logical row and
-cell ownership.
+rows, nested tables, clipped and exact-height rows, rotation, anchored
+content, malformed implicit merges, and page-break-before, while non-`cantSplit`
+`vMerge` rows split cleanly across page breaks (clamping and materializing
+merged boxes with trailing split heights on both flowed and floating tables)
+and intra-cell `keepNext` chains are kept intact without blocking earlier
+splits in the same cell. The continuation fragment keeps the same logical row and
+cell ownership. Across upright non-continuation cells in a row, top margins
+unify to the row maximum (and bottom margins unify across upright
+non-continuation non-`starts_vmerge` cells), and centered or bottom-aligned
+cell content subtracts both top and bottom cell margins.
 
 A conditional table-style region's `w:trPr` resolves base first, exactly like
 its cell layers. The style's base row properties apply first, then every region
@@ -1462,6 +1674,16 @@ table border. Painting and row border bands share this resolution.
 The model retains `nil` and `none` as distinct source tokens because an
 unrelated table or document edit must not normalize producer XML.
 
+An empty resolved Word cell fill paints no background, like automatic
+fill. Resolve the direct and inherited shading slots before testing
+the fill. A direct empty fill therefore suppresses inherited shading
+and supplies no cell background to the automatic text color resolver.
+Save and reopen preserve the empty source value.
+
+When a positive-width table cell has horizontal margins that meet or exceed
+the column width, layout retains a tiny positive text measure (`0.01` pt) so
+character-level overlong word wrapping still runs.
+
 ### Table border precedence
 
 A table style's `w:tblBorders` are table borders, not cell borders. They resolve
@@ -1471,8 +1693,16 @@ and their outer edges apply to the table's outer edges only (ECMA-376 Part 1,
 border set. A direct table border therefore replaces the style grid for that
 edge, so an all-`none` direct table border paints zero edges instead of
 inheriting the style's single grid. A direct `none` on the inside edges removes
-those bands while the outer edges keep their own values. Painting and row border
-bands share this resolution.
+those bands while the outer edges keep their own values. Row-level `w:tblPrEx`
+exceptions overlay the resolved table properties for that row before cell
+overrides apply: `w:tblBorders` replaces the table border set for that row (so
+row-level `none` edges suppress inherited table borders while direct
+`w:tcBorders` still wins), `w:shd` sits between direct `w:tcPr/w:shd` and
+table-style shading, `w:tblCellMar` overlays table default cell margins edge by
+edge, `w:tblCellSpacing` and `w:jc` sit between `w:trPr` and `w:tblPr`,
+`w:tblInd` shifts an exception row's horizontal offset when alignment does not
+override it, and `w:tblLook` overlays conditional region flags for that row.
+Painting and row border bands share this resolution.
 
 A table without an explicit style uses the authored default table style.
 Its modeled base width, alignment, indent, borders, shading, look, and cell
@@ -1566,20 +1796,59 @@ counterpart comes first.
 A Word table takes content-driven column widths only when the effective
 `w:tblLayout` is autofit or absent **and** the effective `w:tblW` type is
 `auto` or absent. That is narrower than the literal ECMA default, which applies
-autofit whenever `w:tblLayout` is absent. The narrowing is deliberate. An
-authored `dxa` or `pct` width keeps the declared grid, so widening the
-predicate stays a separate reviewed change rather than a side effect of
-introducing measurement. The effective width is the authored one, direct or
-inherited, read before the ordinary path drops a direct width in favour of the
-declared grid.
+autofit whenever `w:tblLayout` is absent. The narrowing is deliberate. An authored `dxa` width keeps the declared grid, while an authored `pct` width
+scales the declared grid proportionally to the requested share of the available
+width (preserving ratios above 100% when `w > 5000`), and a non-fixed `auto` width without explicit `dxa` cell widths clamps
+an overflowing grid proportionally to the available width. When
+`w:tblGrid` is absent, empty, or all-zero, column widths are inferred across
+rows from explicit `dxa` or `pct` `w:tcW` widths (filling any unspecified
+columns from remaining target width, and handling `w:gridSpan`) before falling
+back to equal column widths. When `w:tblGrid` has a mix of positive and zero
+columns, or when a row's physical column count (`w:gridBefore` plus cells plus
+`w:gridAfter`) exceeds `w:tblGrid`, or when a row's logical `w:gridSpan` sum
+exceeds `w:tblGrid` with explicit overflow `w:tcW` widths or tracked cell
+revisions, the declared positive columns seed row-based
+inference for the zero or overflow slots before any table-level scaling runs
+once. In tracked view, when retained deleted cells make a projected row's
+logical column count exceed the active `w:tblGrid` and a historical
+`w:tblGridChange` grid covers those columns, the historical grid supplies the
+base column widths before scaling. The effective width is
+the authored one, direct or inherited, read before the ordinary path drops a
+direct non-percentage width in favour of the declared grid.
+
+`w:tblPrEx` row-level exceptions also carry tracked `w:tblPrExChange` revision
+markers, which emit a left-margin change bar on the affected row in tracked
+view. When a table carries explicit `w:tblW w:type="auto"` with absent
+`w:tblLayout` and no explicit `dxa` `w:tcW` cell widths, autofit sizes columns
+to content rather than locking onto a dummy `w:tblGrid`, while explicit-`dxa`
+cell-width tables and omitted-`w:tblW` tables preserve declared grid widths.
+In tracked view, percentage column-width inference (`w:tblW w:type="pct"`)
+retries strictly over live rows when deleted rows carry conflicting historical
+cell percentages, empty active `w:tblGrid` elements retain `w:tblGridChange`
+fallback widths, and autofit aligns historical grid fallback columns via
+tracked active/historical merging. When adjacent inline tables merge, an
+all-deleted opening table keeps the header prefix open so a following
+replacement table retains its repeating `w:tblHeader` rows without summing
+preceding deleted rows into pre-table header height. Wrapping anchors inside
+header and footer table cells register as furniture wrap obstacles alongside
+flow-paragraph anchors, and cell `ST_RelativeFromV::Paragraph` anchors resolve
+from pre-`space_before` paragraph origin while `ST_RelativeFromV::Line` anchors
+use post-`space_before` line origin.
 
 When it engages, each cell is measured twice through the production cell
 content path, once at a wide trial width for its maximum content width and once
-at a one-point trial width for the minimum, which is its longest unbreakable
-run. Measurement consumes a clone of the numbering state and discards its
+at a one-point trial width with character-level overlong word splitting disabled
+for the minimum, which is its longest unbreakable run. Intrinsic horizontal
+padding includes direct cell margins, row-level `w:tblPrEx` margins, and
+resolved row or table cell spacing so it matches the production pass. Measurement consumes a clone of the numbering state and discards its
 diagnostics, because the production pass that follows emits both for real. A
-cell's own `w:tcW` narrows its maximum but never below its measured minimum. A
-spanning cell contributes an equal share to each column it covers. A cell that
+cell's own `w:tcW` sets its preferred maximum width (whether narrower or wider
+than unwrapped content), never below its measured minimum. Single-column cells
+populate the column minima and maxima first (followed by historical grid column
+seeding for empty tracked deleted columns), and spanning cells (`w:gridSpan > 1`)
+are then processed in ascending span length, distributing only the positive
+deficit above the current spanned sum equally across their covered columns while
+keeping each column's maximum at least its minimum. A cell that
 holds a nested table contributes that table's declared grid instead of a
 measured width, because measuring it at two trial widths would make it autofit
 twice as well and a table nested `n` deep would cost three to the `n`. The
@@ -1833,7 +2102,9 @@ multilingual seams instead of recounting prefixes. Arbitrary hyphenation ranges
 keep their independent derivation, and checked uncertainty falls back to it.
 The multilingual break pass skips only the ICU segmenter when no character has
 the ComplexContext line-break class. UAX14 opportunities and the final
-multilingual filter always run.
+multilingual filter always run, keeping ASCII alphanumeric characters joined
+by `/` (such as `SM2/SM3/SM4`) unbroken while non-alphanumeric flanking
+characters retain their normal break opportunities.
 
 The ICU word segmenter runs in its LSTM-only mode. The pass keeps an ICU
 boundary only when the characters on both sides have the ComplexContext class,
@@ -1926,7 +2197,9 @@ label-derived aliases to the exact loaded faces. Native callers can also set
 explicit byte-free aliases from document-facing family names to loaded caller
 families. Within the caller tier, resolution checks an exact sfnt family first, then an explicit
 alias, then a label-derived alias, followed by the existing mapped alternatives
-and generic fallbacks. Candidate stretch, style, and directional weight choice
+and generic fallbacks. Each generic fallback name likewise consults combined
+caller-tier exact families and label-derived aliases under CSS weight and style
+ranking before querying bundled faces. Candidate stretch, style, and directional weight choice
 uses the same CSS-like `fontdb` query as ordinary family resolution. Explicit
 aliases retain their ordered identity and lookup map as one deterministic
 prefix capped at 256 mappings and 64 KiB of mapping plus lookup identity. An
@@ -2015,16 +2288,40 @@ their actual source, without guessing their creating API. Reordering the note pa
 not renumber either marker. A removed note leaves the remaining IDs stable
 while the displayed sequence closes the gap. The effective document and
 section policy selects decimal, Roman, or alphabetic labels, a one-based start,
-and continuous, section, or physical-page restart. A custom mark uses its
+and continuous, section, or physical-page restart. When `numFmt` is omitted,
+footnotes default to decimal numbering (`1, 2, ...`) and endnotes default to
+lowercase Roman numbering (`i, ii, ...`). A custom mark uses its
 authored text at both positions and does not advance numeric numbering.
+Unstyled note-body `footnoteRef` and `endnoteRef` events render at the resolved
+note paragraph font size rather than forcing superscript scaling when no
+`vertAlign` is present.
 
 New normal endnotes join the independent endnote label stream. Endnotes placed
 at the section end follow that section's final body content. Document-end
 endnotes begin in the measured free band of the final body page and carry to a
 later page if needed. Footnotes reserve space on each reference page, either
 at the page bottom or beneath the body under the effective policy. Authored
-separator content replaces the synthetic rule. Separator-only raw mark events
-are visible content, including their resolved paragraph metrics. A present
+separator content replaces the synthetic rule. Short footnote and endnote
+separator rules use Word's fixed 144 pt (2 in) width clamped to the section
+content width, while continuation separators span the full content width.
+Authored separator rules sit relative to the separator paragraph baseline
+(`-0.24` times font size), using Word's line metrics (`ascent + line_gap` and
+`descent`) for non-exact separator paragraph spacing. Footnotes reserve the
+6 pt separator clearance above an authored separator beneath body paragraphs
+while flowed table rows may sit flush against the top of a bottom-aligned
+authored separator. Both bottom-aligned and `beneathText` footnotes include
+the first placed note's `space_before` (when starting at line 0) below the
+separator and reserve the final completed footnote's `space_after` when no
+footnote continues to the next page (applied above the bottom margin for
+bottom-aligned placement), matching reservation and placement. `beneathText`
+footnotes add the matching 6 pt offset above an authored separator. Authored
+endnote separators sit directly after `body_bottom` (including the final body
+paragraph's `space_after`) on `reuse_last` pages and at `margin_top` on
+dedicated or continuation endnote pages, followed by the opening endnote's
+`space_before`, while synthetic hairline endnote separators retain the 6 pt
+clearance offset.
+Separator-only raw mark events are visible content, including their resolved
+paragraph metrics. A present
 empty authored record stays distinct from an absent record. Notes use full
 section width with resolved paragraph indents and tabs for both measurement
 and paint. Private current-note context is restored after success or error,
@@ -2075,6 +2372,18 @@ layout boundary as retained producer text boxes. Section-aware watermarks keep
 the existing selected-header projection. Authoring a watermark for an even
 header does not change page selection policy, so layout observes it only when
 the caller has enabled even and odd headers.
+
+Positive section `w:gutter` allowances apply regardless of whether
+`w:mirrorMargins` is enabled, folding into the top margin under `w:gutterAtTop`
+(preserving the sign of an exact negative top margin) or the left margin
+otherwise and narrowing body, table, header, footer, note and column-track
+measures accordingly. Wrapping anchored drawings and floating tables placed in
+headers and footers also register in `body_frame_wraps` so body lines wrap
+around furniture that intrudes into the body band. Under
+`RevisionView::Accepted`, header and footer paragraphs whose own paragraph mark
+is deleted or moved away join into their immediately following adjacent
+paragraph just like body paragraphs, bind provenance for joined parts and
+bypass header/footer cache reuse.
 
 Retained block and restart state share a 5,216-entry and 64 MiB ceiling.
 Paragraph blocks receive 4,096 entries and 50 MiB, table blocks receive 32
@@ -2224,7 +2533,34 @@ the existing aggregate cache ceiling, and combines cached prefix and suffix
 fragments with newly paginated fragments. Warm and cold provenance results are
 therefore equal without moving rendered output.
 
+For ordinary horizontal body text across Word compatibility modes
+(including legacy modes below 15 and tracked revision paragraphs),
+an exact line height resolved directly or through a style places
+the baseline at `0.8 * height`, a minimum line height larger than
+the natural height places the baseline one natural descent above
+the line bottom, and a compressed proportional line scales the
+natural ascent by its spacing factor. This placement applies to
+qualified painted lines of ordinary text with natural alignment
+outside the document line grid (one resolved face and size for
+minimum and compressed heights). The paint policy uses the
+established measured advance.
+
 ### Word revision views
+
+Word author style draws filled margin bands for qualified ordinary
+horizontal body insertions with automatic hyphenation disabled.
+The renderer matches each painted line to the projected text and
+uses the insertion ranges to select the edited line bands. The
+first and last edited lines include their applied adjoining spacing
+when they reach the paragraph boundary. Touching bands merge within
+the same page and column. Bounded output and reflow use the same
+ownership and geometry.
+
+Word underline elements with an omitted style value inherit the
+style from the applicable run formatting. With no inherited
+underline the renderer leaves the text undecorated. The source
+property and its additional attributes remain available to the
+Word writer, including after an unrelated run-property edit.
 
 The native render options, Python rendering methods, and CLI PDF and image
 commands select the same accepted or tracked view. Accepted is the default.
@@ -2268,7 +2604,15 @@ clone before source registration and REF or SEQ planning. Existing borrowed
 resource admission precedes recursive work, and preparation errors propagate.
 Revision-free inputs stay borrowed. Revision source registration, snapshot
 derivation and layout share the prepared owner. The caller's raw XML remains
-authoritative and unchanged.
+authoritative and unchanged. Complex dynamic fields (`PAGE`, `NUMPAGES`,
+`SECTION`, and `SECTIONPAGES`) whose `<w:fldChar>`, `<w:instrText>`, or
+`<w:delInstrText>` tokens remain in preserved run `extra_xml` across `<w:ins>`,
+`<w:del>`, or mixed revision boundaries are tagged for live pagination in both
+accepted and tracked views. When such a field closes at `<w:fldChar w:fldCharType="end"/>`
+inside an active result context with no cached display text (either because
+`separate` was omitted or because the result span is empty), layout emits a
+synthetic live-evaluated placeholder run inheriting the closing run's styling
+and tracked revision marks.
 
 Accepted paragraph-mark joins carry the original paragraphs' selected typed
 runs into one shaping flow. Each part retains its real paragraph node,
@@ -2305,32 +2649,138 @@ with strike, and moves green (`00A000`) with strike for the source and double
 underline for the destination. Nested revision text takes the innermost colour
 while retaining inherited decorations. This paint never changes stored XML.
 
+`RevisionStyle::WordAuthors` gives tracked insertions and deletions across main
+and secondary stories (headers, footers, footnotes, endnotes and text boxes) a
+document-local author color, and paints move sources and move destinations in
+Word move green (`2C6234`), using single underline on insertions, single strike
+on deletions, double strike on move sources and double underline on move
+destinations. The palette
+follows the first content-bearing modeled appearance of each author in main-story order
+followed by secondary stories in deterministic order and matches the observed
+Word colors for the first twenty participants. A returning author keeps the
+earlier color. The tracked PDF CLI may use this style by default after the
+frozen qualification gate. Explicit plain and legal rendering remain selectable.
+Character, paragraph and table cell shading (`w:shd`) resolve non-`nil`
+background fills, `w:val="solid"` foregrounds, `pct5` through `pct95` and hatch
+pattern blends, applying ECMA-376 theme tint (`0xFF` unchanged, `0x00` white)
+and shade when theme selectors are set and falling back to explicit 6-hex
+literal fills otherwise. Character shading maps into a run highlight when no
+explicit `w:highlight` is set. Paragraph, table, cell and page borders resolve
+`w:themeColor`, `w:themeTint` (ECMA-376 convention) and `w:themeShade` from
+preserved edge attributes, falling back to literal border colors. Automatic run
+text color contrasts against dark run, paragraph or cell shading. Empty
+next-page and continuous section-break marker paragraphs coalesce in tracked
+view even when carrying `w:sectPrChange`.
+
+
 A legal paragraph change bar takes the first visible revision colour, then a
 revised paragraph mark, with property-only changes using black. Empty revision
 runs do not choose the bar. `ParagraphBlock::change_bar` stores its optional
 colour. Revision change bars render in the left margin at `0.72 pt` width
-(`min(margin_left / 2, 36 pt)` on margins of at least `12 pt`), matching Word
-All Markup. `NoteLayout::revision_ranges` retains range and colour pairs through
-note continuation splitting. Render-context, paragraph, table and field
-substitution identities include the style, so plain and legal warm results
-match fresh layout across body and related stories and caller font paths.
-Double underline uses two strokes of width `font_size / 24`, with centre
-offset `max(font_size / 12, 1.5)` in points. Body, notes and annotation text
-share this geometry.
+at `max(margin_left - 36 pt, margin_left / 2, 0)` (36 pt before the text margin
+on wide margins such as 3 cm A4, and centered in margins of 72 pt or less),
+matching Word All Markup. Under `RevisionStyle::WordAuthors`, upright
+main-story and header/footer paragraphs holding
+insertions, deletions, moves, run-property changes (`w:rPrChange`),
+paragraph-property or numbering revisions (`w:pPrChange`, `w:numPr`),
+section-property changes (`w:sectPrChange`), or paragraph-mark revisions
+(including paragraphs with borders, content controls, fields, multilingual text,
+or active comment ranges and references) and upright main-story and
+header/footer table rows
+holding revised paragraphs or tracked table, grid, row, or cell structural
+revisions (`w:tblPrChange`, `w:tblGridChange`, `w:trPr` `w:ins`/`w:del`/
+`w:moveFrom`/`w:moveTo`/`w:trPrChange`, and `w:tcPr` `w:cellIns`/`w:cellDel`/
+`w:cellMerge`/`w:tcPrChange`) merge contiguous vertical `0.72 pt`
+margin bands per page, story, and column track, and tracked list markers whose
+paragraph mark carries `w:ins` or `w:del` inherit the revision author's colour
+while `w:moveTo` and `w:moveFrom` paint in Word move green (`2C6234`), with
+continuous underline, double underline, strikethrough or double-strikethrough
+across the marker and its separator. `NoteLayout::revision_ranges` retains range and colour pairs
+through note continuation splitting. Render-context, paragraph, table and
+field substitution identities include the style, so plain and legal warm
+results match fresh layout across body and related stories and caller font
+paths. Underline vertical placement and stroke width derive from the resolved
+face's TrueType `post` table (`underlinePosition` and `underlineThickness`,
+scaled by `font_size / units_per_em`) when present, with fallback to
+`baseline + descent * 0.3` and `font_size / 18` when unavailable. Double
+underline uses centre offset `max(font_size / 12, 1.5)` in points. Body, notes
+and annotation text share this geometry.
 
 In `RevisionView::Tracked`, when the document holds active referenced comments
-(matched in `word/comments.xml` via `Engine::set_comments`), layout reserves a
+(matched in `word/comments.xml` via `Engine::set_comments`) or tracked table
+cell deletions (`w:cellDel`), layout reserves a
 right-hand Word markup margin after pagination and field substitution. Every
 page uniformly scales its existing body elements into a top-level group
 preserving exact unscaled pagination (`scale = (page_width - 10 pt) /
-(max(page_width - margin_right, 0.5 * page_width) + 9 pt + 257.2 pt)`, centered
-vertically), paints a `#F2F2F2` right markup band behind the scaled page, draws
-`0.18 pt` author-accent anchor brackets and dashed connector lines, and stacks
-non-overlapping bordered comment cards (`Commented [InitialsN]:` for top-level
-comments and `Commented [InitialsNRm]:` for `commentsExtended.xml` replies,
-dimmed to `#BFBFBF` when resolved). Clean documents, `RevisionView::Accepted`
-layouts and documents with only unreferenced comments remain completely
-unscaled.
+(max(page_width - margin_right, 0.5 * page_width) + 9 pt + 257.2 pt)`,
+centered vertically), paints a `#F2F2F2` right markup band (`band_x0` at
+`9.0 pt` past the unscaled text right edge to `page_width - 9.0 pt`) and pastel author-tinted
+highlight rectangles behind commented body spans (before the scaled page group
+for unshaded spans, or inserted directly above overlapping table-cell and
+paragraph shading inside the scaled page group while remapping paint policy
+root indices so shading never covers comment highlights),
+draws `0.18 pt` author-accent anchor brackets and dashed connector lines
+entering each card at `6.12 * scale` below the card top (with card bounds
+`band_x0 + 22.33 * scale` to `band_x1 - 4.55 * scale` and horizontal text
+padding `4.55 * scale`), and stacks non-overlapping bordered comment cards
+(`Commented [InitialsN]:` for top-level comments and
+`Commented [InitialsNRm]:` for `commentsExtended.xml` replies, emitting
+numeric-only `Commented [N]:` / `Commented [NRm]:` whenever `w:initials` is
+absent or blank, flattening
+multi-level reply chains onto their root comment for numbering, sorting and
+resolution inheritance, dimmed to `#BFBFBF` including underline and
+strikethrough decorations when resolved, and separating
+overflowing cards from the top of the band when total card height exceeds band
+height) together with
+white-filled, author-bordered
+`"Deleted Cells"` revision cards anchored to rows carrying `w:cellDel`
+(using the section's actual page number across lazy sections, deduplicated per
+adjacent same-author cells on a row and omitted on repeated
+headers and split continuations). Author colors share the Mac Word
+`WORD_AUTHOR_PALETTE` order starting at crimson (`#D13438` / `#F8DCDD`) and
+blue (`#0078D4` / `#D5EDFF`), using `#DEDAFA` for Indigo pastel fills, seeded
+by tracked revision authors (with mark-only numbered paragraph-mark revision
+authors appended after authored run revisions). Resolved comments (`w15:done="1"`) paint faded
+pastel body highlights while keeping body vertical brackets at full saturation,
+and body comment highlights and brackets take glyph height
+(`line.ascent + line.descent`) rather than proportional line spacing. Table-cell
+comment anchors include cell vertical alignment (`Center` and `Bottom`) offsets.
+Multi-paragraph comments start each paragraph on a new card line, preserve
+interior blank paragraphs while trimming leading and trailing blank paragraphs,
+project comment body runs in accepted view (omitting `<w:del>` runs), extract
+field results, symbols, no-break hyphens and ruby base text inside balloons,
+resolve the bold prefix by cascading `BalloonText` through its `basedOn` chain
+(falling back to `Times New Roman` bold when `BalloonText` is absent or specifies
+no font), number top-level balloons in top-to-bottom visual `card_anchor` order
+so overlapping or multi-paragraph comments match Word's sequential numbering,
+and resolve comment body paragraphs and runs through their own `<w:pStyle>`
+merged with per-run `<w:rPr>` script-aware family (East Asian, Complex Script,
+High-ANSI, and ASCII slots with `bCs`/`iCs`), bold, italic, text color,
+underline, and strikethrough styling (defaulting to the document theme minor
+Latin font, `Times New Roman` when theme is absent and `docDefaults` supplies an
+unfonted `rPr`, or `Aptos` otherwise). Open comment ranges entering or spanning
+across table cells and consecutive tables propagate interior highlight anchors
+onto every covered cell paragraph without mutating cached tables. Clean
+documents, `RevisionView::Accepted` layouts and documents with only
+unreferenced comments remain completely unscaled.
+
+An ordinary direct-body comment spanning separate paragraphs on one
+physical page uses its verified terminal line for the balloon and dashed
+leader, including when the opening or closing body paragraph wraps onto multiple
+lines. The source
+must hold one modeled start and one end physically followed by its matching
+reference inside a later insertion or direct run. The tracked run projection supplies
+that reference, and the placements retain their original body paragraph
+identities. Self-contained single-paragraph multi-line comments (including in
+table cells) anchor their balloon and dashed connector at their
+`commentRangeEnd` line rather than Line 1, and cross-page comments place their
+balloon on the page carrying `commentRangeEnd`. A preserved inline control
+child that could contain another marker leaves the existing placement in
+effect. Point references, ambiguous or incomplete same-page multi-paragraph
+endpoints, distinct end and reference positions across separate paragraphs, and
+other same-page multi-paragraph story owners keep the existing placement. Reply
+grouping and order, body layout, accepted rendering and OOXML serialization
+keep their existing behavior.
 
 In the accepted view, a body paragraph whose mark is deleted or moved away
 joins the next direct body paragraph when no section break or intervening
@@ -2371,6 +2821,27 @@ row retains its no-break height. Line breaks remain line breaks. Form feed and
 vertical tab in a field display follow the same cell policy. Body page and
 column transitions remain intact. Layout leaves authored break XML unchanged.
 
+Word body pagination requires all lines under keep-lines, up to two opening
+lines under widow control, and all three lines for a three-line paragraph
+without an internal page break under widow control (because neither `1 + 2`
+nor `2 + 1` satisfies both orphan and widow minima). Continuation splits of
+multi-page paragraphs under widow control likewise pull one line forward when
+an overflow split would leave a single trailing widow line. If both constraints are disabled, one
+opening line suffices, including when a paragraph has exactly two lines.
+Keep-with-next and continuous-column opening measurements use the same
+minimum. In regular single-column body flow, a two-line opening with
+widow control disabled can keep its last line with its immediate
+one-line successor on the next page. If the whole pair of paragraphs
+does not fit, the current page can keep the first line when the last
+line and the successor fit together on the next page. The split applies
+to flow groups without wrapping objects. Explicit authored breaks retain
+their own precedence.
+
+Ordinary main-story paragraphs can retain Word text-wrapping breaks
+as direct raw children. Layout projects verified empty break elements
+at their stored run boundaries, with one line break item for each
+element. The source element stays in its original slot.
+
 Line breaking records the exact explicit break that ended each `LayoutLine` as
 `ForcedBreakKind::Line`, `Page`, or `Column`. Word pagination splits a paragraph
 immediately after a page-marked line when continuation content exists, before
@@ -2378,7 +2849,16 @@ widow and keep decisions can move that continuation back onto the same page.
 Overflow splitting chooses the earlier of the next page break and the number of
 lines that fit, then applies the same rule recursively. A trailing page break
 has no visible continuation to move. Its synthetic empty continuation records
-one page transition for the immediately following block. A paragraph-level
+one page transition for the immediately following block. In regular
+single-column flow, the ordinary paragraph on that empty page drops its
+before spacing when the body flow group has no wrapping objects. A paragraph with its own page-break-before keeps its
+separate spacing policy. In single-column Word body flow, a lone synthetic
+continuation without items, paragraph
+shading, borders, drawing clearance, anchored objects, list formatting,
+line numbering or continuation comment anchors adds no line or after-spacing,
+body fragment, or revision change bar. The opened page and all source paint
+before the break are preserved. A following authored blank paragraph keeps
+its normal flow geometry. A paragraph-level
 `pageBreakBefore` on that block consumes the existing transition instead of
 creating an empty page. Intervening blocks, visible continuation formatting,
 line or column breaks, and section boundaries clear or prevent that state.
@@ -2419,7 +2899,12 @@ One private story variant selects header, footer and watermark together. A
 selected blank or missing first/even story stays blank. Section-start parity
 and same-type inheritance follow ECMA-376 17.10.1, 17.10.5 and 17.10.6.
 Each physical page
-prepares its selected furniture before calculating the body band. Paragraph
+prepares its selected furniture before calculating the body band. Continuous
+sections that share the same page size, left margin, top margin, and body
+orientation stay on the same page across column-track, bottom-margin, and
+non-mirrored right-margin changes when the band uses ordinary top-aligned
+unrotated flow.
+Paragraph
 spacing, border-group gaps and flowed table rows are priced once and painted
 from the same prepared blocks and placements. Nonnegative top and bottom
 margins, including zero, clear actual selected flow. A negative side uses its
@@ -2476,6 +2961,14 @@ unsupported fallback and do not enter ordinary positioned frame layout.
 Ordinary horizontal furniture frames have a finite exact-text policy. The complete group requires explicit positive fixed width/height and exact height rule, nonnegative explicit offsets, supported anchor tokens, no alignment, anchor lock or nonzero wrap distances, and absent/around square wrapping. Only namespace declarations may remain as extra attributes. Every paragraph must retain its own finite positive style-resolved exact height, actual lines of that height, finite ordinary text and no field, note, hyperlink, baseline shift, border, anchored object or private field/annotation occurrence. The complete priced group must fit the declared height. Unknown or unavailable state and every present anchor lock retain the old path, including explicit false and unknown lexical values that the typed reader maps to the same false value.
 
 Within that domain, paint uses0.8 times each paragraph's authored exact height without changing font size, glyph metrics, advances or line boxes. Rotated body paint retains its existing separate policy. A qualified footer with explicit text anchor and positive authored y selects min(raw_y,page_height-declared_height) only for positive bottom overflow of a finite horizontally contained rectangle. Header, other anchors, aligned, nonexact, oversized, negative and unsupported cases retain prior placement. This is a bounded intended geometric policy, not a universal Word-origin or export-quantization law.
+
+When the document-wide story inventory is unavailable, layout reads
+an already loaded header or footer through its own qualified part
+root. The same story projection resolves its direct children,
+including body-level controls and tables, before measuring furniture.
+The selected variant and margin rules still determine body clearance.
+The part's original XML stays in the package, and the public story
+inventory and writer retain their own source requirements.
 
 The same final rectangle is stored for paint and main-body clearance. In compatibility mode 15 and later, qualified text footers also offer that exact square obstacle to their own flow for fitting and overflowing placements. The existing legacy layout profile (absent or below 15) skips only this own-footer reservation. It retains the frame rectangle, bottom containment and main-body obstacle, and follows the same selected footer variant. Existing real reflow recomputes origin, paragraph bands and reservations, accepting only the existing stable state or retaining the32-candidate repeated-state refusal. Frame content itself is not flow height. There is no paint-only displacement or second rectangle.
 
@@ -2537,12 +3030,38 @@ reassociated `f64` there moves every recorded baseline in the workspace without
 changing anything a reader could see. The body fills track `n` before track
 `n+1`, moves to the next page when the last track overflows, and draws a
 half-point rule at each inter-track midpoint when `w:sep` is set. An explicit
-page break leaves the remaining tracks empty, because a column break is a
-different element and is not modeled. Line breaking uses the first track's
-measure for the whole section, so a section with tracks of different widths
-breaks its later tracks to the first one's measure. Word's column balancing at
-a continuous section break is not implemented, and both are named follow-ups in
+page break leaves the remaining tracks empty. A section with tracks of
+different widths still breaks its later tracks to the first one's measure.
+General balancing and unequal track measurement are F-269c follow-ups in
 `docs/hld/14-development-backlog.md`.
+
+Ordinary horizontal continuous sections can change column tracks (including
+unequal column widths, column separators, ordinary non-floating tables,
+anchored drawings, and sections carrying `w:pgNumType w:start`) and non-mirrored
+margins inside a page with fixed paper size. The active band
+starts below the deepest prior track. A closing multicolumn band uses a
+bounded fit probe built on the ordinary paragraph paginator. Content
+that overflows takes the page's available height and balances the closing
+remainder. An authored column break advances the track and preserves
+the continuation's relative line spacing. A section marker without
+paintable content preserves a body location at the closing band boundary.
+Page furniture remains with the section that first places content on the
+physical page. Page-range requests use the full pagination path when the
+column configuration changes across a continuous section.
+
+A leading empty continuous section may share its physical opening
+page with the following single-column section when paper size stays
+fixed and the following top margin increases, including in documents with more
+than two sections. This opening-carrier path
+excludes documents with body notes. The opening section owns the initial furniture and footer clearance, while following
+body text uses its own horizontal margins. A measured ordinary
+or exact empty-carrier advance places the first body baseline. Retained
+paragraph root attributes preserve Word editing identifiers. The emptiness
+check distinguishes these attributes from retained paragraph children.
+Page-anchored tables use the physical sheet on either side of the
+transition. Later physical pages take the following section's own
+margins and furniture. The bounded path consumes the same group
+pagination and source ownership.
 
 Paragraph frames retain `w:sz` eighth-point stroke widths. A double border
 occupies three stroke widths. Each edge measures its `w:space` clearance to
@@ -2681,11 +3200,167 @@ suffix are separate ordered run content. A tab suffix is `w:tab`, a space
 suffix is preserved whitespace, and neither becomes a literal control
 character inside `w:t`.
 
+### Inline legacy Word pictures
+
+A picture-only run across body paragraphs, table cells, headers and footers
+paints an inline image for a qualified VML `<w:pict>` picture shape or OLE
+`<w:object>` preview shape with positive width and height (`pt`, `in`, `cm`,
+`mm` or `px`) and one internal image relationship (`r:id` or `o:relid`)
+pointing to an `image/*` media entry. Benign Office picture attributes
+(`o:spid`, `o:ole`, `o:spt`, `o:preferrelative`, `o:bordertopcolor`,
+`o:borderleftcolor`, `o:borderbottomcolor`, `o:borderrightcolor`,
+`o:allowincell`, `o:bwmode`, `stroked`, `filled`, `alt`,
+`coordsize`, `fillcolor`, `strokecolor`, `w14:anchorId`), benign inline CSS
+declarations (`visibility:visible`, `mso-wrap-style`, `mso-width-*`,
+`mso-height-*`, `mso-wrap-distance-*`, non-absolute `margin-*` and
+`mso-position-*`) and benign children (`<o:lock>`, `<w10:wrap type="inline"/>`,
+`<v:stroke>`, `<v:fill>` without `opacity`, trailing `<o:OLEObject>` and
+`<w:control>` inside `<w:object>`) are admitted while watermark shapes
+(`rdocx-watermark`, `WordPictureWatermark*`, `PowerPlusWaterMarkObject*`,
+explicit `rotation`, `opacity` or `<v:fill opacity>`) remain excluded.
+Accepted and tracked layout use the story's image registry and the same
+geometry as an inline DrawingML picture, including header top-margin pushdown
+when a header image exceeds the nominal top margin. The run's original picture
+or object XML stays verbatim in the document. Other shape directives and
+unresolved or non-image references produce no inline picture.
+
+### Word DrawingML picture cropping
+
+Inline and anchored Word DrawingML pictures honor `pic:blipFill/a:srcRect`
+(`l`, `t`, `r`, `b` in 1/100,000ths) whenever at least one edge is non-zero
+and both visible fractions (`1 - l - r` and `1 - t - b`) are strictly
+positive. Layout lowers a cropped picture to a clipped `GroupElement` whose
+clip path is the picture's local extent `[0, 0, width, height]` and whose
+child `PositionedElement::Image` expands to the full source rectangle
+(`width / (1 - l - r)` by `height / (1 - t - b)` offset by `-expanded_width * l`
+and `-expanded_height * t`). Inline cropped pictures emit `InlineItem::Group`
+with `baseline: Some(height)` so both direct and `LineItem::Figure`-wrapped
+pictures stand on the baseline (`baseline_y - height`) identically to uncropped
+inline images, while `word_line_extent` classifies clipped single-image groups
+as `WordLineExtent::Object` so proportional line spacing does not scale the
+picture height. Anchored cropped pictures compose rotation
+and opacity from `picture_effects()` on the same `GroupElement` so the clip
+rotates with the picture. Negative crop insets stay finite inside the clip
+box, and zero, absent or degenerate (`l + r >= 100_000` or `t + b >= 100_000`)
+crops fall back cleanly to the uncropped image path without modifying source
+XML.
+
+### Word wrong-type paragraph style fallback and nested-table trailing cell marks
+
+When `w:pStyle` references a style ID that is missing or does not have
+`w:type="paragraph"` (for example a character style such as `FooterChar` or
+`HeaderChar`), paragraph property and paragraph-level run property resolution
+ignores the wrong-type style and falls back to the document's default
+paragraph style (`Normal`), matching Word.
+
+Inside a table cell, OOXML requires a trailing `<w:p>` even immediately after
+a nested `<w:tbl>`. When that trailing paragraph after a nested table is
+structurally empty (no visible line items, forced breaks, list markers,
+anchored drawings, interactive form controls, field occurrences, visible
+paragraph borders with positive width, shading or comment anchors), layout
+suppresses its vertical height contribution to zero and omits any synthetic
+paragraph-mark change bar while retaining its block and source identity, both
+with and without `<w:hideMark/>`, except when the preceding nested `<w:tbl>` is
+a zero-height floating table (`floating.is_some()` and `total_height() <= 0.01`),
+whose trailing anchor paragraph retains one line height. All-`nil` or `none` `<w:pBdr>` declarations
+carry zero painted width and do not block suppression. A cell ending in a structurally empty paragraph with `<w:hideMark/>` enabled
+(read from preserved slot-12 `CT_TcPr.extra_xml` without altering raw XML) and
+no change bar likewise suppresses its end-of-cell mark height regardless of
+preceding paragraphs, while leading empty paragraphs, non-empty trailing
+paragraphs, or visible borders retain their full height.
+
+### Word picture-filled DrawingML shapes and leading-tab justification
+
+A `wps:wsp` rectangle (`a:prstGeom prst="rect"`), rounded rectangle
+(`prst="roundRect"`, drawn as a closed cubic-Bezier path using the OOXML
+default `16667 / 100000` corner adjustment ratio for solid fills, `<a:ln>`
+strokes, and clipped image fills), or ellipse (`prst="ellipse"`) with a direct
+`wps:spPr/a:blipFill` relationship (`a:blip/@r:embed`, resolved by expanded
+relationship namespace) renders its embedded image across the shape extent
+behind any outline stroke and overlay text, for both anchored and inline
+shapes. Shape `<a:solidFill>` and `<a:ln>/<a:solidFill>` resolve `<a:srgbClr>`,
+`<a:sysClr>` (`lastClr` with standard system-color fallback), `<a:prstClr>`,
+and `<a:schemeClr>` (including `tint`, `shade`, `lumMod`, and `lumOff`
+modifiers against the document theme with standard Office scheme fallbacks),
+and direct `<wps:style>` `<a:fillRef>` and `<a:lnRef>` references (`idx > 0`)
+supply fallback fill, stroke color, and default stroke width whenever
+`<wps:spPr>` does not declare an explicit fill, stroke, or `<a:noFill/>`.
+Shape text boxes parse `<wps:bodyPr>` insets (`lIns`, `tIns`, `rIns`,
+`bIns` with ECMA-376 defaults `91440`/`45720` EMUs when omitted), vertical
+anchor alignment (`anchor="t"`, `"ctr"`, `"b"`), vertical text orientation
+(`vert="vert"`, `"eaVert"`, `"mongolianVert"`, `"wordArtVert"` rotated 90
+degrees clockwise and `"vert270"` rotated 90 degrees counter-clockwise with
+transposed text measure and insets), and `<a:spAutoFit/>`. Shape fills also
+parse `<wps:spPr>/<a:gradFill>` (`a:gsLst`/`a:gs`, `a:lin`, and `a:path`) and
+paint linear or radial gradient shading on rectangles, rounded rectangles, and
+ellipses when no solid or picture fill is present. Text
+wraps to the shape width minus horizontal insets (or shape height minus
+vertical insets when rotated), paints shifted by the
+insets and vertical alignment, and resizes the shape's effective height (for
+both visual painting and wrap-box geometry) to laid-out content height plus
+vertical insets when `<a:spAutoFit/>` is active on horizontal text. When `a:blipFill/a:srcRect`
+is present and valid, the picture fill uses the same clipped expanded-image
+lowering as DrawingML pictures. Non-rect and unsupported presets do not paint
+a rectangle picture fill or claim a picture draw owner, `a:blipFill` nested
+inside `a:ln` or `a:extLst` is ignored, `CT_Anchor.embed_id` and
+`CT_Inline.embed_id` remain picture-only, and raw shape XML stays preserved
+verbatim.
+
+Inline and anchored DrawingML grouped shapes (`<wpg:wgp>` under
+`<a:graphic>/<a:graphicData>` with the WordprocessingGroup URI) render child
+`<pic:pic>` pictures (including `a:srcRect` crops), child `<wps:wsp>` shapes
+(solid fill, picture fill, outline stroke, straight lines and direct
+`wps:txbx/w:txbxContent` text boxes) and nested `<wpg:grpSp>` child groups up
+to depth 8. Each child maps from the group's child coordinate space (`a:chOff`,
+`a:chExt`) into the group extent with child flip and rotation (`a:xfrm/@rot`,
+`flipH`, `flipV`), inline groups classify as `WordLineExtent::Object`,
+degenerate or non-positive extents stay unrendered, and raw group XML stays
+preserved verbatim.
+
+On compatibility-15 justified LTR Word lines, leading fixed left tabs (before
+any text, alongside or without a leading list marker) with finite line reach
+keep `WordSpaceFit` eligible so inter-word spaces after the leading tab
+compress to fit a boundary word just as Word does. Mid-line tabs, non-left
+tabs (`right`, `center`, `decimal`), unclamped past-margin tabs, non-justified
+lines and the neutral `break_into_lines` entry point keep compression off. A
+trailing default tab landing at the exact right margin stays on the current
+line when no non-hanging content follows before a forced break or paragraph
+end, while clamped explicit left stops and default tabs past the margin keep
+wrapping. Underlined (excluding `w:u w:val="words"`), struck, and double-struck
+`<w:tab/>` runs and field tabs paint their run decoration across the resolved
+tab width. On justified lines containing tab stops (including list tabs),
+neither tab items nor list markers count as inter-word gaps: extra space is
+distributed only across spaces in text runs strictly after the last logical
+tab when that tab is a left tab (keeping text before the tab anchored to its
+tab stop and leaving text after right, center, or decimal tabs unstretched).
+
+### Floating legacy Word pictures
+
+A main-story body picture-only run with one qualified absolute VML
+image projects to the existing floating picture layout path. The
+supported text-relative horizontal and vertical bases use the column
+and paragraph origins. Signed point offsets and positive dimensions
+use the existing EMU conversion. A negative z-index places the image
+behind text and a positive one places it in front. The image does
+not wrap surrounding text. Resolve only the image relationship
+owned by the body story. An optional VML shape definition must be a
+minimal picture declaration or the qualified standard Word picture
+definition. Unsupported directives or missing image bytes produce no
+floating image. Keep the original run XML for
+save and reopen. Table-cell inline pictures and header watermarks
+retain their existing projection rules.
+
 ### Word watermarks
 
 Header `w:pict` content has a conservative renderer-only projection. A direct
-VML shape with finite positive point bounds becomes a watermark only when it
-contains one VML text path string or one relationship-namespaced image id.
+VML shape with finite positive point bounds becomes a text watermark when it
+contains one VML text path string, or an image watermark when it contains one
+relationship-namespaced image id alongside an explicit watermark indicator
+(watermark shape `id` such as `rdocx-watermark`, `WordPictureWatermark*` or
+`PowerPlusWaterMarkObject*`, explicit `rotation`, style or `<v:fill>`
+`opacity`, or `position:absolute` without `<w10:wrap type="inline"/>`).
+Ordinary inline header `<w:pict>` logos without those indicators stay in normal
+header flow rather than being hijacked into centered page watermarks.
 Namespace aliases and shadows are resolved by expanded name. Unsupported,
 ambiguous, malformed, or unrelated VML remains preserved but does not enter
 layout. Named VML colours and six-digit RGB values lower to shared colour.
@@ -2707,7 +3382,10 @@ existing recursive group paths without watermark-specific code.
 Header selection follows Word's variants rather than content emptiness. A
 title page selects its first variant even when that variant is blank. When the
 decoded `w:evenAndOddHeaders` setting is active, displayed even page numbers
-select the even variant even when it is blank. `w:pgNumType/@w:start` resets
+select the even variant even when it is blank (either via a loaded even header
+or footer part or via a synthetic empty-`rel_id` blank-even marker). When
+`w:evenAndOddHeaders` is off and even parts are unloaded, orphaned
+`type="even"` references leave displayed even pages on the default variant. `w:pgNumType/@w:start` resets
 that displayed parity for a section. Missing later variants inherit only the
 same type from the preceding section. No selected first or even variant borrows
 default header, footer, or watermark content.
@@ -2891,8 +3569,20 @@ provider behavior. Only exact current-input facts survive fresh sequence
 snapshot regeneration. Lower detached layout inputs without those facade facts
 do not infer generated-range ownership. Header/footer STYLEREF rendering selects
 from actual page placements, independently from one shared part's saved cache.
-Style aliases and physical page candidates are indexed once per operation.
-The paginator retains alignment metadata for physical fields. Only qualified
+Style aliases and physical page candidates are indexed once per operation for
+both paragraph styles (`<w:pStyle>`) and character styles (`<w:rStyle>`),
+grouping contiguous non-vanished runs (including non-generated cached field
+runs) that share a character style while respecting the active revision view,
+omitting table-deleted paragraphs, and honoring generated-field
+`navigation_exclusions`. Layout-time header/footer and body `STYLEREF` replacement and facade
+`Document::evaluate_fields` (via `WordLayoutResult` character-style spans,
+excluding `omitted_by_table` cells) both resolve paragraph and character
+styles while preserving `\l`, `\n`/`\r`/`\w`, and `\p` semantics.
+The paginator retains alignment metadata for physical fields across right,
+center, and decimal tab stops, as well as non-tab-aligned right, center, and
+left lines (and pre-first-tab or post-left-tab segments on left-aligned lines)
+so dynamic field substitution realigns line positions and closes inter-run gaps
+without moving vertical or full-width borders. Only qualified
 STYLEREF replacements consume that metadata through existing tab realignment.
 Unsupported fields are not reinterpreted. Rich multilingual runs retain the
 existing limitation that they carry no tab-alignment metadata.
@@ -3182,27 +3872,40 @@ same rendered page pixels.
 
 EMF probe dimensions use positive inclusive pixel bounds. Invalid bounds fall
 back to positive frame differences converted by integer multiplication by 96
-and division by 2540, without adding one to frame dimensions. The raster player
-uses integer `(1024 / longest).clamp(1, 8)` scaling. Checked source and output
-RGBA products each refuse above 64 MiB before their raster allocation.
+and division by 2540, without adding one to frame dimensions. WMF probing
+supports Aldus Placeable headers (converting the bounding box using its
+units-per-inch field at 96 DPI) and standard WMF headers (scanning bounded
+records for `META_SETWINDOWEXT`). Gzipped EMZ and WMZ payloads inflate under a
+16 MiB cap before sniffing. The raster player uses integer
+`(1024 / longest).clamp(1, 8)` upscaling up to 1024 px, 1:1 up to 64 MiB RGBA,
+and proportional downscaling into 2048 px for valid high-DPI printer-DC
+metafiles up to 65,536 px per axis, rejecting dimensions above 65,536 px or
+checked RGBA products above 64 MiB before allocation.
 
-The player covers window and viewport mapping, map modes and world transforms,
-save and negative restore, stock and created solid pens and brushes, 16-bit and
-32-bit polylines, polygons and Beziers, rectangles, rounded rectangles, ellipses,
-path brackets, clipping paths and regions (`EMR_SELECTCLIPPATH`,
-`EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT`, `EMR_EXCLUDECLIPRECT` with all
-five `RGN_*` modes, bounded `RGNDATA` rectangle counts, bounded `SAVEDC` stack
-depth and `RESTOREDC` mask restoration across vector fills, strokes and
-`STRETCHDIBITS`) and STRETCHDIBITS with 1, 4, 8, 24 or 32-bit DIBs. DIB sampling
-retains source crop and signs, mapped affine destination and opaque RGB. Ternary
-ROP evaluates RGB Boolean dependencies. A source-free ROP does not require a
+The EMF and WMF raster player covers window and viewport mapping, map modes and
+world transforms, save and restore DC, stock and created solid and dashed pens
+(`PS_DASH`, `PS_DOT`, `PS_DASHDOT`, `PS_DASHDOTDOT` and `PS_USERSTYLE` custom
+dashes), solid and translucent-tint hatched brushes, 16-bit and 32-bit
+polylines, polygons, Beziers and `POLYDRAW`, rectangles, rounded rectangles,
+ellipses, arcs, chords and pies, path brackets, region fills/frames and
+clipping paths and regions (`EMR_SELECTCLIPPATH`, `EMR_EXTSELECTCLIPRGN`,
+`EMR_INTERSECTCLIPRECT`, `EMR_EXCLUDECLIPRECT` with all five `RGN_*` modes,
+bounded `RGNDATA` rectangle counts, bounded `SAVEDC` stack depth and
+`RESTOREDC` mask restoration across vector fills, strokes and blits),
+`STRETCHDIBITS`, `BITBLT`, `STRETCHBLT`, `ALPHABLEND` and horizontal/vertical
+`GRADIENTFILL` with 1, 4, 8, 16, 24 or 32-bit uncompressed, `BI_RLE8`,
+`BI_RLE4`, `BI_BITFIELDS`, `BI_JPEG` or `BI_PNG` DIBs, and `EXTTEXTOUT`/`TEXTOUT`
+text outline rasterization using caller-supplied layout fonts (plus `ETO_OPAQUE`
+fills). DIB sampling retains source crop and signs, mapped affine destination
+and alpha or ternary ROP composition. A source-free ROP does not require a
 fictitious DIB or source clip. A pattern-dependent ROP needs a solid brush. NOP
 preserves complete RGBA and does not mark an otherwise empty image as drawn.
-Unsupported palette-object dependencies, text, BITBLT, STRETCHBLT,
-ALPHABLEND, dashed or hatched objects, EMF+ and WMF do not set the drawn flag.
-No painted supported record means unsupported format. This is a raster subset,
-not vector output or exact GDI parity. Continuous mapping, affine stroke width,
-pixel-centre crop sampling and edge coverage are approximations.
+Unsupported palette-object dependencies do not set the drawn flag. When GDI EMF
+records draw nothing, collected `EMR_COMMENT` `EMF+` chunks are replayed by the
+EMF+ fallback player, which sets the drawn flag when an EMF+ record paints. No
+painted supported record means unsupported format. This is a raster
+subset, not vector output or exact GDI parity. Continuous mapping, affine
+stroke width, pixel-centre crop sampling and edge coverage are approximations.
 
 Word picture diagnostics use actual inline, anchor and resolved VML emission
 owners. `WordLayoutResult::picture_draw_owners` retains image relationship and
@@ -3291,12 +3994,18 @@ chart logic into a PDF or raster backend.
 from the relationship-resolved settings part. The paragraph projection inserts
 typed inline and display equations at their retained raw boundaries. Inline
 equations participate in ordinary line breaking. Display equations introduce
-line boundaries and apply their typed justification, margins, and spacing
-inside the available paragraph width.
+line boundaries before and after non-terminal equations (omitting any trailing
+synthetic line break when `<m:oMathPara>` is the final item in its paragraph),
+default `preSp` to `0.0 pt` when `<m:mathPr>` omits `<m:preSp>`, and apply
+their typed justification, margins, and spacing inside the available paragraph
+width.
 
 The private Word math module recursively measures runs, fractions, scripts,
 pre-scripts, radicals, matrices, upper and lower limits, n-ary operators,
-delimiters, and accents with the same `FontManager` used by surrounding text.
+delimiters, and accents with the same `FontManager` used by surrounding text,
+measuring math text runs through `word_line_metrics` so `OS/2`
+`USE_TYPO_METRICS` math faces such as Cambria Math keep typographic ascent and
+descent.
 The approved deterministic fallback is bundled Caladea. Supported constructs
 lower only to shared text, line, path, and group primitives. Visible unsupported
 content emits one stable source-path diagnostic, while the untouched typed tree
@@ -3623,6 +4332,11 @@ edges refuse rather than silently selecting or adding another edge. Native
 print-background preferences and host font substitution do not establish
 repository paint parity.
 
+Word page backgrounds (`w:background`) paint in Print Layout and PDF output
+only when `w:displayBackgroundShape` is enabled in `word/settings.xml`
+(ECMA-376 Part 1, 17.15.1.26). When omitted or false, pages keep their white
+surface even if a `w:background` color is present in `word/document.xml`.
+
 ## PowerPoint sampled fills and script faces
 
 The concrete Grid paint carries finite bounds, column and row counts and a
@@ -3642,10 +4356,17 @@ unchanged. Unsupported tile rectangles, flips and path geometries diagnose.
 
 Mixed-script text and fields select the resolved Latin, East Asian and
 complex-script faces at script boundaries before shared shaping and fallback.
-Ordinary character spacing survives directional and multilingual reshaping.
-JPEG quality applies only to JPEG, transparency only to PNG, and slide indices
-and DPI validate before layout. Caller fonts supply one deterministic bundle
-to slide, archival, notes and handout exports.
+ASCII spaces (`U+0020`) take the run's Latin slot even immediately after a CJK
+character rather than inheriting the East Asian half-em space advance. Tab
+characters inside slide run text emit `InlineItem::Tab` against PowerPoint's
+72 pt (one-inch) default slide tab interval. Stretched picture fills preserve
+bounded finite negative `a:fillRect` insets (down to `-100.0`, expanding the
+image beyond the shape bounds for clipping while keeping `1 - l - r > 0` and
+`1 - t - b > 0`), whereas source crop (`a:srcRect`) retains its existing
+`0..1` clamp. Ordinary character spacing survives directional and multilingual
+reshaping. JPEG quality applies only to JPEG, transparency only to PNG, and
+slide indices and DPI validate before layout. Caller fonts supply one
+deterministic bundle to slide, archival, notes and handout exports.
 
 ## Word document-operation layout boundaries
 
@@ -3773,16 +4494,65 @@ not rename families, rewrite run semantics or change font-table serialization.
 Other controls whose PDF paint state is unsupported by the observer supply no
 face-selection verdict. HLD12 defines the evidence boundary.
 
-For Word's system-font layout path on macOS, also discover installed Calibri
-and Cambria faces from local Microsoft Word application bundles. Add those
-faces, including Cambria Math from the Cambria collection, to Word's system
-database after ordinary OS font discovery. Caller font bytes and
-document-embedded faces retain their precedence. The existing exact-family
-lookup still precedes alias fallback. Deterministic
-Word layout and the shared PowerPoint font manager keep their existing
-font sources. PDF export with caller-provided fonts uses the same bundled
-default and explicit system-font option as ordinary PDF export. An empty
-caller list produces the same bytes for the same options.
+For Word's system-font layout path on macOS, also discover installed Office
+`.ttf` and `.ttc` faces (in deterministic sorted filename order) from local
+Microsoft Word application bundles (`DFonts/`), adding them to Word's system
+database after ordinary OS font discovery while skipping macOS-duplicated core
+system files (`arial.ttf`, `arialbd.ttf`, `arialbi.ttf`, `ariali.ttf`,
+`ariblk.ttf`, `times.ttf`, `timesbd.ttf`, `timesbi.ttf`, `timesi.ttf`,
+`Verdana.ttf`, `Verdana Bold.ttf`, `Verdana Italic.ttf`,
+`Verdana Bold Italic.ttf`, `ComicSansMSBold.ttf` and
+`TrebuchetMSBoldItalic.ttf`). This discovers Office
+families including Aptos, Calibri, Cambria (with Cambria Math), Candara,
+Consolas, Constantia, Corbel, Century Gothic, Book Antiqua, Bookman Old Style,
+Baskerville Old Face, Century Schoolbook, Gill Sans MT, Garamond, Franklin
+Gothic, Palatino Linotype, Segoe UI Symbol, Wide Latin, MS Gothic, MS Mincho,
+Yu Gothic, Yu Mincho, Microsoft YaHei, SimSun, Microsoft JhengHei, Malgun
+Gothic, DengXian, Batang and Lucida Sans Unicode. Loaded Office weight
+subfamilies whose OpenType Name ID 16 differs from legacy Name ID 1 (`Calibri
+Light`, `Aptos Light`, `Aptos SemiBold`, `Aptos ExtraBold`, `Aptos Black`,
+`DengXian Light`, `Dubai Light`, `Dubai Medium`, `Malgun Gothic Semilight`,
+`Microsoft YaHei Light`, `Microsoft YaHei UI Light`, `Yu Gothic Light`,
+`Yu Gothic Medium`, `Yu Gothic UI Light`, `Yu Gothic UI Semilight`,
+`Yu Gothic UI Semibold`, `Yu Mincho Light` and `Yu Mincho Demibold`) are also
+registered under their Name ID 1 family at normal weight without colliding
+with their base family. When an Office symbol face file
+(`symbol.ttf`, `Wingdings.ttf`, `Wingdings 2.ttf`, `Wingdings 3.ttf` or
+`webdings.ttf`) exists and loads, it replaces prior macOS system faces of that
+family via a fresh compacted database so Word's Unicode BMP PUA subtables win
+over non-PUA system faces while missing or unreadable Office files preserve
+existing system faces. The MS Gothic
+collection supplies MS Gothic, MS UI Gothic and MS PGothic with their original
+family records and face indexes. Existing style synthesis applies when a family
+has only a regular face. Both accepted and tracked system-font views use this
+discovery path. Caller font bytes and document-embedded faces retain their
+precedence. The existing exact-family lookup still precedes alias fallback.
+Deterministic Word layout and the shared PowerPoint font manager keep their
+existing font sources. PDF export with caller-provided fonts uses the same
+bundled default and explicit system-font option as ordinary PDF export. An
+empty caller list produces the same bytes for the same options.
+
+The installed Batang collection exposes its own Batang, BatangChe,
+Gungsuh and GungsuhChe families and face indexes. When a primary
+family remains unresolved, the macOS Word system path tries the
+document's single `w:fontTable/w:font/w:altName` value by exact
+family before generic substitution. A remaining unresolved request
+uses ordinary fallback. The caller alias and embedded or resident
+primary lookups precede the document alternate. Values with an
+ambiguous primary or a comma list keep the ordinary fallback.
+When a primary requested font family name itself is a CSS comma-separated list
+(such as `"Calibri", Arial, sans-serif`) and direct lookups miss, resolution
+trims quotes and tests each concrete family in order before applying any
+declared CSS generic family (`sans-serif`, `serif`, `monospace`, `system-ui`).
+Internal glyph-coverage candidates use their own family names directly.
+A reusable system layout transfer requires matching document alternates.
+The source and deterministic layout retain their original font policy.
+
+In macOS Word system-font layout, the four observed Arial PostScript names
+`ArialMT`, `Arial-BoldMT`, `Arial-ItalicMT` and `Arial-BoldItalicMT` resolve
+against installed Arial faces. Run formatting selects the style. A name
+that includes a style still follows the run's formatting. Caller and
+document font precedence and ordinary missing-family fallback still apply.
 
 Neither that native limit nor fallback weakens genuine regular, bold, italic
 and bold-italic selection in our renderer or caller overrides.
@@ -3791,6 +4561,35 @@ Font names reach resolution decoded, so
 `w:rFonts w:ascii="Courier&#32;New"` resolves as `Courier New`.
 
 ## Word layout compatibility rules
+
+Word compatibility-15 justification may fit an additional word at an
+automatic break or on a qualified final word that would otherwise wrap,
+using up to one quarter of the advances of ordinary inter-word spaces
+when wrapping would require at least twice as much relative inter-word
+space expansion as the relative compression needed to fit
+(`expand_without >= 2.0 * compress`, or when the prefix before the
+overflowing word has no inter-word spaces).
+The Word line breaker applies the required reduction to the eligible
+shaped space glyphs, keeping the hanging spaces at their natural
+advances. It uses the same fit around a floating drawing. The policy
+applies to left-to-right lines with provable space glyph ownership,
+including a leading numbering marker and its fixed left tab. Final lines
+that fit naturally keep their unexpanded, uncompressed geometry. Explicit
+breaks and other alignment policies retain their existing fitting and
+painting behavior.
+
+When a standalone variation selector shapes to no glyphs in a face without a
+space glyph, Word's layout uses the existing space-glyph fallback to preserve
+a zero-width logical cluster and its source span. Word run spacing leaves
+that detached cluster at zero width. A selector attached to a visible
+character uses the normal shaping path and physical face.
+
+An ordinary final line containing only unpainted ASCII spaces takes its
+vertical metrics from its resolved paragraph mark. The authored spaces keep
+their horizontal layout and source ranges. Visible text and decorations
+retain run metrics. Exact line height and explicit break policies apply as
+before. This distinction affects the body band when a selected footer has
+large formatting on invisible spaces.
 
 Run-property merging clears an inherited literal font slot when an overriding
 theme font is specified for that slot, and clears an inherited theme font when
@@ -3801,37 +4600,114 @@ Narrow`, `Bookman Old Style`, `EB Garamond`, `Palatino`, `Courier`) to metric
 substitutes, and includes `Liberation Serif` behind `Caladea` for `Cambria` so
 Cyrillic and Greek runs retain serif fallback.
 
-Explicit paragraph `space_before` applies on Page 1 and after explicit page or
-section breaks, and collapses only at the top of soft-wrapped continuation
-pages and columns. On a 648 pt page, 31 lines of 14 pt with 30 gaps of 7 pt
+When the document supplies a run-default property record (including a
+self-closing `<w:rPr/>`) and a paragraph text run (including `<w:del>` deleted
+text, runs paired with `<w:commentReference/>`, and ordinary list markers) has
+neither a literal nor a theme family in either Latin slot after cascading, Word
+layout requests Times New Roman for ASCII, qualified Latin, and common Unicode
+general punctuation (such as dashes, curly quotes, and bullets). Mixed scripts,
+generated note labels and field values use their existing font selection.
+The existing font providers resolve the physical face and bundled
+substitutes. Direct, named-style and theme families keep their precedence.
+
+In an explicit Word run-font slot with a comma-delimited value, layout
+requests the trimmed first segment if it is nonempty and begins without
+a quote. The remaining names supply no candidates. Empty and quoted first
+segments keep the original request for provider fallback. This rule applies
+after the run style cascade and preserves the authored attribute, existing
+slot precedence, and literal names obtained from themes.
+
+On an active Word section line grid, ordinary ASCII text takes enough whole
+grid rows for its natural extent. Proportional spacing multiplies the
+grid pitch, and the line uses the greater of that advance and the
+natural row floor. An at-least value similarly sets a minimum advance.
+A direct paragraph snap setting controls the line advance independently
+of the run's character pitch. Ordinary lines with en spaces and curly
+double quotes follow the direct vertical opt-out used by the surrounding
+text. Other script and structural lines keep their prior grid eligibility.
+
+Ordinary horizontal body text with a direct positive exact line height
+uses a baseline at 0.8 times that height under omitted, auto or baseline
+text alignment. This paint rule applies to lines of ordinary text with
+unshifted baselines and a font size within the line height. It keeps
+the authored line box and flows through normal, bounded and obstacle
+layout. The rotated, frame and other alignment policies remain separate.
+
+Explicit paragraph `space_before` applies on Page 1 and after section breaks
+(and after `<w:pageBreakBefore/>` in legacy compatibility modes below 15),
+while collapsing at the top of soft-wrapped continuation pages and columns,
+after `<w:pageBreakBefore/>` in `compatibilityMode >= 15`, and after standalone
+`<w:br w:type="page"/>` paragraphs for ordinary and numbered-list followers
+without paragraph borders, shading, anchors or wrapping obstacles. On a 648 pt page, 31 lines of 14 pt with 30 gaps of 7 pt
 fit with 4 pt to spare. An explicit 6 pt opening space moves the last line
 to the next page. HTML auto-spacing (`beforeAutospacing` and
 `afterAutospacing`) resolves to 14 pt in modern compatibility mode and 5 pt in
 legacy mode, suppresses before-spacing at the top of a page or table cell, and
-suppresses after-spacing at the bottom of a table cell. Adjacent paragraphs
-sharing a resolved style with `w:contextualSpacing` collapse inter-paragraph
-spacing across body, table-cell and header/footer flows.
+suppresses after-spacing at the bottom of a table cell. In the default HTML
+spacing mode, consecutive resolved list paragraphs in direct horizontal body
+flow suppress each facing automatic side. Explicit spacing still applies.
+A section boundary or explicit page or column break separates the flows.
+An authored line break stays inside its paragraph. Adjacent paragraphs sharing a resolved style apply single-sided
+`w:contextualSpacing` across body, table-cell and header/footer flows: each
+paragraph with `w:contextualSpacing` enabled collapses its own facing spacing
+against a same-style neighbor, while `w:val="0"` preserves that paragraph's own
+spacing.
 
 List numbering markers cascade formatting from paragraph style and table run
 defaults through `w:pPr/w:rPr` to `w:lvl/w:rPr` with theme font resolution.
 When a `Symbol` list marker renders through a bundled substitute face, its
-vertical line extent uses Windows `Symbol` OS/2 metrics (`2059/2048` em ascent
-and `450/2048` em descent). Lines whose text runs are all superscript/subscript
+vertical source metrics come from Windows `Symbol` OS/2 (`2059/2048` em
+ascent and `450/2048` em descent). An ordinary list marker can raise a
+natural line's ascent. The visible paragraph text supplies descent, or
+the paragraph mark supplies it when the line has only a marker. Use the
+full marker extent if neither text nor a paragraph mark has metrics. An
+empty soft-break continuation takes metrics from nearby authored text or
+from the paragraph mark when the paragraph holds only a list marker.
+Exact line spacing keeps its authored advance. Lines whose text runs
+are all superscript/subscript
 or whitespace-only retain at least the unscaled paragraph-mark line height.
 Medial ASCII hyphens between an alphanumeric character and a digit expose a
 line-break opportunity while preserving leading minus signs intact. On
 ungridded multiple-line-spacing paragraphs (`factor > 1.0`), trailing
-inter-line leading below the last line's descent does not force a page break.
+inter-line leading below the last line's descent does not force a page break,
+including when pricing the closing opening line of a `keepNext` chain. A
+`keepNext` chain taller than a full page stays on the current page when its
+first paragraph fits rather than leaving a blank gap.
 
 Non-exact `w:trHeight` minimums add vertical cell margins, and interior
 horizontal border bands are absorbed when vertical cell margins are non-zero.
 Tables with fixed layout, explicit `dxa` table width, or explicit `dxa` cell
 widths retain their declared grid widths without shrinking to the text column,
-and centered or right-aligned overwide tables overhang symmetrically into the
-page margins. Multi-page floating `w:tblpPr` tables split across pages and
-repeat header rows on continuation pages. Inline `wps:wsp` textboxes render
-text, fills and `<a:ln>` strokes, with picture `embed_id` taking precedence
-over `pic:spPr`. The shared PDF image decoder supports TIFF rasters (RGB, RGBA,
+while tables without explicit `dxa` widths clamp an overflowing grid to the
+text column, and centered or right-aligned overwide tables overhang
+symmetrically into the page margins. Multi-page floating `w:tblpPr` tables start on the current page
+whenever their opening unit (contiguous header prefix plus first body row, or
+single row) fits, split remaining rows across continuation pages, repeat their
+contiguous row-0 header prefix when it fits with room for the continuation row,
+and record their first-page wrap slice on any page. Nested tables and empty
+no-op `w:tblpPr` declarations stay in flow, absent `w:horzAnchor` defaults to
+`column`, wrap lookahead excludes floating-table heights and stops at manual
+run-level page breaks, and body content controls and table styles participate
+in wrap detection. Repeating `w:tblHeader` rows apply only to a contiguous
+prefix starting at row 0 (skipped when every row is a header or when headers
+cannot fit with the continuation row), and flowed tables move a header prefix
+with its first body row rather than stranding an orphan header at page bottom.
+Table alignment honors `w:bidiVisual` (defaulting `Start`/absent to the right
+margin minus `tblInd` and `End` to the left margin), percentage `w:tblInd`,
+row-level `w:trPr/w:jc`, and explicit end-tag (`Event::Start`) leaf properties
+on `w:tblPr`, `w:trPr`, `w:tblBorders` and `w:tblCellMar`. Inline `wps:wsp`
+and `<wpg:wgp>` group-shape textboxes render text, fills and `<a:ln>` strokes
+while preserving dynamic field paint policies (`PAGE`, `NUMPAGES`, `SECTION`,
+`SECTIONPAGES`, and `PAGEREF`) through page-level field
+substitution, with picture `embed_id` taking precedence
+over `pic:spPr`. Shapes with `image_fill_embed_id` render their picture fill
+regardless of preset geometry (except lines). On-demand VML projection
+(`CT_R::legacy_drawings`) renders inline and floating `<w:pict>`, `<w:object>`,
+and non-DrawingML `<mc:AlternateContent><mc:Fallback>` shapes, textboxes
+(admitted through `admit_word_xml`), groups, lines and pictures across body,
+table, header and footer stories while preserving retained XML byte-for-byte
+and excluding watermarks, horizontal rules and already-selected DrawingML
+choices. The shared PDF image decoder supports TIFF rasters (RGB, RGBA,
 grayscale, CMYK and 1-bit, including LZW and Deflate compression).
 
 ## Framed paragraphs, cached TOC fields and raster contact sheets
@@ -3839,10 +4715,34 @@ grayscale, CMYK and 1-bit, including LZW and Deflate compression).
 Body paragraphs carrying a non-drop-cap `w:framePr` element lay out to their
 declared frame width when present and position out of the vertical text flow
 through the shared horizontal and vertical anchor resolver (`hAnchor`,
-`vAnchor`, `xAlign`, `yAlign`, `x`, `y`, `w`, `h` and `hRule`). Consecutive
-body paragraphs sharing identical `w:framePr` properties group into a single
-frame box, and non-`none` wrap modes publish keep-out rectangles to surrounding
-page text.
+`vAnchor`, `xAlign`, `yAlign`, `x`, `y`, `w`, `h` and `hRule`). Frame
+properties inherit attribute-by-attribute across paragraph styles and direct
+paragraph formatting via `CT_FramePr::merge_from`, with `w:x`/`w:xAlign` and
+`w:y`/`w:yAlign` clearing mutually exclusive inherited axis siblings when the
+overriding layer sets the other half. Consecutive body paragraphs sharing
+identical resolved `w:framePr` properties group into a single frame box, and
+non-`none` wrap modes publish keep-out rectangles to surrounding page text.
+Page-anchored frames (`vAnchor="page"`) with an explicit positive `w:y` and no
+`yAlign` clamp upward to `(page_height - height).max(0.0)` when their bottom
+would overflow the page height.
+Body paragraphs clear `WrapType::TopAndBottom` and `w:wrap="notBeside"`
+obstacles on a per-line basis whenever a line's vertical band `[line_top,
+line_top + line.height)` intersects a clearable keep-out interval, matching
+furniture wrap behavior. Inline `<w:smartTag>` and `<w:customXml>` wrappers
+retained in `CT_P.extra_xml` project their nested runs and revisions in source
+order through `raw_run_wrapper_content_in` (up to depth 16) without altering
+raw XML roundtrip preservation. Exact-height table cells clip inline cell
+content (`elements`) while leaving floating `wp:anchor` drawings
+(`behind_elements` and `front_elements`) unclipped so anchored shapes and
+pictures freely extend beyond the cell bounds. Anchored drawings inside a
+paragraph split by non-vanished body
+`<w:br w:type="page"/>` runs record their source-order `page_break_group`
+(including `mc:AlternateContent` and legacy VML raw child positions) so each
+break group's anchors place on their own page rather than collapsing onto page
+one, and page-one wrap lookahead skips drawings belonging to later break
+groups. Anchored drawings with `relativeFrom="line"` measure their vertical
+offset from the anchoring line's top within the owning paragraph fragment
+rather than the paragraph's top.
 
 Word TOC paragraph style detection walks `w:basedOn` chains so custom styles
 derived from `TOC1` through `TOC9` receive the same Hyperlink character-style
@@ -3862,7 +4762,255 @@ stop without pagination and uses the default 9360 twips on width overflow.
 deterministic PNG contact-sheet grids with configurable `cols` by `rows`
 tiling, subtle borders and bundled-font `Page N` labels underneath each tile.
 
+When a Word document's `docDefaults/rPrDefault/rPr` record is present
+and omits `w:sz`, non-complex-script, non-RTL runs, list markers,
+cached field segments and empty paragraph marks whose resolved cascade
+leaves `w:sz` omitted use 10 pt across body paragraphs, revisions,
+hyperlinks, content controls, table cells, non-ASCII Latin text and
+alternate families. Authored sizes anywhere in the style cascade,
+explicit complex-script or RTL runs, alternate-drawing runs, empty
+synthetic `CT_Styles` without styles, and wrapper-only
+`<w:docDefaults><w:rPrDefault/></w:docDefaults>` retain existing sizing.
+When a populated `word/styles.xml` omits `<w:docDefaults>` or omits
+`<w:rPrDefault>` inside `<w:docDefaults>`, runs, list markers, cached field
+segments, and empty or inline-object-only paragraph marks whose cascade omits
+`w:sz` default to 12 pt, and those same unfonted Latin consumers default to
+`Aptos` (matching Word 365 `Normal.dotm`). The paragraph cache includes direct
+body ownership.
+
+A Word document with an omitted paragraph-default record in `w:docDefaults`
+(including an empty `w:docDefaults` element or an absent `w:docDefaults`
+element in a populated `word/styles.xml` part) gives main-story body paragraphs
+(including numbered items, revisions, property changes, paragraph-mark
+revisions and content controls) and main-story table cells 8 pt after and
+278/240 (1.15833) automatic line spacing after table-style, numbering-level,
+paragraph-style and direct values resolve. A synthetic empty `CT_Styles` without styles keeps
+neutral zero gap and single spacing. A present paragraph-default wrapper, with
+either no child or an empty child, retains the ordinary zero gap and single
+spacing. Explicit table-style, numbering-level, style and direct values keep
+their normal precedence, including authored zero, automatic settings and
+non-auto line rules. Frames, section-break carriers and secondary stories keep
+their established resolution.
+
+When `word/settings.xml` enables `<w:linkStyles/>` without declaring an
+external `<w:attachedTemplate>`, layout applies Word 365's `Normal.dotm`
+defaults (`12 pt` run size `w:sz="24"` and `w:szCs="24"`, `8 pt` space after,
+and `1.15` automatic line spacing `276/240`) to `docDefaults` and clears those
+conflicting overrides on `Normal` so `Normal` and derived body styles inherit
+`12 pt`, `8 pt` after, and `1.15` spacing while table styles, theme fonts, and
+direct paragraph or run overrides retain their normal cascade precedence.
+Documents with `<w:attachedTemplate>` keep their authored `Normal` style
+unchanged.
+
+Right-margin comment balloons and page scaling in Word tracked view apply
+only to comments that exist in `word/comments.xml`, carry a
+`w:commentReference` in the body (including inside `w:del` in tracked
+view) and do not span across a closing `</w:tbl>` boundary between
+`w:commentRangeStart` and `w:commentRangeEnd`. Range markers without a
+reference are suppressed, while table-crossing and body-level range endings
+suppress right-margin balloons yet still paint range highlight fills and
+vertical brackets when unresolved. Comment range start and end offsets resolve
+in tracked projected-run character space (walking direct markers, inline
+content controls via `markers_before`, tracked revisions, field results,
+symbols, no-break hyphens and footnote/endnote labels while skipping
+ruby groups and vanished run character width) and
+expand across every wrapped line of single-paragraph multi-line ranges.
+Same-page multi-paragraph comments with direct-body endpoints (including
+multi-line wrapped endpoints, direct ranges,
+post-revision direct terminals, and tracked insertion, deletion, or move
+starts and terminals, including threaded replies) highlight every spanned
+opening, interior and closing paragraph, ignore synthesized interior anchors
+when identifying unique start/end body paragraphs, anchor parent and reply
+cards at the verified terminal line, sort all right-margin cards unconditionally
+by anchor Y before vertical stacking, wrap overlong tokens at character
+boundaries to fit the card width, and emit deduplicated vertical brackets
+at the opening start and closing end. In tracked view, empty next-page section
+breaks carrying `<w:pPrChange>` or non-authored revisions coalesce after full
+pages, unrevised empty vanished paragraphs collapse to zero height while
+tracked vanished paragraphs carrying change bars remain intact, revised
+direct-body paragraphs retain `<w:docGrid>` line-grid policy, commented direct-body paragraphs retain horizontal body baseline
+policy, numbered list tabs inherit tracked marker underline and strike
+decorations, and tracked edits in rotated table cells emit left-margin row
+change bars.
+
+Table style resolution cascades base table-style `<w:tcPr>` layers (borders,
+shading, `w:vAlign`, `w:tcMar`, and `w:noWrap`) beneath conditional
+`<w:tblStylePr><w:tcPr>` overrides and direct table, row-exception, and cell
+properties (honoring ECMA-376 cell-margin precedence edge by edge in both
+autofit and final layout, and raising non-rotated `<w:noWrap/>` cells' autofit
+minimum width to their single-line content width capped at available width).
+Table row projection collapses legacy `<w:hMerge>` restart and continue runs
+into logical column spans, and `ST_Border::Double` table cell borders paint two
+parallel `thickness`-wide lines separated by `thickness` within the reserved
+`3 * thickness` band. Table column width resolution sums logical `w:gridSpan`
+across projected cells when selecting tracked `w:tblGridChange` histories,
+inferring zero-width grids, or expanding a positive `w:tblGrid` backed by extra
+physical cells, explicit overflow `w:tcW` widths, or tracked cell revisions,
+and honors complete, mutually consistent explicit `<w:tcW w:type="pct">` column
+proportions over a mismatched `<w:tblGrid>` when `<w:tblW w:type="pct">` is
+authored (deferring to `<w:tblGrid>` when ragged `gridSpan` rows produce
+conflicting column percentages or exceed 100% total width).
+Split table rows preserve each continuing cell's top margin (`tcMar.top`)
+across page breaks while suppressing the carried paragraph's `space_before`.
+Flowed tables honor inter-row `<w:keepNext/>` on non-header,
+non-`vMerge`-continuation rows when the keep-with-next chain overflows
+remaining page space yet fits on a fresh page (accounting for repeating headers
+without subtracting current-page footnotes, and moving an opening
+`<w:tblHeader/>` prefix along when the first body row's `keepNext` chain
+moves), and floating-table continuation header repetition matches flowed tables
+by keeping repeating headers above oversized indivisible continuation rows.
+
+Header and footer frames treat zero width (`w:w="0"`) as automatic story width
+rather than `1 pt`. Those declaring `w:yAlign="inline"` stay at the current
+furniture flow origin rather than adopting a later flow paragraph's spacing,
+and advance furniture flow height (without double-counting internal frame
+`flow_gap` or trailing `space_after`, including when `w:hRule="auto"`) so
+header and footer clearance and footer origins account for the inline frame.
+Empty paragraphs containing only a trailing run-level page break coalesce on
+full pages and with immediately following empty next-page `<w:sectPr>`
+paragraphs even when carrying tracked revision change bars. Paragraphs that
+open with an empty leading run-level `<w:br w:type="page"/>` before following
+content also coalesce onto a full occupied page rather than overflowing to a
+blank page and breaking a second time, and shaded or bordered paragraphs ending
+with a trailing `<w:br w:type="page"/>` suppress the empty post-break sentinel
+line when `splitPgBreakAndParaMark` is false while closing their shading and
+bottom border on the pre-break page.
+Inline `<wpg:wgp>` groups and `<wps:wsp>` shapes align their bottom edge to
+the text baseline like inline pictures, and grouped `<pic:pic>` children honor
+`<pic:spPr>` preset geometry clipping and `<a:ln>` border strokes. Consecutive
+identical bordered paragraphs declaring `<w:pBdr><w:between/>` join into one
+continuous border box with the `between` rule painted centered across the
+inter-paragraph gap. Anchored drawings stably sort within behind-doc and
+in-front layers by ascending `wp:anchor/@relativeHeight`, and paragraphs with
+`<w:suppressLineNumbers/>` skip margin line-number emission. Numbering
+resolution links paragraph styles via `<w:lvl><w:pStyle/>` when no direct or
+style `w:numId` is declared, and aligns `w:lvlJc="right"`, `"end"`, and
+`"center"` markers relative to the hanging or first-line anchor on left-aligned
+and justified list paragraphs.
+Per-line Word tracked change bars track item and break ordinals of edited tabs,
+line breaks, and inline images, groups, or figures so unchanged lines stay
+clean, and `w:tab w:val="bar"` stops paint `0.75 pt` vertical rules across each
+rendered paragraph line (measured from the left margin in LTR and from the
+right margin in RTL).
+
+PDF image embedding decodes GIF first frames onto their logical screen
+canvas with optional alpha masks, probes valid JFIF JPEGs whose optional
+APP0 density fields are zero without failing decoding, emits `DeviceGray` for
+1-channel JPEGs and `DeviceCMYK` (with PDF `/Decode [1 0 1 0 1 0 1 0]` when an
+Adobe APP14 marker is present, and matching CMYK-to-RGBA conversion in direct
+rasterization) for 4-channel JPEGs, and decodes 1-bit, 2-bit, 4-bit, 8-bit and
+16-bit PNGs (non-interlaced and Adam7 interlaced, including `tRNS` single-color
+transparency soft masks for Grayscale and RGB as well as indexed palettes)
+within a 16 megapixel ceiling. Empty next-page and continuous section-break
+carrier paragraphs still coalesce when carrying zero-width bookmarks,
+`w:rPrChange`, or
+`w:moveFrom`/`w:moveTo` paragraph-mark revisions (while `w:pPrChange` stays
+non-coalesced), `<w:compat>/<w:doNotExpandShiftReturn/>` suppresses full
+justification on lines ending in a soft line break (`<w:br/>`), and
+`<w:compat>/<w:wpJustification/>` enables WordPerfect 6.x uniform glyph and
+space compression on justified Word lines (including paragraph-final justified
+lines) whose overage stays within `min(1.67 em, 5% of scalable width)`.
+
+Side-wrapping floating obstacles (`wp:wrapSquare`, `wp:wrapTight`,
+`wp:wrapThrough`, and VML `<w10:wrap side="...">`) honor `@wrapText` side
+selection (`bothSides`, `left`, `right`, `largest`), subtract merged keep-out
+intervals from the line band to
+select the widest free horizontal slot, clipping parsed `<wp:wrapPolygon>`
+contours (`wp:start` and `wp:lineTo` in `0..=21600` wrap coordinates) to each
+line's vertical band for `wp:wrapTight` (convex outer span) and
+`wp:wrapThrough` (disjoint scanline intervals), and push a line vertically below
+clearable bounding obstacles when that slot is narrower than 18 pt (0.25 in)
+or narrower than the line's leading unbreakable unit while the un-narrowed
+line fits. The same narrow-wrap clearance applies to header furniture
+(blocking vertical clearance and sub-sliver horizontal shredding only for
+paragraph-relative obstacles owned by later header paragraphs so fixed
+page/margin header anchors keep full clearance and header layout converges
+monotonically), while footer furniture keeps its origin-convergent path.
+Speculative future lookahead wraps extending past the page bottom and
+paragraph-relative lookahead wraps owned by later blocks do not trigger
+vertical clearance on earlier paragraphs (nor sub-sliver horizontal narrowing
+that would shred an earlier paragraph and drag the owning anchor downward),
+preventing runaway anchor drift while keeping horizontal side-wrapping around
+narrow lookahead obstacles intact.
+
+Font resolution strips legacy Windows codepage suffixes (`CYR`, `CE`,
+`Baltic`, `Greek`, `Tur`, `(W1)`) and trailing weight or style suffixes
+(promoting bold/italic flags only when exact family lookups miss) before
+mapped and generic fallbacks. Common PostScript and modern sans/serif family
+names (`ArialUnicodeMS`, `TimesNewRomanPSMT`, `Roboto`, `Ubuntu`, `Open Sans`,
+`Minion Pro`, `Myriad Pro`, `Kaiti TC`, `Microsoft JhengHei`) map to installed
+or bundled metric-compatible families (`Myriad Pro` resolves through `Segoe UI`
+and `Selawik` before `Carlito`). Across both deterministic and system-font modes,
+glyph-coverage fallback skips default-ignorable zero-width format scalars
+(including U+FEFF BOM and U+200B..=U+200F) and splits mixed-coverage runs so
+covered spans keep the primary face while only uncovered spans fall back. In
+system-font mode, generic fallbacks stay class-aware (monospace, serif or
+`Carlito`-first sans), and glyph-coverage fallback tries upright faces of the
+requested family first while separating non-CJK symbol/Arabic coverage
+(`Times New Roman`, `Arial`, `Segoe UI Symbol`, `Arial Unicode MS`,
+`Apple Symbols`, `Lucida Grande`) from CJK coverage so deterministic
+bundled-font mode keeps its existing fallback tier.
+
 ## Word pagination and bounded page-range rendering
+
+An unpainted manual run page break and the immediately following empty
+next-page section carrier share one physical transition in ordinary
+single-column Word layout. The following section supplies the page
+furniture and numbering. Visible carriers, independent intervening
+paragraphs, pending footnotes, registered endnotes and other section
+transitions retain their established pagination. Likewise, an empty paragraph
+whose sole content is a run-level page break executes a single break on a full
+page rather than overflowing onto a blank page and breaking a second time, and
+leaves no trailing blank page when it closes directly into a next-page section.
+
+When a non-continuous section specifies `oddPage` or `evenPage`, or specifies
+`w:pgNumType w:start` when any section carries an active even header or footer
+variant (loaded when `w:evenAndOddHeaders` is enabled) or `w:mirrorMargins` is
+active and parity is opposite to the next physical page, pagination inserts a
+completely blank filler page before that section so the section opens on the
+required odd or even physical page. In tracked view, deleted complex dynamic
+fields whose instructions are written with `w:delInstrText` (`PAGE`,
+`NUMPAGES`, `SECTION`, `SECTIONPAGES`) still substitute live page and section
+numbers rather than painting stale cached text. When a stylesheet omits
+`w:default="1"` on every paragraph style, default paragraph resolution falls
+back to a paragraph style named `Normal`. Inline header tables clear
+overlapping wrapping anchored drawings while pinning only the later paragraphs
+whose anchors pushed the table down. Flowed body tables that split across a
+page boundary inside a vertical-merge (`vMerge`) span clamp the starting cell
+box to the rows on the first page (preserving authored cell borders and
+explicit `nil` overrides) and paint the originating cell's shading and borders
+across the continuation rows on the following page without duplicating cell
+text. When comment right-margin balloons are suppressed for cross-table or
+body-level range endings, unresolved placed comment ranges still receive author
+highlight fills and vertical brackets (unscaled with no markup band when no
+visible balloons or margin revisions exist, and scaled alongside the markup
+margin in mixed documents).
+
+
+An otherwise empty direct body paragraph ending a section does not create
+an overflow page when the following section starts on the next page.
+Retain the section transition and the paragraph mark in the source.
+This also applies to an inserted paragraph mark when Word draws no mark
+on the overflowing blank line. Ordinary trailing blanks, visible or
+explicitly forced breaks, and other section transitions keep their
+usual pagination.
+
+Standard OOXML list numbering formats (`ST_NumberFormat`) render visible
+markers for decimal, Roman, alphabetic, half-width, zero-padded, full-width,
+enclosed circle/fullstop/parenthesis, Japanese (`aiueo`, `aiueoFullWidth`,
+`iroha`, `irohaFullWidth`, `japaneseCounting`, `japaneseDigitalTenThousand`),
+Chinese and Taiwanese counting, traditional/zodiac/enclosed ideographs, and
+Korean (`ganada`, `chosung`) sequences, while unrendered prose-text formats
+advance counters without inventing markers.
+
+A text-wrapping line break with `w:clear="left"`, `"right"`, or `"all"`
+marks the preceding line non-justified and advances the following line below
+overlapping clearable side-wrapping floats on the requested side(s). When a
+multiple-line-spaced paragraph splits across two or more pages, each split
+fragment's recorded body ink bottom excludes trailing empty leading below the
+last placed line using the exact spacing flag applied during footnote
+admission, so admitted footnotes stay on the page carrying their reference.
+
 
 When a caller requests an explicit bounded page range (through
 `rdocx-layout` `Engine::layout_up_to`, `Document::render_pages`,
@@ -3879,8 +5027,10 @@ when any of the following is present:
 - Forward-dependent fields: `NUMPAGES`, `SECTIONPAGES`, `PAGEREF`, `TOC`,
   `INDEX`, `TOA`, `BIBLIOGRAPHY`, `STYLEREF`, or `REF` with `\n`, `\r`, `\w`
   or `\p` switches. Plain `PAGE` and `SECTION` fields remain eligible.
-- Normal endnotes, page-restarted notes (`eachPage`), wrapping drawings or
-  floating tables, or list numbering inside headers, footers or footnotes.
+- Normal endnotes, page-restarted notes (`eachPage`), wrapping drawings,
+  potential wrapping body frames or floating tables, body content controls
+  that can introduce wrapping blocks, or list numbering inside headers,
+  footers or footnotes.
 
 When eligible, the paginator prepares only the sections and body blocks needed
 through page `max_pages` (preserving exact one-neighbor border-group collapse,
@@ -3891,3 +5041,274 @@ layouts never populate the full-document cache on `Document`. Requests whose
 `max_pages` exceeds the document's true page count naturally reach document end
 without truncating and preserve existing out-of-range error reporting. Full
 layout (`max_pages: None`) executes unchanged.
+
+Standalone DrawingML shapes, standalone `<pic:pic>` pictures, and legacy VML
+drawings preserve `a:xfrm` and VML CSS rotation and horizontal or vertical
+flips (flipping before rotating around the drawing center), VML `z-index`
+layer ordering within behind-doc and in-front anchor bands, `<pic:spPr>`
+preset or custom clip paths and `<a:ln>` strokes, `a:prstDash` and VML
+`v:stroke/@dashstyle` dash arrays, and full ECMA-376 preset and `<a:custGeom>`
+geometry evaluation through `oxml-drawing` (with adjust values from
+`a:avLst/a:gd`). Fast paths for `rect`, default `roundRect`, `ellipse`, and
+`line` remain unchanged when no custom geometry, adjust values, or dashes are
+authored.
+
+Table pagination restricts `w:tblHeader` split-locking to contiguous leading
+header rows and clears `is_header` (recomputing `keep_with_next`) when every
+row in a table carries `w:tblHeader`. Table cell borders paint `w:tl2br` and
+`w:tr2bl` diagonals parsed from retained border XML with theme color
+resolution, plus `triple` and the nine `thinThick*` and `thickThin*` compound
+styles. Run underlines model all 18 ECMA-376 `ST_Underline` values and resolve
+explicit `<w:u w:color>` and `w:themeColor` overrides (with tint and shade)
+through style inheritance across text runs, multilingual spans, annotations,
+and styled tabs. Full-page empty tracked page-break paragraphs without a
+following next-page section break keep their overflow page while non-full-page
+tracked page breaks before an empty next-page section break coalesce.
+
+Table row pagination splits rows containing nested `CellBlock::Table` blocks
+recursively up to depth 16, placing whole leading nested rows first and
+splitting overflowing nested rows while keeping `TableSemantics` synchronized,
+respecting `cantSplit` and vertical merge boundaries, and repeating contiguous
+leading `w:tblHeader` rows on continuation fragments. Over-indented furniture
+paragraphs (`text_right <= text_left`) evaluate wrapping obstacles against the
+page content band in `line_reservations`, and footers carrying full-width
+lower-page wrapping obstacles raise `margin_bottom` above the obstacle top
+minus footer flow height without oscillating. Paragraph properties model East
+Asian grid-unit spacing (`beforeLines`, `afterLines`) gated by an explicit
+line-snapping `docGrid/@w:type` (`lines`, `linesAndChars`, or `snapToChars`,
+preferring paired twip spacing when `docGrid/@w:type` is omitted or `default`)
+and character-unit indents (`leftChars`, `rightChars`, `startChars`,
+`endChars`, `firstLineChars`, `hangingChars`) scaled by the document `Normal`
+base font size plus `docGrid/@w:charSpace / 4096.0` when the grid snaps
+characters, plus `w:mirrorIndents` swapping inside and outside paragraph
+indents on facing even pages. Run layout paints coalesced `w:rPr/w:bdr`
+character borders (solid, double, dotted, and dashed), applies `w:rPr/w:w`
+horizontal glyph scaling across shaping, line breaking, PDF `Tz` emission, and
+raster glyph outlines, and routes uncovered East Asian slices inside mixed
+runs through the run's declared `w:eastAsia` family before script-aware
+system CJK fallback and sans-serif coverage fallback (with Traditional Chinese
+`Kaiti TC` mapping to `Microsoft JhengHei` ahead of Simplified `KaiTi`).
+Tracked autofit tables include retained `<w:cellDel>` columns and historical
+`<w:tblGridChange>` widths so deleted columns never collapse to zero width,
+and accepted view promotes orphaned `vMerge="continue"` cells when a deleted
+`vMerge="restart"` row is removed. DrawingML `<a:headEnd>` and `<a:tailEnd>`
+and VML `<v:stroke startarrow/endarrow>` render oriented arrowhead geometry
+with filled-head stroke trimming across lines, connectors, and open subpaths,
+and `<wps:bodyPr>` applies `wrap="none"` and `<a:normAutofit>` font scaling
+and line-spacing reduction on shape textboxes. Paragraph autospacing accepts case-insensitive `ST_OnOff` values (`1`, `true`,
+`on`), collapses HTML list autospacing between consecutive numbered body
+paragraphs only when they resolve to the same `w:abstractNumId` (across any
+`w:numId` or `w:ilvl` sharing that abstract definition), and shape textboxes and footnotes or endnotes apply per-paragraph
+`w:contextualSpacing` collapse across consecutive same-style paragraphs without
+collapsing across tables.
+Tracked table layout reads `<w:cellMerge>` (`vMerge` and `vMergeOrig`) when
+direct `<w:vMerge>` is absent and seeds mixed insert-plus-delete overflow
+columns from `<w:tblGridChange>`. Legacy VML custom paths (`<v:shape path>`,
+`<v:path v>`), `<v:polyline>`, `<v:curve>`, and `<v:arc>` lower into
+DrawingML `<a:custGeom>` geometry so fills, strokes, dashes, arrowheads, and
+transforms share the DrawingML path pipeline. Horizontal paragraphs with non-default `w:pPr/w:textAlignment` (`top`,
+`center`, `bottom`) vertically align smaller runs within mixed-size line boxes.
+DrawingML `<a:effectLst><a:outerShdw>` metadata is parsed in `rdocx-oxml`,
+propagated onto anchored, inline, and grouped shapes as `Effect::OuterShadow`
+(on an outer unflipped `Transform::IDENTITY` wrapper when the shape is rotated
+or flipped), and rasterized into Flate-compressed RGB+`/SMask` PDF XObjects
+alongside `Effect::GaussianRectShadow` before child painting. Numbering marker tabs (`ST_LvlSuffix::Tab`) resolve
+explicit `w:tab w:val="num"` and `w:val="list"` stops in place of the implicit
+hanging-indent stop only when `w:compat/w:doNotUseIndentAsNumberingTabStop` is
+enabled, while modern documents use the hanging indent and exclude list stops
+from ordinary body tabs, wrapped lines, and unnumbered paragraphs. Paragraph
+property merging treats `w:ind` logical `start`/`end` and physical
+`left`/`right` attributes as coupled pairs (preferring `start`/`end` when both
+appear on the same element) and merges `w:pBdr` edge by edge. Floating tables
+compute `vertAnchor="page"` wrap height against their true page-bottom bound
+and flowed tables clear overlapping floating tables and non-`none` page wraps
+(including lookahead wraps) on every row of a multi-row table. Rotated anchored
+drawings with non-`none` wrapping compute their keep-out rectangle from the
+center-preserving rotated axis-aligned bounding box (dropping unrotated tight
+wrap polygons when rotated). In compatibility modes 15 and above, rotated
+inline pictures and shapes expand their inline item box to their rotated
+axis-aligned bounding box and center the rotated graphic inside that box, while
+legacy compatibility modes below 15 retain unrotated `wp:extent` inline boxes.
+Unsplit vertical merge spans propagate an explicit closing `<w:bottom>` border
+from their last continuing row onto the origin cell during page chunk
+resolution without disturbing page-split overrides.
+Framed paragraphs honor `w:suppressOverlap` by settling below colliding frames
+and floating tables without leaking `wrap="none"` frames into flowed-table
+clearance, body `w:framePr w:dropCap="drop|margin"` frames wrap following text
+beside drop caps or place margin drop caps in the left margin, section
+`w:vAlign` (`center` and `bottom`) pins to the top on pages carrying footnotes,
+SmartArt drawings (`dgm:relIds` resolving through `dsp:dataModelExt` to
+`word/diagrams/drawing*.xml` `dsp:spTree`) render their pre-computed shapes and
+DrawingML text through the grouped-shape pipeline, `w:rPr/w:fitText` scales
+contiguous runs to their declared width via `horizontal_scale`, and
+`w:tcPr/w:tcFitText` compresses overflowing cell text via `horizontal_scale`
+without stretching short text.
+Contiguous on-page table chunks (flowed, floating, nested, and header/footer
+tables) paint in three passes: all cell shadings first, then deduplicated
+orthogonal borders resolved by ECMA-376 section 17.4.39 precedence (band width,
+style rank, darker color) with equal- or higher-priority horizontal endpoints
+extended by adjacent vertical half-widths to close corners cleanly and diagonal
+cell borders beneath text, and finally per-row cell content preserving
+repeated-header form scoping. Paragraph shading emits inside line rendering
+across body, split, table-cell, frame, header/footer, footnote, and textbox
+stories, bridges the vertical spacing gap between consecutive identically
+shaded paragraphs, and aligns horizontally to inner `w:pBdr` left and right
+edges when present. Run highlights paint at glyph-band height clamped to the
+line box rather than stretching across proportional inter-line leading,
+strikethrough and double-strikethrough read OpenType `OS/2` strikeout metrics
+when present, and contiguous horizontal line decorations coalesce on non-form
+lines without shifting text element provenance indices. Visible painted table, paragraph, and page borders clamp to the ECMA-376
+section 17.18.23 minimum of `0.25 pt` (`sz = 2`), matching character borders,
+while table row layout bands and ECMA-376 section 17.4.39 conflict priority
+retain the raw `sz / 8.0` width (`0.125 pt` for `w:sz="1"`). When
+`word/document.xml` declares `<w:background>`, Word's internal background anchor
+appends an empty `Normal`-styled paragraph to every active header story and
+synthesizes a single-spaced default header paragraph ahead of it when an active
+section header slot has no authored part. Legacy `compatibilityMode < 15`
+documents honor `w:compat/w:splitPgBreakAndParaMark` by preserving the trailing
+empty line on the page opened by `<w:br w:type="page"/>`,
+`w:compat/w:allowSpaceOfSameStyleInTable` disables `w:contextualSpacing`
+collapse inside table cells, and margin-anchored floating tables without
+explicit `w:tblpX` or `w:tblpXSpec` overhang by `-first.margin_left` only under
+legacy table positioning (`compatibilityMode < 15`). In tracked view, deleted
+table rows neither enter repeating `w:tblHeader` groups nor close the leading
+header-row prefix, and overflowing `vMerge` origin cell blocks split cleanly
+into continuation cells across page breaks. Header VML watermark projection
+tracks `<w:del>` and `<w:moveFrom>` nesting so deleted watermarks are omitted in
+accepted view, while rendered deleted header and footer anchored drawings retain
+their authored wrap geometry in inline-revisions tracked view. Rotated
+`wrapTight` and `wrapThrough` anchored drawings transform their normalized
+`wrapPolygon` into the rotated wrap box, textbox rendering paints drawings
+anchored to textbox paragraphs, VML textboxes populate `CT_TextBodyPr` from
+`<v:textbox>` `inset` (defaulting to `7.2 pt` horizontal and `3.6 pt`
+vertical), `mso-fit-shape-to-text`, `v-text-anchor`, and `mso-wrap-style:none`
+while closed VML shapes without `filled="f"` or `fillcolor="none"` default to
+opaque white fill, and system-font Word mode leaves quoted CSS
+font-family lists to Word's native fallback. Footnotes and endnotes apply
+paragraph `space_before`/`space_after` gaps both between paragraphs inside a
+note and between consecutive notes on the same page, and forward document media
+so inline images inside notes render. Continuous section breaks that
+change non-mirrored horizontal or vertical margins stay on the current page by
+updating the active track to the new section's left margin and content width,
+multi-section documents honor an empty opening section margin carrier across
+more than two sections, and trailing empty continuous section-break carrier
+paragraphs after body content take zero extra height when geometry changes
+across both eager and lazy pagination paths. EMF and WMF rasterization handles `ETO_GLYPH_INDEX` (guarded
+by font-family match and glyph bounds, with `ETO_PDY` vertical offsets),
+`EMR_SMALLTEXTOUT`, `META_PATBLT`, `EMR_SETDIBITSTODEVICE` (including banded
+scanlines), `EMR_TRANSPARENTBLT`, and DIB or monochrome pattern brush average
+color fallback. OfficeMath modeling and layout cover `m:func`, `m:bar`,
+`m:eqArr`, `m:box`, `m:groupChr`, `m:phant`, and `m:borderBox` alongside the
+existing expression vocabulary. Paragraph-relative `WrapType::TopAndBottom`
+anchors on non-empty pages push their owning paragraph to the next page when
+they overflow the vertical limit (`body_bottom` under `compatibilityMode >= 15`,
+`page_height` under legacy modes) while fitting on a fresh page, and
+`compatibilityMode >= 15` `keepNext` chains clear paragraph-relative
+`WrapType::TopAndBottom` keep-out bands before subsequent chain blocks. An empty
+trailing numbering `ListTab` with no following non-whitespace content stays on
+its line instead of wrapping onto a blank second line. Consecutive non-floating
+inline tables with matching `w:bidiVisual` direction merge during pagination so
+leading `w:tblHeader` rows repeat across continuation pages of trailing merged
+tables (while non-leading `w:tblHeader` rows on trailing tables do not repeat),
+`w:keepNext` chains across adjacent table seams, interior table seams collapse
+to `insideH` while each constituent table keeps its own horizontal indent and
+table borders, and floating `w:tblpPr` tables never merge with inline tables.
+For non-list left tabs whose stop falls before the right margin in Word mode,
+when the tab plus its immediately following non-space segment overflows a
+non-empty line, line breaking wraps before the tab so the tab resolves on the
+next line, and when an overlong token overflows after a single leading non-list
+left tab on an otherwise empty line, Word mode character-wraps the token right
+after the tab. DrawingML theme, color-transform, fill, line and outer-shadow
+percentage parsers accept both Transitional integer thousandths and ISO/IEC
+29500-1 Strict `%`-suffixed decimal percentages so Strict `theme1.xml` parts
+preserve their authored fonts and format schemes. A numbered or bulleted
+paragraph whose marker and text already painted before a trailing
+`<w:br w:type="page"/>` suppresses its empty post-break sentinel line when
+`splitPgBreakAndParaMark` is disabled, matching Word while leaving break-only
+list paragraphs untouched. Un-languaged Han coverage fallbacks under Latin
+fonts prefer Office CJK faces (`Microsoft JhengHei` for sans, `MS Mincho` for
+serif) ahead of macOS `Hiragino Sans` and `Songti SC` while leaving
+deterministic bundled `Noto Sans SC` unchanged. In system-font mode,
+substituted Google and web sans families (`Roboto` using macOS Word `hhea`
+`1.171875 em`, `Source Sans Pro`, `Source Sans 3`, `Poppins`, `Lato`,
+`Open Sans`, and `DM Sans`,
+including weight-stripped variants) attach calibrated SFNT `WordLineUnits`
+scaled to the substitute face's `units_per_em` without altering horizontal
+glyph advances, own-face metrics, caller or embedded faces, or deterministic
+rendering. Unfonted `docDefaults/rPr` comment-body text resolves to `Times New
+Roman` ahead of `theme.minor_font`, matching body paragraph implicit Latin
+precedence while keeping `theme.minor_font` and `Aptos` fallbacks when
+`docDefaults/rPr` is absent. `<w:linkStyles/>` without `<w:attachedTemplate>`
+refreshes `Normal` directly (`12 pt`, `8 pt` after, `1.15` auto line spacing)
+without overwriting `docDefaults`, so un-based custom styles retain authored
+document defaults and table-style paragraph properties while `Normal` retains
+style precedence. `keepNext` chains entering an inline `<w:tblHeader/>` table
+price the header prefix together with the first body row (or its valid opening
+split fragment) and skip floating tables. Margin-anchored floating tables
+(`vertAnchor="margin"` without vertical `tblpYSpec` alignment) extend to
+`max(body_bottom, page_height - footer_distance)` rather than clamping at
+`body_bottom`, while vertically aligned margin floats stay within `body_bottom`,
+and single-row floating tables whose row carries exact height (`clip_content`)
+or rotated cells remain indivisible so bottom-margin pull-up applies. Auto-fit
+`deferred_spans` width deficits distribute proportionally to each spanned
+column's pre-mutation natural maximum width (falling back to equal shares only
+when spanned maxima sum to zero) so wide banner headers do not inflate narrow
+columns. `ST_RelativeFromV::Paragraph` floating anchors resolve at
+pre-`space_before` `cursor_y` while `ST_RelativeFromV::Line` anchors keep their
+text-line origin, and line 0 of a body paragraph clearing a side-wrapping
+floating table (`tblpPr`) or drawing (`wrapSquare`) preserves `space_before`
+below the cleared obstacle's `keep_out_bottom()` without falsely unioning
+finished narrow obstacles in the `space_before` band with active line-0
+obstacles. `Hiragino Mincho ProN` and `Mincho` family names map to TrueType CJK
+serif fallbacks (`Yu Mincho`, `MS Mincho`, `Songti SC`, `STSong`) compatible
+with `/FontFile2` embedding, and `MS Mincho` and `Yu Mincho` participate in
+`BROAD_COVERAGE_FAMILIES`. DrawingML `<wp:anchor>` parses and serializes
+`@layoutInCell` (`1`/`true` -> `true`, `0`/`false` or omitted in XML -> `false`,
+while programmatic `CT_Anchor::background` initializes `true` to preserve
+serialized `layoutInCell="1"`): inside table cells, `layoutInCell="1"` resolves `Page`
+and `LeftMargin` horizontally against cell bounds, `Margin` and `Column`
+horizontally against cell text bounds, `Page`/`Margin`/`TopMargin` vertically
+against cell text top, and keeps header/footer cell wraps scoped to the cell,
+while `layoutInCell="0"` resolves horizontal anchors and vertical page/margin
+anchors against `page_geometry`, vertical `Paragraph` anchors against cell row
+top, and allows header/footer cell wrapping anchors to clear outer header and
+body flow. Legacy VML projection shares `<v:shapetype>` defaults across sibling
+`<w:pict>` slots in the same run and treats `_x0000_t75` without explicit fill
+as unfilled, image admission accepts sniffed supported image formats even when
+declared with a non-`image/*` MIME type, and `oxml-pdf` decodes Windows BMP
+(`ImageDecodeRoute::Bmp`), relaxes GIF frame-consistency checks, and falls back
+to an EMF+ (`EMR_COMMENT` `EMF+`) player when GDI EMF records draw nothing.
+DrawingML group shapes (`<wpg:wgp>` and `<wpc:wpc>`) unwrap `<mc:AlternateContent>`
+child wrappers, `parse_alternate_content_admitted` resolves nested
+`<mc:AlternateContent>` and DrawingML `<mc:Fallback><w:drawing>` branches while
+leaving VML `<mc:Fallback><w:pict>` to legacy projection, `<wp:anchor simplePos="1">`
+resolves `<wp:simplePos x y/>` as page offsets, and `wp14` percentage position
+and relative sizing (`pctPosHOffset`, `pctPosVOffset`, `sizeRelH`, `sizeRelV`
+when `pct > 0`) resolve against the active reference frame. Floating tables
+extend legacy first-cell left-margin overhang to omitted and `text` horizontal
+anchors, admit nested cell floating tables with `horzAnchor="margin"` alongside
+`vertAnchor="text"`, re-resolve horizontal position on continuation pages, and
+honor row `keep_with_next` chains when splitting across pages. DrawingML
+`<a:pattFill>` blends foreground and background colors with premultiplied alpha
+by OOXML pattern coverage when no solid, gradient, or image fill is present,
+DrawingML canvas groups (`<wpc:wpc>`) parse `<wpc:bg>`, `<wpc:whole>`, and
+`<wps:cxnSp>` / `<a:cxnSp>` connectors, Word comment markup bands swap
+`margin_right` to `margin_left` on even displayed pages when `mirror_margins`
+is enabled, centers scaled comment pages inside the macOS printable area
+(`origin_y = (page.height - page.height * scale) / 2.0 - 0.48`), renders
+balloon cards as rounded rectangles (`r = 6.0 * scale`), activates the markup
+margin and `"Inserted Cells"` balloons for `<w:cellIns>` alongside `<w:cellDel>`,
+and nested-table splits test repeated header height against continuation-page
+height and rebase unreached `header_row_indices` onto the continuation fragment.
+OMML equations inside `<w:ins>`, `<w:del>`, `<w:moveFrom>`, and `<w:moveTo>`
+project in document order (decorated with revision color and underline or
+strikethrough in Tracked view and filtered in Accepted view), revision
+projection preserves inner `<w:hyperlink>` targets. Direct OMML children of
+inline `<w:sdtContent>` project at their content positions while retaining
+their raw XML for serialization.
+`suppresses_trailing_page_break_sentinel` admits
+first-fragment anchored paragraphs when every anchor precedes the page break,
+`Underline::Double` starts closer to the baseline (`ul_y - 0.08 * font_size`).
+In system-font mode, `Stencil Std` prefers `Impact` ahead of `Stencil`
+when the requested face is unavailable, and `Public Sans` prefers `Arial`
+ahead of `Carlito`.

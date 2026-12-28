@@ -1,30 +1,32 @@
 ---
-description: Release an already prepared and reviewed Rust and Python package family from a closed sprint main merge. The only command that creates and pushes v* or rpptx-v* release tags or starts registry publication.
+description: Release an already prepared and reviewed Rust, Python, and npm WASM package family from a closed sprint main merge. The only command that creates and pushes v* or rpptx-v* release tags or starts registry publication.
 ---
 
 # /release {vX.Y.Z | rpptx-vX.Y.Z}
 
-Release one complete Rust, CLI and Python family from the exact `main` merge
-commit produced by `/close-sprint`. This command alone may create or push a
-release tag or start crates.io and PyPI publication. It never edits versions,
-merges branches, or creates a sprint tag. Historical `py-*` tags remain
-immutable and readable, but cannot start a new publication.
+Release one complete Rust, CLI, Python, and npm WASM family from the
+exact `main` merge commit produced by `/close-sprint`. This command alone may
+create or push a release tag or start crates.io, PyPI, and npm publication. It
+never edits versions, merges branches, or creates a sprint tag. Historical
+`py-*` tags remain immutable and readable, but cannot start a new publication.
 
 ## Family contract
 
 For `vX.Y.Z`, the selected crates.io set is exactly `rdocx-opc`,
 `rdocx-oxml`, `rdocx-layout`, `rdocx-html`, `rdocx-pdf`, `rdocx`, and
-`rdocx-cli`. The selected Python project is `rdocx` from `rdocx-py`.
+`rdocx-cli`. The selected Python project is `rdocx` from `rdocx-py`, and the
+selected npm package is `@tensorbee-io/rdocx-wasm` from `rdocx-wasm`.
 For `rpptx-vX.Y.Z`, the selected crates.io set is exactly `oxml-core`,
 `oxml-opc`, `oxml-media`, `oxml-layout`, `oxml-drawing`, `oxml-pdf`,
 `oxml-sml`, `oxml-cli-support`, `oxml-chart`, `rpptx-oxml`, `rpptx-chart`,
 `rpptx-layout`, `rpptx-render`, `rpptx`, and `rpptx-cli`. The selected
-Python project is `rpptx` from `rpptx-py`. The exact selected Rust manifests,
-workspace dependency pins when present, binding crate and `pyproject.toml`
-version must match `X.Y.Z`. Binding and WASM crates are not published to
-crates.io. Each release contains six selected CLI archives, six `cp39-abi3`
-wheels, one source distribution and one `SHA256SUMS` covering all thirteen
-payloads.
+Python project is `rpptx` from `rpptx-py`, and the selected npm package is
+`@tensorbee-io/rpptx-wasm` from `rpptx-wasm`. The exact selected Rust
+manifests, workspace dependency pins when present, Python binding crate,
+`pyproject.toml`, and WASM crate version must match `X.Y.Z`. Binding and WASM
+crates are not published to crates.io. Each release contains six selected CLI
+archives, six `cp39-abi3` wheels, one source distribution, one npm tarball,
+and one `SHA256SUMS` covering all fourteen payloads.
 
 ## Preconditions
 
@@ -66,36 +68,42 @@ Refuse before any tag or push if one check fails:
 6. Consume the actual locally patched publication dry run included in step4's
    applicable full evidence, with its retained verified archives and exact
    22-package union below10MiB. Do not execute it a second time. Confirm the
-   selected family's crates.io versions and PyPI version are freshly absent.
+   selected family's crates.io versions, PyPI version, and npm version on
+   `registry.npmjs.org` are freshly absent.
    A duplicate or partial prior publication is a failed release.
 7. Inspect `.github/workflows/wheels.yml`. Its tag path must select exactly
-   one Rust allowlist, one CLI binary, and one Python distribution, validate
-   six CLI archives and seven Python artifacts, verify their provenance,
-   publish through the `pypi` environment and create one GitHub release only
-   after both registries succeed. The PyPI trusted publisher for the selected
-   project must identify this repository, `wheels.yml`, and environment
-   `pypi`, with no long-lived token.
+   one Rust allowlist, one CLI binary, one Python distribution, and one npm
+   WASM package, validate six CLI archives, seven Python artifacts, and one
+   npm tarball, verify their provenance, publish through the `pypi` and `npm`
+   environments and create one GitHub release only after all three registries
+   succeed. The PyPI trusted publisher for the selected project must identify
+   this repository, `wheels.yml`, and environment `pypi`, and the npm trusted
+   publisher for `@tensorbee-io/<family>-wasm` must identify this repository,
+   `wheels.yml`, and environment `npm`, with no long-lived token.
 8. Fetch the remote tag namespaces. The requested tag must be absent locally
-   and on `origin`. Confirm the selected crates.io and PyPI owner or
-   maintainer roles that will be checked after publication.
+   and on `origin`. Confirm the selected crates.io, PyPI, and `@tensorbee-io`
+   npm owner or maintainer roles that will be checked after publication.
 
 The reviewed release preparation includes a manually dispatched `wheels.yml`
-build-only run on the prepared source SHA. It builds both Python projects,
-uploads artifacts, and creates no tag, registry file or GitHub release. Its
-selected six wheels and source distribution were inspected for exact name,
-version, Markdown description, summary, author, keywords, classifiers,
-project links and `cp39-abi3` target tags. They were installed and tested in
-clean Python 3.9 and 3.12 environments, with strict typing and stub checks
-under Python 3.12. Recheck that evidence against the main tree comparison.
+build-only run on the prepared source SHA. It builds both Python projects and
+both npm WASM packages, uploads artifacts, and creates no tag, registry file,
+or GitHub release. Its selected six wheels, source distribution, and npm
+tarball were inspected for exact name, version, Markdown description, summary,
+author, keywords, classifiers, project links, `cp39-abi3` target tags, and
+universal Node/browser exports. They were installed and tested in clean Python
+3.9 and 3.12 environments (with strict typing and stub checks under Python
+3.12) and in a clean Node.js 24 environment. Recheck that evidence against the
+main tree comparison.
 
 ## Final approval
 
 Report the exact clean `main` SHA, sprint tag and reviewed sprint SHA,
-requested release tag, selected crate and Python distribution sets, fourteen
-GitHub assets, selected version, remote, `wheels.yml` workflow, trusted
-publisher identity, absent registry versions, verified owner roles and the
-rendered notes from `CHANGELOG.md`. Report every included issue and pull
-request URL, authenticated contributor and planned release-bound comment.
+requested release tag, selected crate, Python distribution, and npm package
+sets, fifteen GitHub assets, selected version, remote, `wheels.yml` workflow,
+PyPI and npm trusted publisher identities, absent registry versions, verified
+owner roles and the rendered notes from `CHANGELOG.md`. Report every included
+issue and pull request URL, authenticated contributor and planned
+release-bound comment.
 Ask for a separate explicit go or no-go immediately before the first external
 mutation. Earlier feature or sprint approval does not count.
 
@@ -106,23 +114,28 @@ After approval, preserve this order:
 1. Create one annotated tag for the requested argument at the exact reviewed
    `main` SHA with message `Release <requested-tag>`.
 2. Push only that tag. It starts `.github/workflows/wheels.yml`. The tag
-   selects the matching Rust, CLI and Python family. The workflow builds,
-   validates and attests the thirteen payloads, verifies every downloaded
-   subject, writes and checks complete `SHA256SUMS`, then publishes the selected
-   crates and Python distribution. Manual dispatch cannot reach either
-   registry or the GitHub release job.
+   selects the matching Rust, CLI, Python, and npm WASM family. The workflow
+   builds, validates and attests the fourteen payloads, verifies every
+   downloaded subject, writes and checks complete `SHA256SUMS`, then publishes
+   the selected crates, Python distribution, and npm package. Manual dispatch
+   cannot reach any registry or the GitHub release job.
 3. Watch the workflow through completion. A failed job is a failed release.
    Do not rerun blindly or convert authentication, network, compilation,
    duplicate-version, attestation, asset or registry failures into success.
-   If one registry succeeds and the other fails, retain the immutable tag,
+   If one registry succeeds and another fails, retain the immutable tag,
    report the exact partial state, and do not create a GitHub release.
 4. Verify `cargo info <package>@X.Y.Z` for every selected crate, every owner,
-   the selected exact PyPI version and all seven Python files. Reinstall the
-   PyPI version in clean Python 3.9 and 3.12 environments, rerun the priority
-   runtime suites, typing and stub checks, and verify PyPI roles.
-5. Download all fourteen GitHub release assets. Check the exact inventory,
+   the selected exact PyPI version and all seven Python files, and
+   `npm view @tensorbee-io/<family>-wasm@X.Y.Z` with exact SHA-512 integrity
+   and provenance. Reinstall the PyPI version in clean Python 3.9 and 3.12
+   environments, rerun the priority runtime suites, typing and stub checks,
+   reinstall the npm package in a clean Node.js directory and run its ESM
+   smoke test and `npm audit signatures`, and verify crates.io, PyPI, and npm
+   roles.
+5. Download all fifteen GitHub release assets. Check the exact inventory,
    `sha256sum --check SHA256SUMS`, and `gh attestation verify FILE -R
-   tensorbee/rdocx` for each CLI archive, wheel and source distribution.
+   tensorbee/rdocx` for each CLI archive, wheel, source distribution, and npm
+   tarball.
    Inspect the release target SHA. Fetch its body and compare it byte for byte
    with a fresh rendered reviewed changelog body from the tagged SHA.
 6. Notify each included GitHub issue and pull request only after publication

@@ -94,6 +94,14 @@ def test_approved_enums_have_exact_values_and_docs():
             "DOT_DASH": 9,
             "DOT_DOT_DASH": 10,
             "WAVY": 11,
+            "DOTTED_HEAVY": 20,
+            "DASH_HEAVY": 23,
+            "DOT_DASH_HEAVY": 25,
+            "DOT_DOT_DASH_HEAVY": 26,
+            "WAVY_HEAVY": 27,
+            "DASH_LONG": 39,
+            "WAVY_DOUBLE": 43,
+            "DASH_LONG_HEAVY": 55,
         },
     }
     for enum_type, members in expected.items():

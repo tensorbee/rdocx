@@ -52,6 +52,20 @@ does not source a companion from an unrelated conventional package path.
 Current replay uses OPC part identity for incoming relationship custody and
 refuses a reject if a descendant conflicts with a retained destination owner.
 
+Whole-paragraph comparison preserves a retained modeled Word insertion
+when a newly authored deletion wraps it. Direct text in a modeled run below
+that insertion uses deleted-text spelling for Word. Qualified ordinary insertion IDs above the resolver's i32 range
+retain their original bytes and resolver status. The insertion's identity, wrapper and text content remain intact. The ordinary inline
+owner proof excludes foreign and opaque descendants.
+
+Strict comparison's ordinary paragraph postcondition checks physical
+run-property scope before comparing a redundant canonical Word binding on
+a self-closing font property. When the property already inherits that
+same binding and it is the sole font extra, the temporary direct and
+effective formatting comparison uses the font values without the
+redundant declaration. Published namespace bytes and unfamiliar bindings
+retain their existing handling.
+
 ## Ordinary furniture geometry
 
 The Word layout producer stores each furniture paragraph's style-resolved exact line height beside its existing shaped blocks and private paint facts. A complete finite group predicate admits fixed-height ordinary horizontal text frames only after checking all frame properties, each shaped paragraph and actual private field/annotation facts. Namespace declarations remain preserved metadata. Every present anchor lock, unsupported attribute, alignment, content kind or unavailable fact retains the existing path.
@@ -2402,7 +2416,13 @@ express the changed owner shell. The redline holds the edited comment parts
 and their relationship targets. The custom part holds the original comment
 package state and one selectable revision identity. Accepting keeps the edited
 comments. Rejecting restores the original comments and removes edited-only
-related assets. A comment asset whose producer path already holds a different
+related assets. A whole-comment removal with its ordinary main-body markers
+inside generated deletions carries the original Word definitions until the
+comment revision is resolved. Accepting retires its surviving anchors and
+definitions. Rejecting keeps the live original thread when its anchors
+survive. Newly authored independent threads preserve their ownership.
+A pending comparison record reserves its old comment identities even
+after a body edit removes their visible definitions. A comment asset whose producer path already holds a different
 asset gets a distinct package path without changing the unrelated owner.
 Unrelated comment root extensions still refuse a changed
 shell. Compatible comment text edits continue through WordprocessingML

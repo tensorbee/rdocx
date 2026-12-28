@@ -1,5 +1,6 @@
 //! Font subsetting and ToUnicode CMap generation for PDF embedding.
 
+use std::cell::OnceCell;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -37,6 +38,9 @@ pub(crate) struct PreparedFont {
     pub remapper: GlyphRemapper,
     pub cmap_bytes: Vec<u8>,
     pub widths: Vec<(u16, f64)>, // (new_gid, width_in_font_units)
+    /// Dense table indexed by `new_gid`, precomputed once per font so text-run
+    /// emission does not rebuild a `HashMap<u16, f64>` on every run.
+    pub width_by_new_gid: Vec<f64>,
 }
 
 impl FontUsage {
@@ -89,14 +93,27 @@ pub(crate) enum Pairing {
 struct FontGlyphs<'a> {
     face: Option<ttf_parser::Face<'a>>,
     /// Each ligature glyph, with the glyph sequences GSUB joins into it.
-    ligatures: HashMap<u16, Vec<Vec<u16>>>,
+    /// Computed lazily on the first non-nominal glyph so fonts without
+    /// ligature runs skip scanning GSUB subtables.
+    ligatures: OnceCell<HashMap<u16, Vec<Vec<u16>>>>,
 }
 
 impl<'a> FontGlyphs<'a> {
     fn new(font: Option<&'a FontData>) -> Self {
         let face = font.and_then(|font| ttf_parser::Face::parse(&font.data, font.face_index).ok());
-        let ligatures = face.as_ref().map(ligature_components).unwrap_or_default();
-        Self { face, ligatures }
+        Self {
+            face,
+            ligatures: OnceCell::new(),
+        }
+    }
+
+    fn ligature_map(&self) -> &HashMap<u16, Vec<Vec<u16>>> {
+        self.ligatures.get_or_init(|| {
+            self.face
+                .as_ref()
+                .map(ligature_components)
+                .unwrap_or_default()
+        })
     }
 
     /// The glyph the cmap gives each character, `.notdef` for a character
@@ -122,7 +139,7 @@ impl<'a> FontGlyphs<'a> {
     }
 
     fn ligature_length(&self, glyph: u16, nominal: &[Option<u16>], depth: u8) -> Option<usize> {
-        let sequences = self.ligatures.get(&glyph)?;
+        let sequences = self.ligature_map().get(&glyph)?;
         sequences
             .iter()
             .filter_map(|components| {
@@ -463,7 +480,8 @@ fn prepare_job(
     job.done(
         font.subset_bytes.capacity()
             + font.cmap_bytes.capacity()
-            + font.widths.capacity() * std::mem::size_of::<(u16, f64)>(),
+            + font.widths.capacity() * std::mem::size_of::<(u16, f64)>()
+            + font.width_by_new_gid.capacity() * std::mem::size_of::<f64>(),
     );
     Ok(font)
 }
@@ -699,6 +717,7 @@ pub(crate) fn prepare_font(font_data: &FontData, usage: &mut FontUsage) -> Optio
     // Compute glyph widths from the original font for the CID widths array.
     // We need to parse the font to get per-glyph advance widths.
     let widths = compute_glyph_widths(font_data, usage);
+    let width_by_new_gid = build_width_by_new_gid(&widths);
 
     Some(PreparedFont {
         font_data: font_data.clone(),
@@ -706,7 +725,19 @@ pub(crate) fn prepare_font(font_data: &FontData, usage: &mut FontUsage) -> Optio
         remapper: usage.remapper.clone(),
         cmap_bytes,
         widths,
+        width_by_new_gid,
     })
+}
+
+pub(crate) fn build_width_by_new_gid(widths: &[(u16, f64)]) -> Vec<f64> {
+    let Some(max_gid) = widths.iter().map(|&(gid, _)| gid).max() else {
+        return Vec::new();
+    };
+    let mut table = vec![0.0; usize::from(max_gid) + 1];
+    for &(gid, width) in widths {
+        table[usize::from(gid)] = width;
+    }
+    table
 }
 
 /// Compute per-glyph widths in font design units (1000 units = 1 em).
@@ -1150,6 +1181,7 @@ mod tests {
             field_kind: None,
             field_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
             note: None,
             note_reference_source: None,
         })
@@ -1173,9 +1205,12 @@ mod tests {
             bold: false,
             italic: false,
             underline: None,
+            underline_color: None,
             strike: false,
             dstrike: false,
             highlight: None,
+            char_border: None,
+            horizontal_scale: None,
             baseline_offset: 0.0,
             hyperlink_url: None,
             field_kind: None,
@@ -1212,6 +1247,7 @@ mod tests {
                     field_source: None,
                     note: None,
                     note_reference_source: None,
+                    horizontal_scale: None,
                 })
             })
             .collect()
@@ -1711,5 +1747,17 @@ mod tests {
             );
             assert!(completed.contains(&("font", earlier.0 as usize, false)));
         }
+    }
+
+    #[test]
+    fn fx506_width_by_new_gid_matches_sparse_widths_and_defaults_missing_to_zero() {
+        assert!(build_width_by_new_gid(&[]).is_empty());
+        let table = build_width_by_new_gid(&[(1, 500.0), (4, 725.5), (0, 333.0)]);
+        assert_eq!(table.len(), 5);
+        assert_eq!(table[0], 333.0);
+        assert_eq!(table[1], 500.0);
+        assert_eq!(table[2], 0.0);
+        assert_eq!(table[3], 0.0);
+        assert_eq!(table[4], 725.5);
     }
 }

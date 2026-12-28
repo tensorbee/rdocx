@@ -4156,7 +4156,8 @@ comparison publishes the authored replay.
 
 Native Word rendering exposes `rdocx::RevisionView`, `rdocx::RevisionStyle`
 and the concrete `rdocx::RenderOptions`, whose default selects accepted view
-and plain style. `RevisionStyle::Legal` requires `RevisionView::Tracked`.
+and plain style. Non-plain styles (`RevisionStyle::Legal` and
+`RevisionStyle::WordAuthors`) require `RevisionView::Tracked`.
 The public pre-1.0 source changes add `revision_style` to `RenderOptions` and
 `LayoutInput`, replace `ParagraphBlock::has_visible_revision` with the optional
 colour `change_bar`, and change `NoteLayout::revision_ranges` from ranges to
@@ -4175,12 +4176,17 @@ both tracked-change markup and Word-style comment balloons when active comments
 are present. An unknown value is
 a usage error. Python `to_pdf`, `render_page_to_png`, `render_all_pages` and
 `render_pages`, including their diagnostic counterparts, accept keyword-only
-`revision_style="plain"` or `"legal"`. SVG selected through `render_pages`
+`revision_style="plain"`, `"legal"`, or `"word"` (Word author colors and merged
+change bars, alongside tracked view's active comment balloons). SVG selected
+through `render_pages`
 uses those revision options. The dedicated `render_page_to_svg` method accepts
 neither revision operand and uses the accepted view with plain style.
 CLI `convert` and `render` accept
-`--revision-style plain|legal`. Unknown styles and legal style with accepted
-view fail before output or cached layout is returned. Existing positional
+`--revision-style plain|legal|word`. Unknown styles and non-plain styles with
+accepted view fail before output or cached layout is returned. Python
+`Document.compare` and `Document.compare_with_context` also accept keyword-only
+`best_effort=False`, routing `best_effort=True` through
+`rdocx::Document::compare_best_effort`. Existing positional
 Python arguments and caller font inputs retain their meaning.
 HTML and Markdown conversion refuse tracked view before creating output. WASM
 retains its existing rendering behavior.
@@ -4858,11 +4864,11 @@ Python package signatures are unchanged. Debug `_inventory_work` and
 `_commit_work` exist only on debug builds and are not stable exports.
 
 The exact seven-package Word Rust family, `rdocx` Python distribution,
-`rdocx-wasm` and inherited support carriers are prepared at `0.18.0`. The
-exact fifteen-package shared OOXML and PowerPoint family plus `rpptx-py`
-and its Python distribution are prepared at `0.16.0`. The separate
-unpublished `rpptx-wasm` npm carrier remains at `0.12.1`. Word's current
-dependency pins and OPC API calls require shared `0.16.0`, so the shared
+`rdocx-wasm` (`@tensorbee-io/rdocx-wasm`), and inherited support carriers are
+prepared at `0.19.0`. The exact fifteen-package shared OOXML and PowerPoint
+family plus `rpptx-py`, its Python distribution, and `rpptx-wasm`
+(`@tensorbee-io/rpptx-wasm`) are prepared at `0.17.0`. Word's current
+dependency pins and OPC API calls require shared `0.17.0`, so the shared
 family precedes Word publication. Preparation covers local metadata and
 artifact verification, without registry publication or tag authority. The previous `v0.17.0` and `rpptx-v0.15.0` releases
 remain immutable at reviewed main `eb980e94c`. Earlier unified `v0.16.4`
@@ -4959,24 +4965,27 @@ version, the immutable v0.11.0 tag, and GitHub release state remain unchanged.
 ## CI
 
 `wheels.yml` handles the unified `v*` Word and `rpptx-v*` shared/PowerPoint
-namespaces. A tag selects one exact Rust allowlist, CLI and Python distribution.
+namespaces. A tag selects one exact Rust allowlist, CLI, Python distribution,
+and npm WASM package.
 Historical `py-*` tags remain immutable and cannot start new publication.
 Manual dispatch builds both Python projects across six declared targets plus
-one source distribution each, and both CLIs across six platforms each. It
-cannot publish to registries or create a GitHub release. The build-only run
-has27 successful build/aggregate jobs and four publication jobs skipped,
-with26 unique payloads: twelve wheels, two source distributions and twelve
-CLI archives. Aggregate copies do not add unique artifacts.
+one source distribution each, both npm WASM packages, and both CLIs across six
+platforms each. It cannot publish to registries or create a GitHub release.
+The build-only run has 29 successful build/aggregate jobs and five downstream
+release and publication jobs skipped, with 28 unique payloads: twelve wheels,
+two source distributions, two npm tarballs, and twelve CLI archives. Aggregate
+copies do not add unique artifacts.
 
 Each freshly built native wheel runs clean installed priority runtime checks.
 The supported floor remains Python3.9. Exact `mypy==2.3.0 --strict` and
 recursive package `stubtest` run under Python3.12, including the native
 extension and handwritten stubs. The current local preparation builds real
-wheels and source distributions and checks their complete metadata and README
-payloads. Compatible oracle exclusions on hosted runners retain their pinned
-native and CI coverage. The musllinux cells use a clean Python3.9 Alpine
-runtime. Build jobs have read-only repository permissions, while selected
-tag-only publication uses OIDC through the `pypi` environment.
+wheels, source distributions, and npm tarballs and checks their complete
+metadata and README payloads. Compatible oracle exclusions on hosted runners
+retain their pinned native and CI coverage. The musllinux cells use a clean
+Python3.9 Alpine runtime. Build jobs have read-only repository permissions,
+while selected tag-only publication uses OIDC through the `pypi` and `npm`
+environments.
 
 After local scoped checks and independent clean review, release preparation
 may use the canonical sprint source availability checkpoint for its named
@@ -4989,8 +4998,8 @@ hosted evidence.
 
 After sprint close, each family requires its own immediate approval at the
 reviewed main merge SHA. The tagged workflow verifies six CLI archives, six
-wheels, one source distribution and a complete `SHA256SUMS`, then publishes
-only the selected family. Registry state, ownership, attestation, exact release
+wheels, one source distribution, one npm tarball, and a complete `SHA256SUMS`,
+then publishes only the selected family. Registry state, ownership, attestation, exact release
 body and release-bound contribution notifications are verified afterward.
 Neither local preparation nor build-only dispatch earns publication or hosted
 artifact availability. Historical separately tagged Python releases
@@ -5055,16 +5064,25 @@ Presentation wheel adds `html-import` to its existing full recipe. The
 Presentation CLI and WASM recipes are unchanged. No Python method, stub or
 command disappears.
 
-`rdocx-wasm` gains a default-on `render` feature forwarding to `rdocx/render`.
-Ordinary Word WASM therefore exports exactly its 14 methods, `toPdf` included,
-and it no longer compiles the unused HTML importer. A local reduced artifact
-built with `--no-default-features` omits only `toPdf` and its generated
-TypeScript declaration, with no stub that returns an error. It lives in a
-distinct `rdocx-wasm-core` output directory and is not published under the
-ordinary package identity. Ordinary Presentation WASM keeps its 5 methods, and
-its optional `render` still adds `toPdf`.
+`rdocx-wasm` gains a default-on `render` feature forwarding to `rdocx/render`
+and `dep:js-sys`. Ordinary Word WASM therefore exports exactly its 18 methods,
+including `toPdf`, `toPdfWithOptions`, `compareToDocxBytes`,
+`acceptAllRevisions` and `rejectAllRevisions`, and it no longer compiles the
+unused HTML importer. `toPdfWithOptions` accepts optional `revisionView`
+(`"accepted"` or `"tracked"`), `revisionStyle` (`"plain"`, `"legal"`, or
+`"word"`), and caller-supplied `[familyName, Uint8Array]` font pairs routed
+through `Document::to_pdf_with_fonts_deterministic_and_options`, keeping host
+font discovery disabled on `wasm32`. `compareToDocxBytes` stages a clone of the
+base document and runs strict or best-effort comparison without mutating either
+input, while `acceptAllRevisions` and `rejectAllRevisions` resolve tracked
+changes in place. A local reduced artifact built with `--no-default-features`
+omits only `toPdf` and `toPdfWithOptions` and their generated TypeScript
+declarations, with no stub that returns an error. It lives in a distinct
+`rdocx-wasm-core` output directory and is not published under the ordinary
+package identity. Ordinary Presentation WASM keeps its 5 methods, and its
+optional `render` still adds `toPdf`.
 The CI WASM package step compares the class methods in each ordinary package's
-generated declarations with these exact 14 and 5 method lists, so a default
+generated declarations with these exact 18 and 5 method lists, so a default
 feature edit that drops an export fails before any package is installed.
 The crate-local sRGB2014 profile is compiled into `oxml-pdf` and introduces no
 host API or runtime dependency. The native PDF/A methods are not exported by
@@ -5102,15 +5120,19 @@ WASM stack. Their complete package-graph and populated text-style controls use
 the ordinary facade without a test-only stack allowance. Private parser
 storage changes preserve native signatures and retained XML.
 
-The npm package names are `@tensorbee/rdocx-wasm` and
-`@tensorbee/rpptx-wasm`. Both use the bundler target, their Rust package
-versions, and release output optimized by exact wasm-opt 125 with `-Oz`,
-`--enable-bulk-memory`, and `--enable-nontrapping-float-to-int`. Pull-request
-CI creates local tarballs with `npm pack`, installs each tarball into a separate
-fresh consumer, and checks the installed WASM, JavaScript glue, public
-TypeScript declaration, and module import. This is an installation gate only.
-The job has no npm publication, registry authentication, token, OIDC, release,
-or tag authority.
+The npm package names are `@tensorbee-io/rdocx-wasm` and
+`@tensorbee-io/rpptx-wasm`. Both use `--target web` staged with a universal
+Node.js ESM wrapper (`node.mjs`) and conditional `exports`, their Rust family
+versions (`vX.Y.Z` / `rpptx-vX.Y.Z`), and release output optimized by exact
+wasm-opt 125 with `-Oz`, `--enable-bulk-memory`, and
+`--enable-nontrapping-float-to-int`. Pull-request CI creates local tarballs
+with `npm pack`, validates them with `npm-release-artifacts`, installs each
+tarball into a separate fresh consumer, and runs standard Node ESM round-trip
+checks over the installed WASM, JavaScript glue, public TypeScript
+declaration, and `node.mjs` wrapper. The PR job has no npm publication,
+registry authentication, token, OIDC, release, or tag authority. Tagged family
+releases publish the selected npm tarball through `wheels.yml` using OIDC
+trusted publishing in the `npm` environment.
 
 ## CLIs
 

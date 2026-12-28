@@ -19,7 +19,7 @@ use crate::WordStory;
 use crate::block::ParagraphBlock;
 use crate::engine::{
     MainStoryLayoutItem, SourceRegistry, body_layout_items,
-    layout_paragraph_with_source_and_direction, sect_pr_to_geometry,
+    layout_paragraph_with_source_and_direction, sect_pr_to_geometry_for_input,
 };
 use crate::input::{LayoutInput, MediaRegistry};
 use crate::style_resolver::NumberingState;
@@ -32,10 +32,12 @@ use oxml_layout::{
 const NOTE_FONT_SIZE: f64 = 8.0;
 /// Legacy note indent constant. Actual note layout uses authored paragraph indents.
 pub const NOTE_INDENT: f64 = 12.0;
-/// Vertical gap between the separator rule and the first note line.
+/// Vertical gap between a synthetic separator rule and the first note line.
 pub const NOTE_SEPARATOR_OFFSET: f64 = 6.0;
-/// Width of the rule above a note that starts on its own page, as a fraction
-/// of the content width.
+/// Fixed Word width (2 inches) of the short separator rule above a footnote or
+/// endnote, clamped to the available content width.
+pub const SEPARATOR_WIDTH_PT: f64 = 144.0;
+/// Legacy fractional separator constant kept for backwards API compatibility.
 pub const SEPARATOR_WIDTH_FRACTION: f64 = 0.33;
 
 /// One note, laid out and ready to place.
@@ -47,22 +49,45 @@ pub struct NoteLayout {
     pub draw_marker: bool,
     /// How far above the baseline the marker sits.
     pub marker_rise: f64,
-    /// The note's lines, flattened across its paragraphs.
+    /// The note's lines, flattened across its paragraphs (pure line heights
+    /// without inter-paragraph spacing baked in).
     pub lines: Vec<LayoutLine>,
+    /// Inter-paragraph vertical gap preceding each line in `lines` (zero for
+    /// non-opening lines and the first paragraph; suppressed when a line opens
+    /// a continuation page slice).
+    pub line_gap_before: Vec<f64>,
     /// Line ranges belonging to paragraphs with a visible tracked revision,
     /// with the colour of their change bar.
     pub revision_ranges: Vec<(std::ops::Range<usize>, Color)>,
+    /// `space_before` of this note's first paragraph (points), used for
+    /// inter-note paragraph spacing between consecutive notes on the same page.
+    pub first_space_before: f64,
+    /// `space_after` of this note's last paragraph (points), used for
+    /// inter-note paragraph spacing between consecutive notes on the same page.
+    pub last_space_after: f64,
 }
 
 impl NoteLayout {
-    /// Height of a range of this note's lines.
+    /// Inter-paragraph vertical gap before `line_idx` when placed inside a
+    /// page slice starting at `slice_first` (suppressed when `line_idx == slice_first`).
+    pub fn gap_before_line(&self, line_idx: usize, slice_first: usize) -> f64 {
+        if line_idx > slice_first {
+            self.line_gap_before.get(line_idx).copied().unwrap_or(0.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// Vertical advance consumed by `line_idx` inside a slice starting at `slice_first`.
+    pub fn line_advance(&self, line_idx: usize, slice_first: usize) -> f64 {
+        self.lines[line_idx].height + self.gap_before_line(line_idx, slice_first)
+    }
+
+    /// Height of a range of this note's lines, including inter-paragraph gaps
+    /// strictly inside `first..first+count` (never before `first`).
     pub fn height_of(&self, first: usize, count: usize) -> f64 {
-        self.lines
-            .iter()
-            .skip(first)
-            .take(count)
-            .map(|line| line.height)
-            .sum()
+        let end = first.saturating_add(count).min(self.lines.len());
+        (first..end).map(|idx| self.line_advance(idx, first)).sum()
     }
 
     /// Height of every line from `first` onward.
@@ -90,6 +115,7 @@ pub struct NoteRegistry {
     notes: HashMap<NoteKey, NoteEntry>,
     specials: HashMap<(NoteStream, NoteType, u64), NoteEntry>,
     continuation_separator: [bool; 2],
+    do_not_use_html_paragraph_auto_spacing: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +127,7 @@ struct NoteEntry {
 #[derive(Debug, Clone)]
 pub(crate) struct NoteRenderParagraph {
     pub paint: std::sync::Arc<crate::block::WordParagraphPaint>,
+    pub border_group_before: bool,
     pub border_gap_before: f64,
     pub block: ParagraphBlock,
     pub direction: TextDirection,
@@ -195,6 +222,7 @@ impl NoteRegistry {
                         let mut lines = Vec::new();
                         let mut revision_ranges = Vec::new();
                         let mut render_paragraphs = Vec::new();
+                        let mut render_is_paragraph = Vec::new();
                         let story = match kind {
                             NoteStream::Footnote => WordStory::Footnote { id: note.id },
                             NoteStream::Endnote => WordStory::Endnote { id: note.id },
@@ -213,6 +241,7 @@ impl NoteRegistry {
                                     .collect()
                             });
                         for item in items {
+                            let is_para = matches!(item, MainStoryLayoutItem::Paragraph(..));
                             let laid_out_blocks = match item {
                                 MainStoryLayoutItem::Paragraph(paragraph, path) => {
                                     let source =
@@ -243,6 +272,7 @@ impl NoteRegistry {
                                         crate::table::layout_table_with_provenance(
                                             table,
                                             note_width,
+                                            None,
                                             styles,
                                             input,
                                             media,
@@ -254,17 +284,26 @@ impl NoteRegistry {
                                             &path,
                                             None,
                                         )?;
+                                    let mut note_tbl_geometry = input
+                                        .document
+                                        .body
+                                        .sect_pr
+                                        .as_ref()
+                                        .map(|sect_pr| {
+                                            sect_pr_to_geometry_for_input(
+                                                sect_pr,
+                                                input.gutter_at_top,
+                                            )
+                                        })
+                                        .unwrap_or_default();
+                                    note_tbl_geometry.do_not_expand_shift_return =
+                                        input.do_not_expand_shift_return;
                                     crate::paginator::story_table_rows(
                                         &table,
                                         &semantics,
-                                        &input
-                                            .document
-                                            .body
-                                            .sect_pr
-                                            .as_ref()
-                                            .map(sect_pr_to_geometry)
-                                            .unwrap_or_default(),
+                                        &note_tbl_geometry,
                                         media.media(),
+                                        Some(fm),
                                     )?
                                     .into_iter()
                                     .map(|(block, paint)| (block, TextDirection::Auto, paint))
@@ -282,44 +321,87 @@ impl NoteRegistry {
                                 let last = lines.len();
                                 render_paragraphs.push(NoteRenderParagraph {
                                     paint: std::sync::Arc::new(paint),
+                                    border_group_before: false,
                                     border_gap_before: 0.0,
                                     block,
                                     direction,
                                     lines: first..last,
                                 });
+                                render_is_paragraph.push(is_para);
+                            }
+                        }
+
+                        // Apply contextual spacing to consecutive same-style note
+                        // paragraphs before border-group gap pricing, breaking runs
+                        // across tables.
+                        let contextual = crate::block::paragraph_contextual_spacing(
+                            &render_paragraphs
+                                .iter()
+                                .zip(&render_is_paragraph)
+                                .map(|(paragraph, &is_para)| is_para.then_some(&paragraph.block))
+                                .collect::<Vec<_>>(),
+                        );
+                        for (paragraph, (suppress_before, suppress_after)) in
+                            render_paragraphs.iter_mut().zip(contextual)
+                        {
+                            if suppress_before {
+                                paragraph.block.space_before = 0.0;
+                                paragraph.block.spacing_context.before_autospacing = false;
+                            }
+                            if suppress_after {
+                                paragraph.block.space_after = 0.0;
+                                paragraph.block.spacing_context.after_autospacing = false;
                             }
                         }
 
                         // Group normalization happens after the complete story is laid out,
                         // leaving cached/source paragraphs and ordinary note paths intact.
-                        let groups = crate::block::paragraph_border_groups(
-                            &render_paragraphs
-                                .iter()
-                                .map(|paragraph| Some(&paragraph.block))
-                                .collect::<Vec<_>>(),
-                        );
+                        let note_blocks = render_paragraphs
+                            .iter()
+                            .map(|paragraph| Some(&paragraph.block))
+                            .collect::<Vec<_>>();
+                        let groups = crate::block::paragraph_border_groups(&note_blocks);
+                        let shading_groups = crate::block::paragraph_shading_groups(&note_blocks);
+                        let mut line_gap_before = vec![0.0; lines.len()];
                         for index in 0..render_paragraphs.len() {
                             let (top, bottom) = groups[index];
-                            let gap = if top {
+                            let shading_before = shading_groups[index];
+                            let gap = if index > 0 && (special.is_none() || top) {
                                 let previous = &render_paragraphs[index - 1].block;
                                 let current = &render_paragraphs[index].block;
                                 if input.do_not_use_html_paragraph_auto_spacing {
-                                    previous.space_after + current.space_before
+                                    (previous.space_after + current.space_before).max(0.0)
                                 } else {
-                                    previous.space_after.max(current.space_before)
+                                    previous.space_after.max(current.space_before).max(0.0)
                                 }
                             } else {
                                 0.0
                             };
                             let paragraph = &mut render_paragraphs[index];
                             paragraph.block.remove_group_border_edges(top, bottom);
+                            paragraph.block.spacing_context.shading_group_before = shading_before;
+                            paragraph.border_group_before = top;
                             paragraph.border_gap_before = gap;
-                            if let Some(first) = paragraph.block.lines.first_mut() {
-                                first.height += gap;
-                                first.ascent += gap;
+                            if gap > 0.0 && !paragraph.lines.is_empty() {
+                                line_gap_before[paragraph.lines.start] = gap;
                             }
                             lines[paragraph.lines.clone()].clone_from_slice(&paragraph.block.lines);
                         }
+
+                        let first_space_before = if special.is_some() {
+                            0.0
+                        } else {
+                            render_paragraphs
+                                .first()
+                                .map_or(0.0, |p| p.block.space_before.max(0.0))
+                        };
+                        let last_space_after = if special.is_some() {
+                            0.0
+                        } else {
+                            render_paragraphs
+                                .last()
+                                .map_or(0.0, |p| p.block.space_after.max(0.0))
+                        };
 
                         let marker_text = if special.is_some() {
                             " ".to_owned()
@@ -336,7 +418,10 @@ impl NoteRegistry {
                                 draw_marker: false,
                                 marker_rise: NOTE_FONT_SIZE * 0.33,
                                 lines,
+                                line_gap_before,
                                 revision_ranges,
+                                first_space_before,
+                                last_space_after,
                             },
                             paragraphs: render_paragraphs,
                         };
@@ -353,11 +438,23 @@ impl NoteRegistry {
                 notes,
                 specials,
                 continuation_separator,
+                do_not_use_html_paragraph_auto_spacing: input
+                    .do_not_use_html_paragraph_auto_spacing,
             })
         })();
         // The numbering state may be reused after an error or another width.
         num_state.note_body_context = previous_context;
         result
+    }
+
+    /// Collapsed (or additive under `doNotUseHTMLParagraphAutoSpacing`) vertical
+    /// gap between two consecutive notes placed on the same page.
+    pub(crate) fn inter_note_gap(&self, prev: &NoteLayout, next: &NoteLayout) -> f64 {
+        if self.do_not_use_html_paragraph_auto_spacing {
+            (prev.last_space_after + next.first_space_before).max(0.0)
+        } else {
+            prev.last_space_after.max(next.first_space_before).max(0.0)
+        }
     }
 
     /// The note as broken for a section of this content width.
@@ -387,6 +484,16 @@ impl NoteRegistry {
         self.specials
             .get(&(stream, record, content_width.to_bits()))
             .map(|entry| (&entry.layout, entry.paragraphs.as_slice()))
+    }
+
+    pub(crate) fn has_body_notes(&self) -> bool {
+        !self.notes.is_empty()
+    }
+
+    pub(crate) fn has_endnotes(&self) -> bool {
+        self.notes
+            .keys()
+            .any(|(reference, _)| reference.stream == NoteStream::Endnote)
     }
 
     /// Whether the stream defines an authored continuation separator.
@@ -492,9 +599,12 @@ fn shape_marker(text: &str, fm: &mut FontManager) -> Result<Option<TextSegment>>
         bold: false,
         italic: false,
         underline: None,
+        underline_color: None,
         strike: false,
         dstrike: false,
         highlight: None,
+        char_border: None,
+        horizontal_scale: None,
         baseline_offset: 0.0,
         hyperlink_url: None,
         field_kind: None,
@@ -527,8 +637,15 @@ mod tests {
             mirror_margins: false,
             gutter_at_top: false,
             do_not_use_html_paragraph_auto_spacing: false,
+            do_not_expand_shift_return: false,
+            display_background_shape: false,
+            do_not_use_indent_as_numbering_tab_stop: false,
+            allow_space_of_same_style_in_table: false,
+            split_pg_break_and_para_mark: false,
+            diagram_drawings: std::collections::HashMap::new(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
+            wp_justification: false,
             legacy_table_positioning: false,
             modern_footnote_layout: false,
             footnote_layout_like_word8: false,
@@ -698,5 +815,68 @@ mod tests {
         // measure would be worse than drawing nothing.
         let registry = build_at(&[468.0]);
         assert!(registry.get(NOTE_ONE, 1044.0).is_none());
+    }
+
+    #[test]
+    fn fx556_note_contextual_spacing_collapses_same_style_and_breaks_at_table() {
+        let styles_xml = r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+            <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+                <w:name w:val="Normal"/>
+                <w:pPr><w:spacing w:before="120" w:after="240"/><w:contextualSpacing/></w:pPr>
+            </w:style>
+        </w:styles>"#;
+        let styles = rdocx_oxml::styles::CT_Styles::from_xml(styles_xml.as_bytes()).unwrap();
+        let fn_xml = r#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+            <w:footnote w:id="1">
+                <w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:t>P1</w:t></w:r></w:p>
+            </w:footnote>
+        </w:footnotes>"#;
+        let story_doc = rdocx_oxml::document::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+                <w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:t>P1</w:t></w:r></w:p>
+                <w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:t>P2</w:t></w:r></w:p>
+                <w:tbl><w:tblGrid><w:gridCol w:w="1440"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>CELL</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+                <w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:t>P3</w:t></w:r></w:p>
+            </w:body></w:document>"#,
+        )
+        .unwrap();
+        let mut input = input_with_one_note();
+        input.styles = styles;
+        input.footnotes =
+            Some(rdocx_oxml::footnotes::CT_Footnotes::from_xml(fn_xml.as_bytes()).unwrap());
+        input
+            .story_bodies
+            .insert(WordStory::Footnote { id: 1 }, story_doc.body);
+        let media = MediaRegistry::new(&HashMap::new());
+        let mut fm = FontManager::new_deterministic().unwrap();
+        let mut num_state = NumberingState::new();
+        let mut diagnostics = Vec::new();
+        let registry = NoteRegistry::build(
+            &input,
+            &input.styles,
+            &media,
+            &mut fm,
+            &mut num_state,
+            &[468.0],
+            &mut diagnostics,
+            None,
+        )
+        .expect("registry builds");
+        let (_, render) = registry.get_render(NOTE_ONE, 468.0).expect("note 1 exists");
+        assert_eq!(render.len(), 4, "expected P1, P2, 1 table row, P3");
+        assert!(
+            render[0].block.space_after == 0.0 && render[1].block.space_before == 0.0,
+            "adjacent same-style footnote paragraphs must collapse contextualSpacing"
+        );
+        assert!(
+            (render[1].block.space_after - 12.0).abs() < 0.01,
+            "paragraph immediately before a footnote table must keep space_after=12pt, got {}",
+            render[1].block.space_after
+        );
+        assert!(
+            (render[3].block.space_before - 6.0).abs() < 0.01,
+            "paragraph immediately after a footnote table must keep space_before=6pt, got {}",
+            render[3].block.space_before
+        );
     }
 }

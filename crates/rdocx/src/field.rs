@@ -26841,6 +26841,9 @@ struct Evaluator<'a> {
     numbering_nodes: HashMap<rdocx_layout::WordSourcePath, rdocx_layout::SourceNodeId>,
     navigation_styles: HashMap<String, Vec<rdocx_layout::SourceNodeId>>,
     navigation_style_pages: HashMap<String, BTreeMap<usize, Vec<rdocx_layout::SourceNodeId>>>,
+    navigation_char_styles: HashMap<String, Vec<(rdocx_layout::SourceNodeId, String)>>,
+    navigation_char_style_pages:
+        HashMap<String, BTreeMap<usize, Vec<(rdocx_layout::SourceNodeId, String)>>>,
     navigation_field_pages: HashMap<oxml_layout::FieldSource, BTreeSet<usize>>,
     results: Vec<FieldEvaluation>,
     visible_results: Vec<bool>,
@@ -26936,6 +26939,8 @@ impl<'a> Evaluator<'a> {
             numbering_nodes: HashMap::new(),
             navigation_styles: HashMap::new(),
             navigation_style_pages: HashMap::new(),
+            navigation_char_styles: HashMap::new(),
+            navigation_char_style_pages: HashMap::new(),
             navigation_field_pages: HashMap::new(),
             results: Vec::new(),
             visible_results: Vec::new(),
@@ -27164,9 +27169,15 @@ impl<'a> Evaluator<'a> {
         }
         self.navigation_styles.clear();
         self.navigation_style_pages.clear();
+        self.navigation_char_styles.clear();
+        self.navigation_char_style_pages.clear();
         self.navigation_field_pages.clear();
         let mut aliases: HashMap<&str, Vec<String>> = HashMap::new();
+        let mut char_style_ids: HashSet<&str> = HashSet::new();
         for style in &self.document.styles.styles {
+            if style.style_type == rdocx_oxml::styles::StyleType::Character {
+                char_style_ids.insert(style.style_id.as_str());
+            }
             let names = aliases.entry(&style.style_id).or_default();
             names.push(style.style_id.to_lowercase());
             if let Some(name) = &style.name {
@@ -27195,6 +27206,34 @@ impl<'a> Evaluator<'a> {
                         .entry(page)
                         .or_default()
                         .push(node);
+                }
+            }
+            if let Some(spans) = layout.paragraph_char_style_spans(node) {
+                for (rstyle, span_text) in spans {
+                    let target_aliases: Vec<String> = if char_style_ids.contains(rstyle.as_str()) {
+                        aliases
+                            .get(rstyle.as_str())
+                            .cloned()
+                            .unwrap_or_else(|| vec![rstyle.to_lowercase()])
+                    } else if !aliases.contains_key(rstyle.as_str()) {
+                        vec![rstyle.to_lowercase()]
+                    } else {
+                        continue;
+                    };
+                    for alias in target_aliases {
+                        self.navigation_char_styles
+                            .entry(alias.clone())
+                            .or_default()
+                            .push((node, span_text.clone()));
+                        if let Some(page) = page {
+                            self.navigation_char_style_pages
+                                .entry(alias)
+                                .or_default()
+                                .entry(page)
+                                .or_default()
+                                .push((node, span_text.clone()));
+                        }
+                    }
                 }
             }
         }
@@ -27888,17 +27927,30 @@ impl<'a> Evaluator<'a> {
         let caller_path = layout.source_node(caller).expect("registered caller");
         let key = target.to_lowercase();
         let candidates = self.navigation_styles.get(&key);
-        let source = if caller_path.story == rdocx_layout::WordStory::Document
-            && !has_switch(instruction, "l")
-        {
-            candidates.and_then(|nodes| {
-                let boundary = nodes.partition_point(|node| node.get() < caller.get());
-                boundary
-                    .checked_sub(1)
-                    .and_then(|i| nodes.get(i))
-                    .or_else(|| nodes.iter().find(|node| **node != caller))
-                    .copied()
-            })
+        let last = has_switch(instruction, "l");
+        let mut selected_char_text: Option<String> = None;
+        let source = if caller_path.story == rdocx_layout::WordStory::Document && !last {
+            candidates
+                .and_then(|nodes| {
+                    let boundary = nodes.partition_point(|node| node.get() < caller.get());
+                    boundary
+                        .checked_sub(1)
+                        .and_then(|i| nodes.get(i))
+                        .or_else(|| nodes.iter().find(|node| **node != caller))
+                        .copied()
+                })
+                .or_else(|| {
+                    self.navigation_char_styles.get(&key).and_then(|entries| {
+                        let boundary =
+                            entries.partition_point(|(node, _)| node.get() < caller.get());
+                        let picked = boundary
+                            .checked_sub(1)
+                            .and_then(|i| entries.get(i))
+                            .or_else(|| entries.iter().find(|(node, _)| *node != caller))?;
+                        selected_char_text = Some(picked.1.clone());
+                        Some(picked.0)
+                    })
+                })
         } else {
             let source = oxml_layout::FieldSource {
                 node: caller,
@@ -27912,32 +27964,69 @@ impl<'a> Evaluator<'a> {
                 return keep("STYLEREF page selection requires one actual placement");
             };
             let page = *pages.first().expect("one actual placement");
-            self.navigation_style_pages.get(&key).and_then(|pages| {
-                pages
-                    .get(&page)
-                    .and_then(|nodes| {
-                        if has_switch(instruction, "l") {
-                            nodes.iter().rev().find(|node| **node != caller)
-                        } else {
-                            nodes.iter().find(|node| **node != caller)
-                        }
-                    })
-                    .copied()
-                    .or_else(|| {
-                        pages
-                            .range(..page)
-                            .next_back()
-                            .and_then(|(_, nodes)| nodes.last())
-                            .copied()
-                    })
-                    .or_else(|| {
-                        pages
-                            .range((std::ops::Bound::Excluded(page), std::ops::Bound::Unbounded))
-                            .next()
-                            .and_then(|(_, nodes)| nodes.first())
-                            .copied()
-                    })
-            })
+            self.navigation_style_pages
+                .get(&key)
+                .and_then(|pages| {
+                    pages
+                        .get(&page)
+                        .and_then(|nodes| {
+                            if last {
+                                nodes.iter().rev().find(|node| **node != caller)
+                            } else {
+                                nodes.iter().find(|node| **node != caller)
+                            }
+                        })
+                        .copied()
+                        .or_else(|| {
+                            pages
+                                .range(..page)
+                                .next_back()
+                                .and_then(|(_, nodes)| nodes.last())
+                                .copied()
+                        })
+                        .or_else(|| {
+                            pages
+                                .range((
+                                    std::ops::Bound::Excluded(page),
+                                    std::ops::Bound::Unbounded,
+                                ))
+                                .next()
+                                .and_then(|(_, nodes)| nodes.first())
+                                .copied()
+                        })
+                })
+                .or_else(|| {
+                    self.navigation_char_style_pages
+                        .get(&key)
+                        .and_then(|pages| {
+                            let picked = pages
+                                .get(&page)
+                                .and_then(|entries| {
+                                    if last {
+                                        entries.iter().rev().find(|(node, _)| *node != caller)
+                                    } else {
+                                        entries.iter().find(|(node, _)| *node != caller)
+                                    }
+                                })
+                                .or_else(|| {
+                                    pages
+                                        .range(..page)
+                                        .next_back()
+                                        .and_then(|(_, entries)| entries.last())
+                                })
+                                .or_else(|| {
+                                    pages
+                                        .range((
+                                            std::ops::Bound::Excluded(page),
+                                            std::ops::Bound::Unbounded,
+                                        ))
+                                        .next()
+                                        .and_then(|(_, entries)| entries.first())
+                                })?;
+                            selected_char_text = Some(picked.1.clone());
+                            Some(picked.0)
+                        })
+                })
         };
         let Some(node) = source else {
             return keep(&format!("STYLEREF target {target} was not found"));
@@ -27964,7 +28053,7 @@ impl<'a> Evaluator<'a> {
                 None => return keep("STYLEREF source numbering is unavailable"),
             }
         } else {
-            text.to_owned()
+            selected_char_text.unwrap_or_else(|| text.to_owned())
         };
         if has_switch(instruction, "p") {
             if path.story != caller_path.story {
@@ -49249,4 +49338,208 @@ fn fx339_original_observer_ignores_only_ineligible_note_ids() {
             message
         );
     }
+}
+
+#[test]
+fn fx561_evaluate_fields_resolves_character_style_styleref() {
+    let word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let mut doc = Document::new();
+    doc.add_style(style::StyleBuilder::character("CharPartText", "Part Title"))
+        .unwrap();
+    let make_styled_p = |text: &str| {
+        let mut p = CT_P::new();
+        p.runs.push(CT_R {
+            properties: Some(rdocx_oxml::properties::CT_RPr {
+                style_id: Some("CharPartText".to_owned()),
+                ..Default::default()
+            }),
+            content: vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(text))],
+            extra_xml: Vec::new(),
+            extra_xml_positions: Vec::new(),
+            alt_drawings: Vec::new(),
+        });
+        p
+    };
+    doc.document
+        .body
+        .content
+        .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            make_styled_p("FirstSection"),
+        ))));
+    doc.document
+        .body
+        .content
+        .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            make_styled_p("SecondSection"),
+        ))));
+    // Table with a vMerge-continue cell carrying CharPartText: omitted_by_table must ignore it.
+    let omitted_doc_xml = format!(
+        r#"<w:document xmlns:w="{word}"><w:body><w:tbl>
+            <w:tblPr><w:tblW w:w="5000" w:type="dxa"/></w:tblPr>
+            <w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid>
+            <w:tr><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>CellTop</w:t></w:r></w:p></w:tc></w:tr>
+            <w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p><w:r><w:rPr><w:rStyle w:val="CharPartText"/></w:rPr><w:t>OmittedCell</w:t></w:r></w:p></w:tc></w:tr>
+        </w:tbl></w:body></w:document>"#
+    );
+    let omitted_doc =
+        rdocx_oxml::document::CT_Document::from_xml(omitted_doc_xml.as_bytes()).unwrap();
+    doc.document
+        .body
+        .content
+        .push(omitted_doc.body.content[0].clone());
+    let mut body_field = CT_P::new();
+    body_field.runs.push(CT_R {
+        properties: None,
+        content: vec![RunContent::Field(Field::new(
+            "STYLEREF CharPartText",
+            "STALE_BODY",
+        ))],
+        extra_xml: Vec::new(),
+        extra_xml_positions: Vec::new(),
+        alt_drawings: Vec::new(),
+    });
+    doc.document
+        .body
+        .content
+        .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            body_field,
+        ))));
+
+    doc.set_header("placeholder");
+    let header_part = doc
+        .part_names()
+        .unwrap()
+        .into_iter()
+        .find(|part| part.contains("header"))
+        .expect("header part");
+    let header_xml = format!(
+        r#"<w:hdr xmlns:w="{word}">
+            <w:p>
+                <w:fldSimple w:instr=" STYLEREF &quot;Part Title&quot; "><w:r><w:t>STALE_FIRST</w:t></w:r></w:fldSimple>
+                <w:r><w:t> | </w:t></w:r>
+                <w:fldSimple w:instr=" STYLEREF &quot;Part Title&quot; \l "><w:r><w:t>STALE_LAST</w:t></w:r></w:fldSimple>
+            </w:p>
+        </w:hdr>"#
+    );
+    doc.package.set_part(&header_part, header_xml.into_bytes());
+
+    let results = doc
+        .evaluate_fields(&FieldEvaluationContext::default())
+        .unwrap();
+    let resolved: Vec<&str> = results
+        .iter()
+        .filter_map(|e| match &e.outcome {
+            FieldOutcome::Resolved(v) => Some(v.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        resolved.contains(&"FirstSection"),
+        "header STYLEREF without \\l must resolve to FirstSection, got {results:?}"
+    );
+    assert!(
+        resolved.iter().filter(|&&v| v == "SecondSection").count() == 2,
+        "body STYLEREF and header \\l STYLEREF must resolve to SecondSection (ignoring omitted vMerge cell), got {results:?}"
+    );
+    assert!(
+        !resolved.contains(&"OmittedCell"),
+        "omitted_by_table vMerge cell must not supply character-style STYLEREF, got {results:?}"
+    );
+
+    // Verify \n, \p, multi-span paragraphs, and TOC generated-field navigation_exclusions parity.
+    let mut doc2 = Document::new();
+    doc2.add_style(style::StyleBuilder::character("CharPartText", "Part Title"))
+        .unwrap();
+    let num_def = doc2
+        .add_numbering_definition(&[crate::ListLevel::decimal()])
+        .unwrap();
+    let num_inst = doc2.add_numbering_instance(num_def, &[]).unwrap();
+    // Paragraph 0: numbered paragraph with two separate CharPartText spans.
+    let mut multi_p = CT_P::new();
+    multi_p.properties = Some(CT_PPr {
+        num_id: Some(num_inst),
+        num_ilvl: Some(0),
+        ..Default::default()
+    });
+    multi_p.runs.push(CT_R {
+        properties: Some(rdocx_oxml::properties::CT_RPr {
+            style_id: Some("CharPartText".to_owned()),
+            ..Default::default()
+        }),
+        content: vec![RunContent::Text(rdocx_oxml::text::CT_Text::new("SpanOne"))],
+        extra_xml: Vec::new(),
+        extra_xml_positions: Vec::new(),
+        alt_drawings: Vec::new(),
+    });
+    multi_p.runs.push(CT_R::new(" plain "));
+    multi_p.runs.push(CT_R {
+        properties: Some(rdocx_oxml::properties::CT_RPr {
+            style_id: Some("CharPartText".to_owned()),
+            ..Default::default()
+        }),
+        content: vec![RunContent::Text(rdocx_oxml::text::CT_Text::new("SpanTwo"))],
+        extra_xml: Vec::new(),
+        extra_xml_positions: Vec::new(),
+        alt_drawings: Vec::new(),
+    });
+    doc2.document
+        .body
+        .content
+        .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            multi_p,
+        ))));
+    // Paragraph 1: complex TOC field whose cached result carries CharPartText placed
+    // AFTER multi_p and BEFORE switches_p so backward body STYLEREF encounters it first
+    // and would return ExcludedTocEntry if navigation_exclusions leaked.
+    let toc_doc_xml = format!(
+        r#"<w:document xmlns:w="{word}"><w:body>
+            <w:p>
+                <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+                <w:r><w:instrText xml:space="preserve"> TOC \o "1-3" </w:instrText></w:r>
+                <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+                <w:r><w:rPr><w:rStyle w:val="CharPartText"/></w:rPr><w:t>ExcludedTocEntry</w:t></w:r>
+                <w:r><w:fldChar w:fldCharType="end"/></w:r>
+            </w:p>
+        </w:body></w:document>"#
+    );
+    let toc_doc = rdocx_oxml::document::CT_Document::from_xml(toc_doc_xml.as_bytes()).unwrap();
+    doc2.document
+        .body
+        .content
+        .push(toc_doc.body.content[0].clone());
+    // Paragraph 2: body STYLEREF with \p and \n switches.
+    let mut switches_p = CT_P::new();
+    for instr in [r#"STYLEREF "Part Title" \p"#, r#"STYLEREF "Part Title" \n"#] {
+        switches_p.runs.push(CT_R {
+            properties: None,
+            content: vec![RunContent::Field(Field::new(instr, "STALE"))],
+            extra_xml: Vec::new(),
+            extra_xml_positions: Vec::new(),
+            alt_drawings: Vec::new(),
+        });
+    }
+    doc2.document
+        .body
+        .content
+        .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            switches_p,
+        ))));
+    let res2 = doc2
+        .evaluate_fields(&FieldEvaluationContext::default())
+        .unwrap();
+    let res2_vals: Vec<&str> = res2
+        .iter()
+        .filter_map(|e| match &e.outcome {
+            FieldOutcome::Resolved(v) => Some(v.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        res2_vals.contains(&"SpanTwo above") && res2_vals.contains(&"1"),
+        "STYLEREF \\p and \\n on multi-span numbered paragraph must resolve 'SpanTwo above' and '1', got {res2:?}"
+    );
+    assert!(
+        !res2_vals.iter().any(|v| v.contains("ExcludedTocEntry")),
+        "TOC generated field must not leak into character-style STYLEREF, got {res2:?}"
+    );
 }

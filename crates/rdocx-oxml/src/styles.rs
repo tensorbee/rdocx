@@ -3274,6 +3274,7 @@ fn styles_projection_p_pr(
                 && a.ind_end == b.ind_end
                 && a.ind_first_line == b.ind_first_line
                 && a.ind_hanging == b.ind_hanging
+                && a.grid_units == b.grid_units
                 && a.keep_next == b.keep_next
                 && a.keep_lines == b.keep_lines
                 && a.page_break_before == b.page_break_before
@@ -5315,6 +5316,41 @@ pub struct CT_DocDefaults {
 
 #[allow(non_snake_case)]
 impl CT_DocDefaults {
+    /// The retained paragraph-default wrapper counts even without a child pPr.
+    #[doc(hidden)]
+    pub fn has_paragraph_default_record(&self) -> bool {
+        self.ppr.is_some() || self.has_default_wrapper(b"pPrDefault")
+    }
+
+    /// The retained run-default wrapper counts even without a child rPr.
+    #[doc(hidden)]
+    pub fn has_run_default_record(&self) -> bool {
+        self.rpr.is_some() || self.has_default_wrapper(b"rPrDefault")
+    }
+
+    fn has_default_wrapper(&self, wrapper: &[u8]) -> bool {
+        let Some(raw) = self.source_xml.as_deref() else {
+            return false;
+        };
+        if !raw.windows(wrapper.len()).any(|window| window == wrapper) {
+            return false;
+        }
+        (|| -> Result<bool> {
+            let (root, children) = defaults_source_children(raw, None, None)?;
+            let scope = word_prefixes_at(&root, &[], None)?;
+            for child in children {
+                if let Some((start, _)) = defaults_optional_children(&child)? {
+                    let child_scope = word_prefixes_at(&start, &scope, None)?;
+                    if is_word_element(start.name().as_ref(), wrapper, &child_scope) {
+                        return Ok(true);
+                    }
+                }
+            }
+            Ok(false)
+        })()
+        .unwrap_or(true)
+    }
+
     fn from_source_xml(
         raw: &[u8],
         inherited: &[String],
@@ -5511,7 +5547,7 @@ impl CT_DocDefaults {
                     let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if matches_local_name(name.as_ref(), b"rPrDefault") {
                         // Read into rPrDefault, expecting rPr child
-                        defaults.rpr = Self::parse_pr_default(reader, b"rPrDefault")?;
+                        defaults.rpr = Self::parse_pr_default(reader, b"rPrDefault", &prefixes)?;
                     } else if matches_local_name(name.as_ref(), b"pPrDefault") {
                         defaults.ppr = Self::parse_ppr_default(reader, &prefixes)?;
                     } else {
@@ -5531,7 +5567,11 @@ impl CT_DocDefaults {
         Ok(defaults)
     }
 
-    fn parse_pr_default(reader: &mut Reader<&[u8]>, end_tag: &[u8]) -> Result<Option<CT_RPr>> {
+    fn parse_pr_default(
+        reader: &mut Reader<&[u8]>,
+        end_tag: &[u8],
+        word_prefixes: &[String],
+    ) -> Result<Option<CT_RPr>> {
         let mut rpr = None;
         let mut buf = Vec::new();
 
@@ -5539,10 +5579,18 @@ impl CT_DocDefaults {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    if matches_local_name(name.as_ref(), b"rPr") {
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
+                    if is_word_element(name.as_ref(), b"rPr", &prefixes) {
                         rpr = Some(CT_RPr::from_xml(reader)?);
                     } else {
                         reader.read_to_end_into(name, &mut Vec::new())?;
+                    }
+                }
+                Ok(Event::Empty(ref e)) => {
+                    let name = e.name();
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
+                    if is_word_element(name.as_ref(), b"rPr", &prefixes) {
+                        rpr = Some(CT_RPr::default());
                     }
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), end_tag) => {
@@ -5575,6 +5623,13 @@ impl CT_DocDefaults {
                         ppr = Some(parse_scoped_ppr(&raw, word_prefixes)?);
                     } else {
                         reader.read_to_end_into(name, &mut Vec::new())?;
+                    }
+                }
+                Ok(Event::Empty(ref e)) => {
+                    let name = e.name();
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
+                    if is_word_element(name.as_ref(), b"pPr", &prefixes) {
+                        ppr = Some(CT_PPr::default());
                     }
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"pPrDefault") => {
@@ -11574,6 +11629,38 @@ mod tests {
             "{saved}"
         );
     }
+    #[test]
+    fn fx469_later_omitted_underline_clears_the_reader_selection() {
+        let first = r#"<w:u w:val="single"/>"#;
+        for last in [
+            r#"<w:u w:color="0000FF"/>"#,
+            r#"<w:u w:val="unknownValue"/>"#,
+        ] {
+            let xml = format!(r#"<w:rPr xmlns:w="{W_NS}">{first}{last}</w:rPr>"#);
+            let mut reader = Reader::from_reader(xml.as_bytes());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let mut layer = StylesLayerObservation::new();
+            let run = CT_RPr::from_xml_with_styles_observation(
+                &mut reader,
+                &["w".to_owned()],
+                &[],
+                None,
+                None,
+                Some(&mut layer),
+                None,
+            )
+            .unwrap();
+            assert_eq!(run.underline, None);
+            assert!(layer.pending.is_none());
+            assert_eq!(layer.rows.len(), 1);
+            let row = &layer.rows[0];
+            assert!(row.family == StylesLayerFamily::Run);
+            assert!(row.selection == StylesSelection::Cleared);
+            assert_eq!(row.occurrence, 1);
+            assert_eq!(&xml.as_bytes()[row.source.clone()], last.as_bytes());
+        }
+    }
+
     #[test]
     fn active_run_assignment_rows_keep_successful_groups_and_original_reader_facts() {
         let source = format!(
@@ -19136,5 +19223,105 @@ mod tests {
                 "incomplete physical columns copy cannot publish child ranges"
             );
         }
+    }
+
+    #[test]
+    fn fx554_styles_projection_preserves_paragraph_grid_units_without_duplication() {
+        let word = crate::namespace::W_NS;
+        let xml = format!(
+            r#"<w:styles xmlns:w="{word}"><w:style w:type="paragraph" w:styleId="GridPara"><w:name w:val="GridPara"/><w:pPr><w:spacing w:before="120" w:beforeLines="50" w:afterLines="100"/><w:ind w:left="240" w:leftChars="100" w:firstLineChars="200"/></w:pPr></w:style></w:styles>"#
+        );
+        let mut parsed = CT_Styles::from_xml(xml.as_bytes()).expect("parse styles");
+        // Mutate a sibling property to trigger re-serialization through retained producer merging.
+        parsed.styles[0].ppr.as_mut().unwrap().keep_next = Some(true);
+        let serialized = String::from_utf8(parsed.to_xml().expect("write styles")).unwrap();
+        for attr in [
+            r#"w:beforeLines="50""#,
+            r#"w:afterLines="100""#,
+            r#"w:leftChars="100""#,
+            r#"w:firstLineChars="200""#,
+        ] {
+            assert_eq!(
+                serialized.matches(attr).count(),
+                1,
+                "expected exactly one {attr} without duplication in {serialized}"
+            );
+        }
+        let reopened = CT_Styles::from_xml(serialized.as_bytes()).expect("reopen styles");
+        assert!(
+            styles_projection_p_pr(
+                parsed.styles[0].ppr.as_ref(),
+                reopened.styles[0].ppr.as_ref()
+            ),
+            "reopened style must preserve grid_units projection parity"
+        );
+    }
+
+    #[test]
+    fn fx579_doc_defaults_from_xml_parses_empty_rpr_and_ppr() {
+        let xml = r#"<w:docDefaults xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:rPrDefault><w:rPr/></w:rPrDefault><w:pPrDefault><w:pPr/></w:pPrDefault></w:docDefaults>"#;
+        let mut reader = quick_xml::Reader::from_str(xml);
+        let mut buf = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buf).unwrap() {
+                quick_xml::events::Event::Start(_) => break,
+                quick_xml::events::Event::Eof => panic!("missing docDefaults start"),
+                _ => buf.clear(),
+            }
+        }
+        let defaults = CT_DocDefaults::from_xml(&mut reader).expect("parse docDefaults");
+        assert_eq!(defaults.rpr, Some(CT_RPr::default()));
+        assert_eq!(defaults.ppr, Some(CT_PPr::default()));
+        assert!(defaults.has_run_default_record());
+        assert!(defaults.has_paragraph_default_record());
+    }
+
+    #[test]
+    fn fx589_doc_defaults_has_run_default_record_matrix() {
+        let parse_styles = |dd: &str| {
+            CT_Styles::from_xml(
+                format!(
+                    r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{dd}<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#
+                )
+                .as_bytes(),
+            )
+            .unwrap()
+        };
+        assert!(parse_styles("").doc_defaults.is_none());
+        assert!(
+            !parse_styles("<w:docDefaults/>")
+                .doc_defaults
+                .unwrap()
+                .has_run_default_record()
+        );
+        assert!(
+            !parse_styles("<w:docDefaults><w:pPrDefault/></w:docDefaults>")
+                .doc_defaults
+                .unwrap()
+                .has_run_default_record()
+        );
+        assert!(
+            parse_styles("<w:docDefaults><w:rPrDefault/></w:docDefaults>")
+                .doc_defaults
+                .unwrap()
+                .has_run_default_record()
+        );
+        assert!(
+            parse_styles("<w:docDefaults><w:rPrDefault><w:rPr/></w:rPrDefault></w:docDefaults>")
+                .doc_defaults
+                .unwrap()
+                .has_run_default_record()
+        );
+        // N4: Custom WordprocessingML prefix counts; foreign namespace wrapper does not.
+        let custom_ns = CT_Styles::from_xml(
+            br#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:f="urn:foreign"><w:docDefaults><wp:rPrDefault/></w:docDefaults></w:styles>"#,
+        )
+        .unwrap();
+        assert!(custom_ns.doc_defaults.unwrap().has_run_default_record());
+        let foreign_ns = CT_Styles::from_xml(
+            br#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:f="urn:foreign"><w:docDefaults><f:rPrDefault/></w:docDefaults></w:styles>"#,
+        )
+        .unwrap();
+        assert!(!foreign_ns.doc_defaults.unwrap().has_run_default_record());
     }
 }

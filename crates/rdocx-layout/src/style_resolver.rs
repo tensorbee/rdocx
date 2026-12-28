@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use oxml_layout::{NoteRef, SourceNodeId};
+use oxml_layout::{Color, NoteRef, SourceNodeId};
 use rdocx_oxml::borders::CT_Tabs;
 use rdocx_oxml::numbering::{CT_Lvl, CT_Numbering, ST_LvlSuffix, ST_NumberFormat};
 use rdocx_oxml::properties::{CT_PPr, CT_RPr};
@@ -72,6 +72,8 @@ pub struct ResolvedNumbering {
     pub marker_rpr: CT_RPr,
     /// Item that follows the marker before paragraph content begins.
     pub suffix: ST_LvlSuffix,
+    /// Horizontal alignment of the marker within its anchor slot (`w:lvlJc`).
+    pub lvl_jc: rdocx_oxml::shared::ST_Jc,
 }
 
 impl ResolvedNumbering {
@@ -217,6 +219,9 @@ pub struct NumberingState {
     resolved_by_bookmark: HashMap<String, (SourceNodeId, ResolvedNumbering)>,
     main_story_sources: HashSet<SourceNodeId>,
     note_labels: HashMap<NoteRef, String>,
+    pub(crate) revision_author_colors: Option<std::sync::Arc<HashMap<String, Color>>>,
+    // Resolved once for the direct body paragraphs in a layout transaction.
+    pub(crate) omitted_paragraph_defaults: bool,
     // Set only while shaping an actual note story. Never a body reference.
     pub(crate) note_body_context: Option<NoteRef>,
 }
@@ -240,6 +245,8 @@ impl NumberingState {
             resolved_by_bookmark: HashMap::new(),
             main_story_sources: HashSet::new(),
             note_labels: HashMap::new(),
+            revision_author_colors: None,
+            omitted_paragraph_defaults: false,
             note_body_context: None,
         }
     }
@@ -440,6 +447,8 @@ impl NumberingState {
             resolved_by_bookmark: self.resolved_by_bookmark.clone(),
             main_story_sources: self.main_story_sources.clone(),
             note_labels: self.note_labels.clone(),
+            revision_author_colors: self.revision_author_colors.clone(),
+            omitted_paragraph_defaults: self.omitted_paragraph_defaults,
             note_body_context: self.note_body_context,
         }
     }
@@ -488,6 +497,32 @@ pub fn resolve_paragraph_properties_in_table(
     styles: &CT_Styles,
     table_properties: Option<&CT_PPr>,
 ) -> CT_PPr {
+    resolve_paragraph_properties_with_numbering(
+        style_id,
+        styles,
+        table_properties,
+        None,
+        None,
+        None,
+    )
+}
+
+/// Resolve paragraph properties including table-style and numbering-level layers.
+///
+/// When a paragraph receives its numbering solely through a paragraph style
+/// (no direct `w:numId` or `w:ilvl` on the paragraph), the winning numbering
+/// level's `w:pPr` merges immediately before the style that binds `w:numId` so
+/// explicit properties on that style and its derived styles override stale
+/// `<w:lvl><w:pPr>` values. When direct `w:numId` or `w:ilvl` is present on
+/// the paragraph, the numbering level merges after the style chain.
+pub(crate) fn resolve_paragraph_properties_with_numbering(
+    style_id: Option<&str>,
+    styles: &CT_Styles,
+    table_properties: Option<&CT_PPr>,
+    numbering: Option<&CT_Numbering>,
+    direct_num_id: Option<u32>,
+    direct_num_ilvl: Option<u32>,
+) -> CT_PPr {
     let mut effective = CT_PPr::default();
 
     // 1. Start from docDefaults
@@ -502,18 +537,85 @@ pub fn resolve_paragraph_properties_in_table(
     }
 
     // 2. Walk the selected style's basedOn chain
-    let selected_style_id = style_id.or_else(|| {
-        styles
-            .get_default(StyleType::Paragraph)
-            .map(|style| style.style_id.as_str())
-    });
-    if let Some(sid) = selected_style_id {
-        let chain = collect_style_chain(sid, styles);
-        // Apply from most-base to most-derived
-        for style in chain.iter().rev() {
+    let direct_numbering = direct_num_id.is_some() || direct_num_ilvl.is_some();
+    let ordered: Vec<_> = paragraph_style_id(style_id, styles)
+        .map(|sid| collect_style_chain(sid, styles).into_iter().rev().collect())
+        .unwrap_or_default();
+
+    // For pure style/default-bound numbering, locate the most-derived style in
+    // the chain that declares `w:numId` or `w:ilvl`, starting from any
+    // `docDefaults`/`table_properties` numbering. When no style declares
+    // `w:numPr`, fall back to `<w:lvl><w:pStyle w:val="..."/>` linkage
+    // (ECMA-376 §17.9.22). Inject `<w:lvl><w:pPr>` right before that owning
+    // style (or before the style chain if numbering came solely from
+    // `docDefaults`/`table_properties`).
+    let mut style_num_injection: Option<(Option<usize>, &CT_PPr)> = None;
+    let mut pstyle_linked_num: Option<(u32, u32)> = None;
+    if let Some(num) = numbering {
+        let mut owner_idx: Option<usize> = None;
+        let mut winning_num_id = effective.num_id;
+        let mut winning_ilvl = effective.num_ilvl.unwrap_or(0);
+        for (idx, style) in ordered.iter().enumerate() {
             if let Some(ref ppr) = style.ppr {
-                merge_paragraph_layer(&mut effective, ppr);
+                if let Some(nid) = ppr.num_id {
+                    owner_idx = Some(idx);
+                    winning_num_id = Some(nid);
+                }
+                if let Some(ilvl) = ppr.num_ilvl {
+                    owner_idx = Some(idx);
+                    winning_ilvl = ilvl;
+                }
             }
+        }
+        if direct_num_id.is_none() && winning_num_id.is_none() {
+            // Walk most-derived style first for `<w:lvl><w:pStyle/>`.
+            for (rev_idx, style) in ordered.iter().enumerate().rev() {
+                if let Some((nid, ilvl)) = find_numbering_for_pstyle(&style.style_id, num) {
+                    owner_idx = Some(rev_idx);
+                    winning_num_id = Some(nid);
+                    winning_ilvl = ilvl;
+                    pstyle_linked_num = Some((nid, ilvl));
+                    break;
+                }
+            }
+        }
+        if !direct_numbering
+            && let Some(nid) = winning_num_id.filter(|&id| id != 0)
+            && let Some(lvl_ppr) = level_paragraph_properties(nid, winning_ilvl, num)
+        {
+            style_num_injection = Some((owner_idx, lvl_ppr));
+        }
+    }
+
+    if let Some((None, lvl_ppr)) = style_num_injection {
+        merge_paragraph_layer(&mut effective, lvl_ppr);
+    }
+    for (idx, style) in ordered.iter().enumerate() {
+        if let Some((Some(owner_idx), lvl_ppr)) = style_num_injection
+            && idx == owner_idx
+        {
+            merge_paragraph_layer(&mut effective, lvl_ppr);
+        }
+        if let Some(ref ppr) = style.ppr {
+            merge_paragraph_layer(&mut effective, ppr);
+        }
+    }
+    if let Some((nid, ilvl)) = pstyle_linked_num
+        && effective.num_id.is_none()
+    {
+        effective.num_id = Some(nid);
+        effective.num_ilvl.get_or_insert(ilvl);
+    }
+
+    // 3. Direct paragraph numbering merges after the style chain.
+    if direct_numbering
+        && let Some(numbering) = numbering
+        && let Some(num_id) = direct_num_id.or(effective.num_id)
+        && num_id != 0
+    {
+        let ilvl = direct_num_ilvl.or(effective.num_ilvl).unwrap_or(0);
+        if let Some(lvl_ppr) = level_paragraph_properties(num_id, ilvl, numbering) {
+            merge_paragraph_layer(&mut effective, lvl_ppr);
         }
     }
 
@@ -548,9 +650,13 @@ pub(crate) fn merge_tab_stops(inherited: &mut Option<CT_Tabs>, layer: Option<&CT
         .enumerate()
         .map(|(index, tab)| (tab.pos.0, index))
         .collect::<HashMap<_, _>>();
-    merged
-        .tabs
-        .retain(|existing| !last.contains_key(&existing.pos.0));
+    let layer_sets_list_tab = layer.tabs.iter().enumerate().any(|(index, tab)| {
+        last[&tab.pos.0] == index && matches!(tab.val, ST_TabJc::Num | ST_TabJc::List)
+    });
+    merged.tabs.retain(|existing| {
+        !last.contains_key(&existing.pos.0)
+            && !(layer_sets_list_tab && matches!(existing.val, ST_TabJc::Num | ST_TabJc::List))
+    });
     merged.tabs.extend(
         layer
             .tabs
@@ -590,12 +696,7 @@ pub fn resolve_run_properties(
     }
 
     // 2. paragraph style's rpr (following basedOn chain)
-    let para_sid = para_style_id.or_else(|| {
-        styles
-            .get_default(StyleType::Paragraph)
-            .map(|s| s.style_id.as_str())
-    });
-    if let Some(sid) = para_sid {
+    if let Some(sid) = paragraph_style_id(para_style_id, styles) {
         let chain = collect_style_chain(sid, styles);
         for style in chain.iter().rev() {
             if let Some(ref rpr) = style.rpr {
@@ -739,9 +840,57 @@ fn line_number_style_level(
 }
 
 pub(crate) fn word_kerning_enabled(properties: &CT_RPr) -> bool {
+    word_kerning_enabled_at(properties, properties.sz.map_or(11.0, |size| size.to_pt()))
+}
+
+pub(crate) fn word_kerning_enabled_at(properties: &CT_RPr, resolved_pt: f64) -> bool {
     properties
         .kern
-        .is_some_and(|threshold| threshold.0 <= properties.sz.map_or(22, |size| size.0))
+        .is_some_and(|threshold| threshold.to_pt() <= resolved_pt + 1e-6)
+}
+
+pub(crate) fn word_ligatures(properties: &CT_RPr) -> oxml_layout::OpenTypeLigatures {
+    match properties.ligatures() {
+        Some(value) => {
+            let (standard, contextual, historical, discretional) = value.flags();
+            oxml_layout::OpenTypeLigatures {
+                standard,
+                contextual,
+                historical,
+                discretional,
+            }
+        }
+        None => oxml_layout::OpenTypeLigatures::NONE,
+    }
+}
+
+pub(crate) fn paragraph_style_id<'a>(
+    style_id: Option<&'a str>,
+    styles: &'a CT_Styles,
+) -> Option<&'a str> {
+    style_id
+        .and_then(|sid| styles.get_by_id(sid))
+        .filter(|style| style.style_type == StyleType::Paragraph)
+        .map(|style| style.style_id.as_str())
+        .or_else(|| {
+            styles
+                .get_default(StyleType::Paragraph)
+                .map(|style| style.style_id.as_str())
+        })
+        .or_else(|| {
+            styles
+                .styles
+                .iter()
+                .find(|style| {
+                    style.style_type == StyleType::Paragraph
+                        && (style.style_id.eq_ignore_ascii_case("Normal")
+                            || style
+                                .name
+                                .as_deref()
+                                .is_some_and(|name| name.eq_ignore_ascii_case("Normal")))
+                })
+                .map(|style| style.style_id.as_str())
+        })
 }
 
 fn character_style_id<'a>(style_id: &'a str, styles: &'a CT_Styles) -> Option<&'a str> {
@@ -797,6 +946,35 @@ fn resolved_numbering_level(
         effective,
         level_override.and_then(|value| value.start_override),
     ))
+}
+
+/// Locate the first numbering instance and level linked to `style_id` via
+/// `<w:lvl><w:pStyle w:val="..."/>` (ECMA-376 §17.9.22).
+fn find_numbering_for_pstyle(style_id: &str, numbering: &CT_Numbering) -> Option<(u32, u32)> {
+    for num in &numbering.nums {
+        if num.num_id == 0 {
+            continue;
+        }
+        let Some(abs) = numbering
+            .abstract_nums
+            .iter()
+            .find(|a| a.abstract_num_id == num.abstract_num_id)
+        else {
+            continue;
+        };
+        for lvl in &abs.levels {
+            let effective = num
+                .level_overrides
+                .iter()
+                .find(|ov| ov.ilvl == lvl.ilvl)
+                .and_then(|ov| ov.level.as_ref())
+                .unwrap_or(lvl);
+            if effective.p_style.as_deref() == Some(style_id) {
+                return Some((num.num_id, lvl.ilvl));
+            }
+        }
+    }
+    None
 }
 
 /// Generate the marker text for a numbered/bulleted list item.
@@ -945,6 +1123,10 @@ pub fn generate_marker(
         has_start_override,
         marker_rpr,
         suffix: lvl.suffix.unwrap_or(ST_LvlSuffix::Tab),
+        lvl_jc: lvl
+            .lvl_jc
+            .or(base_lvl.lvl_jc)
+            .unwrap_or(rdocx_oxml::shared::ST_Jc::Left),
     })
 }
 
@@ -1136,22 +1318,143 @@ fn format_lvl_text(
 const CHINESE_COUNTING_DIGITS: [char; 10] =
     ['○', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
+const AIUEO_HALF_WIDTH: [char; 46] = [
+    'ｱ', 'ｲ', 'ｳ', 'ｴ', 'ｵ', 'ｶ', 'ｷ', 'ｸ', 'ｹ', 'ｺ', 'ｻ', 'ｼ', 'ｽ', 'ｾ', 'ｿ', 'ﾀ', 'ﾁ', 'ﾂ', 'ﾃ',
+    'ﾄ', 'ﾅ', 'ﾆ', 'ﾇ', 'ﾈ', 'ﾉ', 'ﾊ', 'ﾋ', 'ﾌ', 'ﾍ', 'ﾎ', 'ﾏ', 'ﾐ', 'ﾑ', 'ﾒ', 'ﾓ', 'ﾔ', 'ﾕ', 'ﾖ',
+    'ﾗ', 'ﾘ', 'ﾙ', 'ﾚ', 'ﾛ', 'ﾜ', 'ｦ', 'ﾝ',
+];
+
+const AIUEO_FULL_WIDTH: [char; 46] = [
+    'ア', 'イ', 'ウ', 'エ', 'オ', 'カ', 'キ', 'ク', 'ケ', 'コ', 'サ', 'シ', 'ス', 'セ', 'ソ', 'タ',
+    'チ', 'ツ', 'テ', 'ト', 'ナ', 'ニ', 'ヌ', 'ネ', 'ノ', 'ハ', 'ヒ', 'フ', 'ヘ', 'ホ', 'マ', 'ミ',
+    'ム', 'メ', 'モ', 'ヤ', 'ユ', 'ヨ', 'ラ', 'リ', 'ル', 'レ', 'ロ', 'ワ', 'ヲ', 'ン',
+];
+
+const IROHA_HALF_WIDTH: [char; 47] = [
+    'ｲ', 'ﾛ', 'ﾊ', 'ﾆ', 'ﾎ', 'ﾍ', 'ﾄ', 'ﾁ', 'ﾘ', 'ﾇ', 'ﾙ', 'ｦ', 'ﾜ', 'ｶ', 'ﾖ', 'ﾀ', 'ﾚ', 'ｿ', 'ﾂ',
+    'ﾈ', 'ﾅ', 'ﾗ', 'ﾑ', 'ｳ', 'ｲ', 'ﾉ', 'ｵ', 'ｸ', 'ﾔ', 'ﾏ', 'ｹ', 'ﾌ', 'ｺ', 'ｴ', 'ﾃ', 'ｱ', 'ｻ', 'ｷ',
+    'ﾕ', 'ﾒ', 'ﾐ', 'ｼ', 'ｴ', 'ﾋ', 'ﾓ', 'ｾ', 'ｽ',
+];
+
+const IROHA_FULL_WIDTH: [char; 47] = [
+    'イ', 'ロ', 'ハ', 'ニ', 'ホ', 'ヘ', 'ト', 'チ', 'リ', 'ヌ', 'ル', 'ヲ', 'ワ', 'カ', 'ヨ', 'タ',
+    'レ', 'ソ', 'ツ', 'ネ', 'ナ', 'ラ', 'ム', 'ウ', 'ヰ', 'ノ', 'オ', 'ク', 'ヤ', 'マ', 'ケ', 'フ',
+    'コ', 'エ', 'テ', 'ア', 'サ', 'キ', 'ユ', 'メ', 'ミ', 'シ', 'ヱ', 'ヒ', 'モ', 'セ', 'ス',
+];
+
+const IDEOGRAPH_TRADITIONAL: [char; 10] =
+    ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+
+const IDEOGRAPH_ZODIAC: [char; 12] = [
+    '子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥',
+];
+
+const IDEOGRAPH_ENCLOSED_CIRCLE: [char; 10] =
+    ['㊀', '㊁', '㊂', '㊃', '㊄', '㊅', '㊆', '㊇', '㊈', '㊉'];
+
+const KOREAN_GANADA: [char; 14] = [
+    '가', '나', '다', '라', '마', '바', '사', '아', '자', '차', '카', '타', '파', '하',
+];
+
+const KOREAN_CHOSUNG: [char; 14] = [
+    'ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+];
+
+fn cyclic_symbol(n: u32, table: &[char]) -> String {
+    if n == 0 || table.is_empty() {
+        return String::new();
+    }
+    let idx = ((n - 1) as usize) % table.len();
+    String::from(table[idx])
+}
+
+fn to_full_width_decimal(n: u32) -> String {
+    n.to_string()
+        .bytes()
+        .map(|digit| char::from_u32(0xFF10 + u32::from(digit - b'0')).unwrap_or('０'))
+        .collect()
+}
+
+fn to_enclosed_circle_decimal(n: u32) -> String {
+    match n {
+        0 => "⓪".to_owned(),
+        1..=20 => char::from_u32(0x2460 + (n - 1))
+            .map(String::from)
+            .unwrap_or_else(|| n.to_string()),
+        21..=35 => char::from_u32(0x3251 + (n - 21))
+            .map(String::from)
+            .unwrap_or_else(|| n.to_string()),
+        36..=50 => char::from_u32(0x32B1 + (n - 36))
+            .map(String::from)
+            .unwrap_or_else(|| n.to_string()),
+        _ => n.to_string(),
+    }
+}
+
+fn to_enclosed_fullstop_decimal(n: u32) -> String {
+    match n {
+        1..=20 => char::from_u32(0x2488 + (n - 1))
+            .map(String::from)
+            .unwrap_or_else(|| format!("{n}.")),
+        _ => format!("{n}."),
+    }
+}
+
+fn to_enclosed_paren_decimal(n: u32) -> String {
+    match n {
+        1..=20 => char::from_u32(0x2474 + (n - 1))
+            .map(String::from)
+            .unwrap_or_else(|| format!("({n})")),
+        _ => format!("({n})"),
+    }
+}
+
 /// Format a number according to ST_NumberFormat.
 pub(crate) fn format_number(n: u32, fmt: ST_NumberFormat) -> String {
     match fmt {
-        ST_NumberFormat::Decimal => n.to_string(),
+        ST_NumberFormat::Decimal | ST_NumberFormat::DecimalHalfWidth => n.to_string(),
+        ST_NumberFormat::DecimalZero => {
+            if n < 10 {
+                format!("0{n}")
+            } else {
+                n.to_string()
+            }
+        }
+        ST_NumberFormat::DecimalFullWidth | ST_NumberFormat::DecimalFullWidth2 => {
+            to_full_width_decimal(n)
+        }
+        ST_NumberFormat::DecimalEnclosedCircle | ST_NumberFormat::DecimalEnclosedCircleChinese => {
+            to_enclosed_circle_decimal(n)
+        }
+        ST_NumberFormat::DecimalEnclosedFullstop => to_enclosed_fullstop_decimal(n),
+        ST_NumberFormat::DecimalEnclosedParen => to_enclosed_paren_decimal(n),
         ST_NumberFormat::UpperRoman => to_roman(n, true),
         ST_NumberFormat::LowerRoman => to_roman(n, false),
         ST_NumberFormat::UpperLetter => to_letter(n, true),
         ST_NumberFormat::LowerLetter => to_letter(n, false),
+        ST_NumberFormat::Aiueo => cyclic_symbol(n, &AIUEO_HALF_WIDTH),
+        ST_NumberFormat::AiueoFullWidth => cyclic_symbol(n, &AIUEO_FULL_WIDTH),
+        ST_NumberFormat::Iroha => cyclic_symbol(n, &IROHA_HALF_WIDTH),
+        ST_NumberFormat::IrohaFullWidth => cyclic_symbol(n, &IROHA_FULL_WIDTH),
+        ST_NumberFormat::IdeographTraditional => cyclic_symbol(n, &IDEOGRAPH_TRADITIONAL),
+        ST_NumberFormat::IdeographZodiac => cyclic_symbol(n, &IDEOGRAPH_ZODIAC),
+        ST_NumberFormat::IdeographEnclosedCircle => match n {
+            1..=10 => String::from(IDEOGRAPH_ENCLOSED_CIRCLE[(n - 1) as usize]),
+            _ => chinese_counting_thousand(n),
+        },
+        ST_NumberFormat::Ganada => cyclic_symbol(n, &KOREAN_GANADA),
+        ST_NumberFormat::Chosung => cyclic_symbol(n, &KOREAN_CHOSUNG),
         ST_NumberFormat::ChineseCounting if n == 0 || n >= 100 => n
             .to_string()
             .bytes()
             .map(|digit| CHINESE_COUNTING_DIGITS[usize::from(digit - b'0')])
             .collect(),
-        ST_NumberFormat::ChineseCounting | ST_NumberFormat::ChineseCountingThousand => {
-            chinese_counting_thousand(n)
-        }
+        ST_NumberFormat::ChineseCounting
+        | ST_NumberFormat::ChineseCountingThousand
+        | ST_NumberFormat::JapaneseCounting
+        | ST_NumberFormat::JapaneseDigitalTenThousand
+        | ST_NumberFormat::TaiwaneseCounting
+        | ST_NumberFormat::TaiwaneseCountingThousand => chinese_counting_thousand(n),
         ST_NumberFormat::Bullet | ST_NumberFormat::None | ST_NumberFormat::Other(_) => {
             String::new()
         }
@@ -1165,12 +1468,33 @@ fn number_format_has_visible_renderer(format: &ST_NumberFormat) -> bool {
     matches!(
         format,
         ST_NumberFormat::Decimal
+            | ST_NumberFormat::DecimalHalfWidth
+            | ST_NumberFormat::DecimalZero
+            | ST_NumberFormat::DecimalFullWidth
+            | ST_NumberFormat::DecimalFullWidth2
+            | ST_NumberFormat::DecimalEnclosedCircle
+            | ST_NumberFormat::DecimalEnclosedCircleChinese
+            | ST_NumberFormat::DecimalEnclosedFullstop
+            | ST_NumberFormat::DecimalEnclosedParen
             | ST_NumberFormat::UpperRoman
             | ST_NumberFormat::LowerRoman
             | ST_NumberFormat::UpperLetter
             | ST_NumberFormat::LowerLetter
+            | ST_NumberFormat::Aiueo
+            | ST_NumberFormat::AiueoFullWidth
+            | ST_NumberFormat::Iroha
+            | ST_NumberFormat::IrohaFullWidth
+            | ST_NumberFormat::IdeographTraditional
+            | ST_NumberFormat::IdeographZodiac
+            | ST_NumberFormat::IdeographEnclosedCircle
+            | ST_NumberFormat::Ganada
+            | ST_NumberFormat::Chosung
             | ST_NumberFormat::ChineseCounting
             | ST_NumberFormat::ChineseCountingThousand
+            | ST_NumberFormat::JapaneseCounting
+            | ST_NumberFormat::JapaneseDigitalTenThousand
+            | ST_NumberFormat::TaiwaneseCounting
+            | ST_NumberFormat::TaiwaneseCountingThousand
     )
 }
 
@@ -1213,6 +1537,9 @@ fn chinese_counting_thousand(n: u32) -> String {
 }
 
 fn to_roman(mut n: u32, upper: bool) -> String {
+    if n > 3999 {
+        return n.to_string();
+    }
     let vals = [
         (1000, "M"),
         (900, "CM"),
@@ -2864,6 +3191,7 @@ mod tests {
             has_start_override: false,
             marker_rpr: CT_RPr::default(),
             suffix: ST_LvlSuffix::Tab,
+            lvl_jc: rdocx_oxml::shared::ST_Jc::Left,
         };
         for (instruction, expected) in [
             (r"REF target \r", "4.5.Clause 2"),
@@ -3241,5 +3569,373 @@ mod tests {
         assert_eq!(state.current(num_id, 0), 1);
         assert!(generate_marker(num_id, 0, &numbering, &mut state).is_none());
         assert_eq!(state.current(num_id, 0), 2);
+    }
+
+    #[test]
+    fn fx532_cjk_and_enclosed_number_formats_render_markers() {
+        assert_eq!(
+            format_number(1, ST_NumberFormat::DecimalEnclosedCircle),
+            "①"
+        );
+        assert_eq!(
+            format_number(20, ST_NumberFormat::DecimalEnclosedCircle),
+            "⑳"
+        );
+        assert_eq!(
+            format_number(21, ST_NumberFormat::DecimalEnclosedCircle),
+            "㉑"
+        );
+        assert_eq!(
+            format_number(36, ST_NumberFormat::DecimalEnclosedCircle),
+            "㊱"
+        );
+        assert_eq!(
+            format_number(50, ST_NumberFormat::DecimalEnclosedCircle),
+            "㊿"
+        );
+        assert_eq!(
+            format_number(51, ST_NumberFormat::DecimalEnclosedCircle),
+            "51"
+        );
+        assert_eq!(
+            format_number(0, ST_NumberFormat::DecimalEnclosedCircle),
+            "⓪"
+        );
+        assert_eq!(format_number(7, ST_NumberFormat::DecimalHalfWidth), "7");
+        assert_eq!(format_number(1, ST_NumberFormat::AiueoFullWidth), "ア");
+        assert_eq!(format_number(2, ST_NumberFormat::AiueoFullWidth), "イ");
+        assert_eq!(format_number(47, ST_NumberFormat::AiueoFullWidth), "ア");
+        assert_eq!(format_number(0, ST_NumberFormat::AiueoFullWidth), "");
+        assert_eq!(format_number(1, ST_NumberFormat::Aiueo), "ｱ");
+        assert_eq!(format_number(1, ST_NumberFormat::IrohaFullWidth), "イ");
+        assert_eq!(format_number(2, ST_NumberFormat::IrohaFullWidth), "ロ");
+        assert_eq!(format_number(48, ST_NumberFormat::IrohaFullWidth), "イ");
+        assert_eq!(format_number(12, ST_NumberFormat::DecimalFullWidth), "１２");
+        assert_eq!(format_number(5, ST_NumberFormat::DecimalZero), "05");
+        assert_eq!(format_number(12, ST_NumberFormat::DecimalZero), "12");
+        assert_eq!(
+            format_number(1, ST_NumberFormat::DecimalEnclosedFullstop),
+            "⒈"
+        );
+        assert_eq!(
+            format_number(21, ST_NumberFormat::DecimalEnclosedFullstop),
+            "21."
+        );
+        assert_eq!(format_number(1, ST_NumberFormat::DecimalEnclosedParen), "⑴");
+        assert_eq!(
+            format_number(21, ST_NumberFormat::DecimalEnclosedParen),
+            "(21)"
+        );
+        assert_eq!(format_number(12, ST_NumberFormat::JapaneseCounting), "十二");
+        assert_eq!(
+            format_number(1, ST_NumberFormat::IdeographTraditional),
+            "甲"
+        );
+        assert_eq!(
+            format_number(11, ST_NumberFormat::IdeographTraditional),
+            "甲"
+        );
+        assert_eq!(format_number(1, ST_NumberFormat::IdeographZodiac), "子");
+        assert_eq!(format_number(13, ST_NumberFormat::IdeographZodiac), "子");
+        assert_eq!(
+            format_number(1, ST_NumberFormat::IdeographEnclosedCircle),
+            "㊀"
+        );
+        assert_eq!(
+            format_number(11, ST_NumberFormat::IdeographEnclosedCircle),
+            "十一"
+        );
+        assert_eq!(format_number(1, ST_NumberFormat::Ganada), "가");
+        assert_eq!(format_number(15, ST_NumberFormat::Ganada), "가");
+        assert_eq!(format_number(1, ST_NumberFormat::Chosung), "ㄱ");
+        assert_eq!(format_number(15, ST_NumberFormat::Chosung), "ㄱ");
+
+        // End-to-end marker generation for decimalEnclosedCircle + aiueoFullWidth.
+        let mut numbering = CT_Numbering::new();
+        let num_id = numbering.add_list(&[
+            (ST_NumberFormat::DecimalEnclosedCircle, Some(1)),
+            (ST_NumberFormat::AiueoFullWidth, Some(1)),
+        ]);
+        numbering.abstract_nums[0].levels[0].lvl_text = Some("%1".to_owned());
+        numbering.abstract_nums[0].levels[1].lvl_text = Some("%2".to_owned());
+        let mut state = NumberingState::new();
+        assert_eq!(
+            generate_marker(num_id, 0, &numbering, &mut state)
+                .unwrap()
+                .marker_text,
+            "①"
+        );
+        assert_eq!(
+            generate_marker(num_id, 0, &numbering, &mut state)
+                .unwrap()
+                .marker_text,
+            "②"
+        );
+        assert_eq!(
+            generate_marker(num_id, 1, &numbering, &mut state)
+                .unwrap()
+                .marker_text,
+            "ア"
+        );
+    }
+
+    #[test]
+    fn fx488_wrong_type_pstyle_falls_back_to_default_paragraph_style() {
+        let styles = CT_Styles::from_xml(
+            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr>
+    <w:rPr><w:sz w:val="22"/></w:rPr>
+  </w:style>
+  <w:style w:type="character" w:styleId="FooterChar">
+    <w:name w:val="Footer Char"/>
+    <w:rPr><w:sz w:val="18"/><w:b/></w:rPr>
+  </w:style>
+  <w:style w:type="table" w:styleId="TableGrid">
+    <w:name w:val="Table Grid"/>
+    <w:pPr><w:spacing w:after="0"/></w:pPr>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="Footer">
+    <w:name w:val="footer"/>
+    <w:basedOn w:val="Normal"/>
+    <w:pPr><w:spacing w:after="0"/></w:pPr>
+  </w:style>
+</w:styles>"#,
+        )
+        .expect("parse styles xml");
+
+        let wrong_char_ppr = resolve_paragraph_properties(Some("FooterChar"), &styles);
+        assert_eq!(wrong_char_ppr.space_after, Some(Twips(160)));
+        assert_eq!(wrong_char_ppr.line_spacing, Some(Twips(259)));
+
+        let wrong_char_rpr = resolve_run_properties(Some("FooterChar"), None, &styles, None);
+        assert_eq!(wrong_char_rpr.sz, Some(HalfPoint(22)));
+        assert_eq!(wrong_char_rpr.bold, None);
+
+        let wrong_table_ppr = resolve_paragraph_properties(Some("TableGrid"), &styles);
+        assert_eq!(wrong_table_ppr.space_after, Some(Twips(160)));
+
+        let missing_ppr = resolve_paragraph_properties(Some("NoSuchStyle"), &styles);
+        assert_eq!(missing_ppr.space_after, Some(Twips(160)));
+
+        let valid_para_ppr = resolve_paragraph_properties(Some("Footer"), &styles);
+        assert_eq!(valid_para_ppr.space_after, Some(Twips(0)));
+        assert_eq!(
+            paragraph_style_id(Some("FooterChar"), &styles),
+            Some("Normal")
+        );
+        assert_eq!(paragraph_style_id(Some("Footer"), &styles), Some("Footer"));
+    }
+
+    #[test]
+    fn fx507_to_roman_bounds_oversized_counters() {
+        assert_eq!(to_roman(3999, true), "MMMCMXCIX");
+        assert_eq!(to_roman(4000, true), "4000");
+        assert_eq!(to_roman(u32::MAX, false), u32::MAX.to_string());
+    }
+
+    #[test]
+    fn fx528_normal_paragraph_style_fallback_when_default_attribute_omitted() {
+        let styles = CT_Styles::from_xml(
+            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Normal" w:customStyle="false">
+    <w:name w:val="Normal"/>
+    <w:pPr><w:spacing w:after="120"/></w:pPr>
+    <w:rPr><w:rFonts w:ascii="Segoe UI"/><w:sz w:val="22"/></w:rPr>
+  </w:style>
+</w:styles>"#,
+        )
+        .expect("parse styles xml");
+
+        assert_eq!(paragraph_style_id(None, &styles), Some("Normal"));
+        let rpr = resolve_run_properties(None, None, &styles, None);
+        assert_eq!(rpr.font_ascii.as_deref(), Some("Segoe UI"));
+        assert_eq!(rpr.sz, Some(HalfPoint(22)));
+        let ppr = resolve_paragraph_properties(None, &styles);
+        assert_eq!(ppr.space_after, Some(Twips(120)));
+
+        // Negative control: an explicit w:default="1" paragraph style still wins over Normal.
+        let explicit_default = CT_Styles::from_xml(
+            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:rPr><w:sz w:val="22"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:default="1" w:styleId="CustomDefault">
+    <w:name w:val="Custom Default"/>
+    <w:rPr><w:sz w:val="26"/></w:rPr>
+  </w:style>
+</w:styles>"#,
+        )
+        .expect("parse explicit default styles xml");
+        assert_eq!(
+            paragraph_style_id(None, &explicit_default),
+            Some("CustomDefault")
+        );
+        assert_eq!(
+            resolve_run_properties(None, None, &explicit_default, None).sz,
+            Some(HalfPoint(26))
+        );
+
+        // Negative control: character and table styles named "Normal" must not be
+        // chosen as the default paragraph style.
+        let non_para_normal = CT_Styles::from_xml(
+            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="character" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:rPr><w:sz w:val="30"/></w:rPr>
+  </w:style>
+  <w:style w:type="table" w:styleId="NormalTable">
+    <w:name w:val="Normal"/>
+    <w:rPr><w:sz w:val="32"/></w:rPr>
+  </w:style>
+</w:styles>"#,
+        )
+        .expect("parse non-paragraph Normal styles xml");
+        assert_eq!(paragraph_style_id(None, &non_para_normal), None);
+
+        // Localized styleId ("a0") with <w:name w:val="Normal"/> and no w:default="1"
+        // must also resolve as the default paragraph style (S4).
+        let localized_normal = CT_Styles::from_xml(
+            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="a0">
+    <w:name w:val="Normal"/>
+    <w:rPr><w:sz w:val="24"/></w:rPr>
+  </w:style>
+</w:styles>"#,
+        )
+        .expect("parse localized Normal styles xml");
+        assert_eq!(paragraph_style_id(None, &localized_normal), Some("a0"));
+        assert_eq!(
+            resolve_run_properties(None, None, &localized_normal, None).sz,
+            Some(HalfPoint(24))
+        );
+    }
+
+    #[test]
+    fn fx551_numbering_lvl_jc_pstyle_and_override_start() {
+        let word = rdocx_oxml::namespace::W_NS;
+        let styles_xml = format!(
+            r#"<w:styles xmlns:w="{word}">
+                <w:style w:type="paragraph" w:styleId="LinkedList">
+                    <w:name w:val="LinkedList"/>
+                </w:style>
+            </w:styles>"#
+        );
+        let numbering_xml = format!(
+            r#"<w:numbering xmlns:w="{word}">
+                <w:abstractNum w:abstractNumId="0">
+                    <w:lvl w:ilvl="0">
+                        <w:start w:val="1"/>
+                        <w:numFmt w:val="upperRoman"/>
+                        <w:pStyle w:val="LinkedList"/>
+                        <w:lvlText w:val="%1."/>
+                        <w:lvlJc w:val="right"/>
+                        <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr>
+                    </w:lvl>
+                </w:abstractNum>
+                <w:num w:numId="1">
+                    <w:abstractNumId w:val="0"/>
+                    <w:lvlOverride w:ilvl="0">
+                        <w:startOverride w:val="4"/>
+                    </w:lvlOverride>
+                </w:num>
+            </w:numbering>"#
+        );
+        let styles = CT_Styles::from_xml(styles_xml.as_bytes()).unwrap();
+        let numbering = CT_Numbering::from_xml(numbering_xml.as_bytes()).unwrap();
+        let resolved_ppr = resolve_paragraph_properties_with_numbering(
+            Some("LinkedList"),
+            &styles,
+            None,
+            Some(&numbering),
+            None,
+            None,
+        );
+        assert_eq!(resolved_ppr.num_id, Some(1));
+        assert_eq!(resolved_ppr.num_ilvl, Some(0));
+        // Direct `w:ilvl` without `w:numId` on a `pStyle`-linked paragraph must
+        // inherit `num_id = 1` from the linked level while preserving direct `ilvl = 1`.
+        let direct_ilvl_only = rdocx_oxml::properties::CT_PPr {
+            num_ilvl: Some(1),
+            ..Default::default()
+        };
+        let resolved_ilvl_override = resolve_paragraph_properties_with_numbering(
+            Some("LinkedList"),
+            &styles,
+            Some(&direct_ilvl_only),
+            Some(&numbering),
+            None,
+            None,
+        );
+        assert_eq!(resolved_ilvl_override.num_id, Some(1));
+        assert_eq!(resolved_ilvl_override.num_ilvl, Some(1));
+        let mut state = NumberingState::new();
+        let marker = generate_marker(1, 0, &numbering, &mut state).expect("linked marker");
+        assert_eq!(
+            marker.marker_text, "IV.",
+            "lvlOverride/startOverride=4 must start Roman counter at IV."
+        );
+        assert_eq!(marker.lvl_jc, rdocx_oxml::shared::ST_Jc::Right);
+
+        // Verify `w:lvlJc w:val="end"` parses and propagates as `ST_Jc::End`.
+        let end_num_xml = format!(
+            r#"<w:numbering xmlns:w="{word}">
+                <w:abstractNum w:abstractNumId="0">
+                    <w:lvl w:ilvl="0">
+                        <w:start w:val="1"/>
+                        <w:numFmt w:val="decimal"/>
+                        <w:lvlText w:val="%1."/>
+                        <w:lvlJc w:val="end"/>
+                    </w:lvl>
+                </w:abstractNum>
+                <w:num w:numId="2"><w:abstractNumId w:val="0"/></w:num>
+            </w:numbering>"#
+        );
+        let end_numbering = CT_Numbering::from_xml(end_num_xml.as_bytes()).unwrap();
+        let mut end_state = NumberingState::new();
+        let end_marker = generate_marker(2, 0, &end_numbering, &mut end_state).expect("end marker");
+        assert_eq!(end_marker.lvl_jc, rdocx_oxml::shared::ST_Jc::End);
+    }
+
+    #[test]
+    fn fx557_merge_tab_stops_replaces_inherited_list_tab_stop() {
+        use rdocx_oxml::borders::{CT_TabStop, CT_Tabs};
+        use rdocx_oxml::shared::ST_TabJc;
+        use rdocx_oxml::units::Twips;
+
+        let mut inherited = Some(CT_Tabs {
+            tabs: vec![
+                CT_TabStop::new(ST_TabJc::Num, Twips(720)),
+                CT_TabStop::new(ST_TabJc::Left, Twips(1440)),
+            ],
+        });
+        let overrides = CT_Tabs {
+            tabs: vec![CT_TabStop::new(ST_TabJc::List, Twips(1080))],
+        };
+        merge_tab_stops(&mut inherited, Some(&overrides));
+        let merged = &inherited.expect("merged tabs").tabs;
+        let list_stops: Vec<_> = merged
+            .iter()
+            .filter(|t| matches!(t.val, ST_TabJc::Num | ST_TabJc::List))
+            .collect();
+        assert_eq!(
+            list_stops.len(),
+            1,
+            "override list tab must replace base num stop"
+        );
+        assert_eq!(list_stops[0].pos, Twips(1080));
+        assert!(
+            merged
+                .iter()
+                .any(|t| t.val == ST_TabJc::Left && t.pos == Twips(1440)),
+            "ordinary body tab stop at 1440 must be preserved"
+        );
     }
 }

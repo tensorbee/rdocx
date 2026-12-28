@@ -235,6 +235,7 @@ enum FontPolicy {
     SystemWithBundledFallback,
 }
 
+#[cfg(feature = "render")]
 fn max_page_limit_from_zero_based(indices: &[usize]) -> Option<usize> {
     indices.iter().copied().max()?.checked_add(1)
 }
@@ -9933,6 +9934,21 @@ impl DocumentIdentifiers {
             .union(&edited.drawing_ids)
             .copied()
             .collect()
+    }
+
+    /// Exclude pending retained comment identities from the current
+    /// allocation even when their definitions have already been retired.
+    pub(crate) fn reserve_comment_id_around(&mut self, retained: &[i32]) -> Result<i32> {
+        let temporary = retained
+            .iter()
+            .copied()
+            .filter(|&id| self.comment_ids.insert(id))
+            .collect::<Vec<_>>();
+        let allocated = self.reserve_comment_id();
+        for id in temporary {
+            self.comment_ids.remove(&id);
+        }
+        allocated
     }
 
     pub(crate) fn reserve_drawing_id(&mut self) -> Result<u32> {
@@ -46907,13 +46923,56 @@ impl Document {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
-        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
-        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        self.configure_system_layout_engine(engine);
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
         *cache = Some(Arc::clone(&layout));
         Ok(layout)
+    }
+
+    fn configure_system_layout_engine(&self, engine: &mut rdocx_layout::engine::Engine) {
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        engine.set_document_font_alternates(&self.system_font_alternates());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
+    }
+
+    fn system_font_alternates(&self) -> Vec<(String, String)> {
+        #[cfg(all(target_os = "macos", feature = "system-fonts"))]
+        {
+            let mut unique = BTreeMap::new();
+            if let Some(table) = &self.font_table
+                && table
+                    .fonts()
+                    .iter()
+                    .any(|font| font.alternate_name.is_some())
+            {
+                for record in table.fonts() {
+                    let alternate =
+                        record
+                            .alternate_name
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|name| {
+                                !name.is_empty()
+                                    && !name.contains(',')
+                                    && !name.eq_ignore_ascii_case(&record.name)
+                            });
+                    unique
+                        .entry(record.name.to_lowercase())
+                        .and_modify(|value| *value = None)
+                        .or_insert(alternate.map(|name| (record.name.as_str(), name)));
+                }
+            }
+            unique
+                .into_values()
+                .flatten()
+                .map(|(primary, alternate)| (primary.to_owned(), alternate.to_owned()))
+                .collect()
+        }
+        #[cfg(not(all(target_os = "macos", feature = "system-fonts")))]
+        Vec::new()
     }
 
     // Rendering reads exact imported entries without editing or normalizing them.
@@ -46975,6 +47034,7 @@ impl Document {
         };
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
@@ -47038,6 +47098,7 @@ impl Document {
                     engine
                         .set_word_open_type_pair_permission(self.word_open_type_pair_permission());
                     engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+                    engine.set_theme_font_lang(self.theme_font_language().cloned());
                     rdocx_layout::layout_document_with_reusable_engine_up_to(
                         &mut engine,
                         &input,
@@ -47050,9 +47111,7 @@ impl Document {
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
-                    engine
-                        .set_word_open_type_pair_permission(self.word_open_type_pair_permission());
-                    engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+                    self.configure_system_layout_engine(engine);
                     rdocx_layout::layout_document_with_reusable_engine_up_to(
                         engine,
                         &input,
@@ -47079,6 +47138,7 @@ impl Document {
                 engine.set_caller_font_aliases(&[]);
                 engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
                 engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+                engine.set_theme_font_lang(self.theme_font_language().cloned());
                 let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
                     engine,
                     &input,
@@ -47113,8 +47173,7 @@ impl Document {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
-        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
-        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        self.configure_system_layout_engine(engine);
         let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
             engine,
             &input,
@@ -47159,6 +47218,7 @@ impl Document {
         };
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
             &mut engine,
             &input,
@@ -47236,6 +47296,7 @@ impl Document {
             let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
             engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
             engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+            engine.set_theme_font_lang(self.theme_font_language().cloned());
             rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?
         } else {
             let mut engine = self
@@ -47243,8 +47304,7 @@ impl Document {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
-            engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
-            engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+            self.configure_system_layout_engine(engine);
             rdocx_layout::layout_document_with_reusable_engine(engine, &input)?
         };
         annotate_undrawable_images(&mut layout, &input);
@@ -47910,8 +47970,10 @@ impl Document {
                 .get_part_rels(&self.doc_part_name)
                 .and_then(|relationships| {
                     relationships.items.iter().rev().find(|relationship| {
-                        relationship.rel_type == rel_types::THEME
-                            && relationship_is_internal(relationship)
+                        rel_types::is_same_relationship_type(
+                            &relationship.rel_type,
+                            rel_types::THEME,
+                        ) && relationship_is_internal(relationship)
                     })
                 })
                 .map(|relationship| {
@@ -48231,6 +48293,29 @@ impl Document {
     /// installs normalized current owners for subsequent borrowed readers.
     pub fn to_bytes(&mut self) -> Result<Vec<u8>> {
         self.serialize_package_in(None)
+    }
+
+    /// Run the same staging, normalization reopen, and ZIP entry validation as
+    /// [`Document::to_bytes`] without running ZIP Deflate compression on bytes
+    /// the caller would immediately discard.
+    pub(crate) fn validate_staged_serialization(&mut self) -> Result<()> {
+        let mut copies = RootGroupCopyCarry::default();
+        self.validate_model_resource_limits_with_body_work(None)?;
+        let (mut candidate, normalized) = self.staged_current_output_in(None, None, None, None)?;
+        if normalized {
+            candidate = candidate.reopen_prepared_staged_with_limits_in(
+                PackageReadLimits::UNBOUNDED,
+                None,
+                None,
+            )?;
+        }
+        let _ = candidate.package.zip_entries()?;
+        copies.absorb(candidate.group_copies);
+        if normalized && !(copies.needed && copies.first.is_some()) {
+            *self = candidate;
+        }
+        copies.finish()?;
+        Ok(())
     }
 
     fn serialize_package_in(
@@ -51727,6 +51812,139 @@ impl Document {
             .map_err(NativeProducerFailure::into_ordinary)
     }
 
+    /// Returns true only when this document was opened from an existing package
+    /// and has no unflushed in-memory main-story, related-part, or property
+    /// edits relative to `self.package`.
+    pub(crate) fn can_fallback_to_opened_package(&self) -> bool {
+        if self.parsed.is_none()
+            || self.package.get_part(&self.doc_part_name).is_none()
+            || self.pending_warm_paragraph_splices.is_some()
+            || self.theme_dirty
+            || self.font_table_dirty
+            || self.footnotes_dirty
+            || self.comments_dirty
+            || self.glossary_dirty
+            || self.settings_owned
+            || self.web_settings_owned
+            || self.comments_owned
+            || self.comments_extended_owned
+            || self.custom_properties_owned
+            || self.package_signatures_invalidated
+            || !self.embedded_invalidated_signatures.is_empty()
+        {
+            return false;
+        }
+        if !self.current_main_model_matches_package(None, None, None) {
+            return false;
+        }
+        let styles_match = match self.styles_part_name.as_deref() {
+            Some(part) => {
+                self.package
+                    .get_part(part)
+                    .and_then(|bytes| CT_Styles::from_xml(bytes).ok())
+                    .as_ref()
+                    == Some(&*self.styles)
+            }
+            None => *self.styles == CT_Styles::new_default(),
+        };
+        if !styles_match {
+            return false;
+        }
+        let numbering_match = match self.numbering_part_name.as_deref() {
+            Some(part) => {
+                self.numbering.as_deref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| CT_Numbering::from_xml(bytes).ok())
+                        .as_ref()
+            }
+            None => self.numbering.is_none(),
+        };
+        if !numbering_match {
+            return false;
+        }
+        let settings_match = match self.settings_part_name.as_deref() {
+            Some(part) => {
+                self.settings.as_deref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| CT_Settings::from_xml(bytes).ok())
+                        .as_ref()
+            }
+            None => self.settings.is_none(),
+        };
+        if !settings_match {
+            return false;
+        }
+        let web_settings_match = match self.web_settings_part_name.as_deref() {
+            Some(part) => {
+                self.web_settings.as_deref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| CT_WebSettings::from_xml(bytes).ok())
+                        .as_ref()
+            }
+            None => self.web_settings.is_none(),
+        };
+        if !web_settings_match {
+            return false;
+        }
+        let comments_ext_match = match self.comments_extended_part_name.as_deref() {
+            Some(part) => {
+                self.comments_extended.as_deref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| {
+                            rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(bytes).ok()
+                        })
+                        .as_ref()
+            }
+            None => self.comments_extended.is_none(),
+        };
+        if !comments_ext_match {
+            return false;
+        }
+        let core_match = match self.core_properties_part_name.as_deref() {
+            Some(part) => {
+                self.core_properties.as_deref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| CoreProperties::from_word_xml(bytes).ok())
+                        .as_ref()
+            }
+            None => self.core_properties.is_none(),
+        };
+        let app_match = match self.application_properties_part_name.as_deref() {
+            Some(part) => {
+                self.application_properties.as_ref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| AppProperties::from_xml(bytes).ok())
+                        .map(repair_application_version)
+                        .as_ref()
+            }
+            None => self.application_properties.is_none(),
+        };
+        let custom_match = match self.custom_properties_part_name.as_deref() {
+            Some(part) => {
+                self.custom_properties.as_ref()
+                    == self
+                        .package
+                        .get_part(part)
+                        .and_then(|bytes| CustomProperties::from_xml(bytes).ok())
+                        .as_ref()
+            }
+            None => self.custom_properties.is_none(),
+        };
+        core_match && app_match && custom_match
+    }
+
     fn current_main_model_matches_package(
         &self,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
@@ -53498,11 +53716,23 @@ impl Document {
 
         if let Some(relationships) = self.package.get_part_rels(&self.doc_part_name) {
             for relationship in &relationships.items {
-                let kind = match relationship.rel_type.as_str() {
-                    rel_types::FOOTNOTES => StoryKind::Footnote,
-                    rel_types::ENDNOTES => StoryKind::Endnote,
-                    rel_types::COMMENTS => StoryKind::Comment,
-                    _ => continue,
+                let kind = if rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    rel_types::FOOTNOTES,
+                ) {
+                    StoryKind::Footnote
+                } else if rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    rel_types::ENDNOTES,
+                ) {
+                    StoryKind::Endnote
+                } else if rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    rel_types::COMMENTS,
+                ) {
+                    StoryKind::Comment
+                } else {
+                    continue;
                 };
                 if !relationship_is_internal(relationship) {
                     continue;
@@ -75939,7 +76169,10 @@ impl Document {
             .filter(|rel| rel.id == reference.relationship_id);
         let relationship = matches
             .next()
-            .filter(|rel| rel.rel_type == rel_types::FONT && relationship_is_internal(rel))
+            .filter(|rel| {
+                rel_types::is_same_relationship_type(&rel.rel_type, rel_types::FONT)
+                    && relationship_is_internal(rel)
+            })
             .ok_or_else(|| {
                 Error::Other("embedded font relationship is missing or unsupported".to_owned())
             })?;
@@ -81134,7 +81367,8 @@ impl Document {
             .get_part_rels(&self.doc_part_name)?
             .get_by_id(rel_id)
             .filter(|relationship| {
-                relationship.rel_type == expected_type && relationship_is_internal(relationship)
+                rel_types::is_same_relationship_type(&relationship.rel_type, expected_type)
+                    && relationship_is_internal(relationship)
             })?;
         Some(OpcPackage::resolve_rel_target(
             &self.doc_part_name,
@@ -81242,11 +81476,13 @@ impl Document {
                 .normal_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            rdocx_layout::engine::Engine::take_if_compatible_with_word_pair_permission(
+            rdocx_layout::engine::Engine::take_if_compatible_with_word_font_context(
                 &mut source_engine,
                 &input,
                 &[],
+                &self.system_font_alternates(),
                 self.word_open_type_pair_permission(),
+                self.theme_font_language(),
             )
         };
         let Some(transferred) = transferred else {
@@ -81279,11 +81515,13 @@ impl Document {
                 .bundled_fallback_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            rdocx_layout::engine::Engine::take_if_compatible_with_word_pair_permission(
+            rdocx_layout::engine::Engine::take_if_compatible_with_word_font_context(
                 &mut source_engine,
                 &input,
                 &[],
+                &[],
                 self.word_open_type_pair_permission(),
+                self.theme_font_language(),
             )
         };
         let Some(transferred) = transferred else {
@@ -81317,11 +81555,13 @@ impl Document {
                 .bundled_fallback_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            rdocx_layout::engine::Engine::take_if_compatible_with_word_pair_permission(
+            rdocx_layout::engine::Engine::take_if_compatible_with_word_font_context(
                 &mut source_engine,
                 &input,
                 &font_aliases,
+                &[],
                 self.word_open_type_pair_permission(),
+                self.theme_font_language(),
             )
         };
         let Some(transferred) = transferred else {
@@ -81528,6 +81768,7 @@ impl Document {
         };
         let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
         let (height_points, diagnostics) = engine.measure_content(
             &input,
             actual_owner.unwrap_or(&content),
@@ -81564,6 +81805,7 @@ impl Document {
         let mut engine = rdocx_layout::engine::Engine::new_with_caller_fonts();
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -81605,6 +81847,7 @@ impl Document {
         engine.set_caller_font_aliases(&[]);
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -81648,6 +81891,7 @@ impl Document {
         engine.set_caller_font_aliases(&font_aliases);
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        engine.set_theme_font_lang(self.theme_font_language().cloned());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -81886,8 +82130,7 @@ impl Document {
         #[cfg(test)]
         record_layout_invocation();
         let mut engine = rdocx_layout::engine::Engine::new();
-        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
-        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        self.configure_system_layout_engine(&mut engine);
         let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
             &mut engine,
             &input,
@@ -82042,7 +82285,7 @@ impl Document {
         if let Some(rels) = self.package.get_part_rels(&self.doc_part_name) {
             for rel in &rels.items {
                 match rel.rel_type.as_str() {
-                    t if t == rel_types::IMAGE => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::IMAGE) => {
                         if !relationship_is_internal(rel) {
                             continue;
                         }
@@ -82061,7 +82304,9 @@ impl Document {
                             );
                         }
                     }
-                    t if t == rel_types::CHART && relationship_is_internal(rel) => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::CHART)
+                        && relationship_is_internal(rel) =>
+                    {
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
                         let projection =
@@ -82102,7 +82347,7 @@ impl Document {
                             )),
                         }
                     }
-                    t if t == rel_types::HYPERLINK
+                    t if rel_types::is_same_relationship_type(t, rel_types::HYPERLINK)
                         && rel.target_mode.as_ref().is_some_and(|m| m == "External") =>
                     {
                         hyperlink_urls.insert(rel.id.clone(), rel.target.clone());
@@ -82596,6 +82841,7 @@ impl Document {
                     note: None,
                     note_reference_source: None,
                     tab_aligned: None,
+                    horizontal_scale: None,
                 }));
             }
 
@@ -82776,19 +83022,25 @@ impl Document {
             .map(|page| page.as_ref().clone()))
     }
 
-    /// Build a LayoutInput from the document's current state.
-    fn layout_story_body(&self, story: &StoryId) -> Result<rdocx_oxml::document::CT_Body> {
-        let (source, owner) = self.story_source_and_owner(story)?;
-        let xml = source.xml.as_ref();
+    fn layout_story_body(
+        xml: &[u8],
+        root_kind: StoryKind,
+        owner: StoryOwnerSpan,
+    ) -> Result<rdocx_oxml::document::CT_Body> {
         let mut projected = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#.to_vec();
         for item in direct_story_content_items(xml, &owner, None)? {
             let scope = story_namespace_scope_at(xml, item.full.start)?;
             projected.extend(close_content_fragment_namespaces(&xml[item.full], &scope)?);
         }
         projected.extend(b"</w:body></w:document>");
-        Ok(rdocx_oxml::document::CT_Document::from_xml(&projected)?.body)
+        let mut body = rdocx_oxml::document::CT_Document::from_xml(&projected)?.body;
+        // Binding is atomic. Keep the authoritative projection if an optional
+        // drawing owner cannot be bound.
+        let _ = bind_text_box_source_owners(&mut body, xml, root_kind, owner.full);
+        Ok(body)
     }
 
+    /// Build a LayoutInput from the document's current state.
     pub(crate) fn build_layout_input(&self) -> Result<rdocx_layout::LayoutInput> {
         let embedded_fonts = self.extract_embedded_fonts()?;
         let modern_compatibility = self.settings.as_deref().is_some_and(|settings| {
@@ -82814,6 +83066,10 @@ impl Document {
         let mut footers: HashMap<String, CT_HdrFtr> = HashMap::new();
         let mut images: HashMap<String, ImageData> = HashMap::new();
         let mut charts = HashMap::new();
+        let mut diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape> =
+            HashMap::new();
+        let mut diagram_data_parts: Vec<(String, String)> = Vec::new();
+        let mut diagram_drawing_targets: HashMap<String, String> = HashMap::new();
         let mut hyperlink_urls: HashMap<String, String> = HashMap::new();
         let mut footnotes = None;
         let mut endnotes = None;
@@ -82829,7 +83085,8 @@ impl Document {
                     return;
                 };
                 for image_relationship in part_relationships.items.iter().filter(|item| {
-                    item.rel_type == rel_types::IMAGE && relationship_is_internal(item)
+                    rel_types::is_same_relationship_type(&item.rel_type, rel_types::IMAGE)
+                        && relationship_is_internal(item)
                 }) {
                     let image_part =
                         OpcPackage::resolve_rel_target(part_name, &image_relationship.target);
@@ -82850,7 +83107,7 @@ impl Document {
         if let Some(rels) = self.package.get_part_rels(&self.doc_part_name) {
             for rel in &rels.items {
                 match rel.rel_type.as_str() {
-                    t if t == rel_types::HEADER => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::HEADER) => {
                         if !active_header_footer_ids.contains(&rel.id)
                             || !relationship_is_internal(rel)
                         {
@@ -82871,7 +83128,7 @@ impl Document {
                         }
                         insert_part_images(&mut images, &rel.id, &part_name);
                     }
-                    t if t == rel_types::FOOTER => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::FOOTER) => {
                         if !active_header_footer_ids.contains(&rel.id)
                             || !relationship_is_internal(rel)
                         {
@@ -82892,7 +83149,7 @@ impl Document {
                         }
                         insert_part_images(&mut images, &rel.id, &part_name);
                     }
-                    t if t == rel_types::IMAGE => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::IMAGE) => {
                         if !relationship_is_internal(rel) {
                             continue;
                         }
@@ -82911,7 +83168,7 @@ impl Document {
                             );
                         }
                     }
-                    t if t == rel_types::CHART => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::CHART) => {
                         let chart = if !relationship_is_internal(rel) {
                             Err(format!("non-internal target {}", rel.target))
                         } else {
@@ -82928,12 +83185,12 @@ impl Document {
                         };
                         charts.insert(rel.id.clone(), chart);
                     }
-                    t if t == rel_types::HYPERLINK => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::HYPERLINK) => {
                         if rel.target_mode.as_ref().is_some_and(|m| m == "External") {
                             hyperlink_urls.insert(rel.id.clone(), rel.target.clone());
                         }
                     }
-                    t if t == rel_types::FOOTNOTES => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::FOOTNOTES) => {
                         if !relationship_is_internal(rel) {
                             continue;
                         }
@@ -82951,7 +83208,7 @@ impl Document {
                             }
                         }
                     }
-                    t if t == rel_types::ENDNOTES => {
+                    t if rel_types::is_same_relationship_type(t, rel_types::ENDNOTES) => {
                         if !relationship_is_internal(rel) {
                             continue;
                         }
@@ -82969,8 +83226,64 @@ impl Document {
                             }
                         }
                     }
+                    t if rel_types::is_same_relationship_type(t, rel_types::DIAGRAM_DATA)
+                        && relationship_is_internal(rel) =>
+                    {
+                        let part_name =
+                            OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        diagram_data_parts.push((rel.id.clone(), part_name));
+                    }
+                    t if (rel_types::is_same_relationship_type(t, rel_types::DIAGRAM_DRAWING)
+                        || t == "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramDrawing")
+                        && relationship_is_internal(rel) =>
+                    {
+                        let part_name =
+                            OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        diagram_drawing_targets.insert(rel.id.clone(), part_name);
+                    }
                     _ => {}
                 }
+            }
+        }
+
+        for (data_rel_id, data_part_name) in diagram_data_parts {
+            let Some(data_xml) = self.package.get_part(&data_part_name) else {
+                continue;
+            };
+            let Some(drawing_rel_id) =
+                rdocx_oxml::drawing::extract_diagram_drawing_rel_id(data_xml)
+            else {
+                continue;
+            };
+            let Some(drawing_part_name) = diagram_drawing_targets.get(&drawing_rel_id) else {
+                continue;
+            };
+            if let Some(drawing_xml) = self.package.get_part(drawing_part_name)
+                && let Ok(mut group) = rdocx_oxml::drawing::parse_diagram_drawing(drawing_xml)
+                && !group.children.is_empty()
+            {
+                if let Some(drawing_rels) = self.package.get_part_rels(drawing_part_name) {
+                    for img_rel in drawing_rels.items.iter().filter(|item| {
+                        rel_types::is_same_relationship_type(&item.rel_type, rel_types::IMAGE)
+                            && relationship_is_internal(item)
+                    }) {
+                        let image_part =
+                            OpcPackage::resolve_rel_target(drawing_part_name, &img_rel.target);
+                        if let Some(data) = self.package.get_part(&image_part) {
+                            images.insert(
+                                format!("{data_rel_id}\0{}", img_rel.id),
+                                ImageData {
+                                    data: Arc::from(data),
+                                    content_type: oxml_media::resolve(data, &image_part)
+                                        .content_type()
+                                        .to_owned(),
+                                },
+                            );
+                        }
+                    }
+                }
+                group.prefix_image_embed_ids(&data_rel_id);
+                diagram_drawings.insert(data_rel_id, group);
             }
         }
 
@@ -82981,8 +83294,10 @@ impl Document {
                 .get_part_rels(&self.doc_part_name)
                 .and_then(|relationships| {
                     relationships.items.iter().rev().find(|relationship| {
-                        relationship.rel_type == rel_types::THEME
-                            && relationship_is_internal(relationship)
+                        rel_types::is_same_relationship_type(
+                            &relationship.rel_type,
+                            rel_types::THEME,
+                        ) && relationship_is_internal(relationship)
                     })
                 })
                 .map(|relationship| {
@@ -83085,22 +83400,36 @@ impl Document {
                         .cloned(),
                 };
                 if let Some(story) = story
-                    && let Ok(mut body) = self.layout_story_body(&story)
+                    && let Ok((source, owner)) = self.story_source_and_owner(&story)
+                    && let Ok(mut body) =
+                        Self::layout_story_body(source.xml.as_ref(), source.root_kind, owner)
                 {
-                    if let Ok((source, owner)) = self.story_source_and_owner(&story)
-                        && bind_text_box_source_owners(
-                            &mut body,
-                            source.xml.as_ref(),
-                            source.root_kind,
-                            owner.full,
-                        )
-                        .is_err()
-                    {
-                        // The unbound authoritative projection remains renderable.
-                    }
                     prepare_semantic_body_projection(&mut body.content)?;
                     story_bodies.insert(identity.clone(), body);
                 }
+            }
+        }
+
+        // An unavailable main story does not prevent reading an independently
+        // available header or footer through its original package part.
+        for (identity, part_name) in &story_part_names {
+            if story_bodies.contains_key(identity) {
+                continue;
+            }
+            let kind = match identity {
+                rdocx_layout::WordStory::Header { .. } => StoryKind::Header,
+                rdocx_layout::WordStory::Footer { .. } => StoryKind::Footer,
+                _ => continue,
+            };
+            if let Some(xml) = self.package.get_part(part_name)
+                && header_footer_story_has_expected_root(xml, kind == StoryKind::Header)
+                && let Ok(owners) = scan_story_owners(xml, kind, false, None)
+                && let Some(owner) = owners.into_iter().next()
+                && owner.kind == kind
+                && let Ok(mut body) = Self::layout_story_body(xml, kind, owner)
+            {
+                prepare_semantic_body_projection(&mut body.content)?;
+                story_bodies.insert(identity.clone(), body);
             }
         }
 
@@ -83223,6 +83552,56 @@ impl Document {
             }
         }
 
+        // When `<w:linkStyles/>` is enabled without an external `<w:attachedTemplate>`,
+        // the document is linked to Word's built-in Normal.dotm template and Word 365
+        // refreshes `Normal` to 12 pt (`sz=24`), 8 pt space after (`160` twips), and
+        // 1.15x line spacing (`276` auto) without overwriting `docDefaults` so un-based
+        // custom styles keep their authored document defaults while `Normal` retains
+        // style precedence above table styles. Fall back to `docDefaults` only when no
+        // `Normal` paragraph style is present in `styles.xml`.
+        let has_attached_template = self
+            .settings
+            .as_deref()
+            .map(CT_Settings::has_attached_template)
+            .transpose()?
+            .unwrap_or(false);
+        if self.settings.as_deref().and_then(CT_Settings::link_styles) == Some(true)
+            && !has_attached_template
+        {
+            let mut updated_normal = false;
+            for normal in layout_styles.styles.iter_mut().filter(|s| {
+                s.style_type == StyleType::Paragraph
+                    && (s.is_default
+                        || s.style_id.eq_ignore_ascii_case("Normal")
+                        || s.name
+                            .as_deref()
+                            .is_some_and(|n| n.eq_ignore_ascii_case("Normal")))
+            }) {
+                let rpr = normal.rpr.get_or_insert_with(Default::default);
+                rpr.sz = Some(rdocx_oxml::HalfPoint(24));
+                rpr.sz_cs = Some(rdocx_oxml::HalfPoint(24));
+                let ppr = normal.ppr.get_or_insert_with(Default::default);
+                ppr.space_after = Some(rdocx_oxml::Twips(160));
+                ppr.after_autospacing = None;
+                ppr.line_spacing = Some(rdocx_oxml::Twips(276));
+                ppr.line_rule = Some("auto".to_owned());
+                updated_normal = true;
+            }
+            if !updated_normal {
+                let defaults = layout_styles
+                    .doc_defaults
+                    .get_or_insert_with(Default::default);
+                let rpr = defaults.rpr.get_or_insert_with(Default::default);
+                rpr.sz = Some(rdocx_oxml::HalfPoint(24));
+                rpr.sz_cs = Some(rdocx_oxml::HalfPoint(24));
+                let ppr = defaults.ppr.get_or_insert_with(Default::default);
+                ppr.space_after = Some(rdocx_oxml::Twips(160));
+                ppr.after_autospacing = None;
+                ppr.line_spacing = Some(rdocx_oxml::Twips(276));
+                ppr.line_rule = Some("auto".to_owned());
+            }
+        }
+
         let mut input = LayoutInput {
             sequence_snapshot: None,
             revision_view: rdocx_layout::RevisionView::Accepted,
@@ -83266,6 +83645,48 @@ impl Document {
                         .compatibility_option(CompatibilityOption::DoNotUseHTMLParagraphAutoSpacing)
                 })
                 .unwrap_or(false),
+            do_not_expand_shift_return: self
+                .settings
+                .as_deref()
+                .and_then(|settings| {
+                    settings.compatibility_option(CompatibilityOption::DoNotExpandShiftReturn)
+                })
+                .unwrap_or(false),
+            wp_justification: self
+                .settings
+                .as_deref()
+                .and_then(|settings| {
+                    settings.compatibility_option(CompatibilityOption::WpJustification)
+                })
+                .unwrap_or(false),
+            do_not_use_indent_as_numbering_tab_stop: self
+                .settings
+                .as_deref()
+                .and_then(|settings| {
+                    settings
+                        .compatibility_option(CompatibilityOption::DoNotUseIndentAsNumberingTabStop)
+                })
+                .unwrap_or(false),
+            allow_space_of_same_style_in_table: self
+                .settings
+                .as_deref()
+                .and_then(|settings| {
+                    settings.compatibility_option(CompatibilityOption::AllowSpaceOfSameStyleInTable)
+                })
+                .unwrap_or(false),
+            split_pg_break_and_para_mark: !modern_compatibility
+                && self
+                    .settings
+                    .as_deref()
+                    .and_then(|settings| {
+                        settings.compatibility_option(CompatibilityOption::SplitPgBreakAndParaMark)
+                    })
+                    .unwrap_or(false),
+            display_background_shape: self
+                .settings
+                .as_deref()
+                .and_then(|settings| settings.display_background_shape().ok().flatten())
+                .unwrap_or(false),
             math_properties: self
                 .settings
                 .as_deref()
@@ -83289,6 +83710,7 @@ impl Document {
             footers,
             images,
             charts,
+            diagram_drawings,
             chart_theme,
             chart_color_map: oxml_drawing::color::ColorMap::default(),
             core_properties: self.core_properties.as_deref().cloned(),
@@ -83559,7 +83981,7 @@ impl Document {
         let mut url_map = std::collections::HashMap::new();
         if let Some(rels) = self.package.get_part_rels(&self.doc_part_name) {
             for rel in &rels.items {
-                if rel.rel_type == rel_types::HYPERLINK
+                if rel_types::is_same_relationship_type(&rel.rel_type, rel_types::HYPERLINK)
                     && rel.target_mode.as_ref().is_some_and(|m| m == "External")
                 {
                     url_map.insert(rel.id.clone(), rel.target.clone());
@@ -85751,7 +86173,11 @@ fn annotate_undrawable_images(
         let Some(image) = input.images.get(&key) else {
             continue;
         };
-        let detail = match oxml_pdf::classify_image_draw(&image.data, &image.content_type) {
+        let detail = match oxml_pdf::classify_image_draw_with_fonts(
+            &image.data,
+            &image.content_type,
+            &layout.layout.fonts,
+        ) {
             oxml_pdf::ImageDrawClass::UnsupportedFormat { kind } => {
                 format!("uses unsupported image format {kind}")
             }
@@ -151823,6 +152249,158 @@ mod watermark_tests {
     }
 
     #[test]
+    fn fx449_lays_out_selected_furniture_when_main_story_preparation_is_unavailable() {
+        let mut seed = Document::new();
+        seed.set_header("DEFAULT_HEADER");
+        seed.set_raw_header_with_images(
+            format!(
+                r#"<q:hdr xmlns:q="{}"><q:sdt><q:sdtPr><q:id q:val="11"/><q:text/></q:sdtPr><q:sdtContent>{}</q:sdtContent></q:sdt></q:hdr>"#,
+                rdocx_oxml::namespace::W_NS,
+                r#"<q:p><q:pPr><q:spacing q:before="0" q:after="0" q:line="360" q:lineRule="exact"/></q:pPr></q:p>"#.repeat(4),
+            )
+            .into_bytes(),
+            &[],
+            HdrFtrType::First,
+        );
+        seed.set_raw_footer_with_images(
+            format!(
+                r#"<w:ftr xmlns:w="{}"><w:sdt><w:sdtPr><w:id w:val="12"/><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>FOOTER_MARK</w:t></w:r></w:p></w:sdtContent></w:sdt></w:ftr>"#,
+                rdocx_oxml::namespace::W_NS
+            )
+            .into_bytes(),
+            &[],
+            HdrFtrType::First,
+        );
+        let section = seed.section_properties().unwrap();
+        let reference_id = |variant| {
+            section
+                .header_refs
+                .iter()
+                .find(|reference| reference.hdr_ftr_type == variant)
+                .unwrap()
+                .rel_id
+                .clone()
+        };
+        let default_id = reference_id(HdrFtrType::Default);
+        let first_id = reference_id(HdrFtrType::First);
+        let footer_id = section.footer_refs[0].rel_id.clone();
+        let header_part = seed.header_footer_part_name(&first_id, true).unwrap();
+        let stored_header = seed.package.get_part(&header_part).unwrap().to_vec();
+        let footer_part = seed.header_footer_part_name(&footer_id, false).unwrap();
+        let stored_footer = seed.package.get_part(&footer_part).unwrap().to_vec();
+        let assert_public_inventory_error = |document: &Document| {
+            let error = document.stories().unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("incompatible retained section leaf namespace requirements"),
+                "{error}"
+            );
+        };
+
+        let make_document = |margin, first, title_page| {
+            let first = if first {
+                format!(r#"<headerReference v:type="first" r:id="{first_id}"/>"#)
+            } else {
+                String::new()
+            };
+            let title_page = if title_page { "<titlePg/>" } else { "" };
+            let mut package = seed.package.clone();
+            package.set_part(
+                &seed.doc_part_name,
+                format!(
+                    r#"<document xmlns="{0}" xmlns:v="{0}" xmlns:r="{1}"><body><p><pPr><numPr><x:boundary xmlns:x="urn:opaque" w:flag="boundary"/><ilvl v:val="0"/><numId v:val="7"/></numPr></pPr><r><t>BODY_MARK</t></r></p><sectPr v:rsidR="003A37CF" v:rsidRPr="00D83B8C" v:rsidSect="003D3551"><headerReference v:type="default" r:id="{default_id}"/>{first}<footerReference v:type="first" r:id="{footer_id}"/><type v:val="continuous"/><pgSz v:w="12240" v:h="15840"/><pgMar v:top="{margin}" v:right="1440" v:bottom="720" v:left="1440" v:header="1440" v:footer="720" v:gutter="0"/><cols v:space="720"/>{title_page}<docGrid v:linePitch="326"/></sectPr></body></document>"#,
+                    rdocx_oxml::namespace::W_NS,
+                    rdocx_oxml::namespace::R_NS,
+                )
+                .into_bytes(),
+            );
+            let mut bytes = Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            Document::from_bytes(&bytes.into_inner()).unwrap()
+        };
+
+        for (margin, first, title_page, expected) in [
+            (720, true, true, 144.0),
+            (-720, true, true, 36.0),
+            (720, false, true, 36.0),
+        ] {
+            let document = make_document(margin, first, title_page);
+            assert_public_inventory_error(&document);
+            let input = document.build_layout_input().unwrap();
+            let output =
+                rdocx_layout::layout_document_deterministic_with_provenance(&input).unwrap();
+            let fragment = &output.body_layout_fragments(0).unwrap()[0];
+            assert!(
+                (fragment.y - expected).abs() < 0.01,
+                "margin={margin}, first={first}, body starts at {}",
+                fragment.y
+            );
+            let identity = rdocx_layout::WordStory::Header {
+                relationship_id: first_id.clone(),
+            };
+            if first {
+                assert_eq!(input.story_bodies[&identity].content.len(), 1);
+            } else {
+                assert!(!input.story_bodies.contains_key(&identity));
+            }
+            let footer = rdocx_layout::WordStory::Footer {
+                relationship_id: footer_id.clone(),
+            };
+            assert_eq!(input.story_bodies[&footer].content.len(), 1);
+            assert!(page_text(&output.layout, 0).contains("FOOTER_MARK"));
+            let mut engine = rdocx_layout::engine::Engine::new_deterministic().unwrap();
+            let bounded = rdocx_layout::layout_document_with_reusable_engine_up_to(
+                &mut engine,
+                &input,
+                Some(1),
+            )
+            .unwrap();
+            assert_eq!(
+                bounded.body_layout_fragments(0),
+                output.body_layout_fragments(0)
+            );
+            assert_eq!(page_text(&bounded.layout, 0), page_text(&output.layout, 0));
+            assert_eq!(
+                document.package.get_part(&footer_part),
+                Some(stored_footer.as_slice())
+            );
+
+            assert_eq!(
+                document.package.get_part(&header_part),
+                Some(stored_header.as_slice())
+            );
+            assert_public_inventory_error(&document);
+        }
+        let document = make_document(720, true, false);
+        assert_public_inventory_error(&document);
+        let layout =
+            rdocx_layout::layout_document_deterministic(&document.build_layout_input().unwrap())
+                .unwrap();
+        assert!(page_text(&layout, 0).contains("DEFAULT_HEADER"));
+
+        // A footer registered in the header slot retains its original root.
+        // A header-shaped extension inside it does not become the part owner.
+        let mut document = make_document(720, true, true);
+        let wrong_root = format!(
+            r#"<w:ftr xmlns:w="{}"><w:hdr><w:p><w:r><w:t>NESTED_HEADER</w:t></w:r></w:p></w:hdr></w:ftr>"#,
+            rdocx_oxml::namespace::W_NS,
+        );
+        document
+            .package
+            .set_part(&header_part, wrong_root.into_bytes());
+        assert_public_inventory_error(&document);
+        let input = document.build_layout_input().unwrap();
+        assert!(
+            !input
+                .story_bodies
+                .contains_key(&rdocx_layout::WordStory::Header {
+                    relationship_id: first_id,
+                })
+        );
+    }
+
+    #[test]
     fn image_watermark_target_is_relative_to_a_custom_header_part() {
         let mut document = Document::new();
         let header_part = "/custom/headers/header.xml";
@@ -151961,7 +152539,7 @@ mod watermark_tests {
     fn unresolved_image_watermark_is_suppressed_with_a_diagnostic() {
         let mut document = Document::new();
         let xml = format!(
-            r#"<w:hdr xmlns:w="{}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:p><w:r><w:pict><v:shape style="width:72pt;height:36pt"><v:imagedata r:id="rIdMissing"/></v:shape></w:pict></w:r></w:p></w:hdr>"#,
+            r#"<w:hdr xmlns:w="{}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:p><w:r><w:pict><v:shape style="width:72pt;height:36pt"><v:fill opacity=".5"/><v:imagedata r:id="rIdMissing"/></v:shape></w:pict></w:r></w:p></w:hdr>"#,
             rdocx_oxml::namespace::W_NS
         );
         document.set_raw_header_with_images(xml.into_bytes(), &[], HdrFtrType::Default);
@@ -153029,6 +153607,93 @@ mod odttf_tests {
                 .iter()
                 .any(|font| font.data.as_ref() == caller.as_slice())
         );
+    }
+
+    #[test]
+    #[cfg(all(target_os = "macos", feature = "system-fonts"))]
+    fn fx456_word_system_layout_uses_only_the_single_available_font_alternate() {
+        let mut document = Document::new();
+        let primary = "F-X456 absent font";
+        let paragraph = "AlternateProbe";
+        document.add_paragraph("").add_run(paragraph).font(primary);
+        document
+            .set_font(FontDefinition::new(primary).with_alternate_name("Caladea"))
+            .unwrap();
+        let system = RenderOptions {
+            use_system_fonts: true,
+            ..RenderOptions::default()
+        };
+        let selected = |layout: &rdocx_layout::WordLayoutResult| {
+            let runs = fx210_layout_runs(&layout.layout);
+            let run = runs.iter().find(|run| run.text == paragraph).unwrap();
+            layout
+                .layout
+                .fonts
+                .iter()
+                .find(|font| font.id == run.font_id)
+                .unwrap()
+                .family
+                .clone()
+        };
+        let bundled = document.layout().unwrap();
+        let original = document.to_bytes().unwrap();
+        assert_eq!(
+            selected(&document.layout_with_options(system).unwrap()),
+            "Caladea"
+        );
+        assert_eq!(document.to_bytes().unwrap(), original);
+        assert_ne!(selected(&bundled), "Caladea");
+
+        document
+            .set_font(FontDefinition::new(primary).with_alternate_name("Calibri, Caladea"))
+            .unwrap();
+        let changed = document.layout_with_options(system).unwrap();
+        assert_ne!(selected(&changed), "Caladea");
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            selected(&reopened.layout_with_options(system).unwrap()),
+            selected(&changed)
+        );
+    }
+
+    #[test]
+    #[cfg(all(target_os = "macos", feature = "system-fonts"))]
+    fn fx456_transfer_requires_the_same_document_alternates() {
+        let make_document = |alternate| {
+            let mut document = Document::new();
+            document
+                .add_paragraph("")
+                .add_run("Probe")
+                .font("F-X456 unavailable");
+            if let Some(alternate) = alternate {
+                document
+                    .set_font(
+                        FontDefinition::new("F-X456 unavailable").with_alternate_name(alternate),
+                    )
+                    .unwrap();
+            }
+            document
+        };
+        let system = RenderOptions {
+            use_system_fonts: true,
+            ..RenderOptions::default()
+        };
+        let mut source = make_document(Some("Caladea"));
+        source.layout_with_options(system).unwrap();
+        let mut same = make_document(Some("Caladea"));
+        let mut different = make_document(Some("Liberation Serif"));
+        let mut absent = make_document(None);
+
+        assert!(!different.transfer_reusable_layout_from(&mut source));
+        assert!(!absent.transfer_reusable_layout_from(&mut source));
+        assert!(same.transfer_reusable_layout_from(&mut source));
+
+        let mut source_without_alternates = make_document(None);
+        source_without_alternates
+            .layout_with_options(system)
+            .unwrap();
+        assert!(!same.transfer_reusable_layout_from(&mut source_without_alternates));
+        assert!(absent.transfer_reusable_layout_from(&mut source_without_alternates));
     }
 
     #[test]
@@ -157760,6 +158425,7 @@ fn scoped_template_note_drawing_emission_matches_actual_namespace_preparation() 
                 RunContent::Text(rdocx_oxml::text::CT_Text {
                     text: "A&B".into(),
                     preserve_space: false,
+                    embedded_paragraphs: None,
                 }),
                 RunContent::Drawing(drawing),
             ],
@@ -157886,6 +158552,7 @@ fn scoped_template_selected_note_append_preserves_actual_legacy_drawing_policy()
                     RunContent::Text(rdocx_oxml::text::CT_Text {
                         text: "A&B".into(),
                         preserve_space: false,
+                        embedded_paragraphs: None,
                     }),
                     RunContent::Drawing(drawing),
                 ],
@@ -159031,6 +159698,7 @@ fn scoped_template_comments_authored_drawing_preparation_matches_inline_and_anch
                 RunContent::Text(rdocx_oxml::text::CT_Text {
                     text: "A&B".into(),
                     preserve_space: false,
+                    embedded_paragraphs: None,
                 }),
                 RunContent::Drawing(drawing),
             ],
@@ -165675,4 +166343,822 @@ fn fx394_taylor_append_preserves_authored_bold_zeros() {
         35,
         "ordinary append must preserve authored bold values in untouched body children"
     );
+}
+
+#[test]
+fn fx547_document_wires_theme_font_lang_to_layout_measure_and_transfer() {
+    let mut ja_doc = Document::new();
+    ja_doc
+        .set_theme_font_language(ThemeFontLanguage {
+            latin: Some("en-US".to_owned()),
+            east_asia: Some("ja-JP".to_owned()),
+            bidi: None,
+        })
+        .unwrap();
+    ja_doc.add_paragraph("漢字——");
+    if let Some(first) = ja_doc.document.body.content.first_mut()
+        && let BodyContent::Paragraph(para) = Arc::make_mut(first)
+    {
+        let run = &mut para.runs[0];
+        let mut rpr = run.properties.clone().unwrap_or_default();
+        rpr.font_hint = Some("eastAsia".to_owned());
+        rpr.font_east_asia_theme = Some("minorEastAsia".to_owned());
+        run.properties = Some(rpr);
+    }
+
+    let ja_bytes = ja_doc.to_bytes().unwrap();
+    let mut ja_doc = Document::from_bytes(&ja_bytes).unwrap();
+    let mut zh_doc = Document::from_bytes(&ja_bytes).unwrap();
+    zh_doc
+        .set_theme_font_language(ThemeFontLanguage {
+            latin: Some("en-US".to_owned()),
+            east_asia: Some("zh-CN".to_owned()),
+            bidi: None,
+        })
+        .unwrap();
+
+    let aliases = [("游ゴシック", "Carlito"), ("等线", "Liberation Mono")];
+    let ja_layout = ja_doc
+        .layout_with_fonts_aliases_and_bundled_fallback(&[], &aliases)
+        .unwrap();
+    let zh_layout = zh_doc
+        .layout_with_fonts_aliases_and_bundled_fallback(&[], &aliases)
+        .unwrap();
+    assert!(
+        ja_layout
+            .layout
+            .fonts
+            .iter()
+            .any(|f| f.family.eq_ignore_ascii_case("Carlito")),
+        "Document layout must wire ja-JP themeFontLang to minorEastAsia supplemental font"
+    );
+    assert!(
+        zh_layout
+            .layout
+            .fonts
+            .iter()
+            .any(|f| f.family.eq_ignore_ascii_case("Liberation Mono")),
+        "Document layout must wire zh-CN themeFontLang to minorEastAsia supplemental font"
+    );
+
+    // Transfer must reject mismatched themeFontLang and accept matching themeFontLang.
+    let mut zh_receiver = Document::from_bytes(&zh_doc.to_bytes().unwrap()).unwrap();
+    let mut ja_receiver = Document::from_bytes(&ja_bytes).unwrap();
+    assert!(
+        !zh_receiver.transfer_reusable_bundled_fallback_layout_from_with_aliases(
+            &mut ja_doc,
+            &[],
+            &aliases,
+        ),
+        "Document transfer must reject mismatched themeFontLang"
+    );
+    assert!(
+        ja_receiver.transfer_reusable_bundled_fallback_layout_from_with_aliases(
+            &mut ja_doc,
+            &[],
+            &aliases,
+        ),
+        "Document transfer must accept matching themeFontLang"
+    );
+}
+
+#[test]
+fn fx549_document_wires_do_not_expand_shift_return() {
+    let mut doc = Document::new();
+    {
+        let mut para = doc.add_paragraph("");
+        para.set_alignment(crate::Alignment::Justify);
+        let mut run = para.add_run("alpha beta");
+        run.add_break(crate::BreakKind::Line);
+        para.add_run("second line");
+    }
+    let base_bytes = doc.to_bytes().unwrap();
+
+    let plain_doc = Document::from_bytes(&base_bytes).unwrap();
+    let mut compat_doc = Document::from_bytes(&base_bytes).unwrap();
+    compat_doc
+        .set_compatibility_option(CompatibilityOption::DoNotExpandShiftReturn, true)
+        .unwrap();
+
+    let first_line_span = |layout: &rdocx_layout::WordLayoutResult| -> f64 {
+        let mut xs = Vec::new();
+        oxml_layout::walk(&layout.layout.pages[0].elements, &mut |el, t| {
+            if let oxml_layout::PositionedElement::Text(run) = el
+                && matches!(run.text.trim(), "alpha" | "beta" | "alpha beta")
+            {
+                let p = t.apply(run.origin);
+                let w: f64 = run.advances.iter().sum();
+                xs.push((p.x, p.x + w));
+            }
+        });
+        let min_x = xs.iter().map(|v| v.0).fold(f64::INFINITY, f64::min);
+        let max_x = xs.iter().map(|v| v.1).fold(f64::NEG_INFINITY, f64::max);
+        max_x - min_x
+    };
+
+    let plain_span = first_line_span(&plain_doc.layout_deterministic().unwrap());
+    let compat_span = first_line_span(&compat_doc.layout_deterministic().unwrap());
+    assert!(
+        plain_span > 350.0,
+        "without doNotExpandShiftReturn, justified pre-<w:br/> line must stretch across column, got {plain_span:.1}"
+    );
+    assert!(
+        compat_span < 120.0,
+        "with doNotExpandShiftReturn, justified pre-<w:br/> line must not stretch, got {compat_span:.1}"
+    );
+}
+
+#[test]
+fn fx558_document_wires_numbering_tab_compat_and_diagram_drawings() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Diagram host");
+    doc.set_compatibility_option(CompatibilityOption::DoNotUseIndentAsNumberingTabStop, true)
+        .unwrap();
+    let data_xml = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram">
+  <dgm:extLst>
+    <dgm:ext uri="http://schemas.microsoft.com/office/drawing/2008/diagram">
+      <dsp:dataModelExt xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" relId="rIdDiagDraw"/>
+    </dgm:ext>
+  </dgm:extLst>
+</dgm:dataModel>"#;
+    let drawing_xml = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<dsp:drawing xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <dsp:spTree>
+    <dsp:grpSpPr/>
+    <dsp:sp>
+      <dsp:spPr>
+        <a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="635000"/></a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+        <a:blipFill><a:blip r:embed="rId1"/></a:blipFill>
+      </dsp:spPr>
+    </dsp:sp>
+  </dsp:spTree>
+</dsp:drawing>"#;
+    doc.package
+        .set_part("word/diagrams/data1.xml", data_xml.to_vec());
+    doc.package
+        .set_part("word/diagrams/drawing1.xml", drawing_xml.to_vec());
+    doc.package
+        .set_part("word/media/body_img.png", b"BODY_IMG".to_vec());
+    doc.package
+        .set_part("word/media/diag_img.png", b"DIAG_IMG".to_vec());
+    doc.package
+        .get_or_create_part_rels(&doc.doc_part_name)
+        .add_with_id("rId1", rel_types::IMAGE, "media/body_img.png");
+    doc.package
+        .get_or_create_part_rels(&doc.doc_part_name)
+        .add_with_id("rIdDiagData", rel_types::DIAGRAM_DATA, "diagrams/data1.xml");
+    doc.package
+        .get_or_create_part_rels(&doc.doc_part_name)
+        .add_with_id(
+            "rIdDiagDraw",
+            rel_types::DIAGRAM_DRAWING,
+            "diagrams/drawing1.xml",
+        );
+    doc.package
+        .get_or_create_part_rels("word/diagrams/drawing1.xml")
+        .add_with_id("rId1", rel_types::IMAGE, "../media/diag_img.png");
+    let input = doc.build_layout_input().unwrap();
+    assert!(input.do_not_use_indent_as_numbering_tab_stop);
+    let group = input
+        .diagram_drawings
+        .get("rIdDiagData")
+        .expect("diagram drawing must resolve via dataModelExt relId");
+    assert_eq!(group.children.len(), 1);
+    if let rdocx_oxml::drawing::GroupChild::Shape { shape, .. } = &group.children[0] {
+        assert_eq!(
+            shape.image_fill_embed_id.as_deref(),
+            Some("rIdDiagData\0rId1")
+        );
+    } else {
+        panic!("expected diagram shape child");
+    }
+    assert_eq!(&*input.images["rId1"].data, b"BODY_IMG");
+    assert_eq!(&*input.images["rIdDiagData\0rId1"].data, b"DIAG_IMG");
+}
+
+#[test]
+fn fx565_build_layout_input_wires_compat_table_and_split_pg_break_flags() {
+    let mut legacy = Document::new();
+    let legacy_settings = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:compat>
+    <w:allowSpaceOfSameStyleInTable/>
+    <w:splitPgBreakAndParaMark/>
+    <w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/>
+  </w:compat>
+</w:settings>"#;
+    legacy.settings = Some(
+        rdocx_oxml::settings::CT_Settings::from_xml(legacy_settings.as_bytes())
+            .unwrap()
+            .into(),
+    );
+    let legacy_input = legacy.build_layout_input().unwrap();
+    assert!(legacy_input.allow_space_of_same_style_in_table);
+    assert!(legacy_input.split_pg_break_and_para_mark);
+
+    let mut modern = Document::new();
+    let modern_settings = legacy_settings.replace(r#"w:val="14""#, r#"w:val="15""#);
+    modern.settings = Some(
+        rdocx_oxml::settings::CT_Settings::from_xml(modern_settings.as_bytes())
+            .unwrap()
+            .into(),
+    );
+    let modern_input = modern.build_layout_input().unwrap();
+    assert!(modern_input.allow_space_of_same_style_in_table);
+    assert!(
+        !modern_input.split_pg_break_and_para_mark,
+        "compatibilityMode >= 15 ignores splitPgBreakAndParaMark"
+    );
+}
+
+#[test]
+fn fx570_build_layout_input_wires_wp_justification() {
+    let mut doc = Document::new();
+    let settings_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:compat>
+    <w:wpJustification/>
+  </w:compat>
+</w:settings>"#;
+    doc.settings = Some(
+        rdocx_oxml::settings::CT_Settings::from_xml(settings_xml.as_bytes())
+            .unwrap()
+            .into(),
+    );
+    let input = doc.build_layout_input().unwrap();
+    assert!(input.wp_justification);
+
+    let default_doc = Document::new();
+    let default_input = default_doc.build_layout_input().unwrap();
+    assert!(!default_input.wp_justification);
+}
+
+#[test]
+fn fx578_link_styles_refreshes_normal_only_when_attached_template_absent() {
+    let styles_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault><w:rPr><w:sz w:val="20"/></w:rPr></w:rPrDefault>
+    <w:pPrDefault/>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:pPr><w:spacing w:after="160" w:afterAutospacing="1" w:line="259" w:lineRule="auto"/></w:pPr>
+    <w:rPr><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="BodyNote">
+    <w:name w:val="Body Note"/>
+    <w:basedOn w:val="Normal"/>
+  </w:style>
+  <w:style w:type="paragraph" w:customStyle="1" w:styleId="Default">
+    <w:name w:val="Default"/>
+  </w:style>
+  <w:style w:type="table" w:styleId="TableGrid">
+    <w:name w:val="Table Grid"/>
+    <w:pPr><w:spacing w:after="120"/></w:pPr>
+  </w:style>
+</w:styles>"#;
+
+    let build_with_settings = |settings_xml: Option<&str>| {
+        let mut doc = Document::new();
+        doc.styles = rdocx_oxml::styles::CT_Styles::from_xml(styles_xml.as_bytes())
+            .unwrap()
+            .into();
+        doc.settings = settings_xml.map(|xml| {
+            rdocx_oxml::settings::CT_Settings::from_xml(xml.as_bytes())
+                .unwrap()
+                .into()
+        });
+        if settings_xml.is_none() {
+            doc.settings_part_name = None;
+        }
+        doc.build_layout_input().unwrap()
+    };
+
+    // `<w:linkStyles/>` without `<w:attachedTemplate>` refreshes `Normal` to
+    // Word 365 Normal.dotm (even when `Normal` omits `w:default="1"`) without
+    // polluting `docDefaults`, so un-based custom styles (`Default`) keep
+    // single-spaced 10 pt document defaults and TableGrid spacing while
+    // `Normal` and `basedOn="Normal"` keep `12 pt` / `8 pt` after / `1.15`.
+    let refreshed_in = build_with_settings(Some(
+        r#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:linkStyles/></w:settings>"#,
+    ));
+    let defaults = refreshed_in.styles.doc_defaults.as_ref().unwrap();
+    assert_eq!(
+        defaults.rpr.as_ref().and_then(|r| r.sz),
+        Some(rdocx_oxml::HalfPoint(20)),
+        "linkStyles must not overwrite docDefaults/rPrDefault sz when Normal exists"
+    );
+    assert_eq!(
+        defaults.ppr.as_ref().and_then(|p| p.line_spacing),
+        None,
+        "linkStyles must not overwrite docDefaults/pPrDefault when Normal exists"
+    );
+    let refreshed_normal = refreshed_in.styles.get_by_id("Normal").unwrap();
+    assert_eq!(
+        refreshed_normal.rpr.as_ref().and_then(|r| r.sz),
+        Some(rdocx_oxml::HalfPoint(24))
+    );
+    assert_eq!(
+        refreshed_normal.rpr.as_ref().and_then(|r| r.sz_cs),
+        Some(rdocx_oxml::HalfPoint(24))
+    );
+    assert_eq!(
+        refreshed_normal.ppr.as_ref().and_then(|p| p.space_after),
+        Some(rdocx_oxml::Twips(160))
+    );
+    assert_eq!(
+        refreshed_normal
+            .ppr
+            .as_ref()
+            .and_then(|p| p.after_autospacing),
+        None
+    );
+    assert_eq!(
+        refreshed_normal.ppr.as_ref().and_then(|p| p.line_spacing),
+        Some(rdocx_oxml::Twips(276))
+    );
+    assert_eq!(
+        refreshed_normal
+            .ppr
+            .as_ref()
+            .and_then(|p| p.line_rule.as_deref()),
+        Some("auto")
+    );
+    // End-to-end layout confirms Normal and basedOn="Normal" use 12 pt / 1.15x,
+    // direct 11 pt overrides stay 11 pt, Normal inside TableGrid keeps 8 pt after,
+    // and un-based custom `Default` inside TableGrid stays 10 pt single-spaced with
+    // 6 pt TableGrid after.
+    let mut e2e = Document::new();
+    e2e.styles = rdocx_oxml::styles::CT_Styles::from_xml(styles_xml.as_bytes())
+        .unwrap()
+        .into();
+    e2e.settings = Some(
+        rdocx_oxml::settings::CT_Settings::from_xml(
+            br#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:linkStyles/></w:settings>"#,
+        )
+        .unwrap()
+        .into(),
+    );
+    *e2e.document = rdocx_oxml::CT_Document::from_xml(
+        br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+            <w:p><w:r><w:t>INHERITED</w:t></w:r></w:p>
+            <w:p><w:pPr><w:pStyle w:val="BodyNote"/></w:pPr><w:r><w:t>DERIVED_12</w:t></w:r></w:p>
+            <w:p><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>DIRECT_11</w:t></w:r></w:p>
+            <w:tbl>
+                <w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="5000" w:type="dxa"/></w:tblPr>
+                <w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid>
+                <w:tr><w:tc>
+                    <w:p><w:r><w:t>NORM_A</w:t></w:r></w:p>
+                    <w:p><w:r><w:t>NORM_B</w:t></w:r></w:p>
+                </w:tc></w:tr>
+                <w:tr><w:tc>
+                    <w:p><w:pPr><w:pStyle w:val="Default"/></w:pPr><w:r><w:t>CELL_A</w:t><w:br/><w:t>CELL_B</w:t></w:r></w:p>
+                    <w:p><w:pPr><w:pStyle w:val="Default"/></w:pPr><w:r><w:t>CELL_C</w:t></w:r></w:p>
+                </w:tc></w:tr>
+            </w:tbl>
+            <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
+        </w:body></w:document>"#,
+    )
+    .unwrap();
+    let e2e_input = e2e.build_layout_input().unwrap();
+    let e2e_out = rdocx_layout::layout_document_deterministic(&e2e_input).unwrap();
+    let mut sizes = std::collections::HashMap::new();
+    let mut ys = std::collections::HashMap::new();
+    oxml_layout::walk(&e2e_out.pages[0].elements, &mut |el, t| {
+        if let oxml_layout::PositionedElement::Text(run) = el {
+            sizes.insert(run.text.clone(), run.font_size);
+            ys.insert(run.text.clone(), t.apply(run.origin).y);
+        }
+    });
+    assert_eq!(sizes.get("INHERITED").copied(), Some(12.0));
+    assert_eq!(sizes.get("DERIVED_12").copied(), Some(12.0));
+    assert_eq!(sizes.get("DIRECT_11").copied(), Some(11.0));
+    assert_eq!(sizes.get("NORM_A").copied(), Some(12.0));
+    assert_eq!(sizes.get("CELL_A").copied(), Some(10.0));
+    let norm_tbl_gap = ys["NORM_B"] - ys["NORM_A"];
+    let default_single_line_gap = ys["CELL_B"] - ys["CELL_A"];
+    let default_para_gap = ys["CELL_C"] - ys["CELL_B"];
+    assert!(
+        default_single_line_gap < 13.0,
+        "un-based Default must stay 10pt single-spaced (~12pt), got {default_single_line_gap:.2}"
+    );
+    assert!(
+        norm_tbl_gap - default_para_gap > 5.0,
+        "Normal inside TableGrid ({norm_tbl_gap:.2}) must keep 12pt/1.15x/8pt-after ahead of Default ({default_para_gap:.2})"
+    );
+
+    // Localized styleId with `<w:name w:val="Normal"/>` (no `w:default="1"`)
+    // refreshes directly without polluting `docDefaults`.
+    let mut localized = Document::new();
+    localized.styles = rdocx_oxml::styles::CT_Styles::from_xml(
+        br#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="20"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults>
+          <w:style w:type="paragraph" w:styleId="Standard"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style>
+        </w:styles>"#,
+    )
+    .unwrap()
+    .into();
+    localized.settings = Some(
+        rdocx_oxml::settings::CT_Settings::from_xml(
+            br#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:linkStyles/></w:settings>"#,
+        )
+        .unwrap()
+        .into(),
+    );
+    let loc_in = localized.build_layout_input().unwrap();
+    assert_eq!(
+        loc_in
+            .styles
+            .doc_defaults
+            .as_ref()
+            .and_then(|d| d.rpr.as_ref())
+            .and_then(|r| r.sz),
+        Some(rdocx_oxml::HalfPoint(20))
+    );
+    assert_eq!(
+        loc_in
+            .styles
+            .get_by_id("Standard")
+            .unwrap()
+            .rpr
+            .as_ref()
+            .and_then(|r| r.sz),
+        Some(rdocx_oxml::HalfPoint(24))
+    );
+
+    // Fallback: when `Normal` is absent, linkStyles refreshes `docDefaults`.
+    let mut no_normal = Document::new();
+    no_normal.styles = rdocx_oxml::styles::CT_Styles::default().into();
+    no_normal.settings = Some(
+        rdocx_oxml::settings::CT_Settings::from_xml(
+            br#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:linkStyles/></w:settings>"#,
+        )
+        .unwrap()
+        .into(),
+    );
+    let fallback_in = no_normal.build_layout_input().unwrap();
+    let fallback_defaults = fallback_in.styles.doc_defaults.as_ref().unwrap();
+    assert_eq!(
+        fallback_defaults.rpr.as_ref().and_then(|r| r.sz),
+        Some(rdocx_oxml::HalfPoint(24))
+    );
+    assert_eq!(
+        fallback_defaults.ppr.as_ref().and_then(|p| p.line_spacing),
+        Some(rdocx_oxml::Twips(276))
+    );
+
+    // `<w:linkStyles/>` with `<w:attachedTemplate>`, `<w:linkStyles w:val="0"/>`,
+    // absent `<w:linkStyles/>`, and `settings == None` all preserve authored Normal unchanged.
+    for settings_opt in [
+        Some(
+            r#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:attachedTemplate r:id="rId1"/><w:linkStyles/></w:settings>"#,
+        ),
+        Some(
+            r#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:linkStyles w:val="0"/></w:settings>"#,
+        ),
+        Some(
+            r#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#,
+        ),
+        None,
+    ] {
+        let inp = build_with_settings(settings_opt);
+        let normal = inp.styles.get_by_id("Normal").unwrap();
+        assert_eq!(
+            normal.rpr.as_ref().and_then(|r| r.sz),
+            Some(rdocx_oxml::HalfPoint(22))
+        );
+        assert_eq!(
+            normal.ppr.as_ref().and_then(|p| p.line_spacing),
+            Some(rdocx_oxml::Twips(259))
+        );
+    }
+}
+
+#[test]
+fn fx580_strict_layout_input_resolves_theme_header_footer_image_notes() {
+    use oxml_opc::{ContentTypes, OpcPackage, Relationship, Relationships};
+
+    let mut pkg = OpcPackage::new();
+    let mut ct = ContentTypes::minimal();
+    ct.add_default(
+        "rels",
+        "application/vnd.openxmlformats-package.relationships+xml",
+    );
+    ct.add_default("xml", "application/xml");
+    ct.add_default("png", "image/png");
+    ct.add_override(
+        "/word/document.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    );
+    ct.add_override(
+        "/word/styles.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+    );
+    ct.add_override(
+        "/word/theme/theme1.xml",
+        "application/vnd.openxmlformats-officedocument.theme+xml",
+    );
+    ct.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    ct.add_override(
+        "/word/footer1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+    );
+    ct.add_override(
+        "/word/footnotes.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+    );
+    ct.add_override(
+        "/word/endnotes.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+    );
+    ct.add_override(
+        "/word/fontTable.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml",
+    );
+    ct.add_override(
+        "/word/diagrams/data1.xml",
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml",
+    );
+    ct.add_override(
+        "/word/diagrams/drawing1.xml",
+        "application/vnd.ms-office.drawingml.diagramDrawing+xml",
+    );
+    pkg.content_types = ct;
+
+    let mut root_rels = Relationships::default();
+    root_rels.items.push(Relationship {
+        id: "rId1".to_owned(),
+        rel_type: "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument"
+            .to_owned(),
+        target: "word/document.xml".to_owned(),
+        target_mode: None,
+    });
+    pkg.package_rels = root_rels;
+
+    let mut doc_rels = Relationships::default();
+    for (id, rel_type, target, mode) in [
+        (
+            "rIdStyles",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+            "styles.xml",
+            None,
+        ),
+        (
+            "rIdTheme",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/theme",
+            "theme/theme1.xml",
+            None,
+        ),
+        (
+            "rIdFonts",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/fontTable",
+            "fontTable.xml",
+            None,
+        ),
+        (
+            "rIdHdr",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/header",
+            "header1.xml",
+            None,
+        ),
+        (
+            "rIdFtr",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/footer",
+            "footer1.xml",
+            None,
+        ),
+        (
+            "rIdImg",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/image",
+            "media/body.png",
+            None,
+        ),
+        (
+            "rIdFn",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/footnotes",
+            "footnotes.xml",
+            None,
+        ),
+        (
+            "rIdEn",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/endnotes",
+            "endnotes.xml",
+            None,
+        ),
+        (
+            "rIdLink",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/hyperlink",
+            "https://example.com/",
+            Some("External".to_owned()),
+        ),
+        (
+            "rIdDgmData",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramData",
+            "diagrams/data1.xml",
+            None,
+        ),
+        (
+            "rIdDgmDrw",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramDrawing",
+            "diagrams/drawing1.xml",
+            None,
+        ),
+    ] {
+        doc_rels.items.push(Relationship {
+            id: id.to_owned(),
+            rel_type: rel_type.to_owned(),
+            target: target.to_owned(),
+            target_mode: mode,
+        });
+    }
+    pkg.set_part_rels("/word/document.xml", doc_rels);
+
+    let mut hdr_rels = Relationships::default();
+    hdr_rels.items.push(Relationship {
+        id: "rIdHdrImg".to_owned(),
+        rel_type: "http://purl.oclc.org/ooxml/officeDocument/relationships/image".to_owned(),
+        target: "media/hdr.png".to_owned(),
+        target_mode: None,
+    });
+    pkg.set_part_rels("/word/header1.xml", hdr_rels);
+
+    let mut font_rels = Relationships::default();
+    font_rels.items.push(Relationship {
+        id: "rIdFont1".to_owned(),
+        rel_type: "http://purl.oclc.org/ooxml/officeDocument/relationships/font".to_owned(),
+        target: "fonts/font1.odttf".to_owned(),
+        target_mode: None,
+    });
+    pkg.set_part_rels("/word/fontTable.xml", font_rels);
+    pkg.set_part("/word/fonts/font1.odttf", vec![0u8; 64]);
+    pkg.set_part(
+        "/word/fontTable.xml",
+        br#"<w:fonts xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships"><w:font w:name="StrictEmbedded"><w:embedRegular r:id="rIdFont1" w:fontKey="{00000000-0000-0000-0000-000000000000}"/></w:font></w:fonts>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/diagrams/data1.xml",
+        br#"<dgm:dataModel xmlns:dgm="http://purl.oclc.org/ooxml/drawingml/diagram" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships"><dgm:extLst><dgm:ext uri="http://schemas.microsoft.com/office/drawing/2008/diagram"><dsp:dataModelExt xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" relId="rIdDgmDrw"/></dgm:ext></dgm:extLst></dgm:dataModel>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/diagrams/drawing1.xml",
+        br#"<dsp:drawing xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://purl.oclc.org/ooxml/drawingml/main"><dsp:spTree><dsp:sp><dsp:nvSpPr><dsp:cNvPr id="2" name="Box"/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></dsp:spPr></dsp:sp></dsp:spTree></dsp:drawing>"#.to_vec(),
+    );
+
+    // Minimal valid 1x1 PNG bytes.
+    let png_bytes: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    pkg.set_part("/word/media/body.png", png_bytes.to_vec());
+    pkg.set_part("/word/media/hdr.png", png_bytes.to_vec());
+
+    let strict_theme = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://purl.oclc.org/ooxml/drawingml/main" name="Strict Theme">
+  <a:themeElements>
+    <a:clrScheme name="Office">
+      <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+      <a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="44546A"/></a:dk2>
+      <a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>
+      <a:accent1><a:srgbClr val="4472C4"/></a:accent1>
+      <a:accent2><a:srgbClr val="ED7D31"/></a:accent2>
+      <a:accent3><a:srgbClr val="A5A5A5"/></a:accent3>
+      <a:accent4><a:srgbClr val="FFC000"/></a:accent4>
+      <a:accent5><a:srgbClr val="5B9BD5"/></a:accent5>
+      <a:accent6><a:srgbClr val="70AD47"/></a:accent6>
+      <a:hlink><a:srgbClr val="0563C1"/></a:hlink>
+      <a:folHlink><a:srgbClr val="954F72"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="Office">
+      <a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+      <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+    </a:fontScheme>
+    <a:fmtScheme name="Office">
+      <a:fillStyleLst>
+        <a:gradFill rotWithShape="1">
+          <a:gsLst>
+            <a:gs pos="0%"><a:schemeClr val="phClr"><a:tint val="67%"/></a:schemeClr></a:gs>
+            <a:gs pos="100%"><a:schemeClr val="phClr"><a:shade val="78%"/></a:schemeClr></a:gs>
+          </a:gsLst>
+          <a:lin ang="5400000" scaled="0"/>
+        </a:gradFill>
+      </a:fillStyleLst>
+      <a:lnStyleLst><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:miter lim="800%"/></a:ln></a:lnStyleLst>
+      <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+      <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
+    </a:fmtScheme>
+  </a:themeElements>
+</a:theme>"#;
+    pkg.set_part("/word/theme/theme1.xml", strict_theme.to_vec());
+    pkg.set_part(
+        "/word/styles.xml",
+        br#"<w:styles xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/header1.xml",
+        br#"<w:hdr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:p><w:r><w:t>HeaderText</w:t></w:r></w:p></w:hdr>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/footer1.xml",
+        br#"<w:ftr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:p><w:r><w:t>FooterText</w:t></w:r></w:p></w:ftr>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/footnotes.xml",
+        br#"<w:footnotes xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:footnote w:id="1"><w:p><w:r><w:t>FnBody</w:t></w:r></w:p></w:footnote></w:footnotes>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/endnotes.xml",
+        br#"<w:endnotes xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:endnote w:id="1"><w:p><w:r><w:t>EnBody</w:t></w:r></w:p></w:endnote></w:endnotes>"#.to_vec(),
+    );
+    pkg.set_part(
+        "/word/document.xml",
+        br#"<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships"><w:body><w:p><w:r><w:t>StrictBody </w:t></w:r><w:hyperlink r:id="rIdLink"><w:r><w:t>LinkText</w:t></w:r></w:hyperlink></w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdHdr"/><w:footerReference w:type="default" r:id="rIdFtr"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>"#.to_vec(),
+    );
+
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    pkg.write_to_buffer(&mut cursor).unwrap();
+    let bytes = cursor.into_inner();
+    let doc = Document::from_bytes(&bytes).unwrap();
+    let input = doc.build_layout_input().unwrap();
+    let theme = input.theme.as_ref().expect("strict theme resolved");
+    assert_eq!(theme.major_font.as_deref(), Some("Calibri Light"));
+    assert_eq!(theme.minor_font.as_deref(), Some("Calibri"));
+    assert!(input.headers.contains_key("rIdHdr"));
+    assert!(input.footers.contains_key("rIdFtr"));
+    assert!(input.images.contains_key("rIdImg"));
+    assert!(input.images.contains_key("rIdHdr\0rIdHdrImg"));
+    assert!(input.footnotes.is_some());
+    assert!(input.endnotes.is_some());
+    assert!(input.diagram_drawings.contains_key("rIdDgmData"));
+    assert_eq!(
+        input.hyperlink_urls.get("rIdLink").map(String::as_str),
+        Some("https://example.com/")
+    );
+
+    // D2: related_story_source_parts / header_footer_part_name must resolve Strict headers,
+    // footers, footnotes, and endnotes without error.
+    assert_eq!(
+        doc.header_footer_part_name("rIdHdr", true).as_deref(),
+        Some("/word/header1.xml")
+    );
+    assert_eq!(
+        doc.header_footer_part_name("rIdFtr", false).as_deref(),
+        Some("/word/footer1.xml")
+    );
+    let related = doc.related_story_source_parts().unwrap();
+    assert!(
+        related
+            .iter()
+            .any(|(kind, part)| *kind == StoryKind::Header && part == "/word/header1.xml")
+    );
+    assert!(
+        related
+            .iter()
+            .any(|(kind, part)| *kind == StoryKind::Footer && part == "/word/footer1.xml")
+    );
+    assert!(
+        related
+            .iter()
+            .any(|(kind, part)| *kind == StoryKind::Footnote && part == "/word/footnotes.xml")
+    );
+    assert!(
+        related
+            .iter()
+            .any(|(kind, part)| *kind == StoryKind::Endnote && part == "/word/endnotes.xml")
+    );
+
+    // S1 + S2: Strict hyperlink, HTML input, ruby completion theme, and embedded font part.
+    let links = doc.links();
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0].url.as_deref(), Some("https://example.com/"));
+    let (html_input, _, _) = doc.build_html_input();
+    assert!(html_input.images.contains_key("rIdImg"));
+    assert_eq!(
+        html_input.hyperlink_urls.get("rIdLink").map(String::as_str),
+        Some("https://example.com/")
+    );
+    let ruby_theme = doc
+        .resolve_ruby_completion_theme()
+        .expect("ruby strict theme");
+    assert_eq!(ruby_theme.minor_font.as_deref(), Some("Calibri"));
+    let font_ref = rdocx_oxml::font_table::EmbeddedFontReference::new(
+        rdocx_oxml::font_table::FontFaceKind::Regular,
+        "rIdFont1".to_owned(),
+        "{00000000-0000-0000-0000-000000000000}".to_owned(),
+        None,
+        None,
+        None,
+    );
+    let (font_part, font_bytes) = doc.embedded_font_source(&font_ref).unwrap();
+    assert_eq!(font_part, "/word/fonts/font1.odttf");
+    assert_eq!(font_bytes.len(), 64);
 }

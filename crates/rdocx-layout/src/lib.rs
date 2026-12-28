@@ -416,6 +416,7 @@ pub struct WordLayoutResult {
     numbering_by_source: Vec<Option<style_resolver::ResolvedNumbering>>,
     navigation_failure: Option<String>,
     navigation_by_source: std::collections::BTreeMap<SourceNodeId, ParagraphNavigation>,
+    char_style_spans: std::collections::BTreeMap<SourceNodeId, Vec<(String, String)>>,
     paragraph_pages: std::collections::BTreeMap<SourceNodeId, usize>,
     bookmark_numbering: std::collections::BTreeMap<String, style_resolver::ResolvedNumbering>,
     bookmark_suppressed: std::collections::BTreeSet<String>,
@@ -561,6 +562,20 @@ impl WordLayoutResult {
                     self.paragraph_pages.get(&node).copied(),
                 ))
             })
+    }
+
+    /// Contiguous non-vanished character-style spans for a document paragraph,
+    /// returning `None` for paragraphs omitted by table layout.
+    #[doc(hidden)]
+    pub fn paragraph_char_style_spans(&self, node: SourceNodeId) -> Option<&[(String, String)]> {
+        if self
+            .navigation_by_source
+            .get(&node)
+            .is_some_and(|facts| facts.omitted_by_table)
+        {
+            return None;
+        }
+        self.char_style_spans.get(&node).map(Vec::as_slice)
     }
 
     /// Look up one source in the same private navigation facts without a scan.
@@ -736,6 +751,7 @@ fn finish_word_layout_result(
         picture_draw_owners: engine.take_picture_draw_owners(),
         numbering_by_source,
         navigation_by_source: ordered(engine.take_navigation()),
+        char_style_spans: ordered(engine.take_char_style_spans()),
         navigation_failure: input
             .sequence_snapshot
             .as_ref()

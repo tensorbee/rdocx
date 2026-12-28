@@ -11,7 +11,9 @@ use crate::run_properties::language_element_is_explicitly_empty;
 use crate::shared::ST_OnOff;
 
 pub use crate::paragraph_properties::{CT_FramePr, CT_PPr};
-pub use crate::run_properties::{CT_EastAsianLayout, CT_FitText, CT_RPr, ST_Em, ST_TextEffect};
+pub use crate::run_properties::{
+    CT_EastAsianLayout, CT_FitText, CT_RPr, ST_Em, ST_Ligatures, ST_TextEffect,
+};
 
 /// `CT_Shd` — Shading/background fill.
 ///
