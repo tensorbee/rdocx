@@ -20302,20 +20302,26 @@ mod tests {
             .filter(|e| matches!(e, PositionedElement::Line { .. }))
             .collect();
         assert_eq!(lines.len(), 2, "expected 2 lines for double underline");
-        // The gap between the lines is twice their width, so they do not
-        // blur into one at screen resolutions.
         let [
             PositionedElement::Line {
                 start: first,
-                width,
+                width: first_width,
                 ..
             },
-            PositionedElement::Line { start: second, .. },
+            PositionedElement::Line {
+                start: second,
+                width: second_width,
+                ..
+            },
         ] = lines.as_slice()
         else {
             unreachable!()
         };
-        assert!((second.y - first.y - width - 2.0 * width).abs() < 1e-9);
+        // Word's 12-point double underline uses a 1.728-point centre separation.
+        let separation = second.y - first.y;
+        assert!((separation - 1.728).abs() < 1e-9);
+        assert!((first_width - second_width).abs() < 1e-9);
+        assert!(separation > *first_width);
     }
 
     fn make_justified_line(text: &str, seg_width: f64, is_last: bool) -> LayoutLine {

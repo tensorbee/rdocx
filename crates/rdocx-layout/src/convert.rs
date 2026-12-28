@@ -120,7 +120,7 @@ pub(crate) fn underline_dash_pattern(style: Underline, thickness: f64) -> Option
 
 /// The stroke width of an underline of `style` on text of `font_size`
 /// points and, for a double underline, how far below the first line the
-/// second one lies. Keep at least 1.5 points between stroke centres so small
+/// second one lies. Keep at least 1.2 points between stroke centres so small
 /// text remains visibly double. The scale rule is qualified against native
 /// Word paint at 12, 24 and 36 points.
 pub(crate) fn underline_strokes(style: Underline, font_size: f64) -> (f64, Option<f64>) {
