@@ -358,7 +358,7 @@ jobs:
           fi
           python3 scripts/sprint_workflow.py npm-release-artifacts "$selected_tag" dist
           consumer_root="$(mktemp -d "${RUNNER_TEMP}/npm-smoke.XXXXXX")"
-          npm install --prefix "$consumer_root" --cache "$npm_cache" --ignore-scripts --no-audit --no-fund --package-lock=false "dist/$tarball"
+          npm install --prefix "$consumer_root" --cache "$npm_cache" --ignore-scripts --no-audit --no-fund --package-lock=false "$PWD/dist/$tarball"
           (
             cd "$consumer_root"
             if [[ "${{ matrix.package.distribution }}" == "rdocx" ]]; then

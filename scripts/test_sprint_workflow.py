@@ -5850,6 +5850,13 @@ class SprintWorkflowTests(unittest.TestCase):
             with self.subTest(case=label), self.assertRaises((AssertionError, ValueError)):
                 self.assert_wheels_workflow_contract(changed.encode())
 
+    def test_wheels_npm_smoke_installs_the_local_tarball(self) -> None:
+        wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
+        npm_build = self.yaml_block(wheels, "  build-wasm-npm:")
+        smoke = self.yaml_step(npm_build, "Build, stage, validate, and smoke-test npm tarball")
+        install = next(line for line in self.yaml_run_lines(smoke) if line.startswith("npm install "))
+        self.assertTrue(install.endswith('"$PWD/dist/$tarball"'), install)
+
     def test_wheels_workflow_covers_every_package_target_and_clean_install(
         self,
     ) -> None:
