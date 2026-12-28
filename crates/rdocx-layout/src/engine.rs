@@ -9255,13 +9255,14 @@ impl Engine {
                                 }
                             }
                         }
-                        SharedLayoutBlock::Paragraph { semantics, .. }
+                        SharedLayoutBlock::Paragraph { semantics, .. } => {
                             if let Some(source) = source
-                                && let Some(form) = registry.block_forms.get(&source) =>
-                        {
-                            Arc::make_mut(&mut semantics.paint)
-                                .block_forms
-                                .push((source, Arc::clone(form)));
+                                && let Some(form) = registry.block_forms.get(&source)
+                            {
+                                Arc::make_mut(&mut semantics.paint)
+                                    .block_forms
+                                    .push((source, Arc::clone(form)));
+                            }
                         }
                         _ => {}
                     }
