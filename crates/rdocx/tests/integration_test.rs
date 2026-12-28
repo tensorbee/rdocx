@@ -24835,6 +24835,7 @@ mod f266c_character_grid_and_vertical_text {
             let mut document = Document::new();
             {
                 let mut paragraph = document.add_paragraph("first");
+                paragraph.set_line_spacing_multiple(1.0);
                 paragraph.add_line_break();
                 paragraph.add_run("second");
             }
