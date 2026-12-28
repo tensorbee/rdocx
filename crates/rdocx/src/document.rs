@@ -132522,11 +132522,11 @@ mod tests {
             extracted_logical_lines("presentation", &presentation_pdf),
             expected_presentation
         );
-        // Recorded after PowerPoint line pitch, baseline placement and UAX 14
-        // spans moved the slide text, with the pinned Poppler build.
+        // F-X494 uses the Latin font for ASCII spaces after CJK text.
+        // The pinned raster records the resulting advance between runs.
         assert_eq!(
             rendered_pdf_page_sha("presentation", &presentation_pdf),
-            "963dc460e110aa260b7b0a4fbe4a77824b9cf9efe160ca45fdaf30ca08e31f52"
+            "e000869752a1af7160c04e31b4c5d3f6c8165a4dab925665807b5e5ae546f1d3"
         );
     }
 
