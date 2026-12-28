@@ -39021,6 +39021,15 @@ fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_revers
     check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(true, "formatter");
 }
 
+fn document_with_pinned_metadata_for_package_fingerprints() -> rdocx::Document {
+    let mut document = rdocx::Document::new();
+    // These golden packages encode the fixture producer version.
+    let mut properties = document.application_properties().unwrap().clone();
+    properties.application_version = Some("00.0018".to_owned());
+    document.set_application_properties(properties).unwrap();
+    document
+}
+
 #[test]
 fn template_range_copies_get_their_own_header_and_references() {
     use rdocx::{FieldEvaluationContext, MailMergeData, MailMergeRecord};
@@ -39359,7 +39368,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     // with a REF and an anchor to `Loop` appended. Returns the document and
     // its final section properties.
     fn seed(picture: bool) -> (Document, String) {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         if picture {
             let mut pixmap = resvg::tiny_skia::Pixmap::new(2, 2).unwrap();
             pixmap.fill(resvg::tiny_skia::Color::from_rgba8(0, 0, 200, 255));
@@ -39396,7 +39405,7 @@ fn template_range_copies_get_their_own_header_and_references() {
         first: Option<&str>,
         body: impl Fn(&str) -> String,
     ) -> Document {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         source.set_header("HDRSEED");
         if footer.is_some() {
             source.set_footer("FTRSEED");
@@ -39511,7 +39520,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     // A1: a header holding only a picture has a relationship of its own, so
     // each copy gets its own part with its own drawing id.
     {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         let mut pixmap = resvg::tiny_skia::Pixmap::new(2, 2).unwrap();
         pixmap.fill(resvg::tiny_skia::Color::from_rgba8(0, 0, 200, 255));
         source.set_header_image(
@@ -39588,7 +39597,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     // A2: a footnote and a comment inside the range define the bookmark the
     // header references, so each copy's REF follows its own companion copy.
     {
-        let mut noted = Document::new();
+        let mut noted = document_with_pinned_metadata_for_package_fingerprints();
         noted.set_header("HDRSEED");
         let id = noted.add_footnote("NOTESEED");
         noted.add_paragraph("seed").add_footnote_ref(id);
@@ -39633,7 +39642,7 @@ fn template_range_copies_get_their_own_header_and_references() {
         ));
     }
     {
-        let mut commented = Document::new();
+        let mut commented = document_with_pinned_metadata_for_package_fingerprints();
         commented.set_header("HDRSEED");
         commented.add_paragraph("seed");
         let id = commented
@@ -39695,7 +39704,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     }
     // A6: a plain header with no reference stays shared.
     {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         source.set_header("plain-hdr");
         let bytes = source.to_bytes().unwrap();
         let sect = final_sect(&part(&package_of(bytes.clone()), "/word/document.xml"));
@@ -40059,7 +40068,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     }
     // A20: a header REF to a bookmark in a footnote outside the range.
     {
-        let mut noted = Document::new();
+        let mut noted = document_with_pinned_metadata_for_package_fingerprints();
         noted.set_header("HDRSEED");
         let id = noted.add_footnote("NOTESEED");
         noted.add_paragraph("seed").add_footnote_ref(id);
@@ -48503,7 +48512,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     /// A package whose bibliography collection part holds `bytes`.
     fn with_collection(bytes: Vec<u8>) -> Document {
-        let mut document = Document::new();
+        let mut document = document_with_pinned_metadata_for_package_fingerprints();
         document
             .add_custom_xml_store(collection("b", "", "").as_bytes(), &[])
             .unwrap();
@@ -48542,7 +48551,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     let settings_part = "/word/settings.xml";
 
     // M1. The pass 1 reproducer: External source, one mapping, one recipient.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(document.set_mail_merge_package(options(
         external(),
         vec![mapping(0, "First", "FirstName")],
@@ -48553,7 +48562,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     // M2. Embedded source, two mappings with language and dynamic address,
     // two recipients and every text setting.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let mut first = mapping(0, "First", "FirstName");
     first.language = Some("en-US".into());
     let mut last = mapping(1, "Last", "LastName");
@@ -48567,7 +48576,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     report("M2-merge-embedded-full", result, &mut document, &dump);
 
     // M3. M1, then a second call with another mapping and recipient set.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .set_mail_merge_package(options(
             external(),
@@ -48595,13 +48604,13 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         // relationship children need no declaration.
         ("M7-merge-existing-odso-binds-r", "w", r#"<w:mailMerge><w:mainDocumentType w:val="formLetters"/><w:dataType w:val="textFile"/><w:odso xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:udl w:val="Provider=kept"/></w:odso></w:mailMerge>"#.to_owned()),
     ] {
-        let mut document = package_with(&mut Document::new(), &[(settings_part, settings(prefix, &inner))]);
+        let mut document = package_with(&mut document_with_pinned_metadata_for_package_fingerprints(), &[(settings_part, settings(prefix, &inner))]);
         let result = outcome(document.set_mail_merge_package(options(external(), vec![mapping(0, "First", "FirstName")], vec![recipient(0, b"tag", true)], true)));
         report(name, result, &mut document, &dump);
     }
 
     // M6. Remove after M1, a control.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .set_mail_merge_package(options(
             external(),
@@ -48614,7 +48623,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     report("M6-merge-remove", result, &mut document, &dump);
 
     // S1. Two authored sources in a new collection.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .add_bibliography_source(&person_source("SRC01", "Lovelace", "Engines", "1843"))
         .unwrap();
@@ -48624,7 +48633,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     report("S1-sources-add", result, &mut document, &dump);
 
     // S2. A source added to a Word-style ns0 collection.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .add_custom_xml_store(ns0_collection().as_bytes(), &[])
         .unwrap();
@@ -48639,7 +48648,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         ("S3-sources-replace", false),
         ("S4-sources-replace-ns0", true),
     ] {
-        let mut document = Document::new();
+        let mut document = document_with_pinned_metadata_for_package_fingerprints();
         let tag = if ns0 {
             document
                 .add_custom_xml_store(ns0_collection().as_bytes(), &[])
@@ -48680,7 +48689,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     }
 
     // S5. Remove, a control.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .add_bibliography_source(&person_source("SRC01", "Lovelace", "Engines", "1843"))
         .unwrap();
@@ -48692,7 +48701,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     // O1 to O4. Other writers of settings.xml and custom XML parts, for the
     // behaviour search.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(
         document.set_bibliography_options(&rdocx::BibliographyOptions {
             style: rdocx::BibliographyStyle::ApaSixthEdition,
@@ -48702,7 +48711,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         }),
     );
     report("O1-bibliography-options", result, &mut document, &dump);
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(
         document
             .set_document_variable("ProbeVar", "value")
@@ -48716,7 +48725,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         &dump,
     );
     let mut document = package_with(
-        &mut Document::new(),
+        &mut document_with_pinned_metadata_for_package_fingerprints(),
         &[(settings_part, settings("ns0", ""))],
     );
     let result = outcome(
@@ -48725,7 +48734,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
             .and_then(|_| document.set_update_fields_on_open(Some(true))),
     );
     report("O3-settings-ns0-variables", result, &mut document, &dump);
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(document.add_custom_xml_store(
         br#"<p:item xmlns:p="urn:probe"><p:child/></p:item>"#,
         &["urn:probe"],
@@ -48837,7 +48846,10 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
             true,
         ),
     ] {
-        let mut document = package_with(&mut Document::new(), &[(settings_part, xml)]);
+        let mut document = package_with(
+            &mut document_with_pinned_metadata_for_package_fingerprints(),
+            &[(settings_part, xml)],
+        );
         let mut first = mapping(0, "First", "FirstName");
         first.language = Some("en-US".into());
         let result = outcome(document.set_mail_merge_package(options(
@@ -48869,7 +48881,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
             ),
         ),
     ] {
-        let mut document = Document::new();
+        let mut document = document_with_pinned_metadata_for_package_fingerprints();
         let saved = document.to_bytes().unwrap();
         let mut package = oxml_opc::OpcPackage::from_reader(Cursor::new(saved)).unwrap();
         package.set_part(settings_part, bom(&format!("{declaration}{xml}")));
@@ -48887,7 +48899,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     // MM1: `Document::mail_merge` output from an authored package, a control
     // whose settings and recipient parts carry the authored bytes.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document.add_paragraph("Dear ");
     document
         .set_mail_merge_package(options(
