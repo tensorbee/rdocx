@@ -152190,9 +152190,13 @@ mod watermark_tests {
             .unwrap()
             .layout
             .clone();
-        assert_eq!(layout.pages.len(), 2);
-        assert!(page_text(&layout, 1).contains("default header"));
-        assert!(!page_text(&layout, 1).contains("even header"));
+        assert_eq!(layout.pages.len(), 3);
+        // The odd restart leaves the second physical page blank.
+        assert!(layout.pages[1].elements.is_empty());
+        assert_eq!(layout.pages[2].displayed_page_number, 1);
+        assert!(page_text(&layout, 2).contains("second section"));
+        assert!(page_text(&layout, 2).contains("default header"));
+        assert!(!page_text(&layout, 2).contains("even header"));
     }
 
     #[test]
