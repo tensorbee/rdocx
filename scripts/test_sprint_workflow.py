@@ -4673,6 +4673,44 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertEqual(destination.read_bytes(), b"stale")
             self.assertFalse(temporary.exists())
 
+    def test_word_corpus_fetcher_retries_service_unavailable(self) -> None:
+        from urllib.error import HTTPError
+
+        payload = b"pinned DOCX"
+        url = "https://example.com/pinned.docx"
+        entry = (
+            "pinned.docx",
+            "report",
+            "fixture",
+            "Apache-2.0",
+            fetch_docx_corpus.LICENCE_URLS["Apache-2.0"],
+            hashlib.sha256(payload).hexdigest(),
+            url,
+        )
+        for statuses, succeeds, attempts in [
+            ((503, 503), True, 3),
+            ((503, 503, 503), False, 3),
+            ((404,), False, 1),
+        ]:
+            errors = [
+                HTTPError(url, status, "fixture response", None, io.BytesIO())
+                for status in statuses
+            ]
+            with self.subTest(statuses=statuses), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory)
+                responses = [*errors, io.BytesIO(payload)]
+                with patch.object(
+                    fetch_docx_corpus.urllib.request, "urlopen", side_effect=responses
+                ) as opened, patch("time.sleep"):
+                    if succeeds:
+                        fetch_docx_corpus.fetch(output, [entry])
+                        self.assertEqual((output / entry[0]).read_bytes(), payload)
+                    else:
+                        with self.assertRaises(HTTPError):
+                            fetch_docx_corpus.fetch(output, [entry])
+                        self.assertEqual(list(output.iterdir()), [])
+                    self.assertEqual(opened.call_count, attempts)
+
     def test_word_corpus_fetcher_refuses_missing_extra_and_unlicensed_inputs(
         self,
     ) -> None:
