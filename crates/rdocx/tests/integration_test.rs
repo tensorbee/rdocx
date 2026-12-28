@@ -25318,9 +25318,8 @@ fn mixed_rich_notes_match_word_at_section_and_document_end_boundaries() {
     const WORD_ORACLE_VERSION: &str = "Microsoft Word 16.113.2 build 16.113.26092012";
     // Word's AX view of this generated DOCX has two pages. Body markers are
     // 1/i and 2/ii, and both endnotes follow the final body text on page two.
-    // F-279 now retains that measured document-end flow on page two.
-    // The authored native default decimal marker policy remains independent
-    // of this bounded physical placement regression.
+    // F-279 retains that measured document-end flow on page two.
+    // F-X584 gives omitted endnote formats Word's lowercase Roman default.
     const WORD_PAGE_COUNT: usize = 2;
     let mut document = Document::new();
     document.add_paragraph("First section body");
@@ -25378,11 +25377,11 @@ fn mixed_rich_notes_match_word_at_section_and_document_end_boundaries() {
         WORD_PAGE_COUNT,
         "{WORD_ORACLE_VERSION}: {text}"
     );
-    assert!(pages[0].contains("First section body11"), "{text}");
-    assert!(!pages[0].contains("First section body1i"), "{text}");
+    assert!(pages[0].contains("First section body1i"), "{text}");
+    assert!(!pages[0].contains("First section body11"), "{text}");
     assert!(pages[0].contains("first footnote body"), "{text}");
-    assert!(pages[1].contains("Second section body22"), "{text}");
-    assert!(!pages[1].contains("Second section body2ii"), "{text}");
+    assert!(pages[1].contains("Second section body2ii"), "{text}");
+    assert!(!pages[1].contains("Second section body22"), "{text}");
     assert!(pages[1].contains("second footnote body"), "{text}");
     assert!(pages[1].contains("first endnote body"), "{text}");
     assert!(pages[1].contains("second endnote body"), "{text}");
@@ -49879,18 +49878,22 @@ fn issue424_note_authoring_marker_source_survives_save_reopen_and_imported_absen
     imported_package.write_to(&mut buffer).unwrap();
     let imported = Document::from_bytes(buffer.get_ref()).unwrap();
     let result = imported.layout_deterministic().unwrap();
-    let mut bodyless_numbers = 0;
+    let mut note_body_markers = Vec::new();
     for page in &result.layout.pages {
         oxml_layout::walk(&page.elements, &mut |element, _| {
             if let oxml_layout::PositionedElement::Text(run) = element
                 && run.note.is_none()
-                && matches!(run.text.as_str(), "1" | "2")
+                && matches!(run.text.as_str(), "1" | "2" | "i")
             {
-                bodyless_numbers += 1;
+                note_body_markers.push(run.text.clone());
             }
         });
     }
-    assert_eq!(bodyless_numbers, 1, "only the actual endnote mark remains");
+    assert_eq!(
+        note_body_markers,
+        ["i"],
+        "only the actual endnote mark remains"
+    );
 }
 
 #[test]
