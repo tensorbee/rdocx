@@ -101863,6 +101863,13 @@ mod tests {
     /// reopened from its saved bytes.
     fn fx320_opened(main: &[u8]) -> Document {
         let mut seed = Document::new();
+        // Keep the fixture's package fingerprints independent of the crate version.
+        let mut application_properties = super::default_application_properties();
+        application_properties.application_version = Some("00.0018".to_owned());
+        seed.package.set_part(
+            super::DEFAULT_APP_PROPERTIES_PART,
+            application_properties.to_xml().unwrap(),
+        );
         seed.package.set_part("/word/document.xml", main.to_vec());
         let mut document = Document::from_package(seed.package).unwrap();
         Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
