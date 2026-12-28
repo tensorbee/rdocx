@@ -23928,8 +23928,10 @@ mod f266c_character_grid_and_vertical_text {
     /// page in paint order with the properties F-266a's serialisation records,
     /// and the six coefficients of the transform that maps the run into page
     /// space, which is what makes a lost or altered rotation fail here.
+    /// F-X464 advances the first line by its grid-adjusted proportional
+    /// spacing. F-X542 leaves optional ligatures off in the Latin control.
     const GRID_AND_VERTICAL_GEOMETRY_DIGEST: &str =
-        "c7df3d5c45f89a4b4c86a1e218a899cbf07599b173bc6a10972e6d457efa4904";
+        "0910f8e2c06a11d940164b9223ca6cfaf2c7c71e1b7c8ca61e13b81d48334c25";
 
     /// One coordinate, with the sign of zero normalised, as F-266a documents.
     fn number(value: f64) -> String {
