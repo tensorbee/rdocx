@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 479 | 454 | 1 | 20 |
-| **Total** | 810 | 742 | 1 | 63 |
+| X, Cross-cutting | 479 | 455 | 0 | 20 |
+| **Total** | 810 | 743 | 0 | 63 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1059,7 +1059,7 @@ HLD14 contract before adopting contributor changes.
 | F-X544 | Package and release @tensorbee-io/rdocx-wasm and @tensorbee-io/rpptx-wasm to npm with dedicated JS/TS READMEs and release workflow support | S99.2 | M | done |
 | F-X590 | Preserve ordered revision equations and improve Word markup layout | S99.2 | M | done |
 | F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | S99.2 | L | done |
-| F-X592 | Prepare corrected unified Word and PowerPoint releases | S99.3 | M | in-progress |
+| F-X592 | Prepare corrected unified Word and PowerPoint releases | S99.3 | M | done |
 
 <!-- AUTOGEN:backlog-MX END -->
 

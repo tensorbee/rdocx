@@ -1,6 +1,6 @@
 # F-X592, Prepare corrected unified Word and PowerPoint releases
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99.3
 **Size**: M
 **Depends on**: F-X591
@@ -85,7 +85,7 @@ hash harness identifies a delta.
 
 - [x] Correct the artifact preparation and exercise the exact CLI operand.
 - [x] Align manifests, lockfile, docs and policy expectations.
-- [ ] Verify and retain exact-source CI and build-only rehearsal evidence.
+- [x] Verify and retain exact-source CI and build-only rehearsal evidence.
 - [ ] Record independent review and sprint closure.
 
 ## Open questions

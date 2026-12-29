@@ -15,7 +15,7 @@ the unified release workflow, with installed npm and Python artifact evidence.
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X592 | Prepare corrected unified Word and PowerPoint releases | M | in-progress | codex |
+| F-X592 | Prepare corrected unified Word and PowerPoint releases | M | done | - |
 
 ## Sequencing note
 
