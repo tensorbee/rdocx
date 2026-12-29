@@ -227,7 +227,102 @@ pub(crate) fn empty_toggle_retention_preflight(
     retained_toggle_preflight(element, value, prefixes, owner).map(Some)
 }
 
+/// Resolved color attributes parsed from `<w:u w:color="..." w:themeColor="..."/>`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct UnderlineColorSpec {
+    pub color: Option<String>,
+    pub theme_color: Option<String>,
+    pub theme_tint: Option<u8>,
+    pub theme_shade: Option<u8>,
+}
+
 impl CT_RPr {
+    /// Parse `<w:u>` color attributes (`w:color`, `w:themeColor`, `w:themeTint`,
+    /// `w:themeShade`) from the retained `RPR_UNDERLINE_SLOT` raw carrier.
+    #[doc(hidden)]
+    pub fn underline_color_spec(&self) -> Option<UnderlineColorSpec> {
+        if self.revision_xml.len() != self.revision_xml_positions.len() {
+            return None;
+        }
+        let default_prefixes = ["w".to_owned()];
+        let mut spec: Option<UnderlineColorSpec> = None;
+        for (raw, &pos) in self.revision_xml.iter().zip(&self.revision_xml_positions) {
+            if pos.0 != RPR_UNDERLINE_SLOT
+                || !crate::properties::raw_is_modeled_attribute_carrier(pos)
+            {
+                continue;
+            }
+            let mut reader = Reader::from_reader(raw.as_slice());
+            let mut buf = Vec::new();
+            while let Ok(event) = reader.read_event_into(&mut buf) {
+                match event {
+                    Event::Empty(ref e) | Event::Start(ref e) => {
+                        let Ok(prefixes) = word_prefixes_at(e, &default_prefixes) else {
+                            break;
+                        };
+                        if is_word_element(e.name().as_ref(), b"u", &prefixes) {
+                            let mut parsed = UnderlineColorSpec::default();
+                            for attr in e.attributes().flatten() {
+                                let key = attr.key.as_ref();
+                                let Ok(val) = std::str::from_utf8(&attr.value) else {
+                                    continue;
+                                };
+                                if is_word_attribute(key, b"color", &prefixes) {
+                                    let trimmed = val.trim();
+                                    if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("auto")
+                                    {
+                                        parsed.color = Some(trimmed.to_owned());
+                                    }
+                                } else if is_word_attribute(key, b"themeColor", &prefixes) {
+                                    let trimmed = val.trim();
+                                    if !trimmed.is_empty() {
+                                        parsed.theme_color = Some(trimmed.to_owned());
+                                    }
+                                } else if is_word_attribute(key, b"themeTint", &prefixes) {
+                                    parsed.theme_tint = parse_uchar_hex(val);
+                                } else if is_word_attribute(key, b"themeShade", &prefixes) {
+                                    parsed.theme_shade = parse_uchar_hex(val);
+                                }
+                            }
+                            if parsed.color.is_some() || parsed.theme_color.is_some() {
+                                spec = Some(parsed);
+                            } else {
+                                spec = None;
+                            }
+                        }
+                        break;
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buf.clear();
+            }
+        }
+        spec
+    }
+
+    /// All valid tracked markers carried on these run properties, including both
+    /// modeled `revision_markers` (`w:ins`, `w:del`) and preserved `revision_xml`
+    /// markers (`w:moveFrom`, `w:moveTo`).
+    pub fn parsed_revision_markers(&self) -> Vec<crate::revision::CT_Revision> {
+        let mut markers = self.revision_markers.clone();
+        for raw in &self.revision_xml {
+            if let Some(rev) =
+                crate::revision::CT_Revision::from_raw(raw.clone(), &["w".to_owned()])
+                && matches!(
+                    rev.kind(),
+                    crate::revision::RevisionKind::Insertion
+                        | crate::revision::RevisionKind::Deletion
+                        | crate::revision::RevisionKind::MoveFrom
+                        | crate::revision::RevisionKind::MoveTo
+                )
+            {
+                markers.push(rev);
+            }
+        }
+        markers
+    }
+
     pub(crate) fn ordinary_raw_bold_carrier(
         &self,
         writer_tag: &[u8],
@@ -350,7 +445,7 @@ fn record_rpr_modeled(
     occurrences: &mut [usize],
     slot: u8,
 ) {
-    let occurrence = if slot == RPR_MARKER_SLOT {
+    let occurrence = if matches!(slot, RPR_MARKER_SLOT | RPR_UNDERLINE_SLOT) {
         occurrences[slot as usize]
     } else {
         0
@@ -708,6 +803,94 @@ impl RPrWriteMode {
             Self::ParagraphMarkModeled
         } else {
             Self::RunModeled
+        }
+    }
+}
+
+/// MS-DOCX Word 2010 `<w14:ligatures w14:val="..."/>` setting (`ST_Ligatures`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ST_Ligatures {
+    None,
+    Standard,
+    Contextual,
+    Historical,
+    Discretional,
+    StandardContextual,
+    StandardHistorical,
+    ContextualHistorical,
+    StandardDiscretional,
+    ContextualDiscretional,
+    HistoricalDiscretional,
+    StandardContextualHistorical,
+    StandardContextualDiscretional,
+    StandardHistoricalDiscretional,
+    ContextualHistoricalDiscretional,
+    All,
+}
+
+impl ST_Ligatures {
+    pub fn from_xml_str(value: &str) -> Option<Self> {
+        match value {
+            "none" => Some(Self::None),
+            "standard" => Some(Self::Standard),
+            "contextual" => Some(Self::Contextual),
+            "historical" => Some(Self::Historical),
+            "discretional" => Some(Self::Discretional),
+            "standardContextual" => Some(Self::StandardContextual),
+            "standardHistorical" => Some(Self::StandardHistorical),
+            "contextualHistorical" => Some(Self::ContextualHistorical),
+            "standardDiscretional" => Some(Self::StandardDiscretional),
+            "contextualDiscretional" => Some(Self::ContextualDiscretional),
+            "historicalDiscretional" => Some(Self::HistoricalDiscretional),
+            "standardContextualHistorical" => Some(Self::StandardContextualHistorical),
+            "standardContextualDiscretional" => Some(Self::StandardContextualDiscretional),
+            "standardHistoricalDiscretional" => Some(Self::StandardHistoricalDiscretional),
+            "contextualHistoricalDiscretional" => Some(Self::ContextualHistoricalDiscretional),
+            "all" => Some(Self::All),
+            _ => None,
+        }
+    }
+
+    pub fn as_xml_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Standard => "standard",
+            Self::Contextual => "contextual",
+            Self::Historical => "historical",
+            Self::Discretional => "discretional",
+            Self::StandardContextual => "standardContextual",
+            Self::StandardHistorical => "standardHistorical",
+            Self::ContextualHistorical => "contextualHistorical",
+            Self::StandardDiscretional => "standardDiscretional",
+            Self::ContextualDiscretional => "contextualDiscretional",
+            Self::HistoricalDiscretional => "historicalDiscretional",
+            Self::StandardContextualHistorical => "standardContextualHistorical",
+            Self::StandardContextualDiscretional => "standardContextualDiscretional",
+            Self::StandardHistoricalDiscretional => "standardHistoricalDiscretional",
+            Self::ContextualHistoricalDiscretional => "contextualHistoricalDiscretional",
+            Self::All => "all",
+        }
+    }
+
+    /// Return `(standard, contextual, historical, discretional)` OpenType flags.
+    pub fn flags(self) -> (bool, bool, bool, bool) {
+        match self {
+            Self::None => (false, false, false, false),
+            Self::Standard => (true, false, false, false),
+            Self::Contextual => (false, true, false, false),
+            Self::Historical => (false, false, true, false),
+            Self::Discretional => (false, false, false, true),
+            Self::StandardContextual => (true, true, false, false),
+            Self::StandardHistorical => (true, false, true, false),
+            Self::ContextualHistorical => (false, true, true, false),
+            Self::StandardDiscretional => (true, false, false, true),
+            Self::ContextualDiscretional => (false, true, false, true),
+            Self::HistoricalDiscretional => (false, false, true, true),
+            Self::StandardContextualHistorical => (true, true, true, false),
+            Self::StandardContextualDiscretional => (true, true, false, true),
+            Self::StandardHistoricalDiscretional => (true, false, true, true),
+            Self::ContextualHistoricalDiscretional => (false, true, true, true),
+            Self::All => (true, true, true, true),
         }
     }
 }
@@ -1290,6 +1473,64 @@ impl CT_RPr {
         None
     }
 
+    /// Resolve `<w14:ligatures w14:val="..."/>` retained as opaque source.
+    pub fn ligatures(&self) -> Option<ST_Ligatures> {
+        const NS: &[u8] = b"http://schemas.microsoft.com/office/word/2010/wordml";
+        let mut resolved = None;
+        for raw in &self.revision_xml {
+            let mut reader = quick_xml::NsReader::from_reader(raw.as_slice());
+            let Ok((namespace, event)) = reader.read_resolved_event() else {
+                continue;
+            };
+            if !matches!(namespace, quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref() == NS)
+            {
+                continue;
+            }
+            let element = match event {
+                Event::Empty(ref e) | Event::Start(ref e)
+                    if e.local_name().as_ref() == b"ligatures" =>
+                {
+                    e
+                }
+                _ => continue,
+            };
+            let mut val: Option<String> = None;
+            let mut valid = true;
+            for attribute in element.attributes() {
+                let Ok(attribute) = attribute else {
+                    valid = false;
+                    break;
+                };
+                let (attr_ns, local) = reader.resolver().resolve_attribute(attribute.key);
+                if matches!(attr_ns, quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref() == NS)
+                    && local.as_ref() == b"val"
+                {
+                    if val.is_some() {
+                        valid = false;
+                        break;
+                    }
+                    match attribute.decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        reader.decoder(),
+                    ) {
+                        Ok(decoded) => val = Some(decoded.into_owned()),
+                        Err(_) => {
+                            valid = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if valid
+                && let Some(val) = val
+                && let Some(parsed) = ST_Ligatures::from_xml_str(val.trim())
+            {
+                resolved = Some(parsed);
+            }
+        }
+        resolved
+    }
+
     pub fn from_xml(reader: &mut Reader<&[u8]>) -> Result<Self> {
         Self::from_xml_with_prefixes(reader, &["w".to_owned()])
     }
@@ -1349,6 +1590,7 @@ impl CT_RPr {
             let mut pending_raw = Vec::new();
             let mut occurrences = [0usize; RPR_END_SLOT as usize + 1];
             let mut toggle_carrier_required = [false; RPR_END_SLOT as usize + 1];
+            let mut underline_carrier_required = false;
             let retained_owner = owner_bindings
                 .iter()
                 .map(|(p, u)| (p.as_str(), u.as_str()))
@@ -1521,13 +1763,27 @@ impl CT_RPr {
                                 RPR_UNDERLINE_SLOT,
                             );
                             styles_slot = Some(RPR_UNDERLINE_SLOT);
-                            if let Some(val) = get_word_val_attr(e, &prefixes)? {
-                                rpr.underline = ST_Underline::from_str(&val).ok();
-                                styles_assigned = true;
-                            } else {
-                                rpr.underline = Some(ST_Underline::Single);
-                                styles_assigned = true;
-                            }
+                            let value = get_word_val_attr(e, &prefixes)?;
+                            rpr.underline = value
+                                .as_deref()
+                                .and_then(|value| ST_Underline::from_str(value).ok());
+                            styles_assigned = rpr.underline.is_some();
+                            underline_carrier_required = rpr.underline.is_none()
+                                || toggle_has_unsupported_attributes(e, &prefixes)?;
+                            let retention =
+                                crate::text::plan_empty_property_retention(e, &retained_owner)?;
+                            let raw = crate::text::materialize_empty_property_retention(
+                                e,
+                                &retained_owner,
+                                &retention,
+                            );
+                            record_modeled_toggle_candidate(
+                                &mut rpr.revision_xml,
+                                &mut rpr.revision_xml_positions,
+                                raw,
+                                RPR_UNDERLINE_SLOT,
+                                occurrences[RPR_UNDERLINE_SLOT as usize] - 1,
+                            );
                         } else if is_word_element(name.as_ref(), b"color", &prefixes) {
                             record_rpr_modeled(
                                 &mut rpr,
@@ -1830,6 +2086,41 @@ impl CT_RPr {
                                 occurrences[RPR_RTL_SLOT as usize] += 1;
                                 record_rpr_raw_at(&mut rpr, raw, RPR_RTL_SLOT, occurrence);
                             }
+                        } else if is_word_element(e.name().as_ref(), b"u", &prefixes) {
+                            let captured = capture_element(reader, e)?;
+                            let raw =
+                                crate::text::raw_with_external_bindings(&captured, owner_bindings)?;
+                            if language_element_is_explicitly_empty(&captured)? {
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_UNDERLINE_SLOT,
+                                );
+                                styles_slot = Some(RPR_UNDERLINE_SLOT);
+                                let value = get_word_val_attr(e, &prefixes)?;
+                                rpr.underline = value
+                                    .as_deref()
+                                    .and_then(|value| ST_Underline::from_str(value).ok());
+                                styles_assigned = rpr.underline.is_some();
+                                underline_carrier_required = true;
+                                record_modeled_toggle_candidate(
+                                    &mut rpr.revision_xml,
+                                    &mut rpr.revision_xml_positions,
+                                    raw,
+                                    RPR_UNDERLINE_SLOT,
+                                    occurrences[RPR_UNDERLINE_SLOT as usize] - 1,
+                                );
+                            } else {
+                                let occurrence = occurrences[RPR_UNDERLINE_SLOT as usize];
+                                flush_rpr_raw(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    RPR_UNDERLINE_SLOT,
+                                    occurrence,
+                                );
+                                record_rpr_raw_at(&mut rpr, raw, RPR_UNDERLINE_SLOT, occurrence);
+                            }
                         } else if is_word_element(e.name().as_ref(), b"lang", &prefixes) {
                             let captured = capture_element(reader, e)?;
                             let raw =
@@ -1923,7 +2214,9 @@ impl CT_RPr {
                     Err(e) => return Err(e.into()),
                     _ => {}
                 }
-                if styles_assigned && let Some(observation) = styles.as_deref_mut() {
+                if (styles_assigned || styles_slot == Some(RPR_UNDERLINE_SLOT))
+                    && let Some(observation) = styles.as_deref_mut()
+                {
                     if let (Some(slot), Some(start), Ok(end)) = (
                         styles_slot,
                         event_start,
@@ -1936,7 +2229,11 @@ impl CT_RPr {
                                 occurrence,
                                 None,
                                 start..end,
-                                crate::styles::StylesSelection::Selected,
+                                if styles_assigned {
+                                    crate::styles::StylesSelection::Selected
+                                } else {
+                                    crate::styles::StylesSelection::Cleared
+                                },
                             );
                         } else {
                             observation.invalid_coordinates();
@@ -1963,6 +2260,12 @@ impl CT_RPr {
                 );
             }
 
+            remove_redundant_modeled_toggle_candidate(
+                &mut rpr.revision_xml,
+                &mut rpr.revision_xml_positions,
+                RPR_UNDERLINE_SLOT,
+                underline_carrier_required || occurrences[RPR_UNDERLINE_SLOT as usize] > 1,
+            );
             if let Some(output) = ordinary {
                 *output = selected_style;
             }
@@ -3391,6 +3694,35 @@ impl CT_RPr {
             self.revision_xml = retained;
             self.revision_xml_positions = positions;
         }
+        if let Some(ligs) = other.ligatures() {
+            let mut retained = Vec::new();
+            let mut positions = Vec::new();
+            for (index, raw) in self.revision_xml.iter().enumerate() {
+                let probe = CT_RPr {
+                    revision_xml: vec![raw.clone()],
+                    ..CT_RPr::default()
+                };
+                if probe.ligatures().is_none() {
+                    retained.push(raw.clone());
+                    positions.push(
+                        self.revision_xml_positions
+                            .get(index)
+                            .copied()
+                            .unwrap_or((RPR_END_SLOT, 0)),
+                    );
+                }
+            }
+            retained.push(
+                format!(
+                    "<w14:ligatures xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" w14:val=\"{}\"/>",
+                    ligs.as_xml_str()
+                )
+                .into_bytes(),
+            );
+            positions.push((RPR_END_SLOT, 0));
+            self.revision_xml = retained;
+            self.revision_xml_positions = positions;
+        }
         if other.style_id.is_some() {
             self.style_id = other.style_id.clone();
         }
@@ -3432,8 +3764,41 @@ impl CT_RPr {
         if other.italic_cs.is_some() {
             self.italic_cs = other.italic_cs;
         }
-        if other.underline.is_some() {
-            self.underline = other.underline;
+        let is_u_carrier = |pos: (u8, usize)| {
+            pos.0 == RPR_UNDERLINE_SLOT && crate::properties::raw_is_modeled_attribute_carrier(pos)
+        };
+        let other_has_u_carrier = other
+            .revision_xml_positions
+            .iter()
+            .copied()
+            .any(is_u_carrier);
+        if other.underline.is_some() || other_has_u_carrier {
+            if other.underline.is_some() {
+                self.underline = other.underline;
+            }
+            let mut retained = Vec::new();
+            let mut positions = Vec::new();
+            for (index, raw) in self.revision_xml.iter().enumerate() {
+                let pos = self
+                    .revision_xml_positions
+                    .get(index)
+                    .copied()
+                    .unwrap_or((RPR_END_SLOT, 0));
+                if !is_u_carrier(pos) {
+                    retained.push(raw.clone());
+                    positions.push(pos);
+                }
+            }
+            for (index, raw) in other.revision_xml.iter().enumerate() {
+                if let Some(&pos) = other.revision_xml_positions.get(index)
+                    && is_u_carrier(pos)
+                {
+                    retained.push(raw.clone());
+                    positions.push(pos);
+                }
+            }
+            self.revision_xml = retained;
+            self.revision_xml_positions = positions;
         }
         if other.strike.is_some() {
             self.strike = other.strike;
@@ -3750,10 +4115,12 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
     let emission = context.emission;
     let mut raw_order = (0..rpr.revision_xml.len())
         .filter(|index| {
-            replay_modeled_toggle_raw(
-                rpr.revision_xml_positions[*index],
-                rpr_toggle_present(rpr, rpr.revision_xml_positions[*index].0),
-            )
+            let position = rpr.revision_xml_positions[*index];
+            if position.0 == RPR_UNDERLINE_SLOT {
+                !raw_is_modeled_attribute_carrier(position) || rpr.underline.is_none()
+            } else {
+                replay_modeled_toggle_raw(position, rpr_toggle_present(rpr, position.0))
+            }
         })
         .collect::<Vec<_>>();
     raw_order.sort_by_key(|index| {
@@ -3866,7 +4233,21 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                     &rpr.revision_xml_positions,
                     slot,
                 )?;
-                if !attributes.is_empty() {
+                let underline_carrier = (slot == RPR_UNDERLINE_SLOT)
+                    .then(|| {
+                        rpr.revision_xml_positions.iter().rposition(|position| {
+                            position.0 == slot && raw_is_modeled_attribute_carrier(*position)
+                        })
+                    })
+                    .flatten();
+                if let Some(index) = underline_carrier {
+                    write_retained_underline(
+                        writer,
+                        &rpr.revision_xml[index],
+                        context,
+                        rpr.underline,
+                    )?;
+                } else if !attributes.is_empty() {
                     let value = rpr_toggle_value(rpr, slot).expect("generated selected toggle");
                     let local = element.local_name();
                     let mut lexical = BytesStart::new("toggle");
@@ -3987,16 +4368,92 @@ fn write_rpr_raw_before<W: std::io::Write>(
         if position > before {
             break;
         }
-        context.write_raw(writer, &rpr.revision_xml[index], None)?;
+        if position.0 == RPR_UNDERLINE_SLOT
+            && raw_is_modeled_attribute_carrier(rpr.revision_xml_positions[index])
+        {
+            write_retained_underline(writer, &rpr.revision_xml[index], context, rpr.underline)?;
+        } else {
+            context.write_raw(writer, &rpr.revision_xml[index], None)?;
+        }
         *raw_index += 1;
     }
     Ok(())
 }
 
+/// Keep the imported property carrier and replace only its qualified style value.
+fn write_retained_underline<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    context: &crate::text::PropertyReplayContext<'_>,
+    underline: Option<ST_Underline>,
+) -> Result<()> {
+    let mut reader = Reader::from_reader(raw);
+    let (element, paired) = match reader.read_event()? {
+        Event::Empty(element) => (element, false),
+        Event::Start(element) => (element, true),
+        _ => return context.write_raw(writer, raw, None),
+    };
+    let rest = &raw[reader.buffer_position() as usize..];
+    let defaults = ["w".to_owned()];
+    let prefixes = word_prefixes_at(&element, &defaults)?;
+    let old = get_word_val_attr(&element, &prefixes)?;
+    let value = underline.map(ST_Underline::to_str);
+    if old
+        .as_deref()
+        .and_then(|value| ST_Underline::from_str(value).ok())
+        == underline
+    {
+        return context.write_raw(writer, raw, None);
+    }
+
+    let mut updated = element.clone().into_owned();
+    updated.clear_attributes();
+    for attribute in element.attributes() {
+        let attribute = attribute?;
+        if !is_word_attribute(attribute.key.as_ref(), b"val", &prefixes) {
+            updated.push_attribute(attribute);
+        }
+    }
+    if let Some(value) = value {
+        let name = element.name();
+        let name = std::str::from_utf8(name.as_ref())?;
+        let prefix = if let Some((prefix, _)) = name.split_once(':') {
+            prefix.to_owned()
+        } else {
+            let mut candidate = "wordUnderline".to_owned();
+            while element.attributes().any(|attribute| {
+                attribute.is_ok_and(|attribute| {
+                    let key = attribute.key.as_ref();
+                    key.strip_prefix(b"xmlns:") == Some(candidate.as_bytes())
+                        || key.split(|byte| *byte == b':').next() == Some(candidate.as_bytes())
+                })
+            }) {
+                candidate.push('_');
+            }
+            let namespace = element.try_get_attribute("xmlns")?.ok_or_else(|| {
+                OxmlError::InvalidValue("retained default Word underline has no namespace".into())
+            })?;
+            let namespace = attribute_text(&namespace, element.decoder())?;
+            updated.push_attribute((format!("xmlns:{candidate}").as_str(), namespace.as_str()));
+            candidate
+        };
+        push_attribute_value(&mut updated, &format!("{prefix}:val"), value);
+    }
+    let mut output = Writer::new(Vec::new());
+    output.write_event(if paired {
+        Event::Start(updated)
+    } else {
+        Event::Empty(updated)
+    })?;
+    let mut raw = output.into_inner();
+    raw.extend_from_slice(rest);
+    context.write_raw(writer, &raw, None)
+}
+
 fn effective_rpr_raw_position(rpr: &CT_RPr, index: usize) -> (u8, usize) {
     let mut position = rpr.revision_xml_positions[index];
     position.1 = raw_occurrence(position);
-    if RPR_TOGGLE_SLOTS.contains(&position.0)
+    if (position.0 == RPR_UNDERLINE_SLOT || RPR_TOGGLE_SLOTS.contains(&position.0))
         && let Some((carrier_index, carrier_occurrence)) = rpr
             .revision_xml_positions
             .iter()
@@ -4271,6 +4728,183 @@ mod tests {
             buf.clear();
         }
         CT_RPr::from_xml(&mut reader).unwrap()
+    }
+
+    #[test]
+    fn fx469_omitted_underline_style_inherits_and_keeps_source_attributes() {
+        let original =
+            r#"<w:u w:color="0000FF" xmlns:ext="urn:ordinary-formatting" ext:format="a&amp;b"/>"#;
+        let mut properties = parse_rpr(original);
+        assert_eq!(properties.underline, None);
+        let write = |properties: &CT_RPr| {
+            let mut output = Vec::new();
+            properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+            String::from_utf8(output).unwrap()
+        };
+        assert_eq!(write(&properties), format!("<w:rPr>{original}</w:rPr>"));
+
+        let mut inherited = parse_rpr(r#"<w:u w:val="double"/>"#);
+        inherited.merge_from(&properties);
+        assert_eq!(inherited.underline, Some(ST_Underline::Double));
+        properties.bold = Some(true);
+        assert!(write(&properties).contains(original));
+
+        properties.underline = Some(ST_Underline::None);
+        let explicit = write(&properties);
+        assert_eq!(explicit.matches("<w:u ").count(), 1, "{explicit}");
+        assert!(explicit.contains(r#"w:val="none""#), "{explicit}");
+        assert!(explicit.contains(r#"w:color="0000FF""#), "{explicit}");
+        assert!(explicit.contains(r#"ext:format="a&amp;b""#), "{explicit}");
+        let reopened = explicit
+            .strip_prefix("<w:rPr>")
+            .unwrap()
+            .strip_suffix("</w:rPr>")
+            .unwrap();
+        let mut reopened = parse_rpr(reopened);
+        assert_eq!(reopened.underline, Some(ST_Underline::None));
+        reopened.underline = None;
+        assert!(write(&reopened).contains(original));
+    }
+
+    #[test]
+    fn fx469_qualified_paired_underline_keeps_the_foreign_sibling() {
+        let alias = format!(r#"<x:u xmlns:x="{W_NS}" x:color="0000FF"></x:u>"#);
+        let foreign = r#"<q:u xmlns:q="urn:foreign-formatting" q:val="foreign"/>"#;
+        let mut properties = parse_rpr(&format!("{foreign}{alias}"));
+        assert_eq!(properties.underline, None);
+        properties.underline = Some(ST_Underline::Double);
+        let mut output = Vec::new();
+        properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert!(output.contains(foreign), "{output}");
+        assert!(
+            output.contains(r#"x:color="0000FF" x:val="double"></x:u>"#),
+            "{output}"
+        );
+        let inner = output
+            .strip_prefix("<w:rPr>")
+            .unwrap()
+            .strip_suffix("</w:rPr>")
+            .unwrap();
+        assert_eq!(parse_rpr(inner).underline, Some(ST_Underline::Double));
+    }
+
+    #[test]
+    fn fx469_changing_the_last_underline_preserves_previous_owners() {
+        let previous = [
+            r#"<w:u w:color="0000FF"/>"#,
+            r#"<w:u w:val="double" w:color="0000FF"/>"#,
+        ];
+        let selected = [r#"<w:u w:val="double"/>"#, r#"<w:u w:color="FF0000"/>"#];
+        let output = |rpr: &CT_RPr| {
+            let mut bytes = Vec::new();
+            rpr.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+            String::from_utf8(bytes).unwrap()
+        };
+        for (first, last) in previous.into_iter().zip(selected) {
+            let xml = format!("{first}{last}");
+            let mut rpr = parse_rpr(&xml);
+            assert_eq!(output(&rpr), format!("<w:rPr>{xml}</w:rPr>"));
+            rpr.underline = Some(ST_Underline::None);
+            let written = output(&rpr);
+            assert!(written.starts_with(&format!("<w:rPr>{first}")), "{written}");
+            assert_eq!(written.matches("<w:u ").count(), 2, "{written}");
+            let inner = written
+                .strip_prefix("<w:rPr>")
+                .unwrap()
+                .strip_suffix("</w:rPr>")
+                .unwrap();
+            let mut reopened = parse_rpr(inner);
+            assert_eq!(reopened.underline, Some(ST_Underline::None));
+            reopened.underline = None;
+            let cleared = output(&reopened);
+            assert!(cleared.starts_with(&format!("<w:rPr>{first}")), "{cleared}");
+            assert!(!cleared.contains(r#"w:val="none""#), "{cleared}");
+        }
+    }
+
+    #[test]
+    fn fx469_keeps_opaque_children_after_the_selected_duplicate() {
+        let first = r#"<w:u w:val="single"/>"#;
+        let selected = r#"<w:u w:val="double" w:color="0000FF"/>"#;
+        let before_opaque = r#"<ext:before xmlns:ext="urn:ordinary"/>"#;
+        let opaque = r#"<w:u><ext:x xmlns:ext="urn:ordinary"/></w:u>"#;
+        let tail = r#"<ext:tail xmlns:ext="urn:ordinary"/>"#;
+        let markup = format!("{first}{selected}{before_opaque}{opaque}{tail}");
+        let rpr = parse_rpr(&markup);
+        assert_eq!(rpr.underline, Some(ST_Underline::Double));
+        let mut bytes = Vec::new();
+        rpr.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+        assert_eq!(
+            String::from_utf8(bytes).unwrap(),
+            format!("<w:rPr>{markup}</w:rPr>")
+        );
+    }
+
+    #[test]
+    fn fx469_preserves_an_unknown_word_value_and_uses_the_strict_owner_namespace() {
+        let opaque = r#"<w:u w:color="0000FF" w:val="vendorUnderline"/>"#;
+        let rpr = parse_rpr(opaque);
+        assert_eq!(rpr.underline, None);
+        let mut bytes = Vec::new();
+        rpr.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+        assert_eq!(
+            String::from_utf8(bytes).unwrap(),
+            format!("<w:rPr>{opaque}</w:rPr>")
+        );
+
+        let strict = "http://purl.oclc.org/ooxml/wordprocessingml/main";
+        let source = format!(r#"<u xmlns="{strict}"/>"#);
+        let mut rpr = parse_rpr(&source);
+        rpr.underline = Some(ST_Underline::Double);
+        let mut bytes = Vec::new();
+        rpr.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+        let output = String::from_utf8(bytes).unwrap();
+        let inner = output
+            .strip_prefix("<w:rPr>")
+            .unwrap()
+            .strip_suffix("</w:rPr>")
+            .unwrap();
+        let mut reader = quick_xml::NsReader::from_str(inner);
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("expected a retained Strict underline: {inner}");
+        };
+        let attr = element
+            .attributes()
+            .flatten()
+            .find(|attr| attr.key.local_name().as_ref() == b"val")
+            .unwrap();
+        let (resolved, _) = reader.resolver().resolve_attribute(attr.key);
+        assert_eq!(
+            resolved,
+            quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(strict.as_bytes()))
+        );
+        assert_eq!(parse_rpr(inner).underline, Some(ST_Underline::Double));
+    }
+
+    #[test]
+    fn fx469_styles_publication_retains_omitted_style_after_an_owned_edit() {
+        let xml = format!(
+            r#"<w:styles xmlns:w="{W_NS}">
+          <w:style w:type="paragraph" w:styleId="Base"><w:name w:val="Base"/><w:rPr><w:u w:val="double"/></w:rPr></w:style>
+          <w:style w:type="paragraph" w:styleId="Child"><w:name w:val="Child"/><w:basedOn w:val="Base"/><w:rPr><w:u w:color="0000FF"/></w:rPr></w:style>
+        </w:styles>"#
+        );
+        let mut styles = crate::styles::CT_Styles::from_xml(xml.as_bytes()).unwrap();
+        styles.styles[1].rpr.as_mut().unwrap().bold = Some(true);
+        let written = styles.to_xml().unwrap();
+        let reopened = crate::styles::CT_Styles::from_xml(&written).unwrap();
+        let child = reopened.styles[1].rpr.as_ref().unwrap();
+        assert_eq!(child.underline, None);
+        assert_eq!(child.bold, Some(true));
+        assert!(
+            String::from_utf8(written)
+                .unwrap()
+                .contains(r#"<w:u w:color="0000FF""#)
+        );
+        let mut inherited = reopened.styles[0].rpr.as_ref().unwrap().clone();
+        inherited.merge_from(child);
+        assert_eq!(inherited.underline, Some(ST_Underline::Double));
     }
 
     #[test]
@@ -5555,5 +6189,140 @@ mod tests {
         base.merge_from(&literal_override);
         assert_eq!(base.font_ascii.as_deref(), Some("Times New Roman"));
         assert_eq!(base.font_ascii_theme, None);
+    }
+
+    #[test]
+    fn fx542_w14_ligatures_reads_merges_and_roundtrips() {
+        let parse_rpr = |inner: &str| {
+            let xml = format!(
+                r#"<w:rPr xmlns:w="{W_NS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">{inner}</w:rPr>"#
+            );
+            let mut reader = Reader::from_str(&xml);
+            let mut buf = Vec::new();
+            let owner_bindings = vec![(
+                "w14".to_owned(),
+                "http://schemas.microsoft.com/office/word/2010/wordml".to_owned(),
+            )];
+            loop {
+                match reader.read_event_into(&mut buf).unwrap() {
+                    Event::Start(e) if matches_local_name(e.name().as_ref(), b"rPr") => {
+                        return CT_RPr::from_xml_with_prefixes_and_owner_bindings(
+                            &mut reader,
+                            &["w".to_owned()],
+                            &owner_bindings,
+                        )
+                        .unwrap();
+                    }
+                    Event::Eof => panic!("missing rPr"),
+                    _ => {}
+                }
+                buf.clear();
+            }
+        };
+
+        let standard = parse_rpr(r#"<w14:ligatures w14:val="standard"/>"#);
+        assert_eq!(standard.ligatures(), Some(ST_Ligatures::Standard));
+        assert_eq!(ST_Ligatures::Standard.flags(), (true, false, false, false));
+        assert_eq!(
+            ST_Ligatures::StandardContextual.flags(),
+            (true, true, false, false)
+        );
+        assert_eq!(ST_Ligatures::All.flags(), (true, true, true, true));
+
+        let mut inherited = CT_RPr::default();
+        assert_eq!(inherited.ligatures(), None);
+        inherited.merge_from(&standard);
+        assert_eq!(inherited.ligatures(), Some(ST_Ligatures::Standard));
+
+        let explicit_none = parse_rpr(r#"<w14:ligatures w14:val="none"/>"#);
+        inherited.merge_from(&explicit_none);
+        assert_eq!(inherited.ligatures(), Some(ST_Ligatures::None));
+
+        // Round-trip preserves the retained w14:ligatures element verbatim.
+        let mut out = Vec::new();
+        standard.to_xml(&mut Writer::new(&mut out)).unwrap();
+        let serialized = String::from_utf8(out).unwrap();
+        assert!(
+            serialized.contains("ligatures") && serialized.contains("standard"),
+            "w14:ligatures must survive XML round-trip: {serialized}"
+        );
+    }
+
+    #[test]
+    fn fx553_underline_variants_and_color_spec_inheritance() {
+        let parse_rpr = |inner: &str| {
+            let xml = format!(
+                r#"<w:rPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{inner}</w:rPr>"#
+            );
+            let mut reader = Reader::from_str(&xml);
+            let mut buf = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buf).unwrap() {
+                    Event::Start(e) if matches_local_name(e.name().as_ref(), b"rPr") => {
+                        return CT_RPr::from_xml(&mut reader).unwrap();
+                    }
+                    Event::Eof => panic!("missing rPr"),
+                    _ => {}
+                }
+                buf.clear();
+            }
+        };
+
+        for (raw, expected) in [
+            ("dottedHeavy", ST_Underline::DottedHeavy),
+            ("dashedHeavy", ST_Underline::DashedHeavy),
+            ("dashLong", ST_Underline::DashLong),
+            ("dashLongHeavy", ST_Underline::DashLongHeavy),
+            ("dashDotHeavy", ST_Underline::DashDotHeavy),
+            ("dashDotDotHeavy", ST_Underline::DashDotDotHeavy),
+            ("wavyHeavy", ST_Underline::WavyHeavy),
+            ("wavyDouble", ST_Underline::WavyDouble),
+        ] {
+            let rpr = parse_rpr(&format!(r#"<w:u w:val="{raw}" w:color="CC0000"/>"#));
+            assert_eq!(rpr.underline, Some(expected));
+            assert_eq!(expected.to_str(), raw);
+            let spec = rpr.underline_color_spec().expect("underline color spec");
+            assert_eq!(spec.color.as_deref(), Some("CC0000"));
+        }
+
+        let style_rpr = parse_rpr(
+            r#"<w:u w:val="single" w:color="0563C1" w:themeColor="accent1" w:themeShade="BF"/>"#,
+        );
+        let mut merged = CT_RPr::default();
+        merged.merge_from(&style_rpr);
+        let merged_spec = merged.underline_color_spec().expect("inherited color spec");
+        assert_eq!(merged_spec.theme_color.as_deref(), Some("accent1"));
+        assert_eq!(merged_spec.theme_shade, Some(0xBF));
+
+        // Direct <w:u w:val="none"/> clears inherited underline color carrier.
+        let clear_rpr = parse_rpr(r#"<w:u w:val="none"/>"#);
+        merged.merge_from(&clear_rpr);
+        assert_eq!(merged.underline, Some(ST_Underline::None));
+        assert_eq!(merged.underline_color_spec(), None);
+
+        // D4: unrelated non-carrier raw XML at RPR_UNDERLINE_SLOT must survive
+        // merge_from and must not affect underline_color_spec().
+        let mut with_foreign = CT_RPr::default();
+        with_foreign
+            .revision_xml
+            .push(br#"<x:keep xmlns:x="urn:example:keep"/>"#.to_vec());
+        with_foreign
+            .revision_xml_positions
+            .push((RPR_UNDERLINE_SLOT, 0));
+        assert_eq!(with_foreign.underline_color_spec(), None);
+        with_foreign.merge_from(&style_rpr);
+        assert!(
+            with_foreign
+                .revision_xml
+                .iter()
+                .any(|raw| raw.starts_with(b"<x:keep")),
+            "non-carrier raw XML at RPR_UNDERLINE_SLOT must survive merge_from"
+        );
+        assert_eq!(
+            with_foreign
+                .underline_color_spec()
+                .and_then(|s| s.theme_color),
+            Some("accent1".to_owned())
+        );
     }
 }

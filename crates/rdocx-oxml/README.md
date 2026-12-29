@@ -1,5 +1,9 @@
 # rdocx-oxml
 
+<p>
+  <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
+</p>
+
 `rdocx-oxml` provides typed WordprocessingML parts for tools that need
 schema-level control. It accepts namespace aliases, serializes children in
 schema order, and retains unmodelled XML alongside typed edits.
@@ -19,7 +23,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-oxml | 1,650,565 compressed bytes, 10,204,318 member bytes, 32 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-oxml` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-19 |
+| Crates.io archive: rdocx-oxml | 1,757,988 compressed bytes, 10,896,948 member bytes, 32 members | 0.19.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-oxml` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 
 ## Use it when
 
@@ -48,5 +52,5 @@ assert_eq!(document.body.paragraphs().count(), 1);
 
 ```toml
 [dependencies]
-rdocx-oxml = "0.18.0"
+rdocx-oxml = "0.19.0"
 ```

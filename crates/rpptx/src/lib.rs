@@ -28683,6 +28683,7 @@ fn handout_slide_number(
         note: None,
         note_reference_source: None,
         tab_aligned: None,
+        horizontal_scale: None,
     }))
 }
 
@@ -30769,6 +30770,7 @@ fn render_media_placeholder(
             note: None,
             note_reference_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
         })],
     })
 }

@@ -8462,7 +8462,7 @@ fn m23_layout_and_data_tables_match_word() {
     let fragments = layout.body_layout_fragments(0).unwrap();
     assert_eq!(fragments.len(), 1);
     assert!(
-        (fragments[0].width - 270.0).abs() < 0.01,
+        (fragments[0].width - 468.0 * 0.725).abs() < 0.01,
         "{}",
         fragments[0].width
     );
@@ -9472,6 +9472,8 @@ fn independent_nested_tables_measure_to_one_final_height() {
         let mut nested = cell.add_table_checked(1, 1).unwrap();
         nested.cell(0, 0).unwrap().set_text("Short nested table");
     }
+    // Separate the tables so Word keeps each table's own bottom border.
+    document.add_paragraph("");
     {
         let mut table = document.add_table(1, 2);
         table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap();
@@ -9550,7 +9552,7 @@ fn independent_nested_tables_measure_to_one_final_height() {
         .layout_deterministic_with_options(rdocx::RenderOptions::default())
         .unwrap();
     let first = layout.body_layout_fragments(0).unwrap();
-    let second = layout.body_layout_fragments(1).unwrap();
+    let second = layout.body_layout_fragments(2).unwrap();
     assert_eq!(first.len(), 1);
     assert_eq!(second.len(), 1);
     assert!((first[0].height - second[0].height).abs() < 0.001);
@@ -14113,9 +14115,10 @@ mod header_footer_pdf {
         seed.add_paragraph("seed");
         let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
             .expect("seed package opens");
+        // Separate the English word from the PAGE result so it can be hyphenated.
         package.set_part(
             "/word/document.xml",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:bidi/></w:pPr><w:r><w:rPr><w:rtl/><w:lang w:bidi="ar-SA"/></w:rPr><w:t>العربية</w:t></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:rtl/></w:rPr><w:t>99</w:t></w:r></w:fldSimple><w:r><w:rPr><w:rtl w:val="0"/><w:lang w:val="en-US"/><w:sz w:val="72"/></w:rPr><w:t>representation</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="3600" w:h="15840"/><w:pgMar w:top="720" w:right="360" w:bottom="720" w:left="360"/></w:sectPr></w:body></w:document>"#.as_bytes().to_vec(),
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:bidi/></w:pPr><w:r><w:rPr><w:rtl/><w:lang w:bidi="ar-SA"/></w:rPr><w:t>العربية</w:t></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:rtl/></w:rPr><w:t>99</w:t></w:r></w:fldSimple><w:r><w:rPr><w:rtl w:val="0"/><w:lang w:val="en-US"/><w:sz w:val="72"/></w:rPr><w:t xml:space="preserve"> representation</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="3600" w:h="15840"/><w:pgMar w:top="720" w:right="360" w:bottom="720" w:left="360"/></w:sectPr></w:body></w:document>"#.as_bytes().to_vec(),
         );
         let mut bytes = std::io::Cursor::new(Vec::new());
         package.write_to(&mut bytes).unwrap();
@@ -22187,8 +22190,15 @@ mod advanced_table_authoring_and_geometry {
             mirror_margins: false,
             gutter_at_top: false,
             do_not_use_html_paragraph_auto_spacing: false,
+            do_not_expand_shift_return: false,
+            display_background_shape: false,
+            do_not_use_indent_as_numbering_tab_stop: false,
+            allow_space_of_same_style_in_table: false,
+            split_pg_break_and_para_mark: false,
+            diagram_drawings: std::collections::HashMap::new(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
+            wp_justification: false,
             legacy_table_positioning: false,
             modern_footnote_layout: false,
             footnote_layout_like_word8: false,
@@ -22497,12 +22507,12 @@ mod advanced_table_authoring_and_geometry {
         });
         assert_eq!(grid_points(&table), declared_points);
 
-        // An authored percentage width keeps the declared grid.
+        // A 100% table fills the available width and preserves the grid's proportions.
         table.properties = Some(CT_TblPr {
             width: Some(CT_TblWidth::pct(5000)),
             ..CT_TblPr::default()
         });
-        assert_eq!(grid_points(&table), declared_points);
+        assert_eq!(grid_points(&table), [90.0, 270.0]);
 
         // An auto width with an autofit layout engages.
         table.properties = Some(CT_TblPr {
@@ -22663,9 +22673,10 @@ mod advanced_table_authoring_and_geometry {
     ///
     /// Rows 1 to 6 are the fixed-grid table, which keeps its declared 144,
     /// 144 and 180 point columns. Rows 7 to 10 are the auto-width autofit
-    /// table, whose narrow `ID` column measures 9.54 points against a 231.48
+    /// table, whose narrow `ID` column measures 9.54 points against a 231.60
     /// point heading column and whose total stops short of the 468 point text
-    /// column because the content fits. Rows 11 to 14 are the nested table,
+    /// column because the content fits. F-X542 leaves optional OpenType
+    /// ligatures off for the authored heading. Rows 11 to 14 are the nested table,
     /// which resolves its own grid inside the owning cell content box.
     /// F-X183 removes implicit side padding. Supplemental DELTA review binds
     /// the exact Base and current outputs. This source-built geometry pin is
@@ -22678,9 +22689,9 @@ mod advanced_table_authoring_and_geometry {
         (216.0, 94.49, 144.0, 22.49),
         (360.0, 94.49, 180.0, 22.49),
         (72.0, 116.98, 9.54, 22.49),
-        (81.54, 116.98, 231.48, 22.49),
+        (81.54, 116.98, 231.60, 22.49),
         (72.0, 139.47, 9.54, 22.49),
-        (81.54, 139.47, 231.48, 22.49),
+        (81.54, 139.47, 231.60, 22.49),
         (306.0, 184.45, 112.5, 22.49),
         (418.5, 184.45, 112.5, 22.49),
         (306.0, 206.94, 112.5, 22.49),
@@ -22724,8 +22735,9 @@ mod f266a_mixed_script_typography {
     /// representation difference away from the printed digits, and it is
     /// applied to a value whose sign of zero has been normalised, because
     /// `format!("{:.4}", -0.0)` renders `-0.0000`.
+    /// F-X533 aligns the Arabic and Hebrew paragraphs to their right margin.
     pub(super) const MIXED_SCRIPT_GEOMETRY_DIGEST: &str =
-        "9843dd6ea08c8818e3826cca70a9762a00e32a82a3259afa14b05251b64847fb";
+        "abae570119bd2b6e41c5474530a4fd2de26b442f5d127082925149ceac534c92";
 
     /// One page holding all five scripts, authored through the public facade.
     ///
@@ -23734,7 +23746,8 @@ mod floating_table_placement_and_wrap {
     /// the left margin plus the 100 point table plus its 9 point right
     /// clearance. The page float sits on the right, so the lines beside it keep
     /// their left edge and lose their right. A box ends at the ink, since the
-    /// space after the last word of a wrapped line hangs past it.
+    /// space after the last word of a wrapped line hangs past it. F-X542
+    /// leaves optional OpenType ligatures off for the authored prose.
     #[test]
     fn floating_tables_match_reviewed_word_page_geometry_and_pagination() {
         let mut document = Document::new();
@@ -23772,7 +23785,7 @@ mod floating_table_placement_and_wrap {
             boxes_in_band(first, 68.0, 120.98),
             [
                 (82.47, 181.0, 522.9),
-                (96.96, 181.0, 277.95),
+                (96.96, 181.0, 278.03),
                 (119.46, 181.0, 522.9),
             ],
             "margin-anchored float geometry moved"
@@ -23781,7 +23794,7 @@ mod floating_table_placement_and_wrap {
             boxes_in_band(first, 321.89, 374.87),
             [
                 (336.36, 181.0, 522.9),
-                (350.85, 181.0, 277.95),
+                (350.85, 181.0, 278.03),
                 (373.34, 181.0, 522.9),
             ],
             "text-anchored float geometry moved"
@@ -23790,7 +23803,7 @@ mod floating_table_placement_and_wrap {
             boxes_in_band(first, 446.0, 498.98),
             [
                 (455.31, 72.0, 341.42),
-                (469.8, 72.0, 241.43),
+                (469.8, 72.0, 241.51),
                 (492.29, 72.0, 341.42),
             ],
             "page-anchored float geometry moved"
@@ -23915,8 +23928,10 @@ mod f266c_character_grid_and_vertical_text {
     /// page in paint order with the properties F-266a's serialisation records,
     /// and the six coefficients of the transform that maps the run into page
     /// space, which is what makes a lost or altered rotation fail here.
+    /// F-X464 advances the first line by its grid-adjusted proportional
+    /// spacing. F-X542 leaves optional ligatures off in the Latin control.
     const GRID_AND_VERTICAL_GEOMETRY_DIGEST: &str =
-        "c7df3d5c45f89a4b4c86a1e218a899cbf07599b173bc6a10972e6d457efa4904";
+        "0910f8e2c06a11d940164b9223ca6cfaf2c7c71e1b7c8ca61e13b81d48334c25";
 
     /// One coordinate, with the sign of zero normalised, as F-266a documents.
     fn number(value: f64) -> String {
@@ -24828,6 +24843,7 @@ mod f266c_character_grid_and_vertical_text {
             let mut document = Document::new();
             {
                 let mut paragraph = document.add_paragraph("first");
+                paragraph.set_line_spacing_multiple(1.0);
                 paragraph.add_line_break();
                 paragraph.add_run("second");
             }
@@ -25311,9 +25327,8 @@ fn mixed_rich_notes_match_word_at_section_and_document_end_boundaries() {
     const WORD_ORACLE_VERSION: &str = "Microsoft Word 16.113.2 build 16.113.26092012";
     // Word's AX view of this generated DOCX has two pages. Body markers are
     // 1/i and 2/ii, and both endnotes follow the final body text on page two.
-    // F-279 now retains that measured document-end flow on page two.
-    // The authored native default decimal marker policy remains independent
-    // of this bounded physical placement regression.
+    // F-279 retains that measured document-end flow on page two.
+    // F-X584 gives omitted endnote formats Word's lowercase Roman default.
     const WORD_PAGE_COUNT: usize = 2;
     let mut document = Document::new();
     document.add_paragraph("First section body");
@@ -25371,11 +25386,11 @@ fn mixed_rich_notes_match_word_at_section_and_document_end_boundaries() {
         WORD_PAGE_COUNT,
         "{WORD_ORACLE_VERSION}: {text}"
     );
-    assert!(pages[0].contains("First section body11"), "{text}");
-    assert!(!pages[0].contains("First section body1i"), "{text}");
+    assert!(pages[0].contains("First section body1i"), "{text}");
+    assert!(!pages[0].contains("First section body11"), "{text}");
     assert!(pages[0].contains("first footnote body"), "{text}");
-    assert!(pages[1].contains("Second section body22"), "{text}");
-    assert!(!pages[1].contains("Second section body2ii"), "{text}");
+    assert!(pages[1].contains("Second section body2ii"), "{text}");
+    assert!(!pages[1].contains("Second section body22"), "{text}");
     assert!(pages[1].contains("second footnote body"), "{text}");
     assert!(pages[1].contains("first endnote body"), "{text}");
     assert!(pages[1].contains("second endnote body"), "{text}");
@@ -39014,6 +39029,15 @@ fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_revers
     check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(true, "formatter");
 }
 
+fn document_with_pinned_metadata_for_package_fingerprints() -> rdocx::Document {
+    let mut document = rdocx::Document::new();
+    // These golden packages encode the fixture producer version.
+    let mut properties = document.application_properties().unwrap().clone();
+    properties.application_version = Some("00.0018".to_owned());
+    document.set_application_properties(properties).unwrap();
+    document
+}
+
 #[test]
 fn template_range_copies_get_their_own_header_and_references() {
     use rdocx::{FieldEvaluationContext, MailMergeData, MailMergeRecord};
@@ -39352,7 +39376,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     // with a REF and an anchor to `Loop` appended. Returns the document and
     // its final section properties.
     fn seed(picture: bool) -> (Document, String) {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         if picture {
             let mut pixmap = resvg::tiny_skia::Pixmap::new(2, 2).unwrap();
             pixmap.fill(resvg::tiny_skia::Color::from_rgba8(0, 0, 200, 255));
@@ -39389,7 +39413,7 @@ fn template_range_copies_get_their_own_header_and_references() {
         first: Option<&str>,
         body: impl Fn(&str) -> String,
     ) -> Document {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         source.set_header("HDRSEED");
         if footer.is_some() {
             source.set_footer("FTRSEED");
@@ -39504,7 +39528,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     // A1: a header holding only a picture has a relationship of its own, so
     // each copy gets its own part with its own drawing id.
     {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         let mut pixmap = resvg::tiny_skia::Pixmap::new(2, 2).unwrap();
         pixmap.fill(resvg::tiny_skia::Color::from_rgba8(0, 0, 200, 255));
         source.set_header_image(
@@ -39581,7 +39605,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     // A2: a footnote and a comment inside the range define the bookmark the
     // header references, so each copy's REF follows its own companion copy.
     {
-        let mut noted = Document::new();
+        let mut noted = document_with_pinned_metadata_for_package_fingerprints();
         noted.set_header("HDRSEED");
         let id = noted.add_footnote("NOTESEED");
         noted.add_paragraph("seed").add_footnote_ref(id);
@@ -39626,7 +39650,7 @@ fn template_range_copies_get_their_own_header_and_references() {
         ));
     }
     {
-        let mut commented = Document::new();
+        let mut commented = document_with_pinned_metadata_for_package_fingerprints();
         commented.set_header("HDRSEED");
         commented.add_paragraph("seed");
         let id = commented
@@ -39688,7 +39712,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     }
     // A6: a plain header with no reference stays shared.
     {
-        let mut source = Document::new();
+        let mut source = document_with_pinned_metadata_for_package_fingerprints();
         source.set_header("plain-hdr");
         let bytes = source.to_bytes().unwrap();
         let sect = final_sect(&part(&package_of(bytes.clone()), "/word/document.xml"));
@@ -40052,7 +40076,7 @@ fn template_range_copies_get_their_own_header_and_references() {
     }
     // A20: a header REF to a bookmark in a footnote outside the range.
     {
-        let mut noted = Document::new();
+        let mut noted = document_with_pinned_metadata_for_package_fingerprints();
         noted.set_header("HDRSEED");
         let id = noted.add_footnote("NOTESEED");
         noted.add_paragraph("seed").add_footnote_ref(id);
@@ -48496,7 +48520,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     /// A package whose bibliography collection part holds `bytes`.
     fn with_collection(bytes: Vec<u8>) -> Document {
-        let mut document = Document::new();
+        let mut document = document_with_pinned_metadata_for_package_fingerprints();
         document
             .add_custom_xml_store(collection("b", "", "").as_bytes(), &[])
             .unwrap();
@@ -48535,7 +48559,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     let settings_part = "/word/settings.xml";
 
     // M1. The pass 1 reproducer: External source, one mapping, one recipient.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(document.set_mail_merge_package(options(
         external(),
         vec![mapping(0, "First", "FirstName")],
@@ -48546,7 +48570,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     // M2. Embedded source, two mappings with language and dynamic address,
     // two recipients and every text setting.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let mut first = mapping(0, "First", "FirstName");
     first.language = Some("en-US".into());
     let mut last = mapping(1, "Last", "LastName");
@@ -48560,7 +48584,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     report("M2-merge-embedded-full", result, &mut document, &dump);
 
     // M3. M1, then a second call with another mapping and recipient set.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .set_mail_merge_package(options(
             external(),
@@ -48588,13 +48612,13 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         // relationship children need no declaration.
         ("M7-merge-existing-odso-binds-r", "w", r#"<w:mailMerge><w:mainDocumentType w:val="formLetters"/><w:dataType w:val="textFile"/><w:odso xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:udl w:val="Provider=kept"/></w:odso></w:mailMerge>"#.to_owned()),
     ] {
-        let mut document = package_with(&mut Document::new(), &[(settings_part, settings(prefix, &inner))]);
+        let mut document = package_with(&mut document_with_pinned_metadata_for_package_fingerprints(), &[(settings_part, settings(prefix, &inner))]);
         let result = outcome(document.set_mail_merge_package(options(external(), vec![mapping(0, "First", "FirstName")], vec![recipient(0, b"tag", true)], true)));
         report(name, result, &mut document, &dump);
     }
 
     // M6. Remove after M1, a control.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .set_mail_merge_package(options(
             external(),
@@ -48607,7 +48631,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     report("M6-merge-remove", result, &mut document, &dump);
 
     // S1. Two authored sources in a new collection.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .add_bibliography_source(&person_source("SRC01", "Lovelace", "Engines", "1843"))
         .unwrap();
@@ -48617,7 +48641,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     report("S1-sources-add", result, &mut document, &dump);
 
     // S2. A source added to a Word-style ns0 collection.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .add_custom_xml_store(ns0_collection().as_bytes(), &[])
         .unwrap();
@@ -48632,7 +48656,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         ("S3-sources-replace", false),
         ("S4-sources-replace-ns0", true),
     ] {
-        let mut document = Document::new();
+        let mut document = document_with_pinned_metadata_for_package_fingerprints();
         let tag = if ns0 {
             document
                 .add_custom_xml_store(ns0_collection().as_bytes(), &[])
@@ -48673,7 +48697,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     }
 
     // S5. Remove, a control.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document
         .add_bibliography_source(&person_source("SRC01", "Lovelace", "Engines", "1843"))
         .unwrap();
@@ -48685,7 +48709,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     // O1 to O4. Other writers of settings.xml and custom XML parts, for the
     // behaviour search.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(
         document.set_bibliography_options(&rdocx::BibliographyOptions {
             style: rdocx::BibliographyStyle::ApaSixthEdition,
@@ -48695,7 +48719,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         }),
     );
     report("O1-bibliography-options", result, &mut document, &dump);
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(
         document
             .set_document_variable("ProbeVar", "value")
@@ -48709,7 +48733,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
         &dump,
     );
     let mut document = package_with(
-        &mut Document::new(),
+        &mut document_with_pinned_metadata_for_package_fingerprints(),
         &[(settings_part, settings("ns0", ""))],
     );
     let result = outcome(
@@ -48718,7 +48742,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
             .and_then(|_| document.set_update_fields_on_open(Some(true))),
     );
     report("O3-settings-ns0-variables", result, &mut document, &dump);
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     let result = outcome(document.add_custom_xml_store(
         br#"<p:item xmlns:p="urn:probe"><p:child/></p:item>"#,
         &["urn:probe"],
@@ -48830,7 +48854,10 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
             true,
         ),
     ] {
-        let mut document = package_with(&mut Document::new(), &[(settings_part, xml)]);
+        let mut document = package_with(
+            &mut document_with_pinned_metadata_for_package_fingerprints(),
+            &[(settings_part, xml)],
+        );
         let mut first = mapping(0, "First", "FirstName");
         first.language = Some("en-US".into());
         let result = outcome(document.set_mail_merge_package(options(
@@ -48862,7 +48889,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
             ),
         ),
     ] {
-        let mut document = Document::new();
+        let mut document = document_with_pinned_metadata_for_package_fingerprints();
         let saved = document.to_bytes().unwrap();
         let mut package = oxml_opc::OpcPackage::from_reader(Cursor::new(saved)).unwrap();
         package.set_part(settings_part, bom(&format!("{declaration}{xml}")));
@@ -48880,7 +48907,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
 
     // MM1: `Document::mail_merge` output from an authored package, a control
     // whose settings and recipient parts carry the authored bytes.
-    let mut document = Document::new();
+    let mut document = document_with_pinned_metadata_for_package_fingerprints();
     document.add_paragraph("Dear ");
     document
         .set_mail_merge_package(options(
@@ -49860,18 +49887,22 @@ fn issue424_note_authoring_marker_source_survives_save_reopen_and_imported_absen
     imported_package.write_to(&mut buffer).unwrap();
     let imported = Document::from_bytes(buffer.get_ref()).unwrap();
     let result = imported.layout_deterministic().unwrap();
-    let mut bodyless_numbers = 0;
+    let mut note_body_markers = Vec::new();
     for page in &result.layout.pages {
         oxml_layout::walk(&page.elements, &mut |element, _| {
             if let oxml_layout::PositionedElement::Text(run) = element
                 && run.note.is_none()
-                && matches!(run.text.as_str(), "1" | "2")
+                && matches!(run.text.as_str(), "1" | "2" | "i")
             {
-                bodyless_numbers += 1;
+                note_body_markers.push(run.text.clone());
             }
         });
     }
-    assert_eq!(bodyless_numbers, 1, "only the actual endnote mark remains");
+    assert_eq!(
+        note_body_markers,
+        ["i"],
+        "only the actual endnote mark remains"
+    );
 }
 
 #[test]

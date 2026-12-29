@@ -8,6 +8,8 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+import time
+from urllib.error import HTTPError
 import urllib.request
 
 
@@ -110,6 +112,19 @@ def verify_directory(
             )
 
 
+def open_corpus_response(request: urllib.request.Request):
+    # The pinned server sometimes returns 503 when its backend is at capacity.
+    for delay in (2, 4):
+        try:
+            return urllib.request.urlopen(request, timeout=60)
+        except HTTPError as error:
+            if error.code != 503:
+                raise
+            error.close()
+            time.sleep(delay)
+    return urllib.request.urlopen(request, timeout=60)
+
+
 def fetch(
     output: Path, entries: list[tuple[str, str, str, str, str, str, str]]
 ) -> None:
@@ -126,7 +141,7 @@ def fetch(
         temporary = output / f".{relative_path}.download"
         request = urllib.request.Request(url, headers={"User-Agent": "rdocx-corpus-fetcher/1"})
         try:
-            with urllib.request.urlopen(request, timeout=60) as response, temporary.open(
+            with open_corpus_response(request) as response, temporary.open(
                 "wb"
             ) as stream:
                 while chunk := response.read(1024 * 1024):

@@ -273,8 +273,11 @@ impl LineJoin {
     }
 
     pub fn miter(limit: Option<i32>) -> Result<Self> {
+        // Some presentation producers write `<a:miter lim="0"/>`. Treat zero as
+        // the default miter limit instead of rejecting the whole shape, while a
+        // negative limit remains malformed.
         if let Some(limit) = limit {
-            validate_positive_percentage("miter", "lim", limit)?;
+            validate_miter_limit(limit)?;
         }
         Ok(Self::Miter {
             limit,
@@ -651,7 +654,10 @@ fn parse_custom_dash(reader: &mut Reader<&[u8]>) -> Result<CustomDash> {
 }
 
 fn parse_empty_dash_stop(start: &BytesStart<'_>) -> Result<DashStop> {
-    DashStop::new(required_parse(start, b"d")?, required_parse(start, b"sp")?)
+    DashStop::new(
+        required_percent_i32(start, b"d")?,
+        required_percent_i32(start, b"sp")?,
+    )
 }
 
 fn write_dash<W: Write>(writer: &mut Writer<W>, dash: &LineDash) -> Result<()> {
@@ -702,7 +708,7 @@ fn parse_empty_join(start: &BytesStart<'_>) -> Result<LineJoin> {
     match local_name(start.name().as_ref()) {
         b"round" => Ok(LineJoin::round()),
         b"bevel" => Ok(LineJoin::bevel()),
-        b"miter" => LineJoin::miter(optional_parse(start, b"lim")?),
+        b"miter" => LineJoin::miter(optional_percent_i32(start, b"lim")?),
         _ => Err(unexpected(start)),
     }
 }
@@ -728,7 +734,7 @@ fn write_join<W: Write>(writer: &mut Writer<W>, join: &LineJoin) -> Result<()> {
         } => ("a:miter", *limit, raw_children),
     };
     if let Some(limit) = limit {
-        validate_positive_percentage("miter", "lim", limit)?;
+        validate_miter_limit(limit)?;
     }
     let limit_text = limit.map(|value| value.to_string());
     let mut start = BytesStart::new(name);
@@ -837,6 +843,19 @@ fn validate_positive_percentage(element: &str, attribute: &str, value: i32) -> R
     }
 }
 
+fn validate_miter_limit(value: i32) -> Result<()> {
+    if value >= 0 {
+        Ok(())
+    } else {
+        Err(LineError::InvalidAttribute {
+            element: "miter".to_owned(),
+            attribute: "lim".to_owned(),
+            value: value.to_string(),
+        })
+    }
+}
+
+#[cfg(test)]
 fn required_parse<T: std::str::FromStr>(start: &BytesStart<'_>, name: &[u8]) -> Result<T> {
     let matched = start
         .attributes()
@@ -856,9 +875,30 @@ fn required_parse<T: std::str::FromStr>(start: &BytesStart<'_>, name: &[u8]) -> 
         .map_err(|_| invalid(start, name, value.to_owned()))
 }
 
-fn optional_parse<T: std::str::FromStr>(start: &BytesStart<'_>, name: &[u8]) -> Result<Option<T>> {
+fn required_percent_i32(start: &BytesStart<'_>, name: &[u8]) -> Result<i32> {
+    let matched = start
+        .attributes()
+        .flatten()
+        .find(|attribute| matches_local_name(attribute.key.as_ref(), name));
+    let raw = matched
+        .as_ref()
+        .and_then(|attribute| std::str::from_utf8(attribute.value.as_ref()).ok());
+    let value = raw.ok_or_else(|| LineError::MissingAttribute {
+        element: String::from_utf8_lossy(local_name(start.name().as_ref())).into_owned(),
+        attribute: String::from_utf8_lossy(name).into_owned(),
+    })?;
+    #[cfg(test)]
+    tests::observe_numeric_value(start, value);
+    crate::namespace::parse_ooxml_percent_i32(value)
+        .ok_or_else(|| invalid(start, name, value.to_owned()))
+}
+
+fn optional_percent_i32(start: &BytesStart<'_>, name: &[u8]) -> Result<Option<i32>> {
     get_attr(start, name)
-        .map(|value| value.parse().map_err(|_| invalid(start, name, value)))
+        .map(|value| {
+            crate::namespace::parse_ooxml_percent_i32(&value)
+                .ok_or_else(|| invalid(start, name, value))
+        })
         .transpose()
 }
 
@@ -1153,7 +1193,7 @@ mod tests {
             br#"<a:ln><a:prstDash val="longer"/></a:ln>"#,
             br#"<a:ln><a:custDash><a:ds sp="100000"/></a:custDash></a:ln>"#,
             br#"<a:ln><a:custDash><a:ds d="0" sp="100000"/></a:custDash></a:ln>"#,
-            br#"<a:ln><a:miter lim="0"/></a:ln>"#,
+            br#"<a:ln><a:miter lim="-1"/></a:ln>"#,
             br#"<a:ln><a:headEnd type="spear"/></a:ln>"#,
             br#"<a:ln><a:tailEnd w="huge"/></a:ln>"#,
         ];
@@ -1173,5 +1213,18 @@ mod tests {
             CT_LineProperties::from_xml(cases[1]),
             Err(LineError::LineWidthOutOfRange(20_116_801))
         ));
+    }
+
+    #[test]
+    fn miter_zero_limit_is_tolerated_and_round_trips() {
+        // A zero miter limit is accepted and kept so the part round-trips.
+        let xml = br#"<a:ln w="16291" cap="flat"><a:noFill/><a:prstDash val="solid"/><a:miter lim="0"/></a:ln>"#;
+        let parsed = CT_LineProperties::from_xml(xml).unwrap();
+        assert!(matches!(
+            parsed.join,
+            Some(LineJoin::Miter { limit: Some(0), .. })
+        ));
+        let written = parsed.to_xml().unwrap();
+        assert_eq!(CT_LineProperties::from_xml(&written).unwrap(), parsed);
     }
 }

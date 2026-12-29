@@ -2783,6 +2783,93 @@ The SHA-bound PowerPoint artifact is
 `7525e9a088c5fbf58fa1ed98cdfa0ec2fabf998662112ced7a6b6521f2c4edfc`.
 The recorded crop result is `750x450 differing=0`.
 
+## Word list marker line extents
+
+Measure ordinary decimal, alphabetic, Verdana bullet and Symbol bullet
+markers above smaller body text in Word. Include a marker-only paragraph,
+whitespace, matched sizes, exact spacing and the unaffected unnumbered
+control. Compare body and cell pagination through the same line-height
+provider and retain the selected physical glyphs. Check the original
+table and tracked development witnesses before frozen conversion.
+
+## Word single font alternate controls
+
+Compare Word-selected Courier New and Batang against opted-in system
+rendering for unavailable primary families with one declared alternate.
+Use the physical family and face index for font outcomes. Cover an
+available primary, caller precedence, missing and multiple alternates,
+a warm alternate edit and reopen, the deterministic path, same and different layout transfers, and a
+generic script fallback for an unrelated family. The installed collection file is used through
+local system discovery. Measure both revision views on unchanged
+development inputs and the pinned conversion replay.
+
+## Installed Word MS Gothic collection controls
+
+The isolated Word font-database test admits the known collection filename
+with no Office installation dependency. The native Mac controls compare
+MS Gothic, MS UI Gothic, MS PGothic and the two Japanese family aliases.
+The exact release compares selected physical faces under regular and bold
+formatting and compares regular glyph widths against Word. Record bold
+ink-width differences under the existing synthesis policy. Unrelated family
+requests preserve their existing physical selections. The benchmark
+qualification measures both views from unchanged inputs and keeps
+deterministic and shared font-source checks separate.
+
+## Installed Word Lucida Sans Unicode controls
+
+Use the isolated Word font-database test to prove the exact filename is
+admitted without an Office installation. On the native comparison,
+retain the same page count and compare the selected face and text
+origins against the saved Word PDFs in both revision views. Compare
+ordinary system-font output with the caller-font diagnostic and
+retain the deterministic and shared font-source controls.
+
+## Word comparison redlines for deleted comment threads
+
+Compare an ordinary source paragraph and its comment against an edited
+document without that paragraph or its comment bundle. Verify that the
+unresolved redline has standard definitions for its deleted markers and
+reopens normally in Word. Compare the accepted and rejected saved text,
+comment identities and anchors. Exercise whole and selected comment
+resolution while preserving unrelated revision ownership.
+
+## Word paragraph spacing after a standalone run page break
+
+Compare the first line after a paragraph-final run break with direct,
+inherited and zero before spacing. The regular single-column controls use
+the same physical baseline in Mac Word. Verify the first-page and same-page
+spacing, a following paragraph's own page break, and agreement of full and
+bounded layout. A page-top wrapping drawing in a later block retains
+the same clearance with or without before spacing. Recheck the unchanged benchmark development input with
+the exact release CLI.
+
+## Two-line Word widow and keep controls
+
+Use a page with room for exactly one line of a two-line paragraph. Native
+Word and deterministic layout controls check direct and inherited widow
+control off, widow control on, keep-lines, the preceding keep-with-next
+case and an already fitting paragraph. Assert physical page ownership
+and single paint of each visible marker. The native self-keep fixture
+leaves either one or two lines on a regular single-column page. The
+last line moves with the successor. The same-page fit, widow control,
+keep-lines and explicit successor page break retain their own placement.
+The bounded path compares both marker pages with full layout. A later
+direct or style-inherited wrapping frame keeps the opener on page two
+and preserves full and bounded page-one paint. The continuous column
+control isolates the opening-band decision with the same line heights.
+
+## Explicit Word run-font list controls
+
+The Word layout tests verify the requested family in each script slot, the
+ASCII fallback and the treatment of theme names as literals. A bundled
+bold italic comparison checks the selected face, origin and glyph advances
+against the corresponding single family. A missing family followed by a
+known secondary name retains the provider's normal missing-font output.
+The styled source XML is identical before and after layout. Native Mac Word
+controls record the physical face for plain, quoted, empty and missing
+first segments. Frozen conversion replay measures both revision views on
+unmodified benchmark originals.
+
 ## The mixed-script geometry golden gate
 
 `mixed_script_page_matches_the_pinned_geometry_and_reading_order` builds one
@@ -4972,7 +5059,7 @@ in CI.
 | changes | On pushes and pull requests, classify changed paths for the nine filtered jobs with `dorny/paths-filter` v4.0.3 pinned to reviewed commit `ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d` |
 | test | Install exact uv 0.10.2, Poppler 26.01.0, LibreOffice 26.2.5.2, and Pandoc 3.10, fetch both pinned corpora, run the pinned Pandoc texmath differential and exact locked release-mode 1,000-page performance regression with one test thread, run `python3 scripts/docx_authoring_conformance.py --public`, run `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py` with an isolated uv cache and 8 MiB Rust test-thread stack, run the exact locked deterministic animation golden, then run `python3 scripts/golden_png_harness.py --check`. The job uses development optimization1 with debug assertions and overflow checks explicitly enabled. |
 | no-default-features | `cargo test -p oxml-layout --no-default-features`, then set up uv 0.10.2, fetch the pinned presentation corpus and run `cargo test -p rpptx --no-default-features --features default-template --test integration` with an isolated uv cache and an 8 MiB Rust test-thread stack |
-| wasm | Locked `wasm32-unknown-unknown` checks, `wasm-pack test --node`, and local bundler pack and fresh-install gates for `rdocx-wasm` and `rpptx-wasm` |
+| wasm | Locked `wasm32-unknown-unknown` checks, `wasm-pack test --node`, and local web pack, `stage-npm-package`, `npm-release-artifacts`, and fresh Node ESM install gates for `rdocx-wasm` and `rpptx-wasm` |
 | prose | `python3 scripts/prose_check.py` and `python3 scripts/sync_agent_skills.py --check` |
 | release-regressions | Install cargo-release 1.1.3 with its locked dependency graph, then run `python3 -m unittest scripts.test_sprint_workflow` |
 | hash-harness | `python3 scripts/hash_harness.py --check` |
@@ -5184,14 +5271,16 @@ WASM packages with `--locked`, then runs both inline suites through
 Both manifests bind release optimization to `-Oz`,
 `--enable-bulk-memory`, and `--enable-nontrapping-float-to-int`. The last flag
 is required by nontrapping conversion operations emitted by the Rust 1.93
-standard library. CI builds the exact `@tensorbee/rdocx-wasm` and
-`@tensorbee/rpptx-wasm` release bundler packages with locked dependencies. Each
-package is packed locally, installed into a separate fresh consumer through an
-isolated npm cache with scripts disabled, and checked for its exact name,
-version, WASM, JavaScript glue, public declaration, and import. The steps are
-unconditional and propagate ordinary non-zero command status. Structured
-regressions reject optimizer, checksum, package, target, scope, locking,
-installation, authentication, publication, and tag mutations.
+standard library. CI builds the exact `@tensorbee-io/rdocx-wasm` and
+`@tensorbee-io/rpptx-wasm` release web packages with locked dependencies and
+stages them through `stage-npm-package`. Each package is packed locally,
+validated with `npm-release-artifacts`, installed into a separate fresh
+consumer through an isolated npm cache with scripts disabled, and checked for
+its exact name, version, WASM, JavaScript glue, `node.mjs` wrapper, public
+declaration, and standard Node ESM execution. The steps are unconditional and
+propagate ordinary non-zero command status. Structured regressions reject
+optimizer, checksum, package, target, scope, locking, installation,
+authentication, publication, and tag mutations.
 
 The job retains root `contents: read` permission and has no npm publication,
 registry authentication, token, OIDC, release, or tag authority. Checkout
@@ -5218,7 +5307,7 @@ criteria.
 | #158 | Unresolved. Both pinned fixture gates pass: `crates/rdocx-py/tests/test_python_docx_parity.py::test_issue_158_word_fixture_acceptance`, `crates/rdocx-py/tests/test_python_docx_parity.py::test_issue_158_complete_word_workflow`, `crates/rpptx-py/tests/test_documented_examples.py::test_issue_158_deck_fixture_acceptance`. Child Issues 160 and 226 still have acceptance gaps assigned to F-X161 and F-X163. The bookmark-after-table evidence for Issue 163 is recorded below. | open | Keep open |
 | #159 | Pass. All 18 identity rows and seven operations retain identities without identity-only changes: `crates/rdocx-py/tests/test_python_docx_parity.py::test_issue_159_identity_matrix_across_operations`. | closed | Retain closed |
 | #160 | Unresolved. The 11 by 8 producer matrix passes in `crates/rdocx-py/tests/test_python_docx_parity.py::test_issue_160_producer_matrix_across_operations_and_picture`. F-X161 in S84 still owns compact rewritten-part namespace output and full `mc:Ignorable` closure. | open | Keep open |
-| #161 | Pass. Binding and CLI options, edited comments, rebuilt TOCs and marker order are covered by `crates/rdocx-py/tests/test_core.py::test_issue_161_compare_carries_edited_side_comment_thread`, `crates/rdocx-py/tests/test_python_docx_parity.py::test_issue_161_rebuilt_toc_compares_and_resolves_both_sides`, `crates/rdocx-cli/tests/integration.rs::compare_defaults_to_whole_runs_and_word_marks_only_the_changed_word`. | closed | Retain closed |
+| #161 | Pass. Binding and CLI options, edited comments, rebuilt TOCs and marker order are covered by `crates/rdocx-py/tests/test_core.py::test_issue_161_compare_carries_edited_side_comment_thread`, `crates/rdocx-py/tests/test_python_docx_parity.py::test_issue_161_rebuilt_toc_compares_and_resolves_both_sides`, `crates/rdocx-cli/tests/integration.rs::compare_defaults_to_word_and_supports_run_and_character_granularity`. | closed | Retain closed |
 | #162 | Pass. Word pitch, picture height and caption position are pinned by `crates/rdocx/tests/regression_test.rs::a_single_line_takes_the_word_pitch_of_every_bundled_face_and_its_microsoft_name`, `crates/rdocx/tests/regression_test.rs::a_line_mixing_two_sizes_takes_the_word_pitch`, `crates/rdocx/tests/regression_test.rs::a_picture_line_scales_only_the_height_of_its_text`, `crates/rdocx/tests/regression_test.rs::a_figure_and_its_caption_share_the_page_word_puts_them_on`. | closed | Retain closed |
 | #163 | Pass. Native and Python split and comment cases cover direct body coordinates after a table: `crates/rdocx/tests/regression_test.rs::split_run_takes_the_direct_body_index_after_a_table`, `crates/rdocx-py/tests/test_core.py::test_split_run_takes_the_direct_body_index_after_a_table`, `crates/rdocx-py/tests/test_core.py::test_add_comment_on_text_anchors_the_occurrence_after_a_table`. The focused `crates/rdocx/tests/regression_test.rs::bookmark_direct_range_reports_the_index_add_bookmark_took` test passed on the S82 main merge. It checks a bookmark after a table and block content control against the direct body index from `find_content_index`, while preserving the separate recursive range. | closed | Retain closed |
 | #164 | Pass. Failed saves retain old bytes, links and modes in OPC, Word and Presentation: `crates/oxml-opc/src/package.rs::failed_save_keeps_the_destination_and_leaves_no_staging_file`, `crates/rdocx/tests/regression_test.rs::path_saves_replace_the_file_by_rename_and_keep_links_and_permissions`, `crates/rpptx/tests/integration.rs::path_saves_replace_the_file_by_rename_and_keep_links_and_permissions`. | closed | Closed after S82 |
@@ -6411,6 +6500,14 @@ Genuine multi-face acceptance requires the actual intended positive faces or
 an explicit separately accepted native-limit disposition. Preparation and
 historical observations do not grant that acceptance.
 
+The implicit Latin family controls compare missing and empty document
+run-font declarations with a theme declaration in saved Word PDFs.
+Direct fonts, a non-Latin slot beside Latin text, and an inherited
+named font distinguish the effective selection. The unchanged original
+checks the width of an underscore line and the next paragraph's page
+and baseline. Deterministic layout compares the bundled serif through
+the normal text route and checks that the document styles survive.
+
 The accepted Word16.114 build26101123 qualification is bounded. The proper
 Bold-only control has a unique genuine prepared-Bold match in all three
 phases. The paired Italic control has a unique Regular-outline match with
@@ -6970,13 +7067,167 @@ descendant on reject leaves the pending document byte-identical. Ignoring commen
 refused options retain the original graph and immutable source inputs. These
 local controls support the integrated comparison against pinned Word output.
 
+The horizontal exact-line native controls use Calibri, Times New Roman
+and Arial with font sizes from 10 to 16 pt and line heights from 12
+to 30 pt. Compare glyph baselines and line advances independently.
+Include explicit center, top and bottom negative controls and a bounded
+body page prefix.
+
 ### Ordinary benchmark provenance and scoring
+
+The omitted default text-size controls compare omitted `w:sz` in
+`docDefaults/rPrDefault` with authored 10, 11 and 12 pt sizes across
+plain ASCII, non-ASCII Latin, alternate families, deletions, property
+changes, hyperlinks, content controls, list markers, table cells,
+`szCs`-only defaults and absent `docDefaults` in both revision views.
+Check run, marker and empty-paragraph metrics alongside whole and
+bounded parity before running the frozen conversion corpus.
+
+The macOS Office face-discovery controls compare `Calibri Light`
+(regular, italic and bold), `Consolas`, Office `Symbol`,
+`Wingdings`, `Wingdings 2`, `Wingdings 3` and `Webdings` PUA runs,
+and the 22-family Office `DFonts/` control
+(`s992-lead5-office-dfonts-mode15`, including `Aptos`, `Aptos Light`,
+`Aptos SemiBold`, `MS Mincho`, `Yu Gothic`, `Yu Gothic Light`,
+`Yu Mincho`, `Segoe UI Symbol`, `Bookman Old Style`, `Baskerville Old Face`,
+`Microsoft YaHei`, `SimSun`, `Microsoft JhengHei`, `Century Schoolbook`,
+`Gill Sans MT`, `Palatino Linotype`, `Constantia`, `Candara`, `Corbel`,
+`Franklin Gothic Medium`, `Wide Latin` and `Garamond`) against saved
+Mac Word PDFs in both revision views, while staged unit tests confirm
+sorted `DFonts/` directory scanning (including uppercase `.TTF`),
+core macOS system-duplicate skipping, Name ID 1 subfamily aliasing
+across OS/2 weights (290, 300, 350, 500, 600, 800, 900) without base
+family collision, Office symbol replacement over prior system faces,
+preservation on missing or invalid Office files, caller and embedded
+precedence and deterministic-mode and non-Word `FontManager::new()`
+isolation.
+
+The direct RGB888 preview raster gate cross-checks `render_page_to_rgb`
+pixel-for-pixel against `render_page_to_png` decoded through the
+independent PNG decoder (`crate::image::decode_image`) at matched page, DPI and deterministic
+font settings across shaped text, embedded images, antialiased strokes,
+semi-transparent drawing over white, blank-white pages and non-square
+row-major pages. Boundary tests verify `None` returns for out-of-range
+page indexes, non-finite or non-positive DPI and page dimensions, and
+pixel counts exceeding the 64-megapixel cap. Qualification runs the
+Poppler-dependent `oxml-pdf` tests with the pinned tool, compares
+render time and allocation against PNG render plus decode excluding
+layout time, keeps `wasm32-unknown-unknown` builds clean and preserves
+all 49 deterministic hashes.
+
+The empty section-boundary controls compare an ordinary section end,
+a mode-14 paragraph-mark insertion, and a genuine trailing blank
+paragraph. Match Word’s physical page and preserve the authored display
+restart in full and bounded layout.
+
+The literal linefeed controls distinguish a space glyph from a missing
+glyph inside ordinary direct body text. Match one and two linefeeds to
+the same count of authored spaces, and compare an explicit Word line
+break and a whitespace-only paragraph. Verify both revision views,
+source spans, unchanged XML and bounded page output. Check the final
+page's painted ink on the unchanged Word witness.
+
+The omitted paragraph-default controls compare Word compatibility modes
+12 and 15 with a wrapper-only record, an explicitly empty paragraph
+record and the explicit 8 pt and 1.15 line controls across plain body,
+level-0 and nested numbered body items, insertions, deletions,
+paragraph and run property changes, paragraph-mark revisions, content
+controls and main-story `TableNormal` cells. Measure the intervening
+soft line independently from the next paragraph. Keep explicit direct,
+table-style, numbering-level and style spacing, automatic after
+spacing, marker and source positions, related-story exclusions,
+original source styles and bounded body output under test.
+
+The adjacent manual page break and empty section carrier controls
+compare whole and bounded page output in compatibility modes 14
+and 15. Confirm physical section owners, displayed restarts and
+following footer placement. Keep a visible carrier, an intervening
+ordinary blank and a section-end endnote as distinct negative controls.
+
+Compare empty leading continuous sections with different margins
+to explicit next-page controls. Verify the opening footer stays in
+its own page geometry while text and page-anchored tables use their
+following source section. Compare first-body baselines for an
+ordinary empty mark and two exact carrier advances. The overflow
+control verifies a change to the following footer on page 2 and
+the source-aware bounded comparison checks both physical pages. Test
+retained editing identifiers on the empty carrier and retained paragraph
+children on an otherwise matching carrier. Confirm source serialization,
+physical placement and bounded agreement in both views.
+Preserve the existing layout of a following-section footnote and
+a third continuous section.
+
+The Word automatic list-spacing controls measure facing gaps across
+numbering instances and levels, ordinary text and explicit mixed spacing.
+Compare both revision views, cached and bounded layout, the legacy additive
+option and page boundaries before scoring the unchanged public witness.
+
+The modern Word baseline controls measure absolute origins separately
+from line advances. Check active and inactive minimum spacing,
+compressed and expanded proportional spacing, exact spacing, mixed
+heights and continuations. Compare the bounded page prefix against
+full layout before qualifying the unchanged benchmark inputs.
+
+The Word change bar controls compare filled margin bands for an
+isolated middle line, adjacent edits, deleted runs, revised table rows
+and visible gaps in edit coverage. Tracked list-marker controls verify
+author color and underline or strikethrough on `w:pPr/w:rPr/w:ins` and
+`w:del` markers in Tracked view and ordinary black formatting in Accepted
+view. Underline geometry controls verify TrueType `post` table baseline
+offsets and bold-versus-regular stroke thicknesses against the saved
+Mac Word tracked-markup reference (`s992-lead6-tracked-markup-mode15`).
+Test recursive page continuations with alternating edited and ordinary
+lines and preserve the existing plain, legal, accepted, rotated and
+automatic-hyphenation paths.
+
+The Word underline controls distinguish omitted styles without
+inheritance, inherited direct and style-owned values, and explicit
+none. Check source attributes, qualified element placement and
+explicit assignment and clearing through save and reopen. Reuse the
+unchanged original and native reference in each frozen view.
+
+The unchanged section-grid witness includes en spaces and curly double
+quotes. Check its actual paragraph pages and advances after the direct
+opt-out, using Unicode whitespace when comparing extracted word counts.
+
+The section line-grid controls use native text at 12, 24 and 40 pt
+with single, proportional, minimum and exact advances. Direct paragraph
+opt-out is checked with horizontal character pitch and original
+pagination. Text and inline-object behavior have separate controls.
+
+Word author-color controls reverse the physical author order and track
+a returning author and a deletion-only first author. Validate output
+color, ordinary text geometry, explicit plain and legal styling and
+accepted output. Qualify the omitted tracked PDF CLI style against
+the complete pinned replay before default promotion.
+
+
+Retained direct paragraph breaks compare with equivalent run breaks
+through Word and deterministic layout. The controls cover consecutive
+breaks, first and last boundaries, namespace qualification, source
+preservation and the original document's pagination in both views.
+
+
+For floating legacy body pictures, compare native bounding boxes and
+paint order independently. Include signed offsets, a later paragraph
+anchor, foreground and background placements, and a control with no
+picture. Test the original benchmark archive, both revision views,
+bounded layout, media refresh and unchanged retained XML.
 
 Pin the ordinary conversion and redline manifests, fixture repository revision,
 Word builds and reference PDF digests, scorer source and backend, and CLI
 executable digest for each benchmark run. Record render view and font mode
 per lane. Pair system and bundled fonts within a single executable and
 compare native physical font faces separately from pagination and PDF scores.
+For the macOS Word Office-face discovery controls, record the exact installed
+family and styles locally and verify the same source in system and bundled
+modes. Keep the font files local. Report a worsened development control even
+when the selected group has fewer page-count mismatches.
+
+For Arial PostScript alias qualification, compare the physical faces painted
+by Word for both the canonical family and each admitted alias. Cross the
+names with implicit regular, explicit normal, bold and italic runs. Keep
+bundled mode and caller and document font precedence as controls.
 
 Report nominal cases, cases with an eligible Word reference, generated
 outputs and scored outputs as separate counts. Keep Word open, PDF export,
@@ -6991,6 +7242,101 @@ digests to the same group across conversion and comparison. Store compact
 provenance and per-case receipts in restart-safe storage. Verify and discard
 reproducible fixture copies, intermediate PDFs and rasters after scoring.
 
+For inline legacy pictures and OLE object previews, compare the unmodified
+document with the pinned native Word reference (`s992-lead7-vml-object-pict-mode15`),
+covering `<w:object>` previews and relaxed `<w:pict>` shapes across body
+paragraphs, tables, headers and footers. Count the placed images, header
+`margin_top` pushdown, absence of hijacked centered watermarks and pages
+separately. Verify watermark versus inline-logo mutual exclusion in
+`rdocx-oxml`, warm-versus-cold cache equality and bounded pagination parity
+across both revision views in `rdocx-layout`, and preserved picture or object
+markup through a save and reopen. Use an equivalent DrawingML picture only as
+a geometry control.
+
+For Word DrawingML `a:srcRect` picture cropping, verify inline, figure-wrapped,
+anchored, rotated-and-opaque anchored, negative-inset, zero and degenerate
+(`l + r >= 100_000`) crops plus baseline parity with uncropped inline images
+(alongside taller text, shorter than paragraph mark and `atLeast` lines)
+across accepted, tracked and bounded-prefix layouts, inspect inflated PDF
+content streams for the clip operators (`W n`), clip extents and expanded
+image transforms, render a four-quadrant PNG to RGB/PNG rasters to prove the
+visible quadrant pixels and white exterior clipping outside both inline and
+anchored bounds, confirm preserved `a:srcRect` XML through save and reopen,
+and qualify `s992-lead4-srcrect-crop-mode15` against its saved Mac Word PDF
+control.
+
+For Word leading-tab justified compression and `wps:wsp` `a:blipFill` shapes,
+verify leading left-tab space fitting in both `oxml-layout` and `rdocx-layout`
+(including consecutive leading left tabs and leading marker plus tab, with
+mid-line, non-left, non-justified, legacy compatMode and neutral entry-point
+negative controls), verify `rdocx-oxml` parsing of qualified `wps:spPr` direct
+`a:blipFill` `r:embed` and `a:srcRect` (custom prefixes, foreign namespace
+rejection, `pic:spPr` and foreign `spPr` exclusion, `a:ln`/`a:extLst`
+exclusion, `xmlns` and non-integer `a:srcRect` tolerance, empty picture
+`embed_id` and exact raw XML preservation), verify anchored and inline
+`rdocx-layout` rendering (uncropped, rotated cropped, stroke plus overlay text
+paint order, unsupported preset exclusion, unresolved relationship diagnostics
+and draw-owner recording), and qualify
+`s992-lead4-justified-compression-mode15` and
+`s992-lead4-shape-blipfill-mode15` against their saved Mac Word PDF controls.
+
+For nested-table trailing cell marks and wrong-type `w:pStyle` fallback,
+verify `rdocx-oxml` `CT_TcPr::hide_mark` round-trip preservation of slot-12
+`extra_xml` (explicit `<w:hideMark/>`, off-tokens `"0"`, `"false"` and
+`"off"`), verify `rdocx-layout` height suppression of structurally empty
+trailing cell paragraphs immediately after nested tables (both with and
+without `<w:hideMark/>`) while preserving non-empty trailing paragraphs and
+reopened or tracked-deletion cases across both revision views and bounded
+pagination, verify `style_resolver` fallback to the default paragraph style
+when `w:pStyle` names a character, table or missing style while valid
+paragraph styles resolve unchanged, and qualify
+`s992-lead5-hidemark-and-pstyle-mode15` against its saved Mac Word PDF
+control.
+
+For Mac Word comment balloons, verify shared `WORD_AUTHOR_PALETTE` ordering
+(`#D13438` / `#F8DCDD` then `#0078D4` / `#D5EDFF`, seeded from tracked revision
+authors), pastel body-range highlight rectangles painted before the scaled body
+group alongside active inline form controls (proving `PaintPolicies` nesting),
+multi-paragraph comment line breaks, resolved-comment muting, balloon font
+resolution from `BalloonText`/`CommentText`/document defaults, first-line
+connector entry, `fx444` terminal comment anchor invariance, bounded pagination
+parity, and qualify `s992-lead6-comments-mode15` against its saved Mac Word PDF
+control.
+
+For justified line fitting, compare native Word boundary words and gap
+advances on an original table and body paragraphs at adjacent widths,
+including final-word fitting controls alongside left-aligned,
+followed-word, narrow-overflow, explicit-break and
+compression-versus-expansion decision boundary sweep controls
+(`s992-lead5-justify-boundary-mode15`, checking `expand_without < 2.0 *
+compress` wraps while `expand_without >= 2.0 * compress` up to 25% fits).
+Use the measured font advances to interpret the width controls. Check natural
+unexpanded final lines, whole and bounded layout parity in both revision
+views, source preservation and the neutral line-break entry point before
+running the frozen conversion corpus.
+
+For continuous column changes, use the pinned original Word witness and
+the generated native controls with fixed paper size and margins. Compare
+physical page counts, track assignments, marker order, relative band
+spacing and page furniture. Include an explicit section page break, an
+authored column break, a closing band that starts a fresh page, and an
+overflow that continues before returning to full-width text. Compare the
+overlapping pages of the page-range and full pagination paths.
+
+For part-local header and footer layout, use an original input with a
+selected wrapped header and unavailable main-story preparation.
+Compare first-page body clearance with the pinned native Word PDF.
+Use selected first, default and absent variants, a wrapped footer,
+and the negative-margin case to prove ordinary selection and fit.
+Compare raw part bytes and the public writer outcome separately.
+
+For tracked comment placement, compare the PDF label and dashed leader
+against the physical terminal line and record the body baselines and page
+count separately. Keep exact native controls for a same-line range, a
+point reference, and an explicit range end separated from its reference.
+Ensure that the existing layout remains stable for unqualified sources
+and that a range never moves a comment card across physical pages.
+
 ## External Word redline and hostile comparison qualification
 
 CLI comparison and revision commands (`rdocx compare`, `rdocx revision accept`,
@@ -7002,10 +7348,12 @@ any XML part), `max_xml_depth` (`128`), `max_sections` (`1,000`), and
 caps from `F-X413b`. Strict XML-custody comparison remains the default for
 `Document::compare`, `Document::compare_with_options` and `rdocx compare`,
 while `Document::compare_best_effort` and `rdocx compare --best-effort` attempt
-strict comparison after accepting pre-existing revisions on private copies and
-fall back to monotonic Word-compatible body and table diffing for arbitrary
-cross-document pairs (including mismatched related-story shells, pre-existing
-tracked changes, tables and Strict OOXML sources).
+strict comparison up to `1 MiB` main-story size after accepting pre-existing
+revisions on private copies and fall back to edited-hosted monotonic
+Word-compatible body and table diffing (with schema-ordered paragraph-mark
+revisions and inline break/tab preservation) for arbitrary cross-document pairs
+(including mismatched related-story shells, pre-existing tracked changes, tables
+and Strict OOXML sources).
 
 Upstream `neurotic_docx_bench` edition 2026-12 CLI invocation contract:
 

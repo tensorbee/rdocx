@@ -170,7 +170,7 @@ enum Command {
         /// Revision view for PDF and image output
         #[arg(long, value_parser = commands::parse_revision_view)]
         revision_view: Option<rdocx::RevisionView>,
-        /// Paint tracked changes using plain or legal styling
+        /// Paint tracked changes using plain, legal, or Word author styling
         #[arg(long, value_parser = commands::parse_revision_style)]
         revision_style: Option<rdocx::RevisionStyle>,
         /// One-based page range for image output, such as 1,3-5
@@ -321,7 +321,7 @@ enum Command {
         /// Revision view to render
         #[arg(long, default_value = "accepted", value_parser = commands::parse_revision_view)]
         revision_view: rdocx::RevisionView,
-        /// Paint tracked changes using plain or legal styling
+        /// Paint tracked changes using plain, legal, or Word author styling
         #[arg(long, default_value = "plain", value_parser = commands::parse_revision_style)]
         revision_style: rdocx::RevisionStyle,
         /// Replace existing output files, but never the input file
@@ -361,7 +361,7 @@ enum Command {
         #[arg(
             long,
             value_name = "UNIT",
-            default_value = "run",
+            default_value = "word",
             value_parser = commands::parse_comparison_granularity
         )]
         granularity: rdocx::ComparisonGranularity,
@@ -909,7 +909,15 @@ fn run_cli() {
             font_dir.as_deref(),
             system_fonts,
             revision_view.unwrap_or(rdocx::RevisionView::Accepted),
-            revision_style.unwrap_or(rdocx::RevisionStyle::Plain),
+            revision_style.unwrap_or_else(|| {
+                if to.as_deref() == Some("pdf")
+                    && revision_view == Some(rdocx::RevisionView::Tracked)
+                {
+                    rdocx::RevisionStyle::WordAuthors
+                } else {
+                    rdocx::RevisionStyle::Plain
+                }
+            }),
             commands::ImageOptions {
                 pages: pages.as_deref(),
                 quality: quality.unwrap_or(90),

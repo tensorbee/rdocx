@@ -147,8 +147,8 @@ impl CT_OuterShadowEffect {
             blur_radius: optional_parse(start, b"blurRad")?,
             distance: optional_parse(start, b"dist")?,
             direction: optional_parse::<i32>(start, b"dir")?.map(Angle),
-            scale_x: optional_parse::<i32>(start, b"sx")?.map(Percent1000),
-            scale_y: optional_parse::<i32>(start, b"sy")?.map(Percent1000),
+            scale_x: optional_percent_i32(start, b"sx")?.map(Percent1000),
+            scale_y: optional_percent_i32(start, b"sy")?.map(Percent1000),
             skew_x: optional_parse::<i32>(start, b"kx")?.map(Angle),
             skew_y: optional_parse::<i32>(start, b"ky")?.map(Angle),
             alignment: optional_enum(start, b"algn", RectAlignment::parse)?,
@@ -569,6 +569,23 @@ fn optional_parse<T: std::str::FromStr>(start: &BytesStart<'_>, name: &[u8]) -> 
         value
             .parse()
             .map_err(|_| invalid(start, name, value.to_owned()))
+    })
+    .transpose()
+}
+
+fn optional_percent_i32(start: &BytesStart<'_>, name: &[u8]) -> Result<Option<i32>> {
+    let matched = start
+        .attributes()
+        .flatten()
+        .find(|attribute| matches_local_name(attribute.key.as_ref(), name));
+    let raw = matched
+        .as_ref()
+        .and_then(|attribute| std::str::from_utf8(attribute.value.as_ref()).ok());
+    raw.map(|value| {
+        #[cfg(test)]
+        tests::observe_numeric_value(start, value);
+        crate::namespace::parse_ooxml_percent_i32(value)
+            .ok_or_else(|| invalid(start, name, value.to_owned()))
     })
     .transpose()
 }

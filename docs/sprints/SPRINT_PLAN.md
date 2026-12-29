@@ -4043,24 +4043,17 @@ render gates. Schedule another measured wave if the integrated score misses
 the goal. S102 retains Issue 377's historical comparison and uses S99.1's
 evidence for follow-up and publication rather than repeating qualified work.
 
-#### Sprint S99.2, Deferred Mac benchmark optimization and qualification
+#### Sprint S99.2, Word interoperability and release preparation
 
-The user approved closing S99.1 on the measured local baseline and verified Mac
-Office discovery fix. S99.2 carries the remaining benchmark acceptance work.
-Use the pinned inputs and retained receipts from S99.1. The Windows lanes
-remain assigned to S114.
+Qualify the integrated source and prepare the Word and PowerPoint release
+families. S102 carries the remaining Mac benchmark work. S114 retains Windows
+qualification.
 
 | F-ID | Title | Size | Depends on |
 |------|-------|------|------------|
-| F-X433 | Fix remaining conversion failures and clean pagination | L | F-X432 |
-| F-X434 | Improve tracked PDF markup fidelity | L | F-X432 |
-| F-X435 | Produce redlines that reopen in Word | L | F-X431 |
-| F-X436 | Expand comparison coverage with verified custody | L | F-X435 |
-| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M | F-X433, F-X434, F-X436 |
-
-F-X437 retains the full Mac visual and native replay, the above-30% Mac
-family match target, and the independently verified above-80 and first-place
-conversion objective. It reports redline score and rank independently.
+| F-X544 | Package the Word and PowerPoint WebAssembly bindings for npm | M | none |
+| F-X590 | Preserve ordered revision equations and improve Word markup layout | M | none |
+| F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | L | F-X544 |
 
 #### Sprint S100, Drawings, diagrams, and embedded content
 
@@ -4151,6 +4144,20 @@ Overtaking jubarte is a stretch goal, not this sprint's gate. Further
 fidelity waves follow from F-317's cluster list as separately planned work.
 
 ### M19, Advanced spreadsheets
+
+**Carried from S99.2**
+
+| F-ID | Title | Size |
+|------|-------|------|
+| F-X433 | Fix remaining conversion failures and clean pagination | L |
+| F-X434 | Improve tracked PDF markup fidelity | L |
+| F-X435 | Produce redlines that reopen in Word | L |
+| F-X436 | Expand comparison coverage with verified custody | L |
+| F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | M |
+| F-X457 | Qualify Times New Roman table metrics in Mac Word | S |
+| F-X460 | Wrap overlong uninterrupted Word text | M |
+| F-X468 | Honor Word's Latin ligature settings | M |
+
 
 #### Sprint S103, Spreadsheet decision, corpus and core model
 

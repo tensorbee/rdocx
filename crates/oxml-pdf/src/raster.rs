@@ -108,6 +108,91 @@ impl fmt::Display for RasterError {
 
 impl Error for RasterError {}
 
+/// Rendered page pixels without an encoded image container.
+///
+/// `rgb` is packed RGB888 (`width * height * 3`, stride `width * 3`), row-major
+/// top-to-bottom, left-to-right, and matches [`render_page_to_png`] after
+/// decoding to RGB over white for the same layout, page and DPI.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RgbPage {
+    /// Pixel width.
+    pub width: u32,
+    /// Pixel height.
+    pub height: u32,
+    /// Packed RGB888 pixels, row-major, stride `width * 3`.
+    pub rgb: Vec<u8>,
+}
+
+/// Maximum pixel count admitted by [`render_page_to_rgb`] (64 megapixels,
+/// 192 MiB packed RGB888) so oversized DPI or page dimensions return `None`
+/// instead of aborting on allocation failure.
+const MAX_RGB_PAGE_PIXELS: usize = 64 * 1024 * 1024;
+
+/// Render a single page to packed RGB888 pixels without PNG encoding.
+///
+/// Same geometry, white background and antialiasing as [`render_page_to_png`],
+/// skipping the PNG encoder, PNG decoder and intermediate byte array. Returns
+/// `None` for out-of-range page indexes, non-finite or non-positive DPI or page
+/// dimensions, or pixel counts exceeding 64 megapixels.
+pub fn render_page_to_rgb(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<RgbPage> {
+    if !dpi.is_finite() || dpi <= 0.0 {
+        return None;
+    }
+    let page = layout.pages.get(page_index)?;
+    if !page.width.is_finite()
+        || !page.height.is_finite()
+        || page.width <= 0.0
+        || page.height <= 0.0
+    {
+        return None;
+    }
+    let scale = dpi / 72.0;
+    let width_f = (page.width * scale).ceil();
+    let height_f = (page.height * scale).ceil();
+    if !width_f.is_finite()
+        || !height_f.is_finite()
+        || width_f <= 0.0
+        || height_f <= 0.0
+        || width_f > u32::MAX as f64
+        || height_f > u32::MAX as f64
+    {
+        return None;
+    }
+    let pixels = usize::try_from(width_f as u32)
+        .ok()?
+        .checked_mul(usize::try_from(height_f as u32).ok()?)?;
+    if pixels == 0 || pixels > MAX_RGB_PAGE_PIXELS {
+        return None;
+    }
+    let rgb_len = pixels.checked_mul(3)?;
+    let mut images = RasterImageMemo::new(&layout.fonts);
+    let pixmap =
+        render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false, &mut images)?;
+    let width = pixmap.width();
+    let height = pixmap.height();
+    // Decode-side semantics of `render_page_to_png`: tiny-skia's `encode_png`
+    // demultiplies with `PremultipliedColorU8::demultiply`, matching what a PNG
+    // decoder returns, and a straight-alpha pixel is then flattened over white
+    // (`(c * a + 255 * (255 - a)) / 255`). Reproducing both keeps this entry
+    // point pixel-identical to decoding the PNG.
+    let rgba = pixmap.take_demultiplied();
+    let mut rgb = Vec::with_capacity(rgb_len);
+    for px in rgba.chunks_exact(4) {
+        let a = px[3] as u32;
+        if a == 255 {
+            rgb.extend_from_slice(&px[..3]);
+        } else if a == 0 {
+            rgb.extend_from_slice(&[255, 255, 255]);
+        } else {
+            let inv = 255 - a;
+            for c in &px[..3] {
+                rgb.push(((*c as u32 * a + 255 * inv) / 255) as u8);
+            }
+        }
+    }
+    Some(RgbPage { width, height, rgb })
+}
+
 /// Render a single page to PNG bytes.
 ///
 /// # Arguments
@@ -116,7 +201,7 @@ impl Error for RasterError {}
 /// * `dpi` - Dots per inch (72 = 1:1 with points, 150 = 2x, 300 = 4.17x)
 pub fn render_page_to_png(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
     let page = layout.pages.get(page_index)?;
-    let mut images = RasterImageMemo::new();
+    let mut images = RasterImageMemo::new(&layout.fonts);
     let pixmap =
         render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false, &mut images)?;
     pixmap.encode_png().ok()
@@ -125,7 +210,7 @@ pub fn render_page_to_png(layout: &LayoutResult, page_index: usize, dpi: f64) ->
 /// Render all pages to PNG bytes.
 pub fn render_all_pages(layout: &LayoutResult, dpi: f64) -> Vec<Vec<u8>> {
     let window = crate::two_job_window();
-    let mut memo = RasterImageMemo::new();
+    let mut memo = RasterImageMemo::new(&layout.fonts);
     let mut images = Vec::new();
     let mut page_index = 0;
     while let Some(page) = layout.pages.get(page_index) {
@@ -206,7 +291,12 @@ fn legacy_png_pair<'a>(
                 #[cfg(test)]
                 let _probe = crate::fx305_install_worker(probe);
                 // A worker page owns a fresh memo dropped with its job.
-                legacy_png_job(layout, earlier + 1, dpi, &mut RasterImageMemo::new())
+                legacy_png_job(
+                    layout,
+                    earlier + 1,
+                    dpi,
+                    &mut RasterImageMemo::new(&layout.fonts),
+                )
             })
             .ok()?;
         let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -236,7 +326,7 @@ pub fn render_pages(
     options: RasterOptions,
 ) -> Result<RasterOutput, RasterError> {
     validate_request(layout, page_indices, options)?;
-    let mut memo = RasterImageMemo::new();
+    let mut memo = RasterImageMemo::new(&layout.fonts);
 
     match options.format {
         RasterFormat::Png { .. } | RasterFormat::Jpeg { .. } => {
@@ -349,7 +439,12 @@ fn page_image_pair<'a>(
                 #[cfg(test)]
                 let _probe = crate::fx305_install_worker(probe);
                 // A worker page owns a fresh memo dropped with its job.
-                page_image_job(layout, later, options, &mut RasterImageMemo::new())
+                page_image_job(
+                    layout,
+                    later,
+                    options,
+                    &mut RasterImageMemo::new(&layout.fonts),
+                )
             })
             .ok()?;
         let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -500,7 +595,7 @@ fn render_page_to_pixmap(
     fonts: &[oxml_layout::FontData],
     dpi: f64,
 ) -> Option<Pixmap> {
-    render_page_to_pixmap_with_background(page, fonts, dpi, false, &mut RasterImageMemo::new())
+    render_page_to_pixmap_with_background(page, fonts, dpi, false, &mut RasterImageMemo::new(fonts))
 }
 
 fn render_page_to_pixmap_with_background<'a>(
@@ -536,6 +631,9 @@ fn render_page_to_pixmap_with_background<'a>(
     Some(pixmap)
 }
 
+const MAX_ELEMENT_NESTING_DEPTH: usize = 64;
+const MAX_RASTER_LAYER_DEPTH: usize = 16;
+
 fn render_elements<'a>(
     pixmap: &mut Pixmap,
     fonts: &[oxml_layout::FontData],
@@ -544,6 +642,23 @@ fn render_elements<'a>(
     mask: Option<&Mask>,
     images: &mut RasterImageMemo<'a>,
 ) {
+    render_elements_at_depth(pixmap, fonts, elements, transform, mask, images, 0, 0);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_elements_at_depth<'a>(
+    pixmap: &mut Pixmap,
+    fonts: &[oxml_layout::FontData],
+    elements: &'a [PositionedElement],
+    transform: Transform,
+    mask: Option<&Mask>,
+    images: &mut RasterImageMemo<'a>,
+    depth: usize,
+    layer_depth: usize,
+) {
+    if depth >= MAX_ELEMENT_NESTING_DEPTH {
+        return;
+    }
     for element in elements {
         match element {
             PositionedElement::FilledRect { rect, color } => {
@@ -666,15 +781,19 @@ fn render_elements<'a>(
                     continue;
                 }
                 if opacity == 1.0 && group.effects.is_empty() {
-                    render_elements(
+                    render_elements_at_depth(
                         pixmap,
                         fonts,
                         &group.children,
                         child_transform,
                         child_mask_ref,
                         images,
+                        depth + 1,
+                        layer_depth,
                     );
-                } else if let Some(mut layer) = Pixmap::new(pixmap.width(), pixmap.height()) {
+                } else if layer_depth < MAX_RASTER_LAYER_DEPTH
+                    && let Some(mut layer) = Pixmap::new(pixmap.width(), pixmap.height())
+                {
                     // The Gaussian silhouette and its foreground form one clipped layer.
                     let clip_composited = group
                         .effects
@@ -685,13 +804,15 @@ fn render_elements<'a>(
                     } else {
                         (child_mask_ref, mask, None)
                     };
-                    render_elements(
+                    render_elements_at_depth(
                         &mut layer,
                         fonts,
                         &group.children,
                         child_transform,
                         foreground_mask,
                         images,
+                        depth + 1,
+                        layer_depth + 1,
                     );
                     if group.effects.is_empty() {
                         pixmap.draw_pixmap(
@@ -743,7 +864,16 @@ fn render_elements<'a>(
                 }
             }
             PositionedElement::MarkedContent { children, .. } => {
-                render_elements(pixmap, fonts, children, transform, mask, images);
+                render_elements_at_depth(
+                    pixmap,
+                    fonts,
+                    children,
+                    transform,
+                    mask,
+                    images,
+                    depth + 1,
+                    layer_depth,
+                );
             }
             _ => {}
         }
@@ -928,6 +1058,341 @@ fn alpha_bounds(layer: &Pixmap) -> Option<(usize, usize, usize, usize)> {
         found = true;
     }
     found.then_some((left, top, right, bottom))
+}
+
+const MAX_PDF_SHADOW_DIM: f64 = 1024.0;
+const PDF_SHADOW_TARGET_SCALE: f64 = 2.0;
+
+/// Rasterize any `OuterShadow` or `GaussianRectShadow` effects on `group` into
+/// a tight group-local `(Rect, DecodedImage)` soft-masked RGBA image for PDF
+/// embedding. `group_world_transform` is the accumulated transform active inside
+/// `group` (`group.transform.then(parent_transform)`), used so
+/// `GaussianRectShadow { rotate_with_shape: false, .. }` keeps page/slide axes
+/// even when the group is rotated or flipped. Returns `None` when the group has
+/// no shadow effects, is transparent, or produces no visible alpha.
+pub(crate) fn render_group_shadow_for_pdf(
+    group: &oxml_layout::GroupElement,
+    fonts: &[oxml_layout::FontData],
+    group_world_transform: oxml_layout::Transform,
+) -> Option<(oxml_layout::Rect, crate::image::DecodedImage)> {
+    if !group.opacity.is_finite() || group.opacity <= 0.0 {
+        return None;
+    }
+    let mut shadow_effects: Vec<Effect> = Vec::new();
+    for effect in &group.effects {
+        match *effect {
+            Effect::OuterShadow { .. } => shadow_effects.push(effect.clone()),
+            Effect::GaussianRectShadow {
+                bounds,
+                dx,
+                dy,
+                blur,
+                color,
+                rotate_with_shape,
+            } => {
+                let a = group_world_transform.a;
+                let b = group_world_transform.b;
+                let c = group_world_transform.c;
+                let d = group_world_transform.d;
+                let scale = a.hypot(b);
+                let cross_scale = c.hypot(d);
+                if ![a, b, c, d, scale, cross_scale]
+                    .into_iter()
+                    .all(f64::is_finite)
+                    || scale == 0.0
+                    || (scale - cross_scale).abs() > scale * 1e-6
+                    || (a * c + b * d).abs() > scale * scale * 1e-6
+                {
+                    continue;
+                }
+                let (local_dx, local_dy) = if rotate_with_shape {
+                    (dx, dy)
+                } else {
+                    let det = a * d - b * c;
+                    if !det.is_finite() || det.abs() <= 1e-12 {
+                        continue;
+                    }
+                    (
+                        (d * scale * dx - c * scale * dy) / det,
+                        (-b * scale * dx + a * scale * dy) / det,
+                    )
+                };
+                shadow_effects.push(Effect::GaussianRectShadow {
+                    bounds,
+                    dx: local_dx,
+                    dy: local_dy,
+                    blur,
+                    color,
+                    rotate_with_shape: true,
+                });
+            }
+            _ => {}
+        }
+    }
+    if shadow_effects.is_empty() {
+        return None;
+    }
+
+    let mut bounds: Option<(f64, f64, f64, f64)> = None;
+    accumulate_elements_bounds(
+        &group.children,
+        oxml_layout::Transform::IDENTITY,
+        &mut bounds,
+        0,
+    );
+    for effect in &shadow_effects {
+        if let Effect::GaussianRectShadow { bounds: rect, .. } = effect {
+            extend_bounds_rect(&mut bounds, *rect, oxml_layout::Transform::IDENTITY);
+        }
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = bounds?;
+    let mut pad_left = 2.0_f64;
+    let mut pad_top = 2.0_f64;
+    let mut pad_right = 2.0_f64;
+    let mut pad_bottom = 2.0_f64;
+    for effect in &shadow_effects {
+        let (dx, dy, blur) = match *effect {
+            Effect::OuterShadow { dx, dy, blur, .. }
+            | Effect::GaussianRectShadow { dx, dy, blur, .. } => (dx, dy, blur.max(0.0)),
+            _ => continue,
+        };
+        if !dx.is_finite() || !dy.is_finite() || !blur.is_finite() {
+            continue;
+        }
+        pad_left = pad_left.max(blur + (-dx).max(0.0) + 2.0);
+        pad_top = pad_top.max(blur + (-dy).max(0.0) + 2.0);
+        pad_right = pad_right.max(blur + dx.max(0.0) + 2.0);
+        pad_bottom = pad_bottom.max(blur + dy.max(0.0) + 2.0);
+    }
+    min_x -= pad_left;
+    min_y -= pad_top;
+    max_x += pad_right;
+    max_y += pad_bottom;
+    let span_w = max_x - min_x;
+    let span_h = max_y - min_y;
+    if !span_w.is_finite() || !span_h.is_finite() || span_w <= 0.0 || span_h <= 0.0 {
+        return None;
+    }
+
+    let max_span = span_w.max(span_h);
+    let scale = PDF_SHADOW_TARGET_SCALE.min(MAX_PDF_SHADOW_DIM / max_span);
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let pm_w = (span_w * scale).ceil().clamp(1.0, MAX_PDF_SHADOW_DIM) as u32;
+    let pm_h = (span_h * scale).ceil().clamp(1.0, MAX_PDF_SHADOW_DIM) as u32;
+    let local_transform = Transform::from_translate(-min_x as f32, -min_y as f32)
+        .post_scale(scale as f32, scale as f32);
+
+    let mut layer = Pixmap::new(pm_w, pm_h)?;
+    if shadow_effects
+        .iter()
+        .any(|e| matches!(e, Effect::OuterShadow { .. }))
+    {
+        let clip_mask = group
+            .clip
+            .as_ref()
+            .and_then(|clip| build_path(clip).map(|path| (clip.fill_rule, path)))
+            .and_then(|(rule, path)| {
+                let mut mask = Mask::new(pm_w, pm_h)?;
+                mask.fill_path(&path, fill_rule(rule), true, local_transform);
+                Some(mask)
+            });
+        let mut images = RasterImageMemo::new(fonts);
+        render_elements_at_depth(
+            &mut layer,
+            fonts,
+            &group.children,
+            local_transform,
+            clip_mask.as_ref(),
+            &mut images,
+            0,
+            0,
+        );
+    }
+
+    let mut shadow_pm = Pixmap::new(pm_w, pm_h)?;
+    render_group_effects(
+        &mut shadow_pm,
+        &layer,
+        &shadow_effects,
+        local_transform,
+        None,
+    );
+    let (left, top, right, bottom) = alpha_bounds(&shadow_pm)?;
+    let tight_w = right - left + 1;
+    let tight_h = bottom - top + 1;
+    let pixel_count = tight_w.checked_mul(tight_h)?;
+    let mut rgb = Vec::with_capacity(pixel_count.checked_mul(3)?);
+    let mut alpha = Vec::with_capacity(pixel_count);
+    let full_w = shadow_pm.width() as usize;
+    let src = shadow_pm.data();
+    for y in top..=bottom {
+        let row = &src[(y * full_w + left) * 4..(y * full_w + right + 1) * 4];
+        for px in row.chunks_exact(4) {
+            let a = px[3];
+            alpha.push(a);
+            if a == 0 {
+                rgb.extend_from_slice(&[0, 0, 0]);
+            } else {
+                let a16 = u16::from(a);
+                let unpre = |c: u8| ((u16::from(c) * 255 + a16 / 2) / a16).min(255) as u8;
+                rgb.extend_from_slice(&[unpre(px[0]), unpre(px[1]), unpre(px[2])]);
+            }
+        }
+    }
+
+    let rect = oxml_layout::Rect {
+        x: min_x + left as f64 / scale,
+        y: min_y + top as f64 / scale,
+        width: tight_w as f64 / scale,
+        height: tight_h as f64 / scale,
+    };
+    let decoded = crate::image::DecodedImage {
+        data: rgb,
+        alpha: Some(alpha),
+        width: u32::try_from(tight_w).ok()?,
+        height: u32::try_from(tight_h).ok()?,
+        color_space: "DeviceRGB",
+        is_jpeg: false,
+        invert_cmyk: false,
+    };
+    Some((rect, decoded))
+}
+
+fn extend_bounds_point(bounds: &mut Option<(f64, f64, f64, f64)>, x: f64, y: f64) {
+    if !x.is_finite() || !y.is_finite() {
+        return;
+    }
+    match bounds {
+        Some((min_x, min_y, max_x, max_y)) => {
+            *min_x = min_x.min(x);
+            *min_y = min_y.min(y);
+            *max_x = max_x.max(x);
+            *max_y = max_y.max(y);
+        }
+        None => *bounds = Some((x, y, x, y)),
+    }
+}
+
+fn extend_bounds_rect(
+    bounds: &mut Option<(f64, f64, f64, f64)>,
+    rect: oxml_layout::Rect,
+    t: oxml_layout::Transform,
+) {
+    let corners = [
+        oxml_layout::Point {
+            x: rect.x,
+            y: rect.y,
+        },
+        oxml_layout::Point {
+            x: rect.x + rect.width,
+            y: rect.y,
+        },
+        oxml_layout::Point {
+            x: rect.x + rect.width,
+            y: rect.y + rect.height,
+        },
+        oxml_layout::Point {
+            x: rect.x,
+            y: rect.y + rect.height,
+        },
+    ];
+    for pt in corners {
+        let p = t.apply(pt);
+        extend_bounds_point(bounds, p.x, p.y);
+    }
+}
+
+fn accumulate_elements_bounds(
+    elements: &[PositionedElement],
+    transform: oxml_layout::Transform,
+    bounds: &mut Option<(f64, f64, f64, f64)>,
+    depth: usize,
+) {
+    if depth >= MAX_ELEMENT_NESTING_DEPTH {
+        return;
+    }
+    for element in elements {
+        match element {
+            PositionedElement::FilledRect { rect, .. } | PositionedElement::Image { rect, .. } => {
+                extend_bounds_rect(bounds, *rect, transform);
+            }
+            PositionedElement::Line {
+                start, end, width, ..
+            } => {
+                let half = width.max(1.0) * 0.5 + 1.0;
+                let rect = oxml_layout::Rect {
+                    x: start.x.min(end.x) - half,
+                    y: start.y.min(end.y) - half,
+                    width: (start.x - end.x).abs() + half * 2.0,
+                    height: (start.y - end.y).abs() + half * 2.0,
+                };
+                extend_bounds_rect(bounds, rect, transform);
+            }
+            PositionedElement::Path(element) => {
+                let pad = element
+                    .stroke
+                    .as_ref()
+                    .map_or(0.0, |s| s.width.max(1.0) * 0.5 + 1.0);
+                let mut local: Option<(f64, f64, f64, f64)> = None;
+                for cmd in &element.path.commands {
+                    match *cmd {
+                        oxml_layout::PathCommand::MoveTo(p)
+                        | oxml_layout::PathCommand::LineTo(p) => {
+                            extend_bounds_point(&mut local, p.x, p.y);
+                        }
+                        oxml_layout::PathCommand::CurveTo { c1, c2, to } => {
+                            extend_bounds_point(&mut local, c1.x, c1.y);
+                            extend_bounds_point(&mut local, c2.x, c2.y);
+                            extend_bounds_point(&mut local, to.x, to.y);
+                        }
+                        oxml_layout::PathCommand::Close => {}
+                    }
+                }
+                if let Some((x0, y0, x1, y1)) = local {
+                    extend_bounds_rect(
+                        bounds,
+                        oxml_layout::Rect {
+                            x: x0 - pad,
+                            y: y0 - pad,
+                            width: (x1 - x0) + pad * 2.0,
+                            height: (y1 - y0) + pad * 2.0,
+                        },
+                        transform,
+                    );
+                }
+            }
+            PositionedElement::Text(run) => {
+                let w: f64 = run.advances.iter().copied().sum();
+                let rect = oxml_layout::Rect {
+                    x: run.origin.x,
+                    y: run.origin.y - run.font_size,
+                    width: w.max(run.font_size * 0.5),
+                    height: run.font_size * 1.35,
+                };
+                extend_bounds_rect(bounds, rect, transform);
+            }
+            PositionedElement::MultilingualText(run) => {
+                let w: f64 = run.x_advances.iter().copied().sum();
+                let rect = oxml_layout::Rect {
+                    x: run.origin.x,
+                    y: run.origin.y - run.font_size,
+                    width: w.max(run.font_size * 0.5),
+                    height: run.font_size * 1.35,
+                };
+                extend_bounds_rect(bounds, rect, transform);
+            }
+            PositionedElement::Group(group) => {
+                let child_t = group.transform.then(transform);
+                accumulate_elements_bounds(&group.children, child_t, bounds, depth + 1);
+            }
+            PositionedElement::MarkedContent { children, .. } => {
+                accumulate_elements_bounds(children, transform, bounds, depth + 1);
+            }
+            _ => {}
+        }
+    }
 }
 
 fn render_gaussian_rectangle(
@@ -1497,6 +1962,11 @@ fn render_positioned_glyph_run(
 
     let upem = face.units_per_em() as f64;
     let scale = glyph_run.font_size / upem;
+    let scale_x = scale
+        * glyph_run
+            .horizontal_scale
+            .filter(|s| s.is_finite() && *s > 0.0)
+            .unwrap_or(1.0);
 
     let mut paint = Paint::default();
     paint.set_color_rgba8(
@@ -1533,11 +2003,11 @@ fn render_positioned_glyph_run(
             } else {
                 transform.pre_translate(position_x as f32, position_y as f32)
             };
-            let outline_transform = glyph_transform.pre_scale(scale as f32, -(scale as f32));
+            let outline_transform = glyph_transform.pre_scale(scale_x as f32, -(scale as f32));
             pixmap.fill_path(&path, &paint, FillRule::Winding, outline_transform, mask);
             if font_data.synthetic_bold
                 && let Some(path) =
-                    path.transform(Transform::from_scale(scale as f32, scale as f32))
+                    path.transform(Transform::from_scale(scale_x as f32, scale as f32))
             {
                 // Round joins use a fixed path-unit tolerance in tiny-skia.
                 // Stroke in points so the tolerance matches other painted paths.
@@ -1647,16 +2117,31 @@ fn render_image<'a>(
 }
 
 /// The current decode and RGBA conversion of one image, factored from its
-/// paint. A zero decoded dimension is refused after conversion, as before.
-fn prepare_image_pixmap(data: &[u8], route: crate::image::ImageDecodeRoute) -> Option<Pixmap> {
-    let decoded = crate::image::decode_selected_image(data, route)?;
+/// paint. Zero or oversized decoded dimensions are refused before RGBA
+/// allocation.
+pub(crate) fn prepare_image_pixmap(
+    data: &[u8],
+    route: crate::image::ImageDecodeRoute,
+    fonts: &[oxml_layout::FontData],
+) -> Option<Pixmap> {
+    let decoded = crate::image::decode_selected_image_with_fonts(data, route, fonts)?;
+    if decoded.width == 0 || decoded.height == 0 {
+        return None;
+    }
+    let pixel_count = usize::try_from(decoded.width)
+        .ok()?
+        .checked_mul(usize::try_from(decoded.height).ok()?)?;
+    if pixel_count > crate::image::MAX_RASTER_PIXELS {
+        return None;
+    }
+    let rgba_capacity = pixel_count.checked_mul(4)?;
 
     // Create a pixmap from the decoded image data
-    let img_pixmap = if decoded.is_jpeg {
+    if decoded.is_jpeg {
         decode_jpeg_pixmap(data, decoded.width, decoded.height)
     } else if decoded.color_space == "DeviceRGB" {
         // Convert RGB to RGBA
-        let mut rgba = Vec::with_capacity(decoded.width as usize * decoded.height as usize * 4);
+        let mut rgba = Vec::with_capacity(rgba_capacity);
         if let Some(alpha) = &decoded.alpha {
             for (rgb, &a) in decoded.data.chunks_exact(3).zip(alpha.iter()) {
                 let color = tiny_skia::ColorU8::from_rgba(rgb[0], rgb[1], rgb[2], a).premultiply();
@@ -1670,32 +2155,33 @@ fn prepare_image_pixmap(data: &[u8], route: crate::image::ImageDecodeRoute) -> O
         let size = tiny_skia::IntSize::from_wh(decoded.width, decoded.height);
         size.and_then(|s| Pixmap::from_vec(rgba, s))
     } else if decoded.color_space == "DeviceGray" {
-        // Convert grayscale to RGBA
-        let mut rgba = Vec::with_capacity(decoded.width as usize * decoded.height as usize * 4);
-        for &gray in &decoded.data {
-            rgba.push(gray);
-            rgba.push(gray);
-            rgba.push(gray);
-            rgba.push(255);
+        // Convert grayscale (with optional tRNS / soft-mask alpha) to premultiplied RGBA
+        let mut rgba = Vec::with_capacity(rgba_capacity);
+        if let Some(alpha) = &decoded.alpha {
+            for (&gray, &a) in decoded.data.iter().zip(alpha.iter()) {
+                let color = tiny_skia::ColorU8::from_rgba(gray, gray, gray, a).premultiply();
+                rgba.extend_from_slice(&[color.red(), color.green(), color.blue(), color.alpha()]);
+            }
+        } else {
+            for &gray in &decoded.data {
+                rgba.push(gray);
+                rgba.push(gray);
+                rgba.push(gray);
+                rgba.push(255);
+            }
         }
         let size = tiny_skia::IntSize::from_wh(decoded.width, decoded.height);
         size.and_then(|s| Pixmap::from_vec(rgba, s))
     } else {
-        return None;
-    };
-
-    let img_pixmap = img_pixmap?;
-    // A zero dimension from a malformed image would make an infinite scale.
-    if decoded.width == 0 || decoded.height == 0 {
-        return None;
+        None
     }
-    Some(img_pixmap)
 }
 
 /// One public raster operation's most recent successful image preparation.
 /// A hit needs the same MIME, route and immutable bytes. A failure is never
 /// stored and leaves the earlier success in place.
 struct RasterImageMemo<'a> {
+    fonts: &'a [oxml_layout::FontData],
     recent: Option<RasterImageEntry<'a>>,
 }
 
@@ -1707,8 +2193,11 @@ struct RasterImageEntry<'a> {
 }
 
 impl<'a> RasterImageMemo<'a> {
-    fn new() -> Self {
-        Self { recent: None }
+    fn new(fonts: &'a [oxml_layout::FontData]) -> Self {
+        Self {
+            fonts,
+            recent: None,
+        }
     }
 
     fn image(&mut self, data: &'a Arc<[u8]>, content_type: &'a str) -> Option<Arc<Pixmap>> {
@@ -1722,7 +2211,7 @@ impl<'a> RasterImageMemo<'a> {
         }
         #[cfg(test)]
         fx301_raster_count(|counts| counts.preparations += 1);
-        let pixels = Arc::new(prepare_image_pixmap(data, route)?);
+        let pixels = Arc::new(prepare_image_pixmap(data, route, self.fonts)?);
         #[cfg(test)]
         fx301_raster_count(|counts| {
             counts.live_bytes += pixels.data().len();
@@ -1796,13 +2285,113 @@ pub(crate) fn fx301_take_raster_counts(probe: &crate::Fx305Probe) -> Fx301Raster
 }
 
 fn decode_jpeg_pixmap(data: &[u8], width: u32, height: u32) -> Option<Pixmap> {
-    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let pixel_count = usize::try_from(width)
+        .ok()?
+        .checked_mul(usize::try_from(height).ok()?)?;
+    if pixel_count > crate::image::MAX_RASTER_PIXELS {
+        return None;
+    }
+    let probe_options = DecoderOptions::default()
+        .set_max_width(usize::try_from(width).ok()?)
+        .set_max_height(usize::try_from(height).ok()?);
+    let mut header_decoder = JpegDecoder::new_with_options(ZCursor::new(data), probe_options);
+    header_decoder.decode_headers().ok()?;
+    let is_four_channel = header_decoder
+        .info()
+        .is_some_and(|info| info.components == 4);
+    let out_cs = if is_four_channel {
+        match header_decoder.input_colorspace() {
+            Some(ColorSpace::CMYK) => ColorSpace::CMYK,
+            Some(ColorSpace::YCCK) => ColorSpace::YCCK,
+            _ => ColorSpace::RGBA,
+        }
+    } else {
+        ColorSpace::RGBA
+    };
+    let max_w = usize::try_from(width).ok()?;
+    let max_h = usize::try_from(height).ok()?;
+    let options = DecoderOptions::default()
+        .jpeg_set_out_colorspace(out_cs)
+        .set_max_width(max_w)
+        .set_max_height(max_h);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(data), options);
-    let rgba = decoder.decode().ok()?;
+    let decoded = match decoder.decode() {
+        Ok(bytes) => bytes,
+        Err(_) if out_cs == ColorSpace::RGBA => {
+            // `zune-jpeg` rejects `RGB -> RGBA` on 3-channel Adobe APP14 RGB
+            // JPEGs while decoding them cleanly with `ColorSpace::RGB`.
+            let rgb_options = DecoderOptions::default()
+                .jpeg_set_out_colorspace(ColorSpace::RGB)
+                .set_max_width(max_w)
+                .set_max_height(max_h);
+            decoder = JpegDecoder::new_with_options(ZCursor::new(data), rgb_options);
+            decoder.decode().ok()?
+        }
+        Err(_) => return None,
+    };
     let (decoded_width, decoded_height) = decoder.dimensions()?;
     if decoded_width != width as usize || decoded_height != height as usize {
         return None;
     }
+    let rgba = match out_cs {
+        ColorSpace::CMYK | ColorSpace::YCCK => {
+            if decoded.len() != pixel_count.checked_mul(4)? {
+                return None;
+            }
+            let adobe_inverted =
+                out_cs == ColorSpace::YCCK || crate::image::jpeg_has_adobe_app14(data);
+            let mut out = Vec::with_capacity(decoded.len());
+            for chunk in decoded.chunks_exact(4) {
+                let (c, m, y, k) = if out_cs == ColorSpace::YCCK {
+                    // Adobe YCCK stores YCbCr(C_ink, M_ink, Y_ink) and K_inv = 255 - K_ink.
+                    let yy = f32::from(chunk[0]);
+                    let cb = f32::from(chunk[1]) - 128.0;
+                    let cr = f32::from(chunk[2]) - 128.0;
+                    let c_ink = (yy + 1.402 * cr).round().clamp(0.0, 255.0) as u16;
+                    let m_ink = (yy - 0.344_136 * cb - 0.714_136 * cr)
+                        .round()
+                        .clamp(0.0, 255.0) as u16;
+                    let y_ink = (yy + 1.772 * cb).round().clamp(0.0, 255.0) as u16;
+                    (255 - c_ink, 255 - m_ink, 255 - y_ink, u16::from(chunk[3]))
+                } else if adobe_inverted {
+                    (
+                        u16::from(chunk[0]),
+                        u16::from(chunk[1]),
+                        u16::from(chunk[2]),
+                        u16::from(chunk[3]),
+                    )
+                } else {
+                    (
+                        u16::from(255 - chunk[0]),
+                        u16::from(255 - chunk[1]),
+                        u16::from(255 - chunk[2]),
+                        u16::from(255 - chunk[3]),
+                    )
+                };
+                out.push(((c * k + 127) / 255) as u8);
+                out.push(((m * k + 127) / 255) as u8);
+                out.push(((y * k + 127) / 255) as u8);
+                out.push(255);
+            }
+            out
+        }
+        _ => {
+            if decoded.len() == pixel_count.checked_mul(4)? {
+                decoded
+            } else if decoded.len() == pixel_count.checked_mul(3)? {
+                let mut out = Vec::with_capacity(pixel_count.checked_mul(4)?);
+                for rgb in decoded.chunks_exact(3) {
+                    out.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
+                }
+                out
+            } else {
+                return None;
+            }
+        }
+    };
     let size = tiny_skia::IntSize::from_wh(width, height)?;
     Pixmap::from_vec(rgba, size)
 }
@@ -2007,6 +2596,7 @@ mod tests {
                 field_kind: None,
                 field_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
                 note: None,
                 note_reference_source: None,
             };
@@ -2083,6 +2673,7 @@ mod tests {
                 field_kind: None,
                 field_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
                 note: None,
                 note_reference_source: None,
             };
@@ -2171,6 +2762,7 @@ mod tests {
             field_kind: None,
             field_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
             note: None,
             note_reference_source: None,
         };
@@ -2301,6 +2893,7 @@ mod tests {
                 field_kind: None,
                 field_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
                 note: None,
                 note_reference_source: None,
             };
@@ -2713,6 +3306,169 @@ mod tests {
         };
         assert_eq!(old_page, pages[0]);
         assert_eq!(super::render_all_pages(&layout, 72.0), pages);
+    }
+
+    #[test]
+    fn rgb_entry_matches_png_decoded_rgb() {
+        let mut fonts = oxml_layout::FontManager::new_deterministic().unwrap();
+        let font = fonts.resolve_font(Some("Carlito"), false, false).unwrap();
+        let rich_page = PageFrame::new(
+            1,
+            120.0,
+            90.0,
+            vec![
+                // Semi-transparent fill directly on white background (no opaque backdrop).
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 4.0,
+                        y: 4.0,
+                        width: 24.0,
+                        height: 16.0,
+                    },
+                    color: Color {
+                        r: 0.9,
+                        g: 0.2,
+                        b: 0.1,
+                        a: 0.37,
+                    },
+                },
+                // Deterministic shaped text run (antialiased outlines).
+                crate::tests::fx305_text(&fonts, font, "RGB parity", 12.0),
+                // Diagonal line (antialiased stroke over white).
+                PositionedElement::Line {
+                    start: Point { x: 8.0, y: 50.0 },
+                    end: Point { x: 108.0, y: 82.0 },
+                    width: 1.5,
+                    color: Color {
+                        r: 0.1,
+                        g: 0.3,
+                        b: 0.7,
+                        a: 0.75,
+                    },
+                    dash_pattern: None,
+                },
+                // Embedded RGBA image.
+                crate::tests::fx305_image(68.0, crate::tests::fx305_rgba_png(8, 8, 2), "image/png"),
+            ],
+        );
+        let non_square = PageFrame::new(
+            2,
+            40.0,
+            20.0,
+            vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 20.0,
+                    y: 0.0,
+                    width: 20.0,
+                    height: 10.0,
+                },
+                color: Color {
+                    r: 0.1,
+                    g: 0.4,
+                    b: 0.8,
+                    a: 1.0,
+                },
+            }],
+        );
+        let layout = LayoutResult::new(
+            vec![rich_page.into(), non_square.into()],
+            fonts.all_font_data(),
+            None,
+            vec![],
+        );
+        for (index, dpi) in [(0usize, 72.0), (0, 150.0), (1, 72.0), (1, 150.0)] {
+            let rgb = super::render_page_to_rgb(&layout, index, dpi).expect("rgb renders");
+            let png = super::render_page_to_png(&layout, index, dpi).expect("png renders");
+            let decoded = decode_png_rgb_independently(&png);
+            assert_eq!((rgb.width, rgb.height), decoded.0);
+            assert_eq!(rgb.rgb, decoded.1, "page {index} at {dpi} dpi");
+            assert_eq!(rgb.rgb.len(), (rgb.width * rgb.height * 3) as usize);
+        }
+
+        // Verify semi-transparent rect on white blended to a non-white, non-pure-red tone.
+        let page1 = super::render_page_to_rgb(&layout, 0, 72.0).expect("page 1 renders");
+        let p1 = |x: usize, y: usize| {
+            let offset = (y * page1.width as usize + x) * 3;
+            &page1.rgb[offset..offset + 3]
+        };
+        assert_eq!(p1(0, 0), &[255, 255, 255]);
+        assert!(p1(10, 10)[0] > 200 && p1(10, 10)[1] > 120 && p1(10, 10)[1] < 220);
+
+        // Verify non-square row-major order (width=40, height=20 at 72 DPI):
+        // top-left (x=2, y=2) is white background, top-right (x=30, y=2) is blue,
+        // bottom-right (x=30, y=15) is white background.
+        let page2 = super::render_page_to_rgb(&layout, 1, 72.0).expect("page 2 renders");
+        assert_eq!((page2.width, page2.height), (40, 20));
+        let pixel = |x: usize, y: usize| {
+            let offset = (y * page2.width as usize + x) * 3;
+            &page2.rgb[offset..offset + 3]
+        };
+        assert_eq!(pixel(2, 2), &[255, 255, 255]);
+        assert_eq!(pixel(30, 15), &[255, 255, 255]);
+        assert!(pixel(30, 2)[2] > pixel(30, 2)[0] + 100);
+    }
+
+    #[test]
+    fn rgb_entry_handles_white_background_invalid_pages_and_bounds() {
+        let blank = layout(vec![PageFrame::new(1, 8.0, 4.0, Vec::new())]);
+        let page = super::render_page_to_rgb(&blank, 0, 72.0).expect("blank renders");
+        assert_eq!((page.width, page.height), (8, 4));
+        assert!(page.rgb.iter().all(|&byte| byte == 255));
+
+        assert_eq!(super::render_page_to_rgb(&blank, 1, 72.0), None);
+        assert_eq!(super::render_page_to_rgb(&blank, usize::MAX, 72.0), None);
+        for bad_dpi in [0.0, -72.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e9] {
+            assert_eq!(
+                super::render_page_to_rgb(&blank, 0, bad_dpi),
+                None,
+                "dpi {bad_dpi:?} must return None"
+            );
+        }
+        // Discriminate the 64-megapixel cap strictly below tiny-skia's i32::MAX / 4 limit.
+        let over_cap = layout(vec![PageFrame::new(1, 8192.0, 8193.0, Vec::new())]);
+        assert_eq!(super::render_page_to_rgb(&over_cap, 0, 72.0), None);
+
+        // Reject non-finite and non-positive page dimensions.
+        for (w, h) in [
+            (0.0, 10.0),
+            (10.0, 0.0),
+            (-10.0, 10.0),
+            (10.0, -10.0),
+            (f64::NAN, 10.0),
+            (10.0, f64::NAN),
+            (f64::INFINITY, 10.0),
+            (10.0, f64::NEG_INFINITY),
+        ] {
+            let invalid = layout(vec![PageFrame::new(1, w, h, Vec::new())]);
+            assert_eq!(
+                super::render_page_to_rgb(&invalid, 0, 72.0),
+                None,
+                "dimensions ({w:?}, {h:?}) must return None"
+            );
+        }
+    }
+
+    /// Decode PNG through `crate::image::decode_image` (independent of tiny-skia's
+    /// PNG decoder) and flatten any alpha channel over white.
+    fn decode_png_rgb_independently(png_bytes: &[u8]) -> ((u32, u32), Vec<u8>) {
+        let decoded =
+            crate::image::decode_image(png_bytes, "image/png").expect("independent PNG decodes");
+        assert_eq!(decoded.color_space, "DeviceRGB");
+        let rgb = match decoded.alpha {
+            None => decoded.data,
+            Some(alpha) => {
+                let mut out = Vec::with_capacity(decoded.data.len());
+                for (px, a) in decoded.data.chunks_exact(3).zip(alpha) {
+                    let a = a as u32;
+                    let inv = 255 - a;
+                    out.push(((px[0] as u32 * a + 255 * inv) / 255) as u8);
+                    out.push(((px[1] as u32 * a + 255 * inv) / 255) as u8);
+                    out.push(((px[2] as u32 * a + 255 * inv) / 255) as u8);
+                }
+                out
+            }
+        };
+        ((decoded.width, decoded.height), rgb)
     }
 
     #[test]
@@ -3510,7 +4266,7 @@ mod tests {
             &[],
             72.0,
             true,
-            &mut super::RasterImageMemo::new(),
+            &mut super::RasterImageMemo::new(&[]),
         )
         .unwrap();
         // x18 is outside the child, inside its shadow and mask.
@@ -3986,5 +4742,207 @@ mod tests {
         });
         assert!(matches!(output, RasterOutput::MultiPageTiff(_)));
         assert!(probe.state.lock().unwrap().started.is_empty());
+    }
+
+    #[test]
+    fn fx507_raster_bounds_deep_groups_and_oversized_jpeg_dimensions() {
+        // Build a real valid 4x4 JPEG so oversized-dimension rejection proves
+        // the upfront MAX_RASTER_PIXELS guard fires before decoding.
+        let tiny_page = PageFrame::new(
+            1,
+            4.0,
+            4.0,
+            vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 4.0,
+                    height: 4.0,
+                },
+                color: Color::BLACK,
+            }],
+        );
+        let jpeg_layout = LayoutResult::new(vec![tiny_page.into()], Vec::new(), None, Vec::new());
+        let RasterOutput::SeparatePages(jpeg_pages) = render_pages(
+            &jpeg_layout,
+            &[0],
+            RasterOptions {
+                dpi: 72.0,
+                format: RasterFormat::Jpeg { quality: 80 },
+            },
+        )
+        .unwrap() else {
+            panic!("expected JPEG page output");
+        };
+        let valid_jpeg = &jpeg_pages[0];
+        assert!(decode_jpeg_pixmap(valid_jpeg, 4, 4).is_some());
+        assert!(decode_jpeg_pixmap(valid_jpeg, 0, 4).is_none());
+
+        // Real valid 4100x4096 JPEG (16,793,600 > MAX_RASTER_PIXELS = 16,777,216):
+        // reverting the MAX_RASTER_PIXELS guard would let zune-jpeg decode it and
+        // return Some(pixmap), so this assertion strictly discriminates the cap.
+        let mut oversized_jpeg = Vec::new();
+        super::JpegEncoder::new(&mut oversized_jpeg, 10)
+            .encode(
+                &vec![128u8; 4100 * 4096],
+                4100,
+                4096,
+                super::JpegColorType::Luma,
+            )
+            .unwrap();
+        assert!(decode_jpeg_pixmap(&oversized_jpeg, 4100, 4096).is_none());
+        assert!(
+            super::prepare_image_pixmap(&oversized_jpeg, crate::image::ImageDecodeRoute::Jpeg, &[])
+                .is_none()
+        );
+
+        let center_is_painted = |depth: usize, opacity: f64| -> bool {
+            let mut elem = PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 16.0,
+                    height: 16.0,
+                },
+                color: Color::BLACK,
+            };
+            for _ in 0..depth {
+                elem = PositionedElement::Group(GroupElement {
+                    transform: Transform::IDENTITY,
+                    clip: None,
+                    opacity,
+                    effects: Vec::new(),
+                    children: vec![elem],
+                });
+            }
+            let page = PageFrame::new(1, 16.0, 16.0, vec![elem]);
+            let pixmap = render_page_to_pixmap(&page, &[], 72.0).unwrap();
+            let px = pixmap.pixel(8, 8).unwrap();
+            px.red() < 255 || px.green() < 255 || px.blue() < 255
+        };
+
+        // Opaque nesting depth 63 renders; depth 64 hits MAX_ELEMENT_NESTING_DEPTH.
+        assert!(center_is_painted(63, 1.0));
+        assert!(!center_is_painted(64, 1.0));
+
+        // Translucent layer depth 16 renders; depth 17 hits MAX_RASTER_LAYER_DEPTH.
+        assert!(center_is_painted(16, 0.99));
+        assert!(!center_is_painted(17, 0.99));
+    }
+
+    #[test]
+    fn fx549_decode_jpeg_pixmap_handles_adobe_cmyk_jpeg() {
+        // Pure red in standard CMYK (C=0%, M=100%, Y=100%, K=0% -> [0, 255, 255, 0])
+        // and pure white ([0, 0, 0, 0]), encoded both as Adobe CMYK and Adobe YCCK.
+        let mut cmyk_red = Vec::new();
+        super::JpegEncoder::new(&mut cmyk_red, 100)
+            .encode(&[0u8, 255, 255, 0], 1, 1, super::JpegColorType::Cmyk)
+            .unwrap();
+        let mut ycck_red = Vec::new();
+        super::JpegEncoder::new(&mut ycck_red, 100)
+            .encode(&[0u8, 255, 255, 0], 1, 1, super::JpegColorType::CmykAsYcck)
+            .unwrap();
+        let mut ycck_white = Vec::new();
+        super::JpegEncoder::new(&mut ycck_white, 100)
+            .encode(&[0u8, 0, 0, 0], 1, 1, super::JpegColorType::CmykAsYcck)
+            .unwrap();
+        let pix_cmyk = decode_jpeg_pixmap(&cmyk_red, 1, 1).expect("CMYK JPEG must rasterize");
+        let pix_ycck = decode_jpeg_pixmap(&ycck_red, 1, 1).expect("YCCK JPEG must rasterize");
+        let pix_white =
+            decode_jpeg_pixmap(&ycck_white, 1, 1).expect("YCCK white JPEG must rasterize");
+        let px1 = pix_cmyk.pixel(0, 0).unwrap();
+        let px2 = pix_ycck.pixel(0, 0).unwrap();
+        let px3 = pix_white.pixel(0, 0).unwrap();
+        assert!(
+            px1.red() >= 245 && px1.green() <= 15 && px1.blue() <= 15 && px1.alpha() == 255,
+            "Adobe CMYK red must rasterize to red RGBA, got {px1:?}"
+        );
+        assert!(
+            px2.red() >= 245 && px2.green() <= 15 && px2.blue() <= 15 && px2.alpha() == 255,
+            "Adobe YCCK red must rasterize to red RGBA, got {px2:?}"
+        );
+        assert!(
+            px3.red() >= 245 && px3.green() >= 245 && px3.blue() >= 245 && px3.alpha() == 255,
+            "Adobe YCCK white must rasterize to white RGBA, got {px3:?}"
+        );
+
+        // D2: 3-channel RGB JPEG with an Adobe APP14 marker (transform=0) and
+        // standard component IDs (1, 2, 3) must decode as RGBA rather than
+        // failing by requesting CMYK output.
+        let mut rgb_jpeg = Vec::new();
+        super::JpegEncoder::new(&mut rgb_jpeg, 100)
+            .encode(&[240u8, 20, 30], 1, 1, super::JpegColorType::Rgb)
+            .unwrap();
+        let app14 = [
+            0xff, 0xee, 0x00, 0x0e, b'A', b'd', b'o', b'b', b'e', 0x00, 0x64, 0x00, 0x00, 0x00,
+            0x00, 0x00,
+        ];
+        let mut rgb_with_app14 = Vec::with_capacity(rgb_jpeg.len() + app14.len());
+        rgb_with_app14.extend_from_slice(&rgb_jpeg[..2]);
+        rgb_with_app14.extend_from_slice(&app14);
+        rgb_with_app14.extend_from_slice(&rgb_jpeg[2..]);
+        let pix_rgb = decode_jpeg_pixmap(&rgb_with_app14, 1, 1)
+            .expect("3-channel JPEG with Adobe APP14 transform=0 must still rasterize");
+        assert_eq!(pix_rgb.width(), 1);
+        assert_eq!(pix_rgb.height(), 1);
+    }
+
+    #[test]
+    fn fx554_raster_horizontal_scale_renders_narrower_ink_span() {
+        let mut fm = oxml_layout::FontManager::new_deterministic().expect("bundled fonts");
+        let font_id = fm.resolve_font(None, false, false).expect("default font");
+        let shaped = fm.shape_text(font_id, "MMMMMM", 24.0).expect("shape");
+        let fonts = fm.all_font_data();
+        let make_layout = |scale: Option<f64>| {
+            let sx = scale.unwrap_or(1.0);
+            let run = oxml_layout::GlyphRun {
+                origin: Point { x: 10.0, y: 36.0 },
+                font_id,
+                font_size: 24.0,
+                glyph_ids: shaped.glyph_ids.clone(),
+                advances: shaped.advances.iter().map(|a| a * sx).collect(),
+                color: Color::BLACK,
+                bold: false,
+                italic: false,
+                text: "MMMMMM".to_owned(),
+                source: None,
+                field_kind: None,
+                field_source: None,
+                note: None,
+                note_reference_source: None,
+                tab_aligned: None,
+                horizontal_scale: scale,
+            };
+            LayoutResult::new(
+                vec![PageFrame::new(1, 220.0, 60.0, vec![PositionedElement::Text(run)]).into()],
+                fonts.clone(),
+                None,
+                Vec::new(),
+            )
+        };
+
+        let ink_span = |scale: Option<f64>| -> u32 {
+            let img = super::render_page_to_rgb(&make_layout(scale), 0, 72.0).expect("render");
+            let mut min_x = img.width;
+            let mut max_x = 0u32;
+            for y in 0..img.height {
+                for x in 0..img.width {
+                    let off = ((y * img.width + x) * 3) as usize;
+                    if img.rgb[off] < 200 || img.rgb[off + 1] < 200 || img.rgb[off + 2] < 200 {
+                        min_x = min_x.min(x);
+                        max_x = max_x.max(x);
+                    }
+                }
+            }
+            assert!(max_x > min_x, "expected visible ink for scale={scale:?}");
+            max_x - min_x
+        };
+
+        let span_100 = ink_span(None);
+        let span_50 = ink_span(Some(0.5));
+        assert!(
+            span_50 * 2 <= span_100 + 8 && span_50 >= span_100 / 3,
+            "50% raster horizontal scale must halve ink span: span_100={span_100} span_50={span_50}"
+        );
     }
 }

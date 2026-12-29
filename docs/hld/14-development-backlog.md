@@ -19706,3 +19706,66 @@ deterministic results.
 
 **Test gate**: exceed 80 conversion ITT and take first place on the comparable
 Windows leaderboard. An independent rerun must confirm any rank claim.
+
+#### F-X457, Qualify Times New Roman table metrics in Mac Word (S)
+
+Compare ordinary table line metrics and pagination against a pinned Word
+reference using the same physical font. Confirm the measured rule and keep
+bundled-font output deterministic.
+
+**Depends on**: F-X434.
+
+**Test gate**: scoped table geometry and native Word pagination controls.
+
+#### F-X460, Wrap overlong uninterrupted Word text (M)
+
+Qualify wrapping in long uninterrupted body and table content while
+preserving run ordering, shaping, and page flow. Preserve the original
+implementation worktree until its source and findings can be reconciled.
+
+**Depends on**: F-X433.
+
+**Test gate**: scoped overlong-run regression and native line-wrap controls.
+
+#### F-X468, Honor Word's Latin ligature settings (M)
+
+Qualify Latin ligature settings using pinned native fonts and position
+measurements. Distinguish explicit settings from inherited defaults.
+
+**Depends on**: F-X434.
+
+**Test gate**: scoped shaping assertions and native Word evidence in both modes.
+
+#### F-X544, Package the Word and PowerPoint WebAssembly bindings for npm (M)
+
+Build universal npm packages with a Node ESM loader, browser exports, TypeScript
+declarations and a WASM binary. Keep the WebAssembly crates outside crates.io.
+The unified family workflow must verify their matching versions and payloads,
+then publish through the configured npm trusted publisher.
+
+**Test gate**: build both npm packages, validate their exact archive inventory,
+and exercise clean Node installations. Complete the final hosted rehearsal
+before release.
+
+#### F-X590, Preserve ordered revision equations and improve Word markup layout (M)
+
+Project modeled equation content through inline controls and tracked revisions
+in source order. Improve tracked insertion balloons, comment card geometry,
+anchored page breaks, and fallback font selection.
+
+**Test gate**: verify positioned revision equations, markup and page breaks
+across the applicable views, the pinned Word comparison, and deterministic
+hashes.
+
+#### F-X591, Prepare Word and PowerPoint release candidates with npm WASM packages (L)
+
+Prepare the exact Word and shared OOXML and PowerPoint families, including
+Rust, CLI, Python, and both npm WASM packages. Use a public candidate history
+that omits private benchmark evidence. Qualify release carriers, packages,
+consumer installations, and hosted provenance before closure and separate
+publication approvals.
+
+**Depends on**: F-X544.
+
+**Test gate**: exact family validation, integrated full verification and
+sprint review, and a successful final-source build-only release rehearsal.

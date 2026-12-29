@@ -141,6 +141,37 @@ pub(crate) fn collect_held_input<'a>(
                 acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
                 &value.preservation
             }
+            MathExpression::Function(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.name)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::Bar(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::EquationArray(value) => {
+                for equation in &value.equations {
+                    acquisition.enqueue(N::Math(MathHeldNode::Argument(equation)))?;
+                }
+                &value.preservation
+            }
+            MathExpression::Box(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::GroupCharacter(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::Phantom(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::BorderBox(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
         }),
     };
     if let Some(preservation) = preservation {
@@ -512,6 +543,13 @@ pub enum MathExpression {
     Nary(MathNary),
     Delimiter(MathDelimiter),
     Accent(MathAccent),
+    Function(MathFunction),
+    Bar(MathBar),
+    EquationArray(MathEquationArray),
+    Box(MathBox),
+    GroupCharacter(MathGroupCharacter),
+    Phantom(MathPhantom),
+    BorderBox(MathBorderBox),
 }
 
 impl MathExpression {
@@ -584,6 +622,48 @@ impl MathExpression {
                     || property_container_has_unsupported_content(&value.preservation, "accPr")
                     || value.base.has_unsupported_content()
             }
+            Self::Function(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(&value.preservation, "funcPr")
+                    || value.name.has_unsupported_content()
+                    || value.base.has_unsupported_content()
+            }
+            Self::Bar(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(&value.preservation, "barPr")
+                    || value.base.has_unsupported_content()
+            }
+            Self::EquationArray(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(&value.preservation, "eqArrPr")
+                    || value
+                        .equations
+                        .iter()
+                        .any(MathArgument::has_unsupported_content)
+            }
+            Self::Box(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(&value.preservation, "boxPr")
+                    || value.base.has_unsupported_content()
+            }
+            Self::GroupCharacter(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(&value.preservation, "groupChrPr")
+                    || value.base.has_unsupported_content()
+            }
+            Self::Phantom(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(&value.preservation, "phantPr")
+                    || value.base.has_unsupported_content()
+            }
+            Self::BorderBox(value) => {
+                preservation_has_unsupported_content(&value.preservation)
+                    || property_container_has_unsupported_content(
+                        &value.preservation,
+                        "borderBoxPr",
+                    )
+                    || value.base.has_unsupported_content()
+            }
         }
     }
 
@@ -609,6 +689,17 @@ impl MathExpression {
             Some("nary") => Some(Self::Nary(MathNary::from_raw(raw, inherited)?)),
             Some("d") => Some(Self::Delimiter(MathDelimiter::from_raw(raw, inherited)?)),
             Some("acc") => Some(Self::Accent(MathAccent::from_raw(raw, inherited)?)),
+            Some("func") => Some(Self::Function(MathFunction::from_raw(raw, inherited)?)),
+            Some("bar") => Some(Self::Bar(MathBar::from_raw(raw, inherited)?)),
+            Some("eqArr") => Some(Self::EquationArray(MathEquationArray::from_raw(
+                raw, inherited,
+            )?)),
+            Some("box") => Some(Self::Box(MathBox::from_raw(raw, inherited)?)),
+            Some("groupChr") => Some(Self::GroupCharacter(MathGroupCharacter::from_raw(
+                raw, inherited,
+            )?)),
+            Some("phant") => Some(Self::Phantom(MathPhantom::from_raw(raw, inherited)?)),
+            Some("borderBox") => Some(Self::BorderBox(MathBorderBox::from_raw(raw, inherited)?)),
             _ => None,
         })
     }
@@ -643,6 +734,13 @@ impl MathExpression {
             Self::Nary(value) => value.write_xml_in_classified(writer, emission, output),
             Self::Delimiter(value) => value.write_xml_in_classified(writer, emission, output),
             Self::Accent(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Function(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Bar(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::EquationArray(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Box(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::GroupCharacter(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Phantom(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::BorderBox(value) => value.write_xml_in_classified(writer, emission, output),
         }
     }
 }
@@ -2205,6 +2303,734 @@ impl MathAccent {
     }
 }
 
+/// Top or bottom placement for `m:bar` and `m:groupChr` (`ST_TopBot`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MathBarPosition {
+    Top,
+    Bottom,
+}
+
+impl MathBarPosition {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "top" => Some(Self::Top),
+            "bot" => Some(Self::Bottom),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bot",
+        }
+    }
+}
+
+/// Function-apply object (`m:func`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathFunction {
+    pub name: MathArgument,
+    pub base: MathArgument,
+    preservation: Preservation,
+}
+
+impl MathFunction {
+    pub fn new(name: MathArgument, base: MathArgument) -> Self {
+        Self {
+            name,
+            base,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut name = MathArgument::default();
+        let mut base = MathArgument::default();
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("funcPr") if modeled == 0 => {
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "funcPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("fName") => {
+                    name = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                Some("e") => {
+                    base = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        Ok(Self {
+            name,
+            base,
+            preservation: parsed.preservation,
+        })
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
+            writer,
+            "func",
+            &self.preservation,
+            |writer| {
+                let mut modeled = 0usize;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                if has_preserved_modeled_child(&self.preservation, "funcPr") {
+                    write_property_container_from_parent_classified(
+                        writer,
+                        "funcPr",
+                        &[],
+                        &self.preservation,
+                        emission,
+                        output,
+                    )?;
+                    modeled += 1;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                }
+                self.name
+                    .write_xml_in_classified(writer, "fName", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
+/// Overbar or underbar object (`m:bar`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathBar {
+    pub position: MathBarPosition,
+    pub base: MathArgument,
+    preservation: Preservation,
+}
+
+impl MathBar {
+    pub fn new(position: MathBarPosition, base: MathArgument) -> Self {
+        Self {
+            position,
+            base,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut position = MathBarPosition::Top;
+        let mut base = MathArgument::default();
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("barPr") if modeled == 0 => {
+                    position = child_property_value(&child, &parsed.bindings, "barPr", "pos")?
+                        .and_then(|value| MathBarPosition::parse(&value))
+                        .unwrap_or(MathBarPosition::Top);
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "barPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("e") => {
+                    base = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        Ok(Self {
+            position,
+            base,
+            preservation: parsed.preservation,
+        })
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
+            writer,
+            "bar",
+            &self.preservation,
+            |writer| {
+                let mut modeled = write_leading_property_container_classified(
+                    writer,
+                    "barPr",
+                    &[Property::text("pos", self.position.as_str())],
+                    &self.preservation,
+                    true,
+                    emission,
+                    output,
+                )?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
+/// Equation array object (`m:eqArr`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathEquationArray {
+    pub base_justification: Option<MatrixBaseJustification>,
+    pub row_spacing: Option<u16>,
+    pub equations: Vec<MathArgument>,
+    preservation: Preservation,
+}
+
+impl MathEquationArray {
+    pub fn new(equations: Vec<MathArgument>) -> Self {
+        Self {
+            base_justification: None,
+            row_spacing: None,
+            equations,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut value = Self::new(Vec::new());
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("eqArrPr") if modeled == 0 => {
+                    value.base_justification =
+                        child_property_value(&child, &parsed.bindings, "eqArrPr", "baseJc")?
+                            .and_then(|v| MatrixBaseJustification::parse(&v));
+                    value.row_spacing =
+                        child_property_value(&child, &parsed.bindings, "eqArrPr", "rSp")?
+                            .and_then(|v| v.parse::<u16>().ok());
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "eqArrPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("e") => {
+                    value
+                        .equations
+                        .push(MathArgument::from_raw(&child, &parsed.bindings)?);
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        value.preservation = parsed.preservation;
+        Ok(value)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        if self.equations.is_empty() {
+            return Err(OxmlError::InvalidValue(
+                "OfficeMath equation array requires at least one equation".to_owned(),
+            )
+            .into());
+        }
+        write_container_classified(
+            writer,
+            "eqArr",
+            &self.preservation,
+            |writer| {
+                let mut properties = Vec::new();
+                if let Some(jc) = self.base_justification {
+                    properties.push(Property::text("baseJc", jc.as_str()));
+                }
+                if let Some(rsp) = self.row_spacing {
+                    properties.push(Property::unsigned("rSp", rsp.into()));
+                }
+                let emit = !properties.is_empty()
+                    || has_preserved_modeled_child(&self.preservation, "eqArrPr");
+                let mut modeled = write_leading_property_container_classified(
+                    writer,
+                    "eqArrPr",
+                    &properties,
+                    &self.preservation,
+                    emit,
+                    emission,
+                    output,
+                )?;
+                for equation in &self.equations {
+                    equation.write_xml_in_classified(writer, "e", emission, output)?;
+                    modeled += 1;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                }
+                write_raw_tail_classified(writer, &self.preservation, modeled + 1, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
+/// Logical grouping box (`m:box`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathBox {
+    pub operator_emulator: Option<bool>,
+    pub no_break: Option<bool>,
+    pub differential: Option<bool>,
+    pub base: MathArgument,
+    preservation: Preservation,
+}
+
+impl MathBox {
+    pub fn new(base: MathArgument) -> Self {
+        Self {
+            operator_emulator: None,
+            no_break: None,
+            differential: None,
+            base,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut value = Self::new(MathArgument::default());
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("boxPr") if modeled == 0 => {
+                    value.operator_emulator =
+                        child_on_off_value(&child, &parsed.bindings, "opEmu")?;
+                    value.no_break = child_on_off_value(&child, &parsed.bindings, "noBreak")?;
+                    value.differential = child_on_off_value(&child, &parsed.bindings, "diff")?;
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "boxPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("e") => {
+                    value.base = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        value.preservation = parsed.preservation;
+        Ok(value)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
+            writer,
+            "box",
+            &self.preservation,
+            |writer| {
+                let mut properties = Vec::new();
+                if let Some(op_emu) = self.operator_emulator {
+                    properties.push(Property::boolean("opEmu", op_emu));
+                }
+                if let Some(no_break) = self.no_break {
+                    properties.push(Property::boolean("noBreak", no_break));
+                }
+                if let Some(diff) = self.differential {
+                    properties.push(Property::boolean("diff", diff));
+                }
+                let emit = !properties.is_empty()
+                    || has_preserved_modeled_child(&self.preservation, "boxPr");
+                let mut modeled = write_leading_property_container_classified(
+                    writer,
+                    "boxPr",
+                    &properties,
+                    &self.preservation,
+                    emit,
+                    emission,
+                    output,
+                )?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
+/// Group-character object (`m:groupChr`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathGroupCharacter {
+    pub character: String,
+    pub position: MathBarPosition,
+    pub vertical_justification: Option<MathBarPosition>,
+    pub base: MathArgument,
+    preservation: Preservation,
+}
+
+impl MathGroupCharacter {
+    pub fn new(character: impl Into<String>, base: MathArgument) -> Self {
+        Self {
+            character: character.into(),
+            position: MathBarPosition::Bottom,
+            vertical_justification: None,
+            base,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut value = Self::new("\u{23DF}", MathArgument::default());
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("groupChrPr") if modeled == 0 => {
+                    value.character =
+                        child_property_value(&child, &parsed.bindings, "groupChrPr", "chr")?
+                            .unwrap_or(value.character);
+                    value.position =
+                        child_property_value(&child, &parsed.bindings, "groupChrPr", "pos")?
+                            .and_then(|v| MathBarPosition::parse(&v))
+                            .unwrap_or(MathBarPosition::Bottom);
+                    value.vertical_justification =
+                        child_property_value(&child, &parsed.bindings, "groupChrPr", "vertJc")?
+                            .and_then(|v| MathBarPosition::parse(&v));
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "groupChrPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("e") => {
+                    value.base = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        value.preservation = parsed.preservation;
+        Ok(value)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        if self.character.chars().count() > 1 {
+            return Err(OxmlError::InvalidValue(
+                "OfficeMath group character must contain at most one Unicode scalar".to_owned(),
+            )
+            .into());
+        }
+        write_container_classified(
+            writer,
+            "groupChr",
+            &self.preservation,
+            |writer| {
+                let mut properties = vec![
+                    Property::text("chr", &self.character),
+                    Property::text("pos", self.position.as_str()),
+                ];
+                if let Some(vert_jc) = self.vertical_justification {
+                    properties.push(Property::text("vertJc", vert_jc.as_str()));
+                }
+                let mut modeled = write_leading_property_container_classified(
+                    writer,
+                    "groupChrPr",
+                    &properties,
+                    &self.preservation,
+                    true,
+                    emission,
+                    output,
+                )?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
+/// Phantom object (`m:phant`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathPhantom {
+    pub show: bool,
+    pub zero_width: bool,
+    pub zero_ascent: bool,
+    pub zero_descent: bool,
+    pub transparent: bool,
+    pub base: MathArgument,
+    preservation: Preservation,
+}
+
+impl MathPhantom {
+    pub fn new(base: MathArgument) -> Self {
+        Self {
+            show: true,
+            zero_width: false,
+            zero_ascent: false,
+            zero_descent: false,
+            transparent: false,
+            base,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut value = Self::new(MathArgument::default());
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("phantPr") if modeled == 0 => {
+                    value.show =
+                        child_on_off_value(&child, &parsed.bindings, "show")?.unwrap_or(true);
+                    value.zero_width =
+                        child_on_off_value(&child, &parsed.bindings, "zeroWid")?.unwrap_or(false);
+                    value.zero_ascent =
+                        child_on_off_value(&child, &parsed.bindings, "zeroAsc")?.unwrap_or(false);
+                    value.zero_descent =
+                        child_on_off_value(&child, &parsed.bindings, "zeroDesc")?.unwrap_or(false);
+                    value.transparent =
+                        child_on_off_value(&child, &parsed.bindings, "transp")?.unwrap_or(false);
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "phantPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("e") => {
+                    value.base = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        value.preservation = parsed.preservation;
+        Ok(value)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
+            writer,
+            "phant",
+            &self.preservation,
+            |writer| {
+                let mut properties = Vec::new();
+                let has_leaf =
+                    |name: &str| preserved_property_has_leaf(&self.preservation, "phantPr", name);
+                if !self.show || has_leaf("show") {
+                    properties.push(Property::boolean("show", self.show));
+                }
+                if self.zero_width || has_leaf("zeroWid") {
+                    properties.push(Property::boolean("zeroWid", self.zero_width));
+                }
+                if self.zero_ascent || has_leaf("zeroAsc") {
+                    properties.push(Property::boolean("zeroAsc", self.zero_ascent));
+                }
+                if self.zero_descent || has_leaf("zeroDesc") {
+                    properties.push(Property::boolean("zeroDesc", self.zero_descent));
+                }
+                if self.transparent || has_leaf("transp") {
+                    properties.push(Property::boolean("transp", self.transparent));
+                }
+                let emit = !properties.is_empty()
+                    || has_preserved_modeled_child(&self.preservation, "phantPr");
+                let mut modeled = write_leading_property_container_classified(
+                    writer,
+                    "phantPr",
+                    &properties,
+                    &self.preservation,
+                    emit,
+                    emission,
+                    output,
+                )?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
+/// Border box object (`m:borderBox`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MathBorderBox {
+    pub hide_top: bool,
+    pub hide_bottom: bool,
+    pub hide_left: bool,
+    pub hide_right: bool,
+    pub strike_horizontal: bool,
+    pub strike_vertical: bool,
+    pub strike_bltr: bool,
+    pub strike_tlbr: bool,
+    pub base: MathArgument,
+    preservation: Preservation,
+}
+
+impl MathBorderBox {
+    pub fn new(base: MathArgument) -> Self {
+        Self {
+            hide_top: false,
+            hide_bottom: false,
+            hide_left: false,
+            hide_right: false,
+            strike_horizontal: false,
+            strike_vertical: false,
+            strike_bltr: false,
+            strike_tlbr: false,
+            base,
+            preservation: Preservation::default(),
+        }
+    }
+
+    fn from_raw(raw: &[u8], inherited: &[(String, String)]) -> Result<Self> {
+        let mut parsed = parse_element(raw, inherited)?;
+        let mut value = Self::new(MathArgument::default());
+        let mut modeled = 0usize;
+        for child in parsed.children {
+            match math_local_name(&child, &parsed.bindings)?.as_deref() {
+                Some("borderBoxPr") if modeled == 0 => {
+                    value.hide_top =
+                        child_on_off_value(&child, &parsed.bindings, "hideTop")?.unwrap_or(false);
+                    value.hide_bottom =
+                        child_on_off_value(&child, &parsed.bindings, "hideBot")?.unwrap_or(false);
+                    value.hide_left =
+                        child_on_off_value(&child, &parsed.bindings, "hideLeft")?.unwrap_or(false);
+                    value.hide_right =
+                        child_on_off_value(&child, &parsed.bindings, "hideRight")?.unwrap_or(false);
+                    value.strike_horizontal =
+                        child_on_off_value(&child, &parsed.bindings, "strikeH")?.unwrap_or(false);
+                    value.strike_vertical =
+                        child_on_off_value(&child, &parsed.bindings, "strikeV")?.unwrap_or(false);
+                    value.strike_bltr = child_on_off_value(&child, &parsed.bindings, "strikeBLTR")?
+                        .unwrap_or(false);
+                    value.strike_tlbr = child_on_off_value(&child, &parsed.bindings, "strikeTLBR")?
+                        .unwrap_or(false);
+                    preserve_modeled_child(
+                        &mut parsed.preservation,
+                        "borderBoxPr",
+                        &child,
+                        &parsed.bindings,
+                    );
+                    modeled += 1;
+                }
+                Some("e") => {
+                    value.base = MathArgument::from_raw(&child, &parsed.bindings)?;
+                    modeled += 1;
+                }
+                _ => parsed.preservation.raw_children.push((modeled, child)),
+            }
+        }
+        value.preservation = parsed.preservation;
+        Ok(value)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
+            writer,
+            "borderBox",
+            &self.preservation,
+            |writer| {
+                let mut properties = Vec::new();
+                let has_leaf = |name: &str| {
+                    preserved_property_has_leaf(&self.preservation, "borderBoxPr", name)
+                };
+                for (name, flag) in [
+                    ("hideTop", self.hide_top),
+                    ("hideBot", self.hide_bottom),
+                    ("hideLeft", self.hide_left),
+                    ("hideRight", self.hide_right),
+                    ("strikeH", self.strike_horizontal),
+                    ("strikeV", self.strike_vertical),
+                    ("strikeBLTR", self.strike_bltr),
+                    ("strikeTLBR", self.strike_tlbr),
+                ] {
+                    if flag || has_leaf(name) {
+                        properties.push(Property::boolean(name, flag));
+                    }
+                }
+                let emit = !properties.is_empty()
+                    || has_preserved_modeled_child(&self.preservation, "borderBoxPr");
+                let mut modeled = write_leading_property_container_classified(
+                    writer,
+                    "borderBoxPr",
+                    &properties,
+                    &self.preservation,
+                    emit,
+                    emission,
+                    output,
+                )?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
+                modeled += 1;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
+            },
+            emission,
+            output,
+        )
+    }
+}
+
 /// Document-wide defaults from `w:settings/m:mathPr`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MathProperties {
@@ -2759,6 +3585,30 @@ fn has_preserved_modeled_child(preservation: &Preservation, name: &str) -> bool 
         .any(|child| child.name == name)
 }
 
+fn preserved_property_has_leaf(
+    preservation: &Preservation,
+    container_tag: &str,
+    leaf_name: &str,
+) -> bool {
+    let Some(source) = preservation
+        .modeled_children
+        .iter()
+        .find(|child| child.name == container_tag)
+    else {
+        return false;
+    };
+    let Ok(parsed) = parse_element(&source.raw, &source.bindings) else {
+        return false;
+    };
+    parsed.children.iter().any(|child| {
+        math_local_name(child, &parsed.bindings)
+            .ok()
+            .flatten()
+            .as_deref()
+            == Some(leaf_name)
+    })
+}
+
 fn write_leading_property_container_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
@@ -3026,6 +3876,22 @@ fn supported_properties(tag: &str) -> &'static [&'static str] {
         "naryPr" => &["chr", "limLoc", "grow", "subHide", "supHide"],
         "dPr" => &["begChr", "sepChr", "endChr", "grow"],
         "accPr" => &["chr"],
+        "funcPr" => &[],
+        "barPr" => &["pos"],
+        "eqArrPr" => &["baseJc", "rSp"],
+        "boxPr" => &["opEmu", "noBreak", "diff"],
+        "groupChrPr" => &["chr", "pos", "vertJc"],
+        "phantPr" => &["show", "zeroWid", "zeroAsc", "zeroDesc", "transp"],
+        "borderBoxPr" => &[
+            "hideTop",
+            "hideBot",
+            "hideLeft",
+            "hideRight",
+            "strikeH",
+            "strikeV",
+            "strikeBLTR",
+            "strikeTLBR",
+        ],
         "oMathParaPr" => &["jc"],
         "mathPr" => &[
             "mathFont",
@@ -3053,7 +3919,12 @@ fn property_value_default(container: &str, property: &str) -> Option<&'static st
         ("fPr", "type") => Some("bar"),
         ("mPr", "baseJc") => Some("center"),
         ("mPr", "rSp" | "cSp") => Some("0"),
-        ("naryPr" | "accPr", "chr") => Some(""),
+        ("naryPr" | "accPr" | "groupChrPr", "chr") => Some(""),
+        ("barPr", "pos") => Some("top"),
+        ("groupChrPr", "pos") => Some("bot"),
+        ("groupChrPr", "vertJc") => Some("top"),
+        ("eqArrPr", "baseJc") => Some("center"),
+        ("eqArrPr", "rSp") => Some("0"),
         ("naryPr", "limLoc") => Some("undOvr"),
         ("dPr", "begChr" | "sepChr" | "endChr") => Some(""),
         ("oMathParaPr", "jc") => Some("centerGroup"),
@@ -3086,6 +3957,23 @@ fn full_property_order(tag: &str) -> &'static [&'static str] {
         "naryPr" => &["chr", "limLoc", "grow", "subHide", "supHide", "ctrlPr"],
         "dPr" => &["begChr", "sepChr", "endChr", "grow", "shp", "ctrlPr"],
         "accPr" => &["chr", "ctrlPr"],
+        "funcPr" => &["ctrlPr"],
+        "barPr" => &["pos", "ctrlPr"],
+        "eqArrPr" => &["baseJc", "maxDist", "objDist", "rSpRule", "rSp", "ctrlPr"],
+        "boxPr" => &["opEmu", "noBreak", "diff", "brk", "aln", "ctrlPr"],
+        "groupChrPr" => &["chr", "pos", "vertJc", "ctrlPr"],
+        "phantPr" => &["show", "zeroWid", "zeroAsc", "zeroDesc", "transp", "ctrlPr"],
+        "borderBoxPr" => &[
+            "hideTop",
+            "hideBot",
+            "hideLeft",
+            "hideRight",
+            "strikeH",
+            "strikeV",
+            "strikeBLTR",
+            "strikeTLBR",
+            "ctrlPr",
+        ],
         "oMathParaPr" => &["jc"],
         "mathPr" => &[
             "mathFont",
@@ -3346,6 +4234,13 @@ fn valid_expression_shape(raw: &[u8], inherited: &[(String, String)]) -> Result<
         "nary" => Some("naryPr"),
         "d" => Some("dPr"),
         "acc" => Some("accPr"),
+        "func" => Some("funcPr"),
+        "bar" => Some("barPr"),
+        "eqArr" => Some("eqArrPr"),
+        "box" => Some("boxPr"),
+        "groupChr" => Some("groupChrPr"),
+        "phant" => Some("phantPr"),
+        "borderBox" => Some("borderBoxPr"),
         _ => None,
     };
     if let Some(property_tag) = property_tag {
@@ -3380,6 +4275,13 @@ fn valid_expression_shape(raw: &[u8], inherited: &[(String, String)]) -> Result<
         "nary" => &["naryPr", "sub", "sup", "e"],
         "d" => &["dPr", "e"],
         "acc" => &["accPr", "e"],
+        "func" => &["funcPr", "fName", "e"],
+        "bar" => &["barPr", "e"],
+        "eqArr" => &["eqArrPr", "e"],
+        "box" => &["boxPr", "e"],
+        "groupChr" => &["groupChrPr", "e"],
+        "phant" => &["phantPr", "e"],
+        "borderBox" => &["borderBoxPr", "e"],
         _ => return Ok(true),
     };
     let sequence = parsed
@@ -3405,6 +4307,18 @@ fn valid_expression_shape(raw: &[u8], inherited: &[(String, String)]) -> Result<
         "limUpp" => sequence_matches(&sequence, "limUppPr", &["e", "lim"]),
         "nary" => sequence_matches_with_optional(&sequence, "naryPr", &["sub", "sup"], &["e"]),
         "acc" => sequence_matches(&sequence, "accPr", &["e"]),
+        "func" => sequence_matches(&sequence, "funcPr", &["fName", "e"]),
+        "bar" => sequence_matches(&sequence, "barPr", &["e"]),
+        "box" => sequence_matches(&sequence, "boxPr", &["e"]),
+        "groupChr" => sequence_matches(&sequence, "groupChrPr", &["e"]),
+        "phant" => sequence_matches(&sequence, "phantPr", &["e"]),
+        "borderBox" => sequence_matches(&sequence, "borderBoxPr", &["e"]),
+        "eqArr" => {
+            let argument_start =
+                usize::from(sequence.first().is_some_and(|value| value == "eqArrPr"));
+            sequence.len() > argument_start
+                && sequence[argument_start..].iter().all(|value| value == "e")
+        }
         "d" => {
             let argument_start = usize::from(sequence.first().is_some_and(|value| value == "dPr"));
             sequence.len() > argument_start
@@ -3497,9 +4411,25 @@ fn property_leaf_is_valid(
         | ("sSubPr" | "sSupPr" | "sSubSupPr" | "sPrePr", "alnScr")
         | ("radPr", "degHide")
         | ("naryPr", "grow" | "subHide" | "supHide")
-        | ("dPr", "grow") => value
+        | ("dPr", "grow")
+        | ("boxPr", "opEmu" | "noBreak" | "diff")
+        | ("phantPr", "show" | "zeroWid" | "zeroAsc" | "zeroDesc" | "transp")
+        | (
+            "borderBoxPr",
+            "hideTop" | "hideBot" | "hideLeft" | "hideRight" | "strikeH" | "strikeV" | "strikeBLTR"
+            | "strikeTLBR",
+        ) => value
             .as_deref()
             .is_none_or(|value| parse_bool(value).is_some()),
+        ("barPr", "pos") | ("groupChrPr", "pos" | "vertJc") => value
+            .as_deref()
+            .is_some_and(|value| MathBarPosition::parse(value).is_some()),
+        ("eqArrPr", "baseJc") => value
+            .as_deref()
+            .is_some_and(|value| MatrixBaseJustification::parse(value).is_some()),
+        ("eqArrPr", "rSp") => value
+            .as_deref()
+            .is_some_and(|value| value.parse::<u16>().is_ok()),
         ("rPr", "scr") => value
             .as_deref()
             .is_some_and(|value| MathScriptStyle::parse(value).is_some()),
@@ -3527,9 +4457,11 @@ fn property_leaf_is_valid(
         ("oMathParaPr", "jc") => value
             .as_deref()
             .is_some_and(|value| MathJustification::parse(value).is_some()),
-        ("naryPr" | "accPr", "chr") | ("dPr", "begChr" | "sepChr" | "endChr") => value
-            .as_deref()
-            .is_none_or(|value| value.chars().count() <= 1),
+        ("naryPr" | "accPr" | "groupChrPr", "chr") | ("dPr", "begChr" | "sepChr" | "endChr") => {
+            value
+                .as_deref()
+                .is_none_or(|value| value.chars().count() <= 1)
+        }
         ("mathPr", "mathFont") => value.as_deref().is_some_and(|value| !value.is_empty()),
         ("mathPr", "smallFrac" | "dispDef") => value
             .as_deref()
@@ -5154,5 +6086,109 @@ mod tests {
         let output = String::from_utf8(writer.into_inner()).unwrap();
         assert!(output.find("<m:mathFont").unwrap() < output.find("<m:brkBin").unwrap());
         assert!(output.find("<m:brkBin").unwrap() < output.find("<m:smallFrac").unwrap());
+    }
+
+    #[test]
+    fn fx567_seven_omml_elements_round_trip_and_preserve_ctrl_pr() {
+        let raw = format!(
+            concat!(
+                r#"<m:oMath xmlns:m="{M_NS}" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+                r#"<m:func><m:funcPr><m:ctrlPr><w:rPr/></m:ctrlPr></m:funcPr><m:fName><m:r><m:t>sin</m:t></m:r></m:fName><m:e><m:r><m:t>x</m:t></m:r></m:e></m:func>"#,
+                r#"<m:bar><m:barPr><m:pos m:val="bot"/></m:barPr><m:e><m:r><m:t>a</m:t></m:r></m:e></m:bar>"#,
+                r#"<m:eqArr><m:eqArrPr><m:baseJc m:val="top"/><m:rSp m:val="120"/></m:eqArrPr><m:e><m:r><m:t>x=1</m:t></m:r></m:e><m:e><m:r><m:t>y=2</m:t></m:r></m:e></m:eqArr>"#,
+                r#"<m:box><m:boxPr><m:opEmu m:val="1"/></m:boxPr><m:e><m:r><m:t>+</m:t></m:r></m:e></m:box>"#,
+                r#"<m:groupChr><m:groupChrPr><m:chr m:val="⏞"/><m:pos m:val="top"/><m:vertJc m:val="bot"/></m:groupChrPr><m:e><m:r><m:t>n</m:t></m:r></m:e></m:groupChr>"#,
+                r#"<m:phant><m:phantPr><m:show m:val="0"/><m:zeroWid m:val="1"/><m:zeroAsc m:val="1"/><m:transp m:val="1"/><m:ctrlPr><w:rPr/></m:ctrlPr></m:phantPr><m:e><m:r><m:t>p</m:t></m:r></m:e></m:phant>"#,
+                r#"<m:borderBox><m:borderBoxPr><m:hideTop m:val="1"/><m:strikeBLTR m:val="1"/></m:borderBoxPr><m:e><m:r><m:t>z</m:t></m:r></m:e></m:borderBox>"#,
+                r#"</m:oMath>"#
+            ),
+            M_NS = M_NS
+        );
+        let parsed = CT_OMath::from_xml(raw.as_bytes()).unwrap();
+        assert_eq!(parsed.expressions.len(), 7);
+        assert!(matches!(parsed.expressions[0], MathExpression::Function(_)));
+        let MathExpression::Bar(bar) = &parsed.expressions[1] else {
+            panic!("expected MathBar");
+        };
+        assert_eq!(bar.position, MathBarPosition::Bottom);
+        assert!(!parsed.expressions[1].has_unsupported_content());
+
+        let MathExpression::EquationArray(eq_arr) = &parsed.expressions[2] else {
+            panic!("expected MathEquationArray");
+        };
+        assert_eq!(
+            eq_arr.base_justification,
+            Some(MatrixBaseJustification::Top)
+        );
+        assert_eq!(eq_arr.row_spacing, Some(120));
+        assert_eq!(eq_arr.equations.len(), 2);
+
+        let MathExpression::Box(mbox) = &parsed.expressions[3] else {
+            panic!("expected MathBox");
+        };
+        assert_eq!(mbox.operator_emulator, Some(true));
+
+        let MathExpression::GroupCharacter(gchr) = &parsed.expressions[4] else {
+            panic!("expected MathGroupCharacter");
+        };
+        assert_eq!(gchr.character, "⏞");
+        assert_eq!(gchr.position, MathBarPosition::Top);
+        assert_eq!(gchr.vertical_justification, Some(MathBarPosition::Bottom));
+
+        let MathExpression::Phantom(phant) = &parsed.expressions[5] else {
+            panic!("expected MathPhantom");
+        };
+        assert!(!phant.show);
+        assert!(phant.zero_width);
+        assert!(phant.zero_ascent);
+        assert!(!phant.zero_descent);
+        assert!(phant.transparent);
+
+        let MathExpression::BorderBox(bbox) = &parsed.expressions[6] else {
+            panic!("expected MathBorderBox");
+        };
+        assert!(bbox.hide_top);
+        assert!(!bbox.hide_bottom);
+        assert!(bbox.strike_bltr);
+        assert!(!bbox.strike_tlbr);
+
+        let xml = String::from_utf8(parsed.to_xml().unwrap()).unwrap();
+        // Verify schema order: modeled properties precede preserved ctrlPr.
+        let phant_pr = &xml[xml.find("<m:phantPr").unwrap()..xml.find("</m:phantPr>").unwrap()];
+        assert!(phant_pr.find("<m:show").unwrap() < phant_pr.find("<m:ctrlPr").unwrap());
+        assert!(xml.contains("<m:funcPr><m:ctrlPr><w:rPr/></m:ctrlPr></m:funcPr>"));
+
+        let reopened = CT_OMath::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(reopened.expressions.len(), 7);
+        assert_eq!(String::from_utf8(reopened.to_xml().unwrap()).unwrap(), xml);
+
+        // Verify schema-valid "bottom" round-trip for eqArrPr/baseJc and verbatim preservation
+        // of explicit default-valued phantPr/borderBoxPr property children with unmodelled XML.
+        let preserve_raw = format!(
+            concat!(
+                r#"<m:oMath xmlns:m="{M_NS}" xmlns:ext="urn:test">"#,
+                r#"<m:eqArr><m:eqArrPr><m:baseJc m:val="bottom"/></m:eqArrPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:eqArr>"#,
+                r#"<m:phant><m:phantPr><m:show m:val="1" ext:keep="1"/><m:zeroWid m:val="0"><ext:x/></m:zeroWid></m:phantPr><m:e><m:r><m:t>p</m:t></m:r></m:e></m:phant>"#,
+                r#"<m:borderBox><m:borderBoxPr><m:hideTop m:val="0" ext:keep="1"/></m:borderBoxPr><m:e><m:r><m:t>z</m:t></m:r></m:e></m:borderBox>"#,
+                r#"</m:oMath>"#
+            ),
+            M_NS = M_NS
+        );
+        let parsed_preserve = CT_OMath::from_xml(preserve_raw.as_bytes()).unwrap();
+        assert_eq!(parsed_preserve.expressions.len(), 3);
+        let MathExpression::EquationArray(bottom_arr) = &parsed_preserve.expressions[0] else {
+            panic!("expected MathEquationArray");
+        };
+        assert_eq!(
+            bottom_arr.base_justification,
+            Some(MatrixBaseJustification::Bottom)
+        );
+        assert!(parsed_preserve.expressions[1].has_unsupported_content());
+        assert!(parsed_preserve.expressions[2].has_unsupported_content());
+        let preserved_xml = String::from_utf8(parsed_preserve.to_xml().unwrap()).unwrap();
+        assert!(preserved_xml.contains(r#"<m:baseJc m:val="bottom"/>"#));
+        assert!(preserved_xml.contains(r#"ext:keep="1""#));
+        assert!(preserved_xml.contains("<ext:x/>"));
+        assert!(preserved_xml.contains(r#"<m:hideTop ext:keep="1" m:val="0"/>"#));
     }
 }

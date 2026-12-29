@@ -302,7 +302,7 @@ impl fmt::Display for GeometryError {
             Self::PathHasNoCurrentPoint => {
                 formatter.write_str("path command requires a current point")
             }
-            Self::InvalidArcRadius => formatter.write_str("arc radii must be positive"),
+            Self::InvalidArcRadius => formatter.write_str("arc radii must be non-negative"),
             Self::ArcSweepTooLarge => formatter.write_str("arc sweep requires too many segments"),
         }
     }
@@ -663,6 +663,14 @@ impl CT_CustomGeometry2D {
     }
 }
 
+/// One evaluated preset subpath with its `a:path` fill and stroke enable flags.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EvaluatedSubpath {
+    pub commands: Vec<EvaluatedPathCommand>,
+    pub fill: bool,
+    pub stroke: bool,
+}
+
 impl CT_PresetGeometry2D {
     /// Creates preset geometry with a canonical empty adjustment list.
     pub fn new(preset: &str) -> Result<Self, GeometryError> {
@@ -850,6 +858,56 @@ impl CT_PresetGeometry2D {
             .write_event(Event::End(BytesEnd::new("a:prstGeom")))
             .map_err(|error| GeometryError::Xml(error.to_string()))?;
         Ok(writer.into_inner())
+    }
+
+    /// Evaluates a known preset in the shape's coordinate space, returning each
+    /// subpath's evaluated commands paired with its fill and stroke enable
+    /// flags while ignoring unknown adjustment guide names.
+    pub fn evaluate_subpaths(
+        &self,
+        size: (f64, f64),
+    ) -> Result<Option<Vec<EvaluatedSubpath>>, GeometryError> {
+        let Some(xml) = preset_shape_definition(&self.preset) else {
+            return Ok(None);
+        };
+        let definition = CT_CustomGeometry2D::from_xml(xml)?;
+        let known: std::collections::BTreeSet<&str> = definition
+            .adjust_values()
+            .iter()
+            .map(|guide| guide.name.as_str())
+            .collect();
+        let filtered: Vec<Guide> = self
+            .adjust_values()
+            .iter()
+            .filter(|guide| known.contains(guide.name.as_str()))
+            .cloned()
+            .collect();
+        let mut overrides = BTreeMap::new();
+        if !filtered.is_empty() {
+            let mut override_evaluator = GuideEvaluator::new(size.0, size.1)?;
+            override_evaluator.apply_adjust_values(&filtered, &BTreeMap::new())?;
+            for guide in &filtered {
+                if let Ok(value) = override_evaluator.value(&guide.name) {
+                    overrides.insert(guide.name.clone(), value);
+                }
+            }
+        }
+        let mut evaluated =
+            definition.evaluate_with_default_dimensions(&overrides, Some(size), Some(size))?;
+        let mut out = Vec::with_capacity(evaluated.paths.len());
+        for (commands, path) in evaluated.paths.iter_mut().zip(definition.paths()) {
+            let scale_x = path.width.map_or(1.0, |width| size.0 / width);
+            let scale_y = path.height.map_or(1.0, |height| size.1 / height);
+            for command in commands.iter_mut() {
+                scale_evaluated_path_command(command, scale_x, scale_y);
+            }
+            out.push(EvaluatedSubpath {
+                commands: std::mem::take(commands),
+                fill: path.fill.as_deref() != Some("none"),
+                stroke: path.stroke.unwrap_or(true),
+            });
+        }
+        Ok(Some(out))
     }
 
     /// Evaluates a known preset in the shape's coordinate space.
@@ -1877,10 +1935,10 @@ fn flatten_arc(
     ] {
         ensure_finite(value, context)?;
     }
-    if width_radius <= 0.0 || height_radius <= 0.0 {
+    if width_radius < 0.0 || height_radius < 0.0 {
         return Err(GeometryError::InvalidArcRadius);
     }
-    if sweep_angle == 0.0 {
+    if sweep_angle == 0.0 || (width_radius == 0.0 && height_radius == 0.0) {
         return Ok(Vec::new());
     }
 
@@ -2205,6 +2263,96 @@ mod tests {
         };
         assert_close(x, 0.0);
         assert_close(y, 5.0);
+    }
+
+    #[test]
+    fn round_rect_zero_adjustment_evaluates_as_rectangular_path() {
+        let geometry = CT_PresetGeometry2D::from_xml(
+            br#"<a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 0"/></a:avLst></a:prstGeom>"#,
+        )
+        .unwrap();
+        let evaluated = geometry.evaluate((100.0, 60.0)).unwrap().unwrap();
+        let path = &evaluated.paths[0];
+
+        assert!(
+            path.iter()
+                .all(|command| !matches!(command, EvaluatedPathCommand::CubicTo { .. }))
+        );
+        assert_eq!(
+            path.first(),
+            Some(&EvaluatedPathCommand::MoveTo { x: 0.0, y: 0.0 })
+        );
+        assert_eq!(path.last(), Some(&EvaluatedPathCommand::Close));
+        let mut xs = Vec::new();
+        let mut ys = Vec::new();
+        for command in path {
+            match command {
+                EvaluatedPathCommand::MoveTo { x, y } | EvaluatedPathCommand::LineTo { x, y } => {
+                    xs.push(*x);
+                    ys.push(*y);
+                }
+                _ => {}
+            }
+        }
+        assert_close(xs.iter().cloned().fold(f64::INFINITY, f64::min), 0.0);
+        assert_close(xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max), 100.0);
+        assert_close(ys.iter().cloned().fold(f64::INFINITY, f64::min), 0.0);
+        assert_close(ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max), 60.0);
+    }
+
+    #[test]
+    fn negative_arc_radius_is_still_rejected() {
+        let evaluator = GuideEvaluator::new(100.0, 100.0).unwrap();
+        let error = evaluator
+            .evaluate_path(&[
+                PathCommand::MoveTo {
+                    x: literal(10.0),
+                    y: literal(10.0),
+                },
+                PathCommand::ArcTo {
+                    width_radius: literal(-5.0),
+                    height_radius: literal(5.0),
+                    start_angle: literal(0.0),
+                    sweep_angle: literal(5_400_000.0),
+                },
+            ])
+            .unwrap_err();
+        assert_eq!(error, GeometryError::InvalidArcRadius);
+    }
+
+    #[test]
+    fn can_zero_adjustment_preserves_rectangular_body() {
+        // ECMA-376 "can" with adj=0 evaluates single-axis-zero arcs (wR=50, hR=0).
+        // Keeping those arcs preserves the full rectangular body path on path[0]
+        // instead of collapsing it to a zero-area diagonal.
+        let geometry = CT_PresetGeometry2D::from_xml(
+            br#"<a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="can"><a:avLst><a:gd name="adj" fmla="val 0"/></a:avLst></a:prstGeom>"#,
+        )
+        .unwrap();
+        let evaluated = geometry.evaluate((100.0, 60.0)).unwrap().unwrap();
+        let body = &evaluated.paths[0];
+        assert!(
+            body.iter()
+                .any(|command| matches!(command, EvaluatedPathCommand::CubicTo { .. })),
+            "single-axis-zero arcs must still emit chord segments on path[0]: {body:?}"
+        );
+        let endpoints: Vec<(f64, f64)> = body
+            .iter()
+            .filter_map(|command| match command {
+                EvaluatedPathCommand::MoveTo { x, y }
+                | EvaluatedPathCommand::LineTo { x, y }
+                | EvaluatedPathCommand::CubicTo { x, y, .. } => Some((*x, *y)),
+                EvaluatedPathCommand::Close => None,
+            })
+            .collect();
+        for (ex, ey) in [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)] {
+            assert!(
+                endpoints
+                    .iter()
+                    .any(|(x, y)| (x - ex).abs() < 1e-6 && (y - ey).abs() < 1e-6),
+                "body path[0] must reach corner ({ex}, {ey}), got {endpoints:?}"
+            );
+        }
     }
 
     #[test]

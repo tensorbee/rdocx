@@ -2194,6 +2194,24 @@ impl CT_Sdt {
         &self.revisions
     }
 
+    /// Project an OfficeMath child for layout while preserving its raw source.
+    #[doc(hidden)]
+    pub fn retained_office_math(&self, content_index: usize) -> Option<crate::math::OfficeMath> {
+        let SdtContent::RawXml(raw) = self.content.get(content_index)? else {
+            return None;
+        };
+        let mut reader = Reader::from_reader(raw.as_slice());
+        let (Event::Start(child) | Event::Empty(child)) = reader.read_event().ok()? else {
+            return None;
+        };
+        if !matches!(child.local_name().as_ref(), b"oMath" | b"oMathPara") {
+            return None;
+        }
+        crate::math::OfficeMath::from_raw(raw, &namespace_bindings(&self.content_word_prefixes))
+            .ok()
+            .flatten()
+    }
+
     /// Mutate physical revision projection metadata on a layout-only clone.
     /// This does not publish an edit or rewrite the producer's raw XML.
     #[doc(hidden)]

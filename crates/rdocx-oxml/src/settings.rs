@@ -554,7 +554,7 @@ pub struct CT_Settings {
 impl CT_Settings {
     /// Return the presence-sensitive embedded TrueType font setting.
     pub fn embed_true_type_fonts(&self) -> Result<Option<bool>> {
-        self.font_flag(b"embedTrueTypeFonts")
+        self.toggle_flag(b"embedTrueTypeFonts", "font setting")
     }
 
     /// Set or remove only the owned embedded TrueType font setting.
@@ -564,7 +564,7 @@ impl CT_Settings {
 
     /// Return the presence-sensitive embedded system font setting.
     pub fn embed_system_fonts(&self) -> Result<Option<bool>> {
-        self.font_flag(b"embedSystemFonts")
+        self.toggle_flag(b"embedSystemFonts", "font setting")
     }
 
     /// Set or remove only the owned embedded system font setting.
@@ -574,7 +574,7 @@ impl CT_Settings {
 
     /// Return the presence-sensitive font subsetting setting.
     pub fn save_subset_fonts(&self) -> Result<Option<bool>> {
-        self.font_flag(b"saveSubsetFonts")
+        self.toggle_flag(b"saveSubsetFonts", "font setting")
     }
 
     /// Set or remove only the owned font subsetting setting.
@@ -582,11 +582,22 @@ impl CT_Settings {
         self.set_font_flag(b"saveSubsetFonts", value)
     }
 
-    fn font_flag(&self, local: &[u8]) -> Result<Option<bool>> {
+    /// Return the presence-sensitive `w:displayBackgroundShape` toggle.
+    pub fn display_background_shape(&self) -> Result<Option<bool>> {
+        self.toggle_flag(b"displayBackgroundShape", "displayBackgroundShape setting")
+    }
+
+    /// Return whether `word/settings.xml` declares a top-level `w:attachedTemplate` element.
+    pub fn has_attached_template(&self) -> Result<bool> {
+        let source = self.to_xml()?;
+        Ok(!find_top_level_children(&source, b"attachedTemplate")?.is_empty())
+    }
+
+    fn toggle_flag(&self, local: &[u8], label: &str) -> Result<Option<bool>> {
         let source = self.to_xml()?;
         let occurrences = find_top_level_children(&source, local)?;
         if occurrences.len() > 1 {
-            return Err(OxmlError::InvalidValue("ambiguous font setting".to_owned()));
+            return Err(OxmlError::InvalidValue(format!("ambiguous {label}")));
         }
         let Some((raw, inherited)) = occurrences.first() else {
             return Ok(None);
@@ -602,22 +613,20 @@ impl CT_Settings {
                     }
                 }
                 if values > 1 {
-                    return Err(OxmlError::InvalidValue(
-                        "ambiguous expanded font setting value".to_owned(),
-                    ));
+                    return Err(OxmlError::InvalidValue(format!(
+                        "ambiguous expanded {label} value"
+                    )));
                 }
                 parse_toggle(&element, &prefixes)?
                     .map(Some)
-                    .ok_or_else(|| OxmlError::InvalidValue("invalid font setting value".to_owned()))
+                    .ok_or_else(|| OxmlError::InvalidValue(format!("invalid {label} value")))
             }
-            _ => Err(OxmlError::InvalidValue(
-                "missing font setting root".to_owned(),
-            )),
+            _ => Err(OxmlError::InvalidValue(format!("missing {label} root"))),
         }
     }
 
     fn set_font_flag(&mut self, local: &[u8], value: Option<bool>) -> Result<()> {
-        if self.font_flag(local)? == value {
+        if self.toggle_flag(local, "font setting")? == value {
             return Ok(());
         }
         let source = self.to_xml()?;
@@ -837,6 +846,18 @@ impl CT_Settings {
         group: &mut Option<(&'static str, usize, Vec<String>)>,
         depth: usize,
     ) -> Result<()> {
+        // Some producers emit `<w:compatSetting>` directly under `<w:settings>`
+        // without a `<w:compat>` wrapper. Project it into `compatibility_settings`
+        // while keeping `SUPPORTED_SETTINGS` and verbatim source replay intact.
+        if is_word_element(element.name().as_ref(), b"compatSetting", prefixes) {
+            let value = parse_compatibility_setting(element, prefixes);
+            self.tally
+                .record(&["compat", "compatSetting"], value.is_some());
+            if let Some(setting) = value {
+                self.compatibility_settings.push(setting);
+            }
+            return Ok(());
+        }
         let Some(name) = supported_name(SUPPORTED_SETTINGS, element, prefixes) else {
             return Ok(());
         };
@@ -1672,12 +1693,19 @@ impl CT_Settings {
         } else {
             write_compatibility_settings(&self.compatibility_settings)?
         };
-        self.source_xml = Some(rewrite_group_setting(
-            source,
-            group_local,
-            child_local,
-            modeled,
-        )?);
+        let mut rewritten = rewrite_group_setting(source, group_local, child_local, modeled)?;
+        if group_local == b"compat" && child_local == b"compatSetting" {
+            // Remove any bare top-level `<w:compatSetting>` siblings once
+            // compatibility settings are rewritten canonically under `<w:compat>`.
+            rewritten = rewrite_ordered_child(
+                &rewritten,
+                SETTINGS_ORDER,
+                b"compatSetting",
+                &[],
+                is_word_element,
+            )?;
+        }
+        self.source_xml = Some(rewritten);
         Ok(())
     }
 
@@ -5182,5 +5210,158 @@ mod tests {
             "F347 HELPER typed2 declaration-growth={} StartEmpty/privatefaults exact, no-shadow and empty borrowed",
             2 * declaration.len()
         );
+    }
+
+    #[test]
+    fn fx532_display_background_shape_reads_absent_true_false_and_custom_prefix() {
+        let absent =
+            CT_Settings::from_xml(format!(r#"<w:settings xmlns:w="{W_NS}"/>"#).as_bytes()).unwrap();
+        assert_eq!(absent.display_background_shape().unwrap(), None);
+
+        let implicit_true = CT_Settings::from_xml(
+            format!(r#"<w:settings xmlns:w="{W_NS}"><w:displayBackgroundShape/></w:settings>"#)
+                .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            implicit_true.display_background_shape().unwrap(),
+            Some(true)
+        );
+
+        let explicit_false = CT_Settings::from_xml(
+            format!(
+                r#"<w:settings xmlns:w="{W_NS}"><w:displayBackgroundShape w:val="0"/></w:settings>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            explicit_false.display_background_shape().unwrap(),
+            Some(false)
+        );
+
+        let custom_prefix = CT_Settings::from_xml(
+            format!(
+                r#"<q:settings xmlns:q="{W_NS}"><q:displayBackgroundShape q:val="true"/></q:settings>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            custom_prefix.display_background_shape().unwrap(),
+            Some(true)
+        );
+
+        let duplicate = CT_Settings::from_xml(
+            format!(
+                r#"<w:settings xmlns:w="{W_NS}"><w:displayBackgroundShape/><w:displayBackgroundShape w:val="0"/></w:settings>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let err = duplicate
+            .display_background_shape()
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("displayBackgroundShape"),
+            "duplicate displayBackgroundShape error must name the setting, got {err:?}"
+        );
+    }
+
+    #[test]
+    fn fx538_bare_top_level_compat_setting_projects_compatibility_mode() {
+        let xml = format!(
+            r#"<w:settings xmlns:w="{W_NS}"><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="16"/></w:settings>"#
+        );
+        let settings = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(settings.compatibility_settings().len(), 1);
+        assert_eq!(
+            settings.compatibility_settings()[0].name,
+            "compatibilityMode"
+        );
+        assert_eq!(settings.compatibility_settings()[0].value, "16");
+        assert!(settings.diagnostics().is_empty());
+        assert_eq!(
+            String::from_utf8(settings.to_xml().unwrap()).unwrap(),
+            xml,
+            "untouched settings with bare compatSetting must round-trip verbatim"
+        );
+
+        // Removing the bare compatibility setting must not resurrect on round-trip.
+        let mut removed = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+        assert!(
+            removed
+                .remove_compatibility_setting(
+                    "compatibilityMode",
+                    "http://schemas.microsoft.com/office/word"
+                )
+                .unwrap()
+                .is_some()
+        );
+        let removed_xml = removed.to_xml().unwrap();
+        let reopened_removed = CT_Settings::from_xml(&removed_xml).unwrap();
+        assert!(
+            reopened_removed.compatibility_settings().is_empty(),
+            "removed bare compatSetting must not resurrect after to_xml/from_xml"
+        );
+
+        // Updating the bare compatibility setting must rewrite canonically under `<w:compat>`
+        // without leaving a duplicate top-level `<w:compatSetting>`.
+        let mut updated = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+        updated
+            .set_compatibility_setting(CompatibilitySetting {
+                name: "compatibilityMode".into(),
+                uri: "http://schemas.microsoft.com/office/word".into(),
+                value: "15".into(),
+            })
+            .unwrap();
+        let updated_xml = updated.to_xml().unwrap();
+        let reopened_updated = CT_Settings::from_xml(&updated_xml).unwrap();
+        assert_eq!(reopened_updated.compatibility_settings().len(), 1);
+        assert_eq!(reopened_updated.compatibility_settings()[0].value, "15");
+        assert!(
+            String::from_utf8(updated_xml)
+                .unwrap()
+                .contains("<w:compat><w:compatSetting"),
+            "mutated bare compatSetting must serialize under canonical <w:compat>"
+        );
+
+        // Malformed bare `<w:compatSetting/>` records a diagnostic via tally.
+        let malformed = format!(r#"<w:settings xmlns:w="{W_NS}"><w:compatSetting/></w:settings>"#);
+        let parsed_malformed = CT_Settings::from_xml(malformed.as_bytes()).unwrap();
+        assert!(parsed_malformed.compatibility_settings().is_empty());
+        assert!(
+            parsed_malformed
+                .diagnostics()
+                .iter()
+                .any(|d| d.path == ["compat", "compatSetting"]),
+            "malformed bare compatSetting must record a compat/compatSetting diagnostic"
+        );
+    }
+
+    #[test]
+    fn fx578_has_attached_template_detects_direct_and_prefixed_elements() {
+        let absent = format!(r#"<w:settings xmlns:w="{W_NS}"><w:linkStyles/></w:settings>"#);
+        let parsed_absent = CT_Settings::from_xml(absent.as_bytes()).unwrap();
+        assert_eq!(parsed_absent.link_styles(), Some(true));
+        assert!(!parsed_absent.has_attached_template().unwrap());
+
+        let present = format!(
+            r#"<w:settings xmlns:w="{W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:attachedTemplate r:id="rId1"/><w:linkStyles/></w:settings>"#
+        );
+        let parsed_present = CT_Settings::from_xml(present.as_bytes()).unwrap();
+        assert!(parsed_present.has_attached_template().unwrap());
+        assert_eq!(
+            String::from_utf8(parsed_present.to_xml().unwrap()).unwrap(),
+            present,
+            "has_attached_template must not alter serialized XML"
+        );
+
+        let prefixed = format!(
+            r#"<p:settings xmlns:p="{W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:attachedTemplate r:id="rId2"/></p:settings>"#
+        );
+        let parsed_prefixed = CT_Settings::from_xml(prefixed.as_bytes()).unwrap();
+        assert!(parsed_prefixed.has_attached_template().unwrap());
     }
 }

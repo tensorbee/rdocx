@@ -407,28 +407,40 @@ fn push_displayed_text(
             items.push(InlineItem::LineBreak);
         }
         if !line.is_empty() {
-            // Keep shaping context within each script. Common whitespace,
-            // punctuation and combining marks stay with their preceding face.
-            // Identical resolved slots retain the original single-run path.
-            let mut start = 0;
-            let mut family = None;
-            for (index, character) in line.char_indices() {
-                let common = character.is_whitespace()
-                    || character.is_ascii_punctuation()
-                    || matches!(character as u32, 0x0300..=0x036F);
-                let mut encoded = [0; 4];
-                let selected = if common && index > 0 {
-                    family
-                } else {
-                    typeface_for_text(style, character.encode_utf8(&mut encoded))
-                };
-                if index > start && selected != family {
-                    items.push(InlineItem::Text(shape(&line[start..index])?));
-                    start = index;
+            // A tab in `a:t` advances to the next tab stop instead of shaping
+            // as a glyph.
+            for (tab_index, part) in line.split('\t').enumerate() {
+                if tab_index > 0 {
+                    items.push(InlineItem::Tab);
                 }
-                family = selected;
+                if part.is_empty() {
+                    continue;
+                }
+                // Keep shaping context within each script. ASCII spaces take
+                // the run's Latin slot even after a CJK character. Other
+                // punctuation and combining marks stay with their preceding
+                // face. Identical resolved slots retain the original
+                // single-run path.
+                let mut start = 0;
+                let mut family = None;
+                for (index, character) in part.char_indices() {
+                    let common = (character.is_whitespace() && character != ' ')
+                        || character.is_ascii_punctuation()
+                        || matches!(character as u32, 0x0300..=0x036F);
+                    let mut encoded = [0; 4];
+                    let selected = if common && index > 0 {
+                        family
+                    } else {
+                        typeface_for_text(style, character.encode_utf8(&mut encoded))
+                    };
+                    if index > start && selected != family {
+                        items.push(InlineItem::Text(shape(&part[start..index])?));
+                        start = index;
+                    }
+                    family = selected;
+                }
+                items.push(InlineItem::Text(shape(&part[start..])?));
             }
-            items.push(InlineItem::Text(shape(&line[start..])?));
         }
     }
     Ok(())
@@ -473,9 +485,12 @@ fn shape_run(
         bold: style.bold,
         italic: style.italic,
         underline: style.underline.then_some(Underline::Single),
+        underline_color: None,
         strike: style.strike,
         dstrike: false,
         highlight: style.highlight,
+        char_border: None,
+        horizontal_scale: None,
         baseline_offset: style.baseline.unwrap_or(0.0) * font_size,
         hyperlink_url: style.hyperlink_url.clone(),
         field_kind: None,
@@ -1343,10 +1358,15 @@ fn line_break_params(
         },
         jc: Some(paragraph_align(paragraph.alignment)),
         wrap,
-        // Slide text has no document-level tab interval, so it keeps the
-        // half-inch default this field replaced.
-        default_tab_interval_pt: 36.0,
+        // PowerPoint lays default tab stops every inch on slides, unlike the
+        // half-inch default in Word documents.
+        default_tab_interval_pt: 72.0,
         clamp_tabs_past_margin: false,
+        break_overlong_words: true,
+        rtl_indents: false,
+        wp_justification: false,
+        auto_space_de: false,
+        auto_space_dn: false,
     }
 }
 
@@ -1534,6 +1554,7 @@ fn emit_segment(
         note: segment.note,
         note_reference_source: segment.note_reference_source,
         tab_aligned: None,
+        horizontal_scale: None,
     }));
 
     if segment.underline.is_some() {
@@ -1625,6 +1646,7 @@ fn emit_multilingual_segment(
         field_source: base.field_source,
         note: base.note,
         note_reference_source: base.note_reference_source,
+        horizontal_scale: None,
     }));
 
     if base.underline.is_some() {
@@ -2155,6 +2177,47 @@ mod tests {
     }
 
     #[test]
+    fn tab_in_run_text_becomes_tab_and_advances_by_slide_tab_interval() {
+        let paragraph = ResolvedParagraph {
+            runs: vec![ResolvedTextRun::Text {
+                text: "\tAlpha".to_owned(),
+                style: ResolvedRunStyle {
+                    font_size: Some(14.0),
+                    ..ResolvedRunStyle::default()
+                },
+            }],
+            ..ResolvedParagraph::default()
+        };
+        let body = ResolvedTextBody {
+            paragraphs: vec![paragraph],
+            ..text_body(TextInsets::default())
+        };
+        let mut fonts = FontManager::new_deterministic().expect("deterministic fonts");
+        let items = inline_items(&mut fonts, &body.paragraphs[0]).expect("shape resolved runs");
+        assert!(matches!(items[0], InlineItem::Tab));
+        let stacked = stack_text(
+            &mut fonts,
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 400.0,
+                height: 100.0,
+            },
+            &body,
+        )
+        .expect("stack tabbed run");
+        let run = stacked
+            .elements
+            .iter()
+            .find_map(|element| match element {
+                PositionedElement::Text(run) if run.text.contains("Alpha") => Some(run),
+                _ => None,
+            })
+            .expect("text run");
+        assert_close(run.origin.x, 72.0);
+    }
+
+    #[test]
     fn fx205_multilingual_spacing_reaches_text_and_field_advances() {
         for field in [false, true] {
             for text in ["العربية", "漢字", "Latin العربية 漢字"] {
@@ -2344,6 +2407,43 @@ mod tests {
         assert_eq!(typeface_for_text(&style, "漢字"), Some("East Asian face"));
         assert_eq!(typeface_for_text(&style, "مرحبا"), Some("Complex face"));
         assert_eq!(typeface_for_text(&style, "\u{F0B7}"), Some("Symbol face"));
+    }
+
+    #[test]
+    fn ascii_space_after_cjk_uses_the_latin_face() {
+        let style = ResolvedRunStyle {
+            font_size: Some(18.0),
+            latin_typeface: Some("Carlito".to_owned()),
+            east_asian_typeface: Some("Noto Sans SC".to_owned()),
+            ..ResolvedRunStyle::default()
+        };
+        let paragraph = ResolvedParagraph {
+            runs: vec![ResolvedTextRun::Text {
+                text: "中 文".to_owned(),
+                style,
+            }],
+            ..ResolvedParagraph::default()
+        };
+        let mut fonts = FontManager::new_deterministic().expect("deterministic fonts");
+        let items = inline_items(&mut fonts, &paragraph).expect("shape mixed run");
+        let segments = items
+            .iter()
+            .filter_map(|item| match item {
+                InlineItem::Text(segment) => Some((
+                    segment.text.clone(),
+                    fonts.font_data(segment.font_id).unwrap().family.clone(),
+                )),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            segments,
+            vec![
+                ("中".to_owned(), "Noto Sans SC".to_owned()),
+                (" ".to_owned(), "Carlito".to_owned()),
+                ("文".to_owned(), "Noto Sans SC".to_owned()),
+            ]
+        );
     }
 
     #[test]
@@ -3218,9 +3318,12 @@ mod tests {
             bold: false,
             italic: false,
             underline: None,
+            underline_color: None,
             strike: false,
             dstrike: false,
             highlight: None,
+            char_border: None,
+            horizontal_scale: None,
             baseline_offset: 0.0,
             hyperlink_url: None,
             field_kind: None,

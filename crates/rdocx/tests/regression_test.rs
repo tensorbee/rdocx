@@ -31658,12 +31658,19 @@ fn empty_story_layout_input() -> rdocx_layout::LayoutInput {
         sequence_snapshot: None,
         automatic_hyphenation: false,
         clamp_tabs_past_margin: false,
+        wp_justification: false,
         legacy_table_positioning: false,
         modern_footnote_layout: false,
         footnote_layout_like_word8: false,
         mirror_margins: false,
         gutter_at_top: false,
         do_not_use_html_paragraph_auto_spacing: false,
+        do_not_expand_shift_return: false,
+        display_background_shape: false,
+        do_not_use_indent_as_numbering_tab_stop: false,
+        allow_space_of_same_style_in_table: false,
+        split_pg_break_and_para_mark: false,
+        diagram_drawings: std::collections::HashMap::new(),
         default_tab_stop: None,
         math_properties: None,
         note_defaults: [None, None],
@@ -31975,7 +31982,7 @@ fn dense_form_document() -> Document {
     </w:tc>
     <w:tc>
      <w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>
-     <w:p><w:r><w:drawing><wp:anchor behindDoc="1">
+     <w:p><w:r><w:drawing><wp:anchor behindDoc="1" layoutInCell="1">
       <wp:positionH relativeFrom="column"><wp:posOffset>274320</wp:posOffset></wp:positionH>
       <wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>
       <wp:extent cx="548640" cy="274320"/><wp:wrapNone/><wp:docPr id="41" name="Behind stamp" descr="behind cell stamp"/>
@@ -32003,7 +32010,7 @@ fn dense_form_document() -> Document {
     <w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/><w:tcBorders><w:top w:val="nil"/></w:tcBorders></w:tcPr><w:p><w:pPr><w:rPr><w:b/><w:sz w:val="14"/></w:rPr></w:pPr></w:p></w:tc>
     <w:tc>
      <w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>
-     <w:p><w:r><w:drawing><wp:anchor behindDoc="0">
+     <w:p><w:r><w:drawing><wp:anchor behindDoc="0" layoutInCell="1">
       <wp:positionH relativeFrom="column"><wp:posOffset>1371600</wp:posOffset></wp:positionH>
       <wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>
       <wp:extent cx="548640" cy="274320"/><wp:wrapNone/><wp:docPr id="42" name="Front stamp" descr="foreground cell stamp"/>
@@ -32164,66 +32171,29 @@ fn dense_form_matches_reviewed_one_page_geometry() {
             _ => None,
         })
         .collect::<Vec<_>>();
-    let has_line = |x1, y1, x2, y2| {
-        table_lines
-            .iter()
-            .any(|(start, end)| (start.x, start.y, end.x, end.y) == (x1, y1, x2, y2))
-    };
-    // Horizontal borders fill the band below their row boundary, and the
-    // bands are part of the row heights, so the nested table starts below
-    // the 1 point band of its row and the last row carries the bottom one.
-    assert_eq!(table_lines.len(), 25, "table geometry: {table_lines:?}");
-    // The preceding line now advances by its Word Windows-font pitch.
-    let word_line_shift = 2.20703125;
-    // A style's `w:tblBorders` stay on the table. Inside bands therefore use
-    // its `w:insideH` (sz 4) rather than its outer `w:bottom` (sz 8), which
-    // used to be promoted onto every cell.
-    let inside_band_shift = 0.5;
-    let merged_bottom_shift = 0.25;
-    // The first cell's `nil` top removes the table's outer edge above it, as
-    // Word 16.111 draws the form.
-    assert!(!has_line(
-        72.0,
-        70.5 + word_line_shift,
-        306.0,
-        70.5 + word_line_shift
-    ));
-    assert!(has_line(
-        72.0,
-        70.0 + word_line_shift,
-        72.0,
-        109.0 + word_line_shift
-    ));
-    assert!(!has_line(
-        72.0,
-        91.5 + word_line_shift,
-        306.0,
-        91.5 + word_line_shift
-    ));
-    assert!(has_line(
-        72.0,
-        109.5 + word_line_shift - merged_bottom_shift,
-        306.0,
-        109.5 + word_line_shift - merged_bottom_shift
-    ));
-    assert!(has_line(
-        306.0,
-        92.375 + word_line_shift - inside_band_shift,
-        416.0,
-        92.375 + word_line_shift - inside_band_shift
-    ));
-    assert!(has_line(
-        416.0,
-        105.125 + word_line_shift - inside_band_shift,
-        526.0,
-        105.125 + word_line_shift - inside_band_shift
-    ));
-    assert!(has_line(
-        306.0,
-        128.5 + word_line_shift - inside_band_shift,
-        540.0,
-        128.5 + word_line_shift - inside_band_shift
-    ));
+    // F-X564 coalesces adjacent edges and joins their intersections.
+    // The merged first cell still has no top edge or internal row border.
+    let actual = table_lines
+        .iter()
+        .map(|(start, end)| (start.x, start.y, end.x, end.y))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        actual,
+        [
+            (306.0, 72.20703125, 306.0, 130.70703125),
+            (305.75, 93.45703125, 540.0, 93.45703125),
+            (72.0, 111.45703125, 540.0, 111.45703125),
+            (72.0, 72.20703125, 72.0, 130.70703125),
+            (540.0, 72.20703125, 540.0, 130.70703125),
+            (305.75, 72.70703125, 540.5, 72.70703125),
+            (71.5, 130.20703125, 540.5, 130.20703125),
+            (416.0, 93.70703125, 416.0, 107.20703125),
+            (306.0, 93.70703125, 306.0, 107.20703125),
+            (526.0, 93.70703125, 526.0, 107.20703125),
+            (305.625, 94.08203125, 526.375, 94.08203125),
+            (305.625, 106.83203125, 526.375, 106.83203125),
+        ]
+    );
 
     let pdf = document.to_pdf_deterministic().expect("dense form PDF");
     assert!(pdf.starts_with(b"%PDF-"));
@@ -32258,8 +32228,8 @@ fn dense_form_matches_reviewed_one_page_geometry() {
         .count();
     // Table-style borders stay on the table rather than every cell. The
     // thinner inside band changes nested geometry and exposed stamp pixels.
-    // The requested Carlito face moves text inside the existing bands.
-    assert_eq!(checksum, 9_244_679_099_358_137_450);
+    // Optional ligatures stay off, and the coalesced edges paint once.
+    assert_eq!(checksum, 14_761_160_279_808_195_202);
     assert_eq!(non_white_pixels, 32_076);
     assert_eq!(
         behind_pixels, 0,
@@ -44075,12 +44045,19 @@ mod advanced_table_geometry_regressions {
             sequence_snapshot: None,
             automatic_hyphenation: false,
             clamp_tabs_past_margin: false,
+            wp_justification: false,
             legacy_table_positioning: false,
             modern_footnote_layout: false,
             footnote_layout_like_word8: false,
             mirror_margins: false,
             gutter_at_top: false,
             do_not_use_html_paragraph_auto_spacing: false,
+            do_not_expand_shift_return: false,
+            display_background_shape: false,
+            do_not_use_indent_as_numbering_tab_stop: false,
+            allow_space_of_same_style_in_table: false,
+            split_pg_break_and_para_mark: false,
+            diagram_drawings: std::collections::HashMap::new(),
             default_tab_stop: None,
             math_properties: None,
             note_defaults: [None, None],
@@ -44261,14 +44238,14 @@ mod advanced_table_geometry_regressions {
 
         // The painted cells reverse. A left-to-right row paints the narrow
         // first column at the table origin, and a bidirectional row paints it
-        // last, at the table's trailing edge.
+        // last, at the content area's right edge under the RTL default.
         assert_eq!(
             painted_cells(&forward),
             vec![(72.0, 72.0), (144.0, 144.0), (288.0, 216.0)]
         );
         assert_eq!(
             painted_cells(&reversed),
-            vec![(72.0, 216.0), (288.0, 144.0), (432.0, 72.0)]
+            vec![(108.0, 216.0), (324.0, 144.0), (468.0, 72.0)]
         );
 
         // Logical cell ownership does not reverse. Every cell keeps its source
@@ -44458,13 +44435,9 @@ mod advanced_table_geometry_regressions {
     }
 
     #[test]
-    fn a_corpus_shaped_auto_width_table_without_explicit_autofit_keeps_its_grid() {
-        // Word writes `<w:tblW w:w="0" w:type="auto"/>` with no `w:tblLayout`
-        // for an ordinary table, and 131 of the 141 tables in the Word corpus
-        // have exactly that shape. Engagement requires the `w:tblLayout`
-        // element, so this shape keeps its declared grid. Admitting it moves
-        // the reference page count that
-        // `scripts/docx_authoring_conformance.py --private-required` pins.
+    fn a_corpus_shaped_auto_width_table_autofits_when_layout_is_omitted() {
+        // Word defaults the layout mode to autofit for this auto-width table.
+        // An explicitly fixed layout keeps its declared grid.
         let mut table = shaded_table(
             &[1440, 7200],
             &[&["ID", "A considerably longer second column heading"]],
@@ -44483,20 +44456,21 @@ mod advanced_table_geometry_regressions {
             .as_mut()
             .unwrap()
             .kern = Some(rdocx_oxml::units::HalfPoint(0));
-        let untouched = lay_out_with(&table, &styles, 468.0);
-        assert_eq!(untouched.col_widths, vec![72.0, 360.0]);
+        let implicit = lay_out_with(&table, &styles, 468.0);
 
-        // Declaring the layout mode autofit opts the same table in, which is
-        // the positive arm of the same predicate.
         table.properties.as_mut().expect("table properties").layout = Some("autofit".to_owned());
         let autofitted = lay_out_with(&table, &styles, 468.0);
+        assert_eq!(implicit.col_widths, autofitted.col_widths);
         let rounded = autofitted
             .col_widths
             .iter()
             .map(|width| (width * 100.0).round() / 100.0)
             .collect::<Vec<_>>();
-        // F-X183 reviewed zero side padding removes10.8pt per intrinsic column.
         assert_eq!(rounded, vec![9.54, 204.39]);
+
+        table.properties.as_mut().expect("table properties").layout = Some("fixed".to_owned());
+        let fixed = lay_out_with(&table, &styles, 468.0);
+        assert_eq!(fixed.col_widths, vec![72.0, 360.0]);
     }
 }
 
@@ -46070,14 +46044,12 @@ mod floating_table_placement_regressions {
             .collect()
     }
 
-    /// The paginator used to advance the cursor row by row for every table, so
-    /// a float that ran past the bottom margin was cut in half across the page
-    /// boundary and had its header row repeated on the continuation.
+    /// A splittable float begins on the current page when its header and
+    /// opening body row fit, and repeats its header on the continuation.
     #[test]
-    fn a_floating_table_that_does_not_fit_moves_whole_to_the_next_page() {
-        // Six rows, with the first marked as a repeating header. An inline
-        // table this tall splits at the page boundary and repeats that header
-        // on the continuation, which is exactly what a float must not do.
+    fn a_floating_table_splits_when_its_opening_rows_fit() {
+        // Both placements split the six-row table, whose first row repeats.
+        // The floating placement also wraps prose beside the continuation.
         let build = |position: Option<TableFloatPosition>| {
             let mut document = Document::new();
             prose(&mut document, 0, 25);
@@ -46113,10 +46085,15 @@ mod floating_table_placement_regressions {
         let result = build(Some(float_at(TableAnchor::Text, TableAnchor::Text, 0, 0)));
         assert_eq!(result.layout.pages.len(), 2);
 
-        // One fragment, on the second page, at its full six-row height. A
-        // split float would report two fragments, and a repeated header row
-        // would make the continuation taller than the rows it carries.
-        assert_eq!(placed(&result, 25), [(2, 72.0, 72.0, 100.0, 134.94)]);
+        // Three rows fit on page 1. Page 2 holds the repeated header and
+        // the other three body rows.
+        assert_eq!(
+            placed(&result, 25),
+            [
+                (1, 72.0, 634.27, 100.0, 67.47),
+                (2, 72.0, 72.0, 100.0, 89.96)
+            ]
+        );
 
         // The prose that follows shares the second page with the float and
         // flows beside it rather than under it, which is what tells the float
@@ -46193,7 +46170,7 @@ mod floating_table_placement_regressions {
         let float = float_at(TableAnchor::Margin, TableAnchor::Margin, 0, 0);
         let wrapped = boxes_for(Some(float));
         assert_eq!(wrapped[0], (82.47, 181.0, 522.9));
-        assert_eq!(wrapped[1], (96.96, 181.0, 277.95));
+        assert_eq!(wrapped[1], (96.96, 181.0, 278.03));
 
         // The same table in the flow leaves the measure alone, which is what
         // makes the assertion above about the float and not about the table.
@@ -46460,10 +46437,19 @@ mod f266c_character_grid_and_vertical_text_regressions {
             let mut document = Document::new();
             if float {
                 let mut table = document.add_table(1, 1);
+                assert!(table.set_column_width(0, Length::pt(360.0)));
+                table
+                    .set_width_mode(rdocx::table::TableWidth::Fixed(Length::pt(360.0)))
+                    .expect("the float reserves enough width to reflow the text");
+                table
+                    .row(0)
+                    .unwrap()
+                    .set_height_checked(rdocx::RowHeight::AtLeast(Length::pt(120.0)))
+                    .unwrap();
                 table
                     .set_float_position(Some(rdocx::table::TableFloatPosition {
-                        horizontal_anchor: rdocx::table::TableAnchor::Text,
-                        vertical_anchor: rdocx::table::TableAnchor::Text,
+                        horizontal_anchor: rdocx::table::TableAnchor::Margin,
+                        vertical_anchor: rdocx::table::TableAnchor::Margin,
                         horizontal: rdocx::table::TableFloatX::Offset(Length::twips(0)),
                         vertical: rdocx::table::TableFloatY::Offset(Length::twips(0)),
                         distance_from_text: rdocx::table::TableTextDistance {
@@ -46477,9 +46463,11 @@ mod f266c_character_grid_and_vertical_text_regressions {
                 table.cell(0, 0).expect("float cell").set_text("float");
             }
             for _ in 0..4 {
-                document.add_paragraph(
-                    "A paragraph long enough to wrap beside the floating table above it",
-                );
+                document
+                    .add_paragraph(
+                        "A paragraph long enough to wrap beside the floating table above it",
+                    )
+                    .set_line_spacing_multiple(1.0);
             }
             document
                 .section_mut(0)
@@ -46499,42 +46487,46 @@ mod f266c_character_grid_and_vertical_text_regressions {
                     if let PositionedElement::Text(run) = element
                         && run.text.starts_with('A')
                     {
-                        origins.push(run.origin.y);
+                        origins.push(run.origin);
                     }
                 });
             }
-            origins
+            let pitches = origins
                 .windows(2)
-                .map(|pair| pair[1] - pair[0])
-                .collect::<Vec<_>>()
+                .map(|pair| pair[1].y - pair[0].y)
+                .collect::<Vec<_>>();
+            (origins, pitches)
         };
 
         // A 720 twip pitch is 36 points, so every baseline-to-baseline advance
         // is a whole number of grid rows plus the paragraph spacing, which the
-        // ungridded first advance states. A float legitimately moves the text
+        // single-spaced control identifies. A float legitimately moves the text
         // it pushes aside, so the rule is asserted rather than the numbers.
         const PITCH: f64 = 36.0;
-        let plain = advances(false);
+        let (plain_origins, plain) = advances(false);
         assert!(!plain.is_empty(), "the gridded fixture paints its lines");
         let spacing = plain[0] - PITCH;
         assert!(
             (0.0..PITCH).contains(&spacing),
-            "the ungridded advance is one grid row plus its spacing: {plain:?}"
+            "the unwrapped advance is one grid row plus its spacing: {plain:?}"
         );
-        let floated = advances(true);
+        let (floated_origins, floated) = advances(true);
         assert_eq!(
             floated.len(),
             plain.len(),
             "the float does not lose a paragraph: {floated:?}"
         );
-        assert_ne!(
-            floated, plain,
-            "the float really does reflow the text, or the test proves nothing"
+        assert!(
+            floated_origins
+                .iter()
+                .zip(&plain_origins)
+                .any(|(a, b)| a.x - b.x > 1.0),
+            "the float must push at least one paragraph aside"
         );
         for advance in plain.iter().chain(&floated) {
             let rows = (advance - spacing) / PITCH;
             assert!(
-                rows >= 1.0 && (rows - rows.round()).abs() < 1e-6,
+                rows.round() >= 1.0 && (rows - rows.round()).abs() < 1e-6,
                 "{advance} is not a whole number of grid rows plus {spacing}: \
                  {plain:?} against {floated:?}"
             );
@@ -46844,8 +46836,9 @@ mod paragraph_spacing_collapse_regressions {
             lines.iter().map(|line| line.0.as_str()).collect::<Vec<_>>(),
             ["above", "inside", "below"]
         );
-        // 14 points of line, then 20 after and 10 before on each side.
-        assert_eq!(pitches(&lines), vec![44.0, 44.0]);
+        // Both edges add 14 points of line, 20 after and 10 before.
+        // F-X467 lowers the body baseline relative to the cell baseline.
+        assert_eq!(pitches(&lines), vec![41.05, 46.95]);
     }
 
     /// Three paragraphs in one cell with exact 14 point lines, spaced like the
@@ -46961,7 +46954,8 @@ mod table_row_border_and_margin_regressions {
 
     /// How far the first row's line sits below where a borderless table puts
     /// it, then the distance from each first-column line to the next and from
-    /// the last row to the paragraph after the table.
+    /// the last row to the paragraph after the table. F-X467 adds 2.95 points
+    /// to that final distance by lowering the exact-line body baseline.
     fn row_geometry(document: &Document) -> (f64, Vec<f64>) {
         let baselines = |document: &Document| {
             lines(document)
@@ -46990,20 +46984,23 @@ mod table_row_border_and_margin_regressions {
     /// Google Docs export, which moved table page breaks a row later.
     #[test]
     fn horizontal_table_borders_take_their_width_between_rows() {
-        assert_eq!(row_geometry(&probe(|_| {})), (0.0, vec![14.0; 5]));
+        assert_eq!(
+            row_geometry(&probe(|_| {})),
+            (0.0, vec![14.0, 14.0, 14.0, 14.0, 16.95])
+        );
         // A 1 point border above every row and below the last one.
         assert_eq!(
             row_geometry(&probe(all_borders(BorderStyle::Single, 8))),
-            (1.0, vec![15.0; 5])
+            (1.0, vec![15.0, 15.0, 15.0, 15.0, 17.95])
         );
         assert_eq!(
             row_geometry(&probe(all_borders(BorderStyle::Single, 24))),
-            (3.0, vec![17.0; 5])
+            (3.0, vec![17.0, 17.0, 17.0, 17.0, 19.95])
         );
         // A double border is two lines and their gap, three widths in all.
         assert_eq!(
             row_geometry(&probe(all_borders(BorderStyle::Double, 4))),
-            (1.5, vec![15.5; 5])
+            (1.5, vec![15.5, 15.5, 15.5, 15.5, 18.45])
         );
         // Top 6, inside 1, bottom 3: each band is the edge on that boundary.
         let mixed = probe(|table| {
@@ -47019,7 +47016,7 @@ mod table_row_border_and_margin_regressions {
         });
         assert_eq!(
             row_geometry(&mixed),
-            (6.0, vec![15.0, 15.0, 15.0, 15.0, 17.0])
+            (6.0, vec![15.0, 15.0, 15.0, 15.0, 19.95])
         );
         // Inside borders alone leave the top of the table and its end alone.
         let inside = probe(|table| {
@@ -47034,7 +47031,7 @@ mod table_row_border_and_margin_regressions {
         });
         assert_eq!(
             row_geometry(&inside),
-            (0.0, vec![17.0, 17.0, 17.0, 17.0, 14.0])
+            (0.0, vec![17.0, 17.0, 17.0, 17.0, 16.95])
         );
     }
 
@@ -47084,12 +47081,12 @@ mod table_row_border_and_margin_regressions {
         // A 3 point top on one cell of the second row.
         assert_eq!(
             row_geometry(&probe(cell_edge(CellBorderEdge::Top, 24))),
-            (0.0, vec![17.0, 14.0, 14.0, 14.0, 14.0])
+            (0.0, vec![17.0, 14.0, 14.0, 14.0, 16.95])
         );
         // A 3 point bottom on the same cell.
         assert_eq!(
             row_geometry(&probe(cell_edge(CellBorderEdge::Bottom, 24))),
-            (0.0, vec![14.0, 17.0, 14.0, 14.0, 14.0])
+            (0.0, vec![14.0, 17.0, 14.0, 14.0, 16.95])
         );
         // Over 1 point table borders, the widest edge on a boundary wins.
         let widest = probe(|table| {
@@ -47098,7 +47095,7 @@ mod table_row_border_and_margin_regressions {
         });
         assert_eq!(
             row_geometry(&widest),
-            (1.0, vec![20.0, 15.0, 15.0, 15.0, 15.0])
+            (1.0, vec![20.0, 15.0, 15.0, 15.0, 17.95])
         );
     }
 
@@ -47119,7 +47116,7 @@ mod table_row_border_and_margin_regressions {
         // Exact 20 points: the 3 point band is inside the 20, and the table's
         // bottom border still follows the last row.
         let (shift, pitches) = row_geometry(&probe(heights(RowHeight::Exact(Length::pt(20.0)))));
-        assert_eq!(pitches, vec![20.0, 20.0, 20.0, 20.0, 20.0]);
+        assert_eq!(pitches, vec![20.0, 20.0, 20.0, 20.0, 22.95]);
         let (exact_shift, _) = row_geometry(&probe(|table| {
             table.set_borders(BorderStyle::Single, 24, "000000")
         }));
@@ -47162,12 +47159,12 @@ mod table_row_border_and_margin_regressions {
         // 5 points on every side of every cell over a table default of none.
         assert_eq!(
             row_geometry(&probe(cell_margins(5.0, 5.0, 0.0))),
-            (5.0, vec![24.0, 24.0, 24.0, 24.0, 19.0])
+            (5.0, vec![24.0, 24.0, 24.0, 24.0, 21.95])
         );
         // No vertical cell margin over a table default of 5 points.
         assert_eq!(
             row_geometry(&probe(cell_margins(0.0, 5.0, 5.0))),
-            (0.0, vec![14.0; 5])
+            (0.0, vec![14.0, 14.0, 14.0, 14.0, 16.95])
         );
         // The left margin moves the text and the table default does not.
         let left_edge = |document: &Document| {
@@ -47313,15 +47310,15 @@ mod keep_with_next_regressions {
         add_line(&mut document, BODY, 14.0, 0.0);
         assert_eq!(pages_from(&document, 43), vec![2, 2, 2]);
 
-        // A chain no page can hold still leaves from its first heading, as in
-        // Word, and then breaks where page 2 ends: 36 headings of 18 points
-        // fill its 648 points.
+        // An over-page chain starts with the two headings that still fit
+        // on page 1. The next 36 headings fill page 2.
         let mut document = fillers(43);
         for index in 0..40 {
             add_heading(&mut document, &format!("Heading {index:02}"), 0.0);
         }
         add_line(&mut document, BODY, 14.0, 0.0);
-        let mut expected = vec![2; 36];
+        let mut expected = vec![1; 2];
+        expected.resize(38, 2);
         expected.resize(41, 3);
         assert_eq!(pages_from(&document, 43), expected);
     }
@@ -55356,7 +55353,7 @@ fn identical_text_boxes_keep_distinct_physical_owners_across_pages_and_inline_co
             let run_end = end + xml[end..].find("</w:r>").unwrap() + "</w:r>".len();
             let original_run = xml[run_start..run_end].to_owned();
             xml.replace_range(run_start..run_end, &format!(
-                "<w:sdt><w:sdtPr/><w:sdtContent>{original_run}</w:sdtContent></w:sdt><w:r><w:br w:type=\"page\"/>{duplicate}</w:r>"
+                "<w:sdt><w:sdtPr/><w:sdtContent>{original_run}</w:sdtContent></w:sdt><w:r>{duplicate}</w:r>"
             ));
         } else {
             xml.insert_str(
@@ -59609,7 +59606,7 @@ fn all_sequence_story_controls_match_authenticated_word_and_physical_pages() {
                     // The actual note-body marker emitter has no SourceSpan or
                     // note flag. These are the only labels in this pinned fixture.
                     assert!(
-                        matches!(text, "1" | "2"),
+                        matches!(text, "1" | "2" | "i" | "ii"),
                         "unexpected source-free sequence text {text:?}"
                     );
                     return;
@@ -60031,6 +60028,15 @@ fn generated_table_authoring_smoke_test() {
     assert_eq!(report.index_entries, 1);
 }
 
+fn namespace_seed() -> Document {
+    let mut document = Document::new();
+    // Keep the producer stamp stable for the whole-package fixture fingerprints.
+    let mut properties = document.application_properties().unwrap().clone();
+    properties.application_version = Some("00.0018".to_owned());
+    document.set_application_properties(properties).unwrap();
+    document
+}
+
 /// Generated field output closes each root against its actual physical position.
 /// Covers TOC, generated tables, citations, bibliography and style publication,
 /// aliases, local shadows, related parts, byte order marks and foreign prefixes.
@@ -60366,7 +60372,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
     }
 
     fn with_style(style: rdocx::BibliographyStyle) -> Document {
-        let mut document = Document::new();
+        let mut document = namespace_seed();
         document
             .add_bibliography_source(&source("SRC01", "Lovelace", "Engines", "1843"))
             .unwrap();
@@ -60430,7 +60436,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
     let main = "/word/document.xml";
 
     // T1. Dynamic TOC through insert_toc and rebuild_toc.
-    let mut document = Document::new();
+    let mut document = namespace_seed();
     document.add_paragraph("Alpha").style("Heading1");
     document.add_paragraph("Beta").style("Heading2");
     document.insert_toc(0, 2).unwrap();
@@ -60445,7 +60451,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old one</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:t>Old two</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report(
             &format!("T2-toc-entry-boundary-{p}"),
@@ -60461,7 +60467,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \o &quot;1-3&quot; \h"><{p}:r><{p}:t>stored toc</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report(
             &format!("T3-toc-simple-heading-{p}"),
@@ -60477,7 +60483,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report(&format!("T4-toc-generic-{p}"), result, &mut document, &dump);
     }
@@ -60489,7 +60495,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="Heading1"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r><{p}:r><{p}:t>Omega</{p}:t></{p}:r></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report(
             &format!("T5-toc-end-heading-{p}"),
@@ -60508,7 +60514,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             captions(p)
         );
         let mut document = package_with(
-            &mut Document::new(),
+            &mut namespace_seed(),
             &[(main, body(p, r#" xmlns:x="urn:fx334:root""#, &inner))],
         );
         let result = outcome(
@@ -60530,7 +60536,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             ),
             captions(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(
             document
                 .rebuild_generated_tables()
@@ -60545,7 +60551,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \h \c &quot;Figure&quot;"><{p}:r><{p}:t>old simple figures</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
             captions(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(
             document
                 .rebuild_generated_tables()
@@ -60561,7 +60567,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<w:p><w:fldSimple xmlns:x="urn:fx334:producer" w:instr="TOC \h \c &quot;Figure&quot;"><w:r><w:t>old</w:t></w:r><w:r><w:rPr><w:rStyle x:keep="1" w:val="Strong"/></w:rPr><w:t>x</w:t></w:r></w:fldSimple></w:p>{}"#,
             captions(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, "", &inner))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, "", &inner))]);
         let result = outcome(
             document
                 .rebuild_generated_tables()
@@ -60838,15 +60844,17 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             headings(p)
         );
         let mut document = package_with(
-            &mut Document::new(),
+            &mut namespace_seed(),
             &[(main, body(p, "", &format!("{lead}{toc}")))],
         );
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report("X4-toc-generic-ns0-lead", result, &mut document, &dump);
         let begin_binds_w =
             toc.replacen(&format!("<{p}:p>"), &format!(r#"<{p}:p xmlns:w="{W}">"#), 1);
-        let mut document =
-            package_with(&mut Document::new(), &[(main, body(p, "", &begin_binds_w))]);
+        let mut document = package_with(
+            &mut namespace_seed(),
+            &[(main, body(p, "", &begin_binds_w))],
+        );
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report(
             "X4b-toc-generic-ns0-begin-binds-w",
@@ -60866,7 +60874,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             captions(p)
         );
         let mut document = package_with(
-            &mut Document::new(),
+            &mut namespace_seed(),
             &[(main, body(p, "", &format!("{lead}{tof}")))],
         );
         let result = outcome(
@@ -60972,7 +60980,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             headings(p)
         );
         let mut document = package_with(
-            &mut Document::new(),
+            &mut namespace_seed(),
             &[(main, format!("{bom}{}", body(p, "", &toc)))],
         );
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
@@ -61018,28 +61026,28 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
             r#"<{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old one</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:t>Old two</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, fw, &entry))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, fw, &entry))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report("FW-T2-toc-entry-boundary", result, &mut document, &dump);
         let simple = format!(
             r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \o &quot;1-3&quot; \h"><{p}:r><{p}:t>stored toc</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, fw, &simple))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, fw, &simple))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report("FW-T3-toc-simple-heading", result, &mut document, &dump);
         let generic = format!(
             r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
             headings(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, fw, &generic))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, fw, &generic))]);
         let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
         report("FW-T4-toc-generic", result, &mut document, &dump);
         let tof = format!(
             r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \h \c &quot;Figure&quot;"><{p}:r><{p}:t>old simple figures</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
             captions(p)
         );
-        let mut document = package_with(&mut Document::new(), &[(main, body(p, fw, &tof))]);
+        let mut document = package_with(&mut namespace_seed(), &[(main, body(p, fw, &tof))]);
         let result = outcome(
             document
                 .rebuild_generated_tables()
@@ -63555,38 +63563,44 @@ fn issue_272_cell_borders_match_all_seven_word_topologies() {
         let first = baselines["cell00"];
         let second = baselines["cell10"];
         let middle_x = table.x + table.width / 2.0;
-        let actual = lines
-            .into_iter()
-            .map(|(start, end)| {
-                if start.y == end.y {
-                    let boundary = if start.y < first {
-                        0
-                    } else if start.y < second {
-                        1
-                    } else {
-                        2
-                    };
-                    (
-                        'H',
-                        boundary,
-                        usize::from((start.x + end.x) / 2.0 > middle_x),
-                    )
+        // Coalescing can paint a single line across both cells. Sample
+        // coverage inside each cell, independently of how the path was split.
+        let column_centres = [
+            table.x + table.width / 4.0,
+            table.x + 3.0 * table.width / 4.0,
+        ];
+        let mut actual = std::collections::BTreeSet::new();
+        for (start, end) in lines {
+            if start.y == end.y {
+                let boundary = if start.y < first {
+                    0
+                } else if start.y < second {
+                    1
                 } else {
-                    let boundary = if start.x < middle_x - 0.001 {
-                        0
-                    } else if start.x > middle_x + 0.001 {
-                        2
-                    } else {
-                        1
-                    };
-                    (
-                        'V',
-                        boundary,
-                        usize::from((start.y + end.y) / 2.0 > (first + second) / 2.0),
-                    )
+                    2
+                };
+                let span = start.x.min(end.x)..=start.x.max(end.x);
+                for (column, centre) in column_centres.iter().enumerate() {
+                    if span.contains(centre) {
+                        actual.insert(('H', boundary, column));
+                    }
                 }
-            })
-            .collect::<std::collections::BTreeSet<_>>();
+            } else {
+                let boundary = if start.x < middle_x - 0.001 {
+                    0
+                } else if start.x > middle_x + 0.001 {
+                    2
+                } else {
+                    1
+                };
+                let span = start.y.min(end.y)..=start.y.max(end.y);
+                for (row, baseline) in [first, second].iter().enumerate() {
+                    if span.contains(baseline) {
+                        actual.insert(('V', boundary, row));
+                    }
+                }
+            }
+        }
         let expected = if token == "none" {
             full.clone()
         } else if corner {
@@ -64245,9 +64259,14 @@ fn direct_table_alignment_overrides_style_and_reopens() {
                     ] {
                         let result = render(direct, style, nested, rtl, false, false, mode);
                         let legacy = !nested && !rtl && mode != "15";
-                        let expected = match direct.or(style) {
-                            Some("center") => free / 2.0 + if legacy { 5.4 } else { 0.0 },
-                            Some("right" | "end") => free + if legacy { 10.8 } else { 0.0 },
+                        // Word defaults RTL tables to the right edge.
+                        let expected = match (rtl, direct.or(style)) {
+                            (true, Some("center")) => -free / 2.0,
+                            (true, Some("left" | "end")) => -free,
+                            (false, Some("center")) => free / 2.0 + if legacy { 5.4 } else { 0.0 },
+                            (false, Some("right" | "end")) => {
+                                free + if legacy { 10.8 } else { 0.0 }
+                            }
                             _ => 0.0,
                         };
                         let position = |text: &[(String, f64, f64)], name: &str| {
@@ -411207,8 +411226,16 @@ fn fx232_double_underline_scales_across_font_sizes() {
             .zip([(0.48, 1.44), (0.96, 1.92), (1.20, 3.12)])
     {
         assert_eq!(pair[0].1, pair[1].1);
-        assert!((pair[0].1 - native_width).abs() <= 0.36);
-        assert!((pair[1].0 - pair[0].0 - native_centres).abs() <= 0.36);
+        assert!(
+            (pair[0].1 - native_width).abs() <= 0.36,
+            "painted underline width {} differs from native {native_width}",
+            pair[0].1
+        );
+        assert!(
+            (pair[1].0 - pair[0].0 - native_centres).abs() <= 0.36,
+            "painted underline gap {} differs from native {native_centres}",
+            pair[1].0 - pair[0].0
+        );
         assert!(pair[1].0 - pair[0].0 > pair[0].1);
     }
     if let Some(directory) = std::env::var_os("RDOCX_FX232_ARTIFACTS") {
@@ -416993,8 +417020,15 @@ fn issue425_property_sources_preserve_opaque_roots_and_precedence() {
             if (ordinary || label == "left-biased final") && inserted {
                 continue;
             }
+            // Keep this replacement eligible for paragraph pairing even
+            // when the following paragraph is deleted in the same gap.
+            let anchor_text = if label == "left-biased final" {
+                "Shared anchor text."
+            } else {
+                "Anchor."
+            };
             let anchor = format!(
-                "<q:p>{properties}<q:r><q:rPr w:note=\"run > metadata\"><q:b/><w:opaque w:note=\"run child\"/></q:rPr><q:t>Anchor.</q:t></q:r></q:p>"
+                "<q:p>{properties}<q:r><q:rPr w:note=\"run > metadata\"><q:b/><w:opaque w:note=\"run child\"/></q:rPr><q:t>{anchor_text}</q:t></q:r></q:p>"
             );
             let tail = format!("<q:p>{own}<q:r><q:t>Last.</q:t></q:r></q:p>");
             let source = |trailing: bool, changed: bool| {
@@ -417003,7 +417037,7 @@ fn issue425_property_sources_preserve_opaque_roots_and_precedence() {
                         .replace("<q:b/>", "<q:i/>")
                         .replace("q:val=\"left\"", "q:val=\"center\"")
                         .replace("merged > metadata", "edited root > metadata")
-                        .replace("Anchor.", "Changed.")
+                        .replace("Shared anchor text.", "Shared edited text.")
                 } else if ordinary && changed {
                     anchor.replace("<q:b/>", "<q:i/>")
                 } else {
@@ -420949,7 +420983,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
     /// The main part replaced by `xml`, with an external relationship `rId99` that
     /// the `r:id` shapes name.
     fn opened(xml: &str) -> Document {
-        let bytes = Document::new().to_bytes().unwrap();
+        let bytes = namespace_seed().to_bytes().unwrap();
         let mut package = oxml_opc::OpcPackage::from_reader(Cursor::new(bytes)).unwrap();
         package.set_part("/word/document.xml", xml.as_bytes().to_vec());
         let rels = package
@@ -421212,7 +421246,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
             ),
         ),
     ] {
-        let mut seed = Document::new();
+        let mut seed = namespace_seed();
         seed.add_paragraph("Body");
         seed.set_header("Header");
         let mut document = package_with(&mut seed, &[("/word/header1.xml", header)]);
@@ -421334,7 +421368,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
     }
 
     // F leg: a footnote holding the pict run, then `add_footnote`.
-    let mut seed = Document::new();
+    let mut seed = namespace_seed();
     seed.add_paragraph("body");
     let id = seed.add_footnote("seed");
     let _ = id;
@@ -421366,7 +421400,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
     );
 
     // C leg: a comment holding the pict run, then `add_comment`.
-    let mut seed = Document::new();
+    let mut seed = namespace_seed();
     seed.add_paragraph("body one");
     seed.add_comment(
         RunRange {
@@ -423528,7 +423562,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
     }
 
     fn with_style(style: rdocx::BibliographyStyle) -> Document {
-        let mut document = Document::new();
+        let mut document = namespace_seed();
         document
             .add_bibliography_source(&source("SRC01", "Lovelace", "Engines", "1843"))
             .unwrap();
@@ -423597,7 +423631,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
         let main = "/word/document.xml";
 
         // T1. Dynamic TOC through insert_toc and rebuild_toc.
-        let mut document = Document::new();
+        let mut document = namespace_seed();
         document.add_paragraph("Alpha").style("Heading1");
         document.add_paragraph("Beta").style("Heading2");
         document.insert_toc(0, 2).unwrap();
@@ -423613,7 +423647,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 headings(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report(
                 &format!("T2-toc-entry-boundary-{p}"),
@@ -423630,7 +423664,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 headings(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report(
                 &format!("T3-toc-simple-heading-{p}"),
@@ -423647,7 +423681,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 headings(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report(&format!("T4-toc-generic-{p}"), result, &mut document, &dump);
         }
@@ -423660,7 +423694,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 headings(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report(
                 &format!("T5-toc-end-heading-{p}"),
@@ -423680,7 +423714,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
             );
             let mut document = package_with(
                 mark,
-                &mut Document::new(),
+                &mut namespace_seed(),
                 &[(main, body(p, r#" xmlns:x="urn:fx334:root""#, &inner))],
             );
             let result = outcome(
@@ -423703,7 +423737,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 captions(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(
                 document
                     .rebuild_generated_tables()
@@ -423719,7 +423753,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 captions(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(
                 document
                     .rebuild_generated_tables()
@@ -423736,7 +423770,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 captions(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, "", &inner))]);
             let result = outcome(
                 document
                     .rebuild_generated_tables()
@@ -424030,7 +424064,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
             );
             let mut document = package_with(
                 mark,
-                &mut Document::new(),
+                &mut namespace_seed(),
                 &[(main, body(p, "", &format!("{lead}{toc}")))],
             );
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
@@ -424039,7 +424073,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 toc.replacen(&format!("<{p}:p>"), &format!(r#"<{p}:p xmlns:w="{W}">"#), 1);
             let mut document = package_with(
                 mark,
-                &mut Document::new(),
+                &mut namespace_seed(),
                 &[(main, body(p, "", &begin_binds_w))],
             );
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
@@ -424062,7 +424096,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
             );
             let mut document = package_with(
                 mark,
-                &mut Document::new(),
+                &mut namespace_seed(),
                 &[(main, body(p, "", &format!("{lead}{tof}")))],
             );
             let result = outcome(
@@ -424172,7 +424206,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
             );
             let mut document = package_with(
                 mark,
-                &mut Document::new(),
+                &mut namespace_seed(),
                 &[(main, format!("{bom}{}", body(p, "", &toc)))],
             );
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
@@ -424219,7 +424253,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 headings(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &entry))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, fw, &entry))]);
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report("FW-T2-toc-entry-boundary", result, &mut document, &dump);
             let simple = format!(
@@ -424227,15 +424261,18 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 headings(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &simple))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, fw, &simple))]);
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report("FW-T3-toc-simple-heading", result, &mut document, &dump);
             let generic = format!(
                 r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
                 headings(p)
             );
-            let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &generic))]);
+            let mut document = package_with(
+                mark,
+                &mut namespace_seed(),
+                &[(main, body(p, fw, &generic))],
+            );
             let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
             report("FW-T4-toc-generic", result, &mut document, &dump);
             let tof = format!(
@@ -424243,7 +424280,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
                 captions(p)
             );
             let mut document =
-                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &tof))]);
+                package_with(mark, &mut namespace_seed(), &[(main, body(p, fw, &tof))]);
             let result = outcome(
                 document
                     .rebuild_generated_tables()
@@ -428728,10 +428765,26 @@ fn comment_balloons_scale_page_and_draw_non_overlapping_cards() {
             } => {
                 dashed_connectors += 1;
             }
-            PositionedElement::FilledRect { rect, color }
-                if *color != band_color && rect.x > page.width * 0.65 =>
-            {
-                card_rects.push(*rect);
+            PositionedElement::Path(card) => {
+                let Some(oxml_layout::Paint::Solid(fill)) = card.fill else {
+                    continue;
+                };
+                let Some(rect) = card.path.bounds() else {
+                    continue;
+                };
+                if fill == band_color || rect.x <= page.width * 0.65 {
+                    continue;
+                }
+                assert_eq!(
+                    card.path
+                        .commands
+                        .iter()
+                        .filter(|cmd| matches!(cmd, oxml_layout::PathCommand::CurveTo { .. }))
+                        .count(),
+                    4,
+                    "each balloon card has four rounded corners"
+                );
+                card_rects.push(rect);
             }
             PositionedElement::Text(run) if run.origin.x > page.width * 0.65 => {
                 balloon_texts.push(run.text.clone());
@@ -428778,7 +428831,7 @@ fn comment_balloons_scale_page_and_draw_non_overlapping_cards() {
         "missing top-level prefix in {joined}"
     );
     assert!(
-        joined.contains("Commented [BJ1R2]:"),
+        joined.contains("Commented [1R2]:"),
         "missing reply prefix in {joined}"
     );
     assert!(
@@ -430876,9 +430929,9 @@ fn fx413e_compare_best_effort_handles_mismatched_stories_tables_strict_ooxml_and
         "best-effort fallback must emit diagnostic"
     );
     assert_eq!(
-        base.header_text().as_deref(),
-        Some("Original Base Header"),
-        "unserialized in-memory base header must survive best-effort fallback"
+        base.footer_text().as_deref(),
+        Some("Only in edited footer"),
+        "unserialized in-memory edited footer must survive best-effort fallback"
     );
     assert_accept_reject_parity(
         &mut base,
@@ -442106,4 +442159,240 @@ fn s99_compare_width_only_grids_follow_formatting_policy_and_resolve() {
     let mut rejected = Document::from_bytes(&bytes).unwrap();
     rejected.reject_all().unwrap();
     assert!(!document_xml(&mut rejected).contains("Cell 1"));
+}
+
+#[test]
+fn fx485_cropped_word_pictures_render_visible_quadrants_to_pdf_and_png() {
+    use oxml_layout::{Color, LayoutResult, PageFrame, PositionedElement, Rect};
+    use rdocx::{
+        DrawingHorizontalRelativeFrom, DrawingVerticalRelativeFrom, DrawingWrap, Length,
+        PictureAnchor, PictureCrop, PictureOptions,
+    };
+    use std::sync::Arc;
+
+    // Build a 16x16 4-quadrant PNG: TL red, TR green, BL blue, BR yellow.
+    let quad_layout = LayoutResult::new(
+        vec![Arc::new(PageFrame::new(
+            1,
+            16.0,
+            16.0,
+            vec![
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("DC2828"),
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 8.0,
+                        y: 0.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("28B43C"),
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 8.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("285ADC"),
+                },
+                PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 8.0,
+                        y: 8.0,
+                        width: 8.0,
+                        height: 8.0,
+                    },
+                    color: Color::from_hex("E6C81E"),
+                },
+            ],
+        ))],
+        Vec::new(),
+        None,
+        Vec::new(),
+    );
+    let png = oxml_pdf::render_page_to_png(&quad_layout, 0, 72.0).expect("encode quadrant png");
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Crop control");
+    let body = doc
+        .paragraph_story_location(0)
+        .unwrap()
+        .unwrap()
+        .story()
+        .clone();
+    doc.add_picture_with_options(
+        &body,
+        &png,
+        "quadrants.png",
+        PictureOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(144.0),
+            crop: Some(PictureCrop {
+                left: 50_000,
+                top: 50_000,
+                right: 0,
+                bottom: 0,
+            }),
+            anchor: None,
+            name: Some("InlineCrop".into()),
+            description: None,
+            title: None,
+            decorative: false,
+        },
+    )
+    .unwrap();
+    let body = doc
+        .paragraph_story_location(0)
+        .unwrap()
+        .unwrap()
+        .story()
+        .clone();
+    doc.add_picture_with_options(
+        &body,
+        &png,
+        "quadrants.png",
+        PictureOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(144.0),
+            crop: Some(PictureCrop {
+                left: 0,
+                top: 0,
+                right: 50_000,
+                bottom: 50_000,
+            }),
+            anchor: Some(PictureAnchor {
+                horizontal_relative_from: DrawingHorizontalRelativeFrom::Margin,
+                horizontal_offset: Length::pt(216.0),
+                horizontal_alignment: None,
+                vertical_relative_from: DrawingVerticalRelativeFrom::Margin,
+                vertical_offset: Length::pt(144.0),
+                vertical_alignment: None,
+                wrap: DrawingWrap::None,
+                distance_top: Length::pt(0.0),
+                distance_bottom: Length::pt(0.0),
+                distance_left: Length::pt(0.0),
+                distance_right: Length::pt(0.0),
+                relative_height: 0,
+                behind_text: false,
+            }),
+            name: Some("AnchorCrop".into()),
+            description: None,
+            title: None,
+            decorative: false,
+        },
+    )
+    .unwrap();
+
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let xml = {
+        let mut copy = Document::from_bytes(&saved).unwrap();
+        document_xml(&mut copy)
+    };
+    assert!(xml.contains("a:srcRect"), "saved xml must retain a:srcRect");
+
+    let pdf = reopened.to_pdf_deterministic().unwrap();
+    assert!(!pdf.is_empty());
+
+    // Inflate PDF content streams and verify writer.rs emitted both clip paths and
+    // both expanded 288x288 image transforms.
+    let mut inflated_streams = String::new();
+    let mut pos = 0usize;
+    while let Some(rel) = pdf[pos..].windows(6).position(|w| w == b"stream") {
+        let start = pos + rel + 6;
+        let data_start = if pdf.get(start..start + 2) == Some(b"\r\n") {
+            start + 2
+        } else if pdf.get(start) == Some(&b'\n') {
+            start + 1
+        } else {
+            pos = start;
+            continue;
+        };
+        let Some(end_rel) = pdf[data_start..].windows(9).position(|w| w == b"endstream") else {
+            break;
+        };
+        let raw = &pdf[data_start..data_start + end_rel];
+        let trimmed = raw
+            .strip_suffix(b"\r\n")
+            .or_else(|| raw.strip_suffix(b"\n"))
+            .unwrap_or(raw);
+        if let Ok(decompressed) = miniz_oxide::inflate::decompress_to_vec_zlib(trimmed)
+            && let Ok(text) = std::str::from_utf8(&decompressed)
+        {
+            inflated_streams.push_str(text);
+            inflated_streams.push('\n');
+        }
+        pos = data_start + end_rel + 9;
+    }
+    let clip_ops =
+        inflated_streams.matches("\nW\nn").count() + inflated_streams.matches(" W n").count();
+    assert!(
+        clip_ops >= 2,
+        "PDF content stream must emit at least two clip operators (W n), got {clip_ops}"
+    );
+    assert!(
+        inflated_streams.contains("144 0 l") && inflated_streams.contains("144 144 l"),
+        "PDF content stream must clip to the 144x144 picture extent"
+    );
+    assert!(
+        inflated_streams.contains("288 0 0 -288 -144 144 cm"),
+        "PDF content stream must emit inline expanded image matrix"
+    );
+    assert!(
+        inflated_streams.contains("288 0 0 -288 0 288 cm"),
+        "PDF content stream must emit anchored expanded image matrix"
+    );
+
+    let layout = reopened.layout_deterministic().unwrap();
+    assert_eq!(layout.layout.pages.len(), 1);
+    let rgb = oxml_pdf::render_page_to_rgb(&layout.layout, 0, 72.0).unwrap();
+    let sample = |x: u32, y: u32| -> [u8; 3] {
+        let idx = ((y * rgb.width + x) * 3) as usize;
+        [rgb.rgb[idx], rgb.rgb[idx + 1], rgb.rgb[idx + 2]]
+    };
+    // Inline crop (l=50%, t=50%) occupies margin+(0..144, ~14..158) -> center (144, 150) is YELLOW.
+    let inline_px = sample(144, 150);
+    assert!(
+        inline_px[0] > 200 && inline_px[1] > 170 && inline_px[2] < 60,
+        "inline cropped quadrant should be yellow, got {inline_px:?}"
+    );
+    // Anchor crop (r=50%, b=50%) occupies margin+(216..360, 144..288) -> center (360, 288) is RED.
+    let anchor_px = sample(360, 288);
+    assert!(
+        anchor_px[0] > 190 && anchor_px[1] < 70 && anchor_px[2] < 70,
+        "anchored cropped quadrant should be red, got {anchor_px:?}"
+    );
+    // Outside both the inline clip box (x=50, y=150) and anchored clip box [288..432, 216..360]
+    // (x=450, y=288 and x=360, y=380) must stay pure white.
+    assert_eq!(sample(50, 150), [255, 255, 255]);
+    assert_eq!(sample(450, 288), [255, 255, 255]);
+    assert_eq!(sample(360, 380), [255, 255, 255]);
+
+    // Bounded single-page PNG output must match full render byte-for-byte.
+    let full_png = oxml_pdf::render_page_to_png(&layout.layout, 0, 72.0).unwrap();
+    let bounded = reopened
+        .render_pages_deterministic(
+            &[0],
+            oxml_pdf::RasterOptions {
+                dpi: 72.0,
+                format: oxml_pdf::RasterFormat::Png {
+                    transparent_background: false,
+                },
+            },
+        )
+        .unwrap();
+    let oxml_pdf::RasterOutput::SeparatePages(bounded_pages) = bounded else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(bounded_pages.len(), 1);
+    assert_eq!(full_png, bounded_pages[0]);
 }

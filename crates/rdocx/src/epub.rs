@@ -2719,6 +2719,7 @@ fn render_drawing_projection(drawing: &CT_Drawing) -> CT_Drawing {
         embed_id: embed_id.to_owned(),
         link_id: None,
         chart_rel_id: chart_rel_id.cloned(),
+        diagram_data_rel_id: None,
         description: description.cloned(),
         title: drawing
             .inline
@@ -2740,6 +2741,7 @@ fn render_drawing_projection(drawing: &CT_Drawing) -> CT_Drawing {
         source_rect: None,
         raw_xml: None,
         shape: None,
+        group: None,
     })
 }
 

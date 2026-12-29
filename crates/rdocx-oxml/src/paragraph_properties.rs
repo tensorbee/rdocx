@@ -33,6 +33,8 @@ use crate::units::Twips;
 pub(crate) enum ParagraphMeasurement {
     Before(Option<i32>),
     After(Option<i32>),
+    BeforeLines(Option<i32>),
+    AfterLines(Option<i32>),
     Line(Option<i32>),
     Left(Option<i32>),
     Right(Option<i32>),
@@ -40,6 +42,12 @@ pub(crate) enum ParagraphMeasurement {
     End(Option<i32>),
     FirstLine(Option<i32>),
     Hanging(Option<i32>),
+    LeftChars(Option<i32>),
+    RightChars(Option<i32>),
+    StartChars(Option<i32>),
+    EndChars(Option<i32>),
+    FirstLineChars(Option<i32>),
+    HangingChars(Option<i32>),
     Division(Option<u32>),
     Outline(Option<u32>),
     FrameLines(Option<u32>),
@@ -56,6 +64,8 @@ impl ParagraphMeasurement {
         Some(match (element, attribute) {
             (b"spacing", b"before") => Self::Before(None),
             (b"spacing", b"after") => Self::After(None),
+            (b"spacing", b"beforeLines") => Self::BeforeLines(None),
+            (b"spacing", b"afterLines") => Self::AfterLines(None),
             (b"spacing", b"line") => Self::Line(None),
             (b"ind", b"left") => Self::Left(None),
             (b"ind", b"right") => Self::Right(None),
@@ -63,6 +73,12 @@ impl ParagraphMeasurement {
             (b"ind", b"end") => Self::End(None),
             (b"ind", b"firstLine") => Self::FirstLine(None),
             (b"ind", b"hanging") => Self::Hanging(None),
+            (b"ind", b"leftChars") => Self::LeftChars(None),
+            (b"ind", b"rightChars") => Self::RightChars(None),
+            (b"ind", b"startChars") => Self::StartChars(None),
+            (b"ind", b"endChars") => Self::EndChars(None),
+            (b"ind", b"firstLineChars") => Self::FirstLineChars(None),
+            (b"ind", b"hangingChars") => Self::HangingChars(None),
             (b"divId", b"val") => Self::Division(None),
             (b"outlineLvl", b"val") => Self::Outline(None),
             (b"framePr", b"lines") => Self::FrameLines(None),
@@ -91,6 +107,8 @@ impl ParagraphMeasurement {
         Ok(match self {
             Self::Before(_) => Self::Before(measurement()?),
             Self::After(_) => Self::After(measurement()?),
+            Self::BeforeLines(_) => Self::BeforeLines(measurement()?),
+            Self::AfterLines(_) => Self::AfterLines(measurement()?),
             Self::Line(_) => Self::Line(measurement()?),
             Self::Left(_) => Self::Left(measurement()?),
             Self::Right(_) => Self::Right(measurement()?),
@@ -98,6 +116,12 @@ impl ParagraphMeasurement {
             Self::End(_) => Self::End(measurement()?),
             Self::FirstLine(_) => Self::FirstLine(measurement()?),
             Self::Hanging(_) => Self::Hanging(measurement()?),
+            Self::LeftChars(_) => Self::LeftChars(measurement()?),
+            Self::RightChars(_) => Self::RightChars(measurement()?),
+            Self::StartChars(_) => Self::StartChars(measurement()?),
+            Self::EndChars(_) => Self::EndChars(measurement()?),
+            Self::FirstLineChars(_) => Self::FirstLineChars(measurement()?),
+            Self::HangingChars(_) => Self::HangingChars(measurement()?),
             Self::Division(_) => Self::Division(integer()?),
             Self::Outline(_) => Self::Outline(integer()?),
             Self::FrameLines(_) => Self::FrameLines(integer()?),
@@ -127,6 +151,12 @@ impl ParagraphMeasurement {
         match self {
             Self::Before(Some(value)) => properties.space_before = Some(Twips(value)),
             Self::After(Some(value)) => properties.space_after = Some(Twips(value)),
+            Self::BeforeLines(Some(value)) => {
+                properties.grid_units_mut().before_lines = Some(value);
+            }
+            Self::AfterLines(Some(value)) => {
+                properties.grid_units_mut().after_lines = Some(value);
+            }
             Self::Line(Some(value)) => properties.line_spacing = Some(Twips(value)),
             Self::Left(Some(value)) => properties.ind_left = Some(Twips(value)),
             Self::Right(Some(value)) => properties.ind_right = Some(Twips(value)),
@@ -134,6 +164,24 @@ impl ParagraphMeasurement {
             Self::End(Some(value)) => properties.ind_end = Some(Twips(value)),
             Self::FirstLine(Some(value)) => properties.ind_first_line = Some(Twips(value)),
             Self::Hanging(Some(value)) => properties.ind_hanging = Some(Twips(value)),
+            Self::LeftChars(Some(value)) => {
+                properties.grid_units_mut().left_chars = Some(value);
+            }
+            Self::RightChars(Some(value)) => {
+                properties.grid_units_mut().right_chars = Some(value);
+            }
+            Self::StartChars(Some(value)) => {
+                properties.grid_units_mut().start_chars = Some(value);
+            }
+            Self::EndChars(Some(value)) => {
+                properties.grid_units_mut().end_chars = Some(value);
+            }
+            Self::FirstLineChars(Some(value)) => {
+                properties.grid_units_mut().first_line_chars = Some(value);
+            }
+            Self::HangingChars(Some(value)) => {
+                properties.grid_units_mut().hanging_chars = Some(value);
+            }
             Self::Division(Some(value)) => properties.div_id = Some(value),
             Self::Outline(Some(value)) => properties.outline_lvl = Some(value),
             _ => {}
@@ -187,6 +235,66 @@ pub struct CT_FramePr {
 }
 
 impl CT_FramePr {
+    /// Merge explicitly specified attributes from `other` onto `self`.
+    ///
+    /// `w:x`/`w:xAlign` and `w:y`/`w:yAlign` are mutually exclusive axis
+    /// position pairs, so setting one clears an inherited sibling when the
+    /// incoming layer omits the sibling.
+    pub fn merge_from(&mut self, other: &CT_FramePr) {
+        if other.drop_cap.is_some() {
+            self.drop_cap.clone_from(&other.drop_cap);
+        }
+        if other.lines.is_some() {
+            self.lines = other.lines;
+        }
+        if other.w.is_some() {
+            self.w = other.w;
+        }
+        if other.h.is_some() {
+            self.h = other.h;
+        }
+        if other.v_space.is_some() {
+            self.v_space = other.v_space;
+        }
+        if other.h_space.is_some() {
+            self.h_space = other.h_space;
+        }
+        if other.wrap.is_some() {
+            self.wrap.clone_from(&other.wrap);
+        }
+        if other.h_anchor.is_some() {
+            self.h_anchor.clone_from(&other.h_anchor);
+        }
+        if other.v_anchor.is_some() {
+            self.v_anchor.clone_from(&other.v_anchor);
+        }
+        if other.x.is_some() || other.x_align.is_some() {
+            self.x = other.x;
+            self.x_align.clone_from(&other.x_align);
+        }
+        if other.y.is_some() || other.y_align.is_some() {
+            self.y = other.y;
+            self.y_align.clone_from(&other.y_align);
+        }
+        if other.h_rule.is_some() {
+            self.h_rule.clone_from(&other.h_rule);
+        }
+        if other.anchor_lock.is_some() {
+            self.anchor_lock = other.anchor_lock;
+        }
+        for (name, value) in &other.extra_attributes {
+            if let Some((_, existing)) = self
+                .extra_attributes
+                .iter_mut()
+                .find(|(existing_name, _)| existing_name == name)
+            {
+                existing.clone_from(value);
+            } else {
+                self.extra_attributes.push((name.clone(), value.clone()));
+            }
+        }
+    }
+
     fn from_xml_attrs_with_prefixes(e: &BytesStart, word_prefixes: &[String]) -> Result<Self> {
         let mut frame = CT_FramePr::default();
         for attribute in e.attributes() {
@@ -315,6 +423,49 @@ impl CT_FramePr {
     }
 }
 
+/// Document-grid line and character units carried on `w:spacing` and `w:ind`.
+///
+/// Boxed on `CT_PPr` so paragraphs without East Asian grid units pay only one
+/// pointer on the stack.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CT_ParagraphGridUnits {
+    /// Space before paragraph in hundredths of a line (`spacing/@w:beforeLines`).
+    pub before_lines: Option<i32>,
+    /// Space after paragraph in hundredths of a line (`spacing/@w:afterLines`).
+    pub after_lines: Option<i32>,
+    /// Left indent in hundredths of a character (`ind/@w:leftChars`).
+    pub left_chars: Option<i32>,
+    /// Right indent in hundredths of a character (`ind/@w:rightChars`).
+    pub right_chars: Option<i32>,
+    /// Logical leading indent in hundredths of a character (`ind/@w:startChars`).
+    pub start_chars: Option<i32>,
+    /// Logical trailing indent in hundredths of a character (`ind/@w:endChars`).
+    pub end_chars: Option<i32>,
+    /// First-line indent in hundredths of a character (`ind/@w:firstLineChars`).
+    pub first_line_chars: Option<i32>,
+    /// Hanging indent in hundredths of a character (`ind/@w:hangingChars`).
+    pub hanging_chars: Option<i32>,
+}
+
+impl CT_ParagraphGridUnits {
+    pub fn has_spacing(&self) -> bool {
+        self.before_lines.is_some() || self.after_lines.is_some()
+    }
+
+    pub fn has_ind(&self) -> bool {
+        self.left_chars.is_some()
+            || self.right_chars.is_some()
+            || self.start_chars.is_some()
+            || self.end_chars.is_some()
+            || self.first_line_chars.is_some()
+            || self.hanging_chars.is_some()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        !self.has_spacing() && !self.has_ind()
+    }
+}
+
 /// `CT_PPr` — Paragraph properties.
 #[derive(Debug, Default, PartialEq)]
 #[cfg_attr(not(debug_assertions), derive(Clone))]
@@ -347,6 +498,8 @@ pub struct CT_PPr {
     pub ind_first_line: Option<Twips>,
     /// Hanging indent in twips (ind/@w:hanging)
     pub ind_hanging: Option<Twips>,
+    /// East Asian grid-unit spacing (`beforeLines`/`afterLines`) and character indents (`*Chars`).
+    pub grid_units: Option<Box<CT_ParagraphGridUnits>>,
     /// Keep with next paragraph (keepNext)
     pub keep_next: Option<bool>,
     /// Keep lines together (keepLines)
@@ -481,6 +634,7 @@ impl Clone for CT_PPr {
             ind_end: self.ind_end,
             ind_first_line: self.ind_first_line,
             ind_hanging: self.ind_hanging,
+            grid_units: self.grid_units.clone(),
             keep_next: self.keep_next,
             keep_lines: self.keep_lines,
             page_break_before: self.page_break_before,
@@ -1814,13 +1968,17 @@ impl CT_PPr {
                                         b"beforeAutospacing",
                                         &prefixes,
                                     ) {
-                                        ppr.before_autospacing =
-                                            Some(val_str == "1" || val_str == "true");
+                                        ppr.before_autospacing = Some(matches!(
+                                            val_str.trim().to_ascii_lowercase().as_str(),
+                                            "1" | "true" | "on"
+                                        ));
                                         styles_assigned = true;
                                     } else if is_word_attribute(key, b"afterAutospacing", &prefixes)
                                     {
-                                        ppr.after_autospacing =
-                                            Some(val_str == "1" || val_str == "true");
+                                        ppr.after_autospacing = Some(matches!(
+                                            val_str.trim().to_ascii_lowercase().as_str(),
+                                            "1" | "true" | "on"
+                                        ));
                                         styles_assigned = true;
                                     }
                                 }
@@ -3247,18 +3405,30 @@ impl CT_PPr {
 
             // spacing
             let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            let grid_has_spacing = self
+                .grid_units
+                .as_deref()
+                .is_some_and(CT_ParagraphGridUnits::has_spacing);
             if self.space_before.is_some()
                 || self.space_after.is_some()
                 || self.line_spacing.is_some()
                 || self.before_autospacing.is_some()
                 || self.after_autospacing.is_some()
+                || grid_has_spacing
             {
                 let mut e = crate::text::FieldXmlStart::word(&word_prefix, "spacing", emission)?;
                 if let Some(before) = self.space_before {
                     e.push_word(&word_prefix, "before", buf.format(before.0))?;
                 }
+                if let Some(before_lines) = self.grid_units.as_deref().and_then(|g| g.before_lines)
+                {
+                    e.push_word(&word_prefix, "beforeLines", buf.format(before_lines))?;
+                }
                 if let Some(after) = self.space_after {
                     e.push_word(&word_prefix, "after", buf.format(after.0))?;
+                }
+                if let Some(after_lines) = self.grid_units.as_deref().and_then(|g| g.after_lines) {
+                    e.push_word(&word_prefix, "afterLines", buf.format(after_lines))?;
                 }
                 if let Some(line) = self.line_spacing {
                     e.push_word(&word_prefix, "line", buf.format(line.0))?;
@@ -3290,31 +3460,55 @@ impl CT_PPr {
 
             // ind
             let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            let grid_has_ind = self
+                .grid_units
+                .as_deref()
+                .is_some_and(CT_ParagraphGridUnits::has_ind);
             if self.ind_left.is_some()
                 || self.ind_right.is_some()
                 || self.ind_start.is_some()
                 || self.ind_end.is_some()
                 || self.ind_first_line.is_some()
                 || self.ind_hanging.is_some()
+                || grid_has_ind
             {
                 let mut e = crate::text::FieldXmlStart::word(&word_prefix, "ind", emission)?;
                 if let Some(left) = self.ind_left {
                     e.push_word(&word_prefix, "left", buf.format(left.0))?;
                 }
+                if let Some(left_chars) = self.grid_units.as_deref().and_then(|g| g.left_chars) {
+                    e.push_word(&word_prefix, "leftChars", buf.format(left_chars))?;
+                }
                 if let Some(right) = self.ind_right {
                     e.push_word(&word_prefix, "right", buf.format(right.0))?;
+                }
+                if let Some(right_chars) = self.grid_units.as_deref().and_then(|g| g.right_chars) {
+                    e.push_word(&word_prefix, "rightChars", buf.format(right_chars))?;
                 }
                 if let Some(start) = self.ind_start {
                     e.push_word(&word_prefix, "start", buf.format(start.0))?;
                 }
+                if let Some(start_chars) = self.grid_units.as_deref().and_then(|g| g.start_chars) {
+                    e.push_word(&word_prefix, "startChars", buf.format(start_chars))?;
+                }
                 if let Some(end) = self.ind_end {
                     e.push_word(&word_prefix, "end", buf.format(end.0))?;
+                }
+                if let Some(end_chars) = self.grid_units.as_deref().and_then(|g| g.end_chars) {
+                    e.push_word(&word_prefix, "endChars", buf.format(end_chars))?;
                 }
                 if let Some(fl) = self.ind_first_line {
                     e.push_word(&word_prefix, "firstLine", buf.format(fl.0))?;
                 }
+                if let Some(fl_chars) = self.grid_units.as_deref().and_then(|g| g.first_line_chars)
+                {
+                    e.push_word(&word_prefix, "firstLineChars", buf.format(fl_chars))?;
+                }
                 if let Some(hang) = self.ind_hanging {
                     e.push_word(&word_prefix, "hanging", buf.format(hang.0))?;
+                }
+                if let Some(hang_chars) = self.grid_units.as_deref().and_then(|g| g.hanging_chars) {
+                    e.push_word(&word_prefix, "hangingChars", buf.format(hang_chars))?;
                 }
                 e.write(writer, true)?;
             }
@@ -3706,6 +3900,10 @@ impl CT_PPr {
             && self.ind_end.is_none()
             && self.ind_first_line.is_none()
             && self.ind_hanging.is_none()
+            && self
+                .grid_units
+                .as_deref()
+                .is_none_or(CT_ParagraphGridUnits::is_empty)
             && self.keep_next.is_none()
             && self.keep_lines.is_none()
             && self.page_break_before.is_none()
@@ -3759,11 +3957,22 @@ impl CT_PPr {
         if other.jc.is_some() {
             self.jc = other.jc;
         }
-        if other.space_before.is_some() {
+        let other_grid = other.grid_units.as_deref();
+        if other.space_before.is_some() || other_grid.and_then(|g| g.before_lines).is_some() {
             self.space_before = other.space_before;
+            if let Some(lines) = other_grid.and_then(|g| g.before_lines) {
+                self.grid_units_mut().before_lines = Some(lines);
+            } else if let Some(grid) = self.grid_units.as_deref_mut() {
+                grid.before_lines = None;
+            }
         }
-        if other.space_after.is_some() {
+        if other.space_after.is_some() || other_grid.and_then(|g| g.after_lines).is_some() {
             self.space_after = other.space_after;
+            if let Some(lines) = other_grid.and_then(|g| g.after_lines) {
+                self.grid_units_mut().after_lines = Some(lines);
+            } else if let Some(grid) = self.grid_units.as_deref_mut() {
+                grid.after_lines = None;
+            }
         }
         if other.line_spacing.is_some() {
             self.line_spacing = other.line_spacing;
@@ -3777,23 +3986,70 @@ impl CT_PPr {
         if other.after_autospacing.is_some() {
             self.after_autospacing = other.after_autospacing;
         }
-        if other.ind_left.is_some() {
+        // `w:left`/`w:leftChars` and `w:start`/`w:startChars` are one coupled
+        // indent property, so a layer setting one clears the inherited peer.
+        let other_lc = other_grid.and_then(|g| g.left_chars);
+        let other_sc = other_grid.and_then(|g| g.start_chars);
+        if other.ind_left.is_some()
+            || other.ind_start.is_some()
+            || other_lc.is_some()
+            || other_sc.is_some()
+        {
             self.ind_left = other.ind_left;
-        }
-        if other.ind_right.is_some() {
-            self.ind_right = other.ind_right;
-        }
-        if other.ind_start.is_some() {
             self.ind_start = other.ind_start;
+            if other_lc.is_some() || other_sc.is_some() {
+                let grid = self.grid_units_mut();
+                grid.left_chars = other_lc;
+                grid.start_chars = other_sc;
+            } else if let Some(grid) = self.grid_units.as_deref_mut() {
+                grid.left_chars = None;
+                grid.start_chars = None;
+            }
         }
-        if other.ind_end.is_some() {
+        let other_rc = other_grid.and_then(|g| g.right_chars);
+        let other_ec = other_grid.and_then(|g| g.end_chars);
+        if other.ind_right.is_some()
+            || other.ind_end.is_some()
+            || other_rc.is_some()
+            || other_ec.is_some()
+        {
+            self.ind_right = other.ind_right;
             self.ind_end = other.ind_end;
+            if other_rc.is_some() || other_ec.is_some() {
+                let grid = self.grid_units_mut();
+                grid.right_chars = other_rc;
+                grid.end_chars = other_ec;
+            } else if let Some(grid) = self.grid_units.as_deref_mut() {
+                grid.right_chars = None;
+                grid.end_chars = None;
+            }
         }
-        // `w:firstLine` and `w:hanging` are one property, the first-line
-        // indent, so a level that sets either replaces both.
-        if other.ind_first_line.is_some() || other.ind_hanging.is_some() {
+        // `w:firstLine`, `w:hanging`, `w:firstLineChars`, and `w:hangingChars`
+        // are one property, the first-line indent, so a level setting any replaces all.
+        let other_fl_chars = other_grid.and_then(|g| g.first_line_chars);
+        let other_hang_chars = other_grid.and_then(|g| g.hanging_chars);
+        if other.ind_first_line.is_some()
+            || other.ind_hanging.is_some()
+            || other_fl_chars.is_some()
+            || other_hang_chars.is_some()
+        {
             self.ind_first_line = other.ind_first_line;
             self.ind_hanging = other.ind_hanging;
+            if other_fl_chars.is_some() || other_hang_chars.is_some() {
+                let grid = self.grid_units_mut();
+                grid.first_line_chars = other_fl_chars;
+                grid.hanging_chars = other_hang_chars;
+            } else if let Some(grid) = self.grid_units.as_deref_mut() {
+                grid.first_line_chars = None;
+                grid.hanging_chars = None;
+            }
+        }
+        if self
+            .grid_units
+            .as_deref()
+            .is_some_and(CT_ParagraphGridUnits::is_empty)
+        {
+            self.grid_units = None;
         }
         if other.keep_next.is_some() {
             self.keep_next = other.keep_next;
@@ -3834,8 +4090,11 @@ impl CT_PPr {
         if other.bidi.is_some() {
             self.bidi = other.bidi;
         }
-        if other.frame.is_some() {
-            self.frame = other.frame.clone();
+        if let Some(other_frame) = other.frame.as_deref() {
+            match self.frame.as_deref_mut() {
+                Some(existing) => existing.merge_from(other_frame),
+                None => self.frame = Some(Box::new(other_frame.clone())),
+            }
         }
         if other.suppress_line_numbers.is_some() {
             self.suppress_line_numbers = other.suppress_line_numbers;
@@ -3870,8 +4129,11 @@ impl CT_PPr {
         if other.outline_lvl.is_some() {
             self.outline_lvl = other.outline_lvl;
         }
-        if other.borders.is_some() {
-            self.borders = other.borders.clone();
+        if let Some(ref other_borders) = other.borders {
+            match self.borders.as_mut() {
+                Some(existing) => existing.merge_from(other_borders),
+                None => self.borders = Some(other_borders.clone()),
+            }
         }
         if other.tabs.is_some() {
             self.tabs = other.tabs.clone();
@@ -3926,6 +4188,13 @@ enum JustificationEqualitySource {
 }
 
 impl CT_PPr {
+    /// Return a mutable reference to the boxed East Asian grid-unit fields,
+    /// allocating them on first write.
+    pub fn grid_units_mut(&mut self) -> &mut CT_ParagraphGridUnits {
+        self.grid_units
+            .get_or_insert_with(|| Box::new(CT_ParagraphGridUnits::default()))
+    }
+
     /// Compare properties after proving only the retained paragraph-mark bold spelling differs.
     ///
     /// Each XML input is the unique direct bold event from the physical mark properties, with
@@ -4719,14 +4988,7 @@ pub(crate) fn validate_checked_property_child(
             } else if is_word_attribute(key, b"beforeAutospacing", prefixes)
                 || is_word_attribute(key, b"afterAutospacing", prefixes)
             {
-                // The owning reader models only true/1 as enabled. Do not
-                // promise the valid on token while that reader treats it as false.
-                if value == "on" {
-                    return Err(crate::error::OxmlError::InvalidValue(
-                        "element XML spacing on boolean token is unsupported".into(),
-                    ));
-                }
-                matches!(value.as_ref(), "true" | "false" | "1" | "0" | "off")
+                crate::numbering::parse_on_off_token(value.as_ref()).is_some()
             } else {
                 true
             };
@@ -4955,8 +5217,7 @@ pub(crate) fn source_value_is_modeled(
         }
     }
     if local == b"spacing" && matches!(key, b"beforeAutospacing" | b"afterAutospacing") {
-        return crate::numbering::parse_on_off_token(value)
-            .is_some_and(|parsed| parsed == matches!(value, "1" | "true"));
+        return crate::numbering::parse_on_off_token(value).is_some();
     }
     true
 }
@@ -6541,10 +6802,19 @@ mod tests {
         assert!(
             text.contains("f:owner='override'") && text.contains("<f:payload owner='override'/>")
         );
-        assert!(!text.contains("f:owner='base'") && !text.contains("<w:top"));
+        assert!(!text.contains("f:owner='base'"));
+        assert!(!text.contains("<f:payload owner='base'/>"));
         let reopened = crate::numbering::parse_scoped_ppr(&saved, &["w".to_owned()]).unwrap();
-        assert!(reopened.borders.as_ref().unwrap().top.is_none());
-        assert!(reopened.borders.as_ref().unwrap().bottom.is_some());
+        let borders = reopened.borders.as_ref().unwrap();
+        // The modeled top edge remains inherited. The overriding owner supplies the raw XML.
+        assert_eq!(
+            borders.top.as_ref().map(|edge| edge.val),
+            Some(crate::shared::ST_Border::Single)
+        );
+        assert_eq!(
+            borders.bottom.as_ref().map(|edge| edge.val),
+            Some(crate::shared::ST_Border::Single)
+        );
         let mut repeated = Writer::new(Vec::new());
         reopened.to_xml(&mut repeated).unwrap();
         assert_eq!(repeated.into_inner(), saved);
@@ -7196,5 +7466,152 @@ mod tests {
         let reopened = crate::styles::CT_Styles::from_xml(text.as_bytes()).unwrap();
         assert_eq!(reopened.styles.len(), 1);
         assert_eq!(reopened.styles[0].ppr.as_ref().unwrap().num_id, Some(9));
+    }
+
+    #[test]
+    fn fx534_frame_pr_merge_from_preserves_inherited_anchors_and_clears_exclusive_axis() {
+        let mut base = CT_FramePr {
+            w: Some(Twips(4605)),
+            h: Some(Twips(2592)),
+            h_space: Some(Twips(181)),
+            wrap: Some("notBeside".to_owned()),
+            h_anchor: Some("page".to_owned()),
+            v_anchor: Some("page".to_owned()),
+            x_align: Some("right".to_owned()),
+            y: Some(Twips(1445)),
+            anchor_lock: Some(true),
+            extra_attributes: vec![("w:custom".to_owned(), "keep".to_owned())],
+            ..Default::default()
+        };
+        let overlay = CT_FramePr {
+            w: Some(Twips(3751)),
+            h: Some(Twips(2821)),
+            x: Some(Twips(7088)),
+            y_align: Some("top".to_owned()),
+            extra_attributes: vec![("w:other".to_owned(), "add".to_owned())],
+            ..Default::default()
+        };
+        base.merge_from(&overlay);
+
+        assert_eq!(base.w, Some(Twips(3751)));
+        assert_eq!(base.h, Some(Twips(2821)));
+        assert_eq!(base.h_space, Some(Twips(181)));
+        assert_eq!(base.wrap.as_deref(), Some("notBeside"));
+        assert_eq!(base.h_anchor.as_deref(), Some("page"));
+        assert_eq!(base.v_anchor.as_deref(), Some("page"));
+        assert_eq!(base.anchor_lock, Some(true));
+        // Mutually exclusive x/xAlign and y/yAlign clear inherited siblings.
+        assert_eq!(base.x, Some(Twips(7088)));
+        assert_eq!(base.x_align, None);
+        assert_eq!(base.y, None);
+        assert_eq!(base.y_align.as_deref(), Some("top"));
+        assert_eq!(base.extra_attributes.len(), 2);
+    }
+
+    #[test]
+    fn fx554_grid_units_parse_merge_and_round_trip() {
+        let xml = r#"<w:spacing w:before="180" w:beforeLines="50" w:after="360" w:afterLines="100"/><w:ind w:left="240" w:leftChars="100" w:right="120" w:rightChars="50" w:startChars="25" w:endChars="75" w:firstLine="240" w:firstLineChars="200"/>"#;
+        let parsed = parse_ppr(xml);
+        assert!(!parsed.is_empty_in(false));
+        let g = parsed.grid_units.as_deref().expect("grid_units parsed");
+        assert_eq!(g.before_lines, Some(50));
+        assert_eq!(g.after_lines, Some(100));
+        assert_eq!(g.left_chars, Some(100));
+        assert_eq!(g.right_chars, Some(50));
+        assert_eq!(g.start_chars, Some(25));
+        assert_eq!(g.end_chars, Some(75));
+        assert_eq!(g.first_line_chars, Some(200));
+        assert_eq!(g.hanging_chars, None);
+
+        // Round-trip serialization preserves all 8 attributes.
+        let serialized = write_ppr(&parsed);
+        let inner = serialized
+            .strip_prefix("<w:pPr>")
+            .and_then(|s| s.strip_suffix("</w:pPr>"))
+            .unwrap_or(&serialized);
+        let round_tripped = parse_ppr(inner);
+        assert_eq!(round_tripped.grid_units, parsed.grid_units);
+
+        // Style merge replaces paired firstLineChars/hangingChars cleanly.
+        let mut merged = parsed.clone();
+        let child = parse_ppr(r#"<w:spacing w:beforeLines="0"/><w:ind w:hangingChars="150"/>"#);
+        merged.merge_from(&child);
+        let mg = merged.grid_units.as_deref().unwrap();
+        assert_eq!(mg.before_lines, Some(0));
+        assert_eq!(mg.after_lines, Some(100));
+        assert_eq!(mg.first_line_chars, None);
+        assert_eq!(mg.hanging_chars, Some(150));
+
+        // Grid-only <w:spacing> or <w:ind> is not considered empty and emits XML.
+        let only_lines = parse_ppr(r#"<w:spacing w:beforeLines="50"/>"#);
+        assert!(!only_lines.is_empty_in(false));
+        let s2 = write_ppr(&only_lines);
+        assert!(s2.contains("beforeLines=\"50\""), "{s2}");
+    }
+
+    #[test]
+    fn fx556_autospacing_accepts_st_on_off_values() {
+        let on_ppr = parse_ppr(r#"<w:spacing w:beforeAutospacing="on" w:afterAutospacing="ON"/>"#);
+        assert_eq!(on_ppr.before_autospacing, Some(true));
+        assert_eq!(on_ppr.after_autospacing, Some(true));
+
+        let off_ppr =
+            parse_ppr(r#"<w:spacing w:beforeAutospacing="off" w:afterAutospacing="false"/>"#);
+        assert_eq!(off_ppr.before_autospacing, Some(false));
+        assert_eq!(off_ppr.after_autospacing, Some(false));
+
+        // Checked XML admission and source modeling also accept ST_OnOff "on".
+        let checked = crate::text::CT_P::from_xml_fragment_checked(
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:spacing w:beforeAutospacing="on" w:afterAutospacing="on"/></w:pPr></w:p>"#,
+        )
+        .expect("checked paragraph must admit beforeAutospacing/afterAutospacing=\"on\"");
+        let cppr = checked.properties.as_ref().expect("pPr");
+        assert_eq!(cppr.before_autospacing, Some(true));
+        assert_eq!(cppr.after_autospacing, Some(true));
+    }
+
+    #[test]
+    fn fx557_indent_start_left_mutual_clearing_and_per_edge_pbdr_merge() {
+        // 1. Layer setting w:start clears inherited w:left/w:leftChars and vice versa.
+        let mut base =
+            parse_ppr(r#"<w:ind w:left="720" w:leftChars="100" w:right="360" w:rightChars="50"/>"#);
+        let start_override = parse_ppr(r#"<w:ind w:start="240" w:end="120"/>"#);
+        base.merge_from(&start_override);
+        assert_eq!(base.ind_left, None);
+        assert_eq!(base.ind_start, Some(Twips(240)));
+        assert_eq!(base.ind_right, None);
+        assert_eq!(base.ind_end, Some(Twips(120)));
+        assert!(base.grid_units.is_none());
+
+        let left_override = parse_ppr(r#"<w:ind w:left="480"/>"#);
+        base.merge_from(&left_override);
+        assert_eq!(base.ind_left, Some(Twips(480)));
+        assert_eq!(base.ind_start, None);
+        assert_eq!(base.ind_end, Some(Twips(120)));
+
+        // 2. Per-edge CT_PBdr merge keeps inherited edges not overridden by child layer.
+        let mut styled = parse_ppr(
+            r#"<w:pBdr><w:top w:val="single" w:sz="4" w:color="FF0000"/><w:left w:val="single" w:sz="8" w:color="00FF00"/></w:pBdr>"#,
+        );
+        let direct = parse_ppr(
+            r#"<w:pBdr><w:bottom w:val="double" w:sz="6" w:color="0000FF"/><w:top w:val="none"/></w:pBdr>"#,
+        );
+        styled.merge_from(&direct);
+        let bdr = styled.borders.as_deref().expect("merged borders");
+        assert_eq!(
+            bdr.top.as_ref().map(|e| e.val),
+            Some(crate::shared::ST_Border::None),
+            "overridden top edge must update to none"
+        );
+        assert_eq!(
+            bdr.left.as_ref().and_then(|e| e.color.as_deref()),
+            Some("00FF00"),
+            "non-overridden left edge from style must survive direct bottom/top override"
+        );
+        assert_eq!(
+            bdr.bottom.as_ref().map(|e| e.val),
+            Some(crate::shared::ST_Border::Double),
+            "direct bottom edge must be added"
+        );
     }
 }

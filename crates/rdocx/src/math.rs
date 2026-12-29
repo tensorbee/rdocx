@@ -1483,6 +1483,20 @@ fn normalize_expression(expression: &mut MathExpression) {
             }
         }
         MathExpression::Accent(value) => normalize_argument(&mut value.base),
+        MathExpression::Function(value) => {
+            normalize_argument(&mut value.name);
+            normalize_argument(&mut value.base);
+        }
+        MathExpression::Bar(value) => normalize_argument(&mut value.base),
+        MathExpression::EquationArray(value) => {
+            for eq in &mut value.equations {
+                normalize_argument(eq);
+            }
+        }
+        MathExpression::Box(value) => normalize_argument(&mut value.base),
+        MathExpression::GroupCharacter(value) => normalize_argument(&mut value.base),
+        MathExpression::Phantom(value) => normalize_argument(&mut value.base),
+        MathExpression::BorderBox(value) => normalize_argument(&mut value.base),
     }
 }
 
@@ -1572,6 +1586,25 @@ fn validate_tree(argument: &MathArgument) -> std::result::Result<(), String> {
                     }
                 }
                 MathExpression::Accent(value) => visit(&value.base, depth + 1, nodes, text)?,
+                MathExpression::Function(value) => {
+                    visit(&value.name, depth + 1, nodes, text)?;
+                    visit(&value.base, depth + 1, nodes, text)?;
+                }
+                MathExpression::Bar(value) => visit(&value.base, depth + 1, nodes, text)?,
+                MathExpression::EquationArray(value) => {
+                    if value.equations.is_empty() || value.equations.len() > MAX_ROWS {
+                        return Err("equation array exceeds the row limit".to_owned());
+                    }
+                    for eq in &value.equations {
+                        visit(eq, depth + 1, nodes, text)?;
+                    }
+                }
+                MathExpression::Box(value) => visit(&value.base, depth + 1, nodes, text)?,
+                MathExpression::GroupCharacter(value) => {
+                    visit(&value.base, depth + 1, nodes, text)?;
+                }
+                MathExpression::Phantom(value) => visit(&value.base, depth + 1, nodes, text)?,
+                MathExpression::BorderBox(value) => visit(&value.base, depth + 1, nodes, text)?,
             }
         }
         Ok(())
@@ -1627,6 +1660,16 @@ fn expression_has_direct_unsupported_content(expression: &MathExpression) -> boo
         }
         MathExpression::Delimiter(value) => value.arguments.clear(),
         MathExpression::Accent(value) => value.base = MathArgument::default(),
+        MathExpression::Function(value) => {
+            value.name = MathArgument::default();
+            value.base = MathArgument::default();
+        }
+        MathExpression::Bar(value) => value.base = MathArgument::default(),
+        MathExpression::EquationArray(value) => value.equations.clear(),
+        MathExpression::Box(value) => value.base = MathArgument::default(),
+        MathExpression::GroupCharacter(value) => value.base = MathArgument::default(),
+        MathExpression::Phantom(value) => value.base = MathArgument::default(),
+        MathExpression::BorderBox(value) => value.base = MathArgument::default(),
     }
     direct.has_unsupported_content()
 }
@@ -1912,6 +1955,131 @@ fn write_mathml_expression(
                 xml_escape(&value.character)
             )
             .expect("String writes are infallible");
+        }
+        MathExpression::Function(value) => {
+            output.push_str("<mrow><mrow>");
+            write_mathml_argument(&value.name, path, output, diagnostics)?;
+            output.push_str("</mrow><mo>&#x2061;</mo><mrow>");
+            write_mathml_argument(&value.base, path, output, diagnostics)?;
+            output.push_str("</mrow></mrow>");
+        }
+        MathExpression::Bar(value) => match value.position {
+            rdocx_oxml::math::MathBarPosition::Top => {
+                output.push_str("<mover accent=\"true\"><mrow>");
+                write_mathml_argument(&value.base, path, output, diagnostics)?;
+                output.push_str("</mrow><mo>&#x00AF;</mo></mover>");
+            }
+            rdocx_oxml::math::MathBarPosition::Bottom => {
+                output.push_str("<munder accentunder=\"true\"><mrow>");
+                write_mathml_argument(&value.base, path, output, diagnostics)?;
+                output.push_str("</mrow><mo>&#x0332;</mo></munder>");
+            }
+        },
+        MathExpression::EquationArray(value) => {
+            if value.base_justification.is_some() || value.row_spacing.is_some() {
+                diagnostics.push(path, "OfficeMath equation array properties were discarded")?;
+            }
+            output.push_str("<mtable>");
+            for eq in &value.equations {
+                output.push_str("<mtr><mtd>");
+                write_mathml_argument(eq, path, output, diagnostics)?;
+                output.push_str("</mtd></mtr>");
+            }
+            output.push_str("</mtable>");
+        }
+        MathExpression::Box(value) => {
+            if value.operator_emulator.is_some()
+                || value.no_break.is_some()
+                || value.differential.is_some()
+            {
+                diagnostics.push(path, "OfficeMath box properties were discarded")?;
+            }
+            output.push_str("<mrow>");
+            write_mathml_argument(&value.base, path, output, diagnostics)?;
+            output.push_str("</mrow>");
+        }
+        MathExpression::GroupCharacter(value) => {
+            if value.vertical_justification.is_some() {
+                diagnostics.push(
+                    path,
+                    "OfficeMath group character vertical justification was discarded",
+                )?;
+            }
+            if value.character.chars().count() > 1 || !is_xml_1_0_text(&value.character) {
+                diagnostics.push(path, "invalid OfficeMath group character was discarded")?;
+                return Ok(());
+            }
+            let tag = match value.position {
+                rdocx_oxml::math::MathBarPosition::Top => "mover",
+                rdocx_oxml::math::MathBarPosition::Bottom => "munder",
+            };
+            write!(output, "<{tag}><mrow>").expect("String writes are infallible");
+            write_mathml_argument(&value.base, path, output, diagnostics)?;
+            write!(
+                output,
+                "</mrow><mo stretchy=\"true\">{}</mo></{tag}>",
+                xml_escape(&value.character)
+            )
+            .expect("String writes are infallible");
+        }
+        MathExpression::Phantom(value) => {
+            if value.zero_width || value.zero_ascent || value.zero_descent || value.transparent {
+                diagnostics.push(path, "OfficeMath phantom dimension flags were discarded")?;
+            }
+            if value.show {
+                output.push_str("<mrow>");
+                write_mathml_argument(&value.base, path, output, diagnostics)?;
+                output.push_str("</mrow>");
+            } else {
+                output.push_str("<mphantom><mrow>");
+                write_mathml_argument(&value.base, path, output, diagnostics)?;
+                output.push_str("</mrow></mphantom>");
+            }
+        }
+        MathExpression::BorderBox(value) => {
+            let mut notations = Vec::new();
+            if !value.hide_top && !value.hide_bottom && !value.hide_left && !value.hide_right {
+                notations.push("box");
+            } else {
+                if !value.hide_top {
+                    notations.push("top");
+                }
+                if !value.hide_bottom {
+                    notations.push("bottom");
+                }
+                if !value.hide_left {
+                    notations.push("left");
+                }
+                if !value.hide_right {
+                    notations.push("right");
+                }
+            }
+            if value.strike_horizontal {
+                notations.push("horizontalstrike");
+            }
+            if value.strike_vertical {
+                notations.push("verticalstrike");
+            }
+            if value.strike_bltr {
+                notations.push("updiagonalstrike");
+            }
+            if value.strike_tlbr {
+                notations.push("downdiagonalstrike");
+            }
+            if notations.is_empty() {
+                output.push_str("<mrow>");
+                write_mathml_argument(&value.base, path, output, diagnostics)?;
+                output.push_str("</mrow>");
+            } else {
+                write!(
+                    output,
+                    "<menclose notation=\"{}\"><mrow>",
+                    notations.join(" ")
+                )
+                .expect("String writes are infallible");
+                write_mathml_argument(&value.base, path, output, diagnostics)?;
+                output.push_str("</mrow></menclose>");
+            }
         }
     }
     Ok(())
@@ -3062,6 +3230,30 @@ fn diagnose_empty_latex_runs(
             MathExpression::Accent(value) => {
                 diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
             }
+            MathExpression::Function(value) => {
+                diagnose_empty_latex_runs(&value.name, &expression_path, diagnostics)?;
+                diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
+            }
+            MathExpression::Bar(value) => {
+                diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
+            }
+            MathExpression::EquationArray(value) => {
+                for eq in &value.equations {
+                    diagnose_empty_latex_runs(eq, &expression_path, diagnostics)?;
+                }
+            }
+            MathExpression::Box(value) => {
+                diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
+            }
+            MathExpression::GroupCharacter(value) => {
+                diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
+            }
+            MathExpression::Phantom(value) => {
+                diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
+            }
+            MathExpression::BorderBox(value) => {
+                diagnose_empty_latex_runs(&value.base, &expression_path, diagnostics)?;
+            }
         }
     }
     Ok(())
@@ -3308,6 +3500,94 @@ fn write_latex_expression(
                 return Ok(());
             };
             write!(output, "\\{command}").expect("String writes are infallible");
+            write_latex_group(&value.base, path, output, diagnostics)?;
+        }
+        MathExpression::Function(value) => {
+            write_latex_argument(&value.name, path, output, diagnostics)?;
+            output.push(' ');
+            write_latex_argument(&value.base, path, output, diagnostics)?;
+        }
+        MathExpression::Bar(value) => {
+            let cmd = match value.position {
+                rdocx_oxml::math::MathBarPosition::Top => "\\overline",
+                rdocx_oxml::math::MathBarPosition::Bottom => "\\underline",
+            };
+            output.push_str(cmd);
+            write_latex_group(&value.base, path, output, diagnostics)?;
+        }
+        MathExpression::EquationArray(value) => {
+            if value.base_justification.is_some() || value.row_spacing.is_some() {
+                diagnostics.push(path, "OfficeMath equation array properties were discarded")?;
+            }
+            output.push_str("\\begin{aligned}");
+            for (index, eq) in value.equations.iter().enumerate() {
+                if index > 0 {
+                    output.push_str("\\\\");
+                }
+                write_latex_argument(eq, path, output, diagnostics)?;
+            }
+            output.push_str("\\end{aligned}");
+        }
+        MathExpression::Box(value) => {
+            if value.operator_emulator.is_some()
+                || value.no_break.is_some()
+                || value.differential.is_some()
+            {
+                diagnostics.push(path, "OfficeMath box properties were discarded")?;
+            }
+            write_latex_group(&value.base, path, output, diagnostics)?;
+        }
+        MathExpression::GroupCharacter(value) => {
+            if value.vertical_justification.is_some() {
+                diagnostics.push(
+                    path,
+                    "OfficeMath group character vertical justification was discarded",
+                )?;
+            }
+            let default_brace = match value.position {
+                rdocx_oxml::math::MathBarPosition::Top => "\u{23DE}",
+                rdocx_oxml::math::MathBarPosition::Bottom => "\u{23DF}",
+            };
+            if value.character != default_brace {
+                diagnostics.push(
+                    path,
+                    "OfficeMath group character glyph was replaced in LaTeX",
+                )?;
+            }
+            let cmd = match value.position {
+                rdocx_oxml::math::MathBarPosition::Top => "\\overbrace",
+                rdocx_oxml::math::MathBarPosition::Bottom => "\\underbrace",
+            };
+            output.push_str(cmd);
+            write_latex_group(&value.base, path, output, diagnostics)?;
+        }
+        MathExpression::Phantom(value) => {
+            if value.zero_width || value.zero_ascent || value.zero_descent || value.transparent {
+                diagnostics.push(path, "OfficeMath phantom dimension flags were discarded")?;
+            }
+            if !value.show {
+                output.push_str("\\phantom");
+                write_latex_group(&value.base, path, output, diagnostics)?;
+            } else {
+                write_latex_argument(&value.base, path, output, diagnostics)?;
+            }
+        }
+        MathExpression::BorderBox(value) => {
+            if value.hide_top
+                || value.hide_bottom
+                || value.hide_left
+                || value.hide_right
+                || value.strike_horizontal
+                || value.strike_vertical
+                || value.strike_bltr
+                || value.strike_tlbr
+            {
+                diagnostics.push(
+                    path,
+                    "OfficeMath border box edge and strike flags were discarded",
+                )?;
+            }
+            output.push_str("\\boxed");
             write_latex_group(&value.base, path, output, diagnostics)?;
         }
     }
@@ -5294,5 +5574,71 @@ mod tests {
         assert!(!differential_accepts(&scoped, &unscoped));
         assert!(!differential_accepts(&matrix, &reordered_matrix));
         assert!(!differential_accepts(&lossy, &dropped_diagnostic));
+    }
+
+    #[test]
+    fn fx567_seven_omml_elements_mathml_and_latex() {
+        use rdocx_oxml::math::{
+            MathBar, MathBarPosition, MathBorderBox, MathBox, MathEquationArray, MathFunction,
+            MathGroupCharacter, MathPhantom,
+        };
+
+        let mut phant = MathPhantom::new(MathArgument::text("p"));
+        phant.show = false;
+        let eq = MathArgument::new(vec![
+            MathExpression::Function(MathFunction::new(
+                MathArgument::text("sin"),
+                MathArgument::text("x"),
+            )),
+            MathExpression::Bar(MathBar::new(MathBarPosition::Top, MathArgument::text("a"))),
+            MathExpression::EquationArray(MathEquationArray::new(vec![
+                MathArgument::text("x=1"),
+                MathArgument::text("y=2"),
+            ])),
+            MathExpression::Box(MathBox::new(MathArgument::text("b"))),
+            MathExpression::GroupCharacter(MathGroupCharacter::new(
+                "\u{23DF}",
+                MathArgument::text("c"),
+            )),
+            MathExpression::Phantom(phant),
+            MathExpression::BorderBox(MathBorderBox::new(MathArgument::text("z"))),
+        ]);
+
+        let mathml = equation_to_mathml(&eq);
+        assert!(mathml.diagnostics.is_empty());
+        assert!(mathml.value.contains("&#x2061;"));
+        assert!(mathml.value.contains("&#x00AF;"));
+        assert!(mathml.value.contains("<mtable>"));
+        assert!(mathml.value.contains("<mphantom>"));
+        assert!(mathml.value.contains(r#"<menclose notation="box">"#));
+
+        let latex = equation_to_latex(&eq);
+        assert!(latex.diagnostics.is_empty());
+        assert!(latex.value.contains(r"\overline{"));
+        assert!(latex.value.contains(r"\begin{aligned}"));
+        assert!(latex.value.contains(r"\underbrace{"));
+        assert!(latex.value.contains(r"\phantom{"));
+        assert!(latex.value.contains(r"\boxed{"));
+
+        // Non-default modeled properties that cannot round-trip into MathML/LaTeX emit diagnostics.
+        let mut lossy_arr = MathEquationArray::new(vec![MathArgument::text("x")]);
+        lossy_arr.row_spacing = Some(100);
+        let mut lossy_box = MathBox::new(MathArgument::text("b"));
+        lossy_box.no_break = Some(true);
+        let mut lossy_gchr = MathGroupCharacter::new("\u{23DC}", MathArgument::text("c"));
+        lossy_gchr.vertical_justification = Some(MathBarPosition::Top);
+        let mut lossy_phant = MathPhantom::new(MathArgument::text("p"));
+        lossy_phant.zero_width = true;
+        let mut lossy_bbox = MathBorderBox::new(MathArgument::text("z"));
+        lossy_bbox.hide_top = true;
+        let lossy_eq = MathArgument::new(vec![
+            MathExpression::EquationArray(lossy_arr),
+            MathExpression::Box(lossy_box),
+            MathExpression::GroupCharacter(lossy_gchr),
+            MathExpression::Phantom(lossy_phant),
+            MathExpression::BorderBox(lossy_bbox),
+        ]);
+        assert_eq!(equation_to_mathml(&lossy_eq).diagnostics.len(), 4);
+        assert_eq!(equation_to_latex(&lossy_eq).diagnostics.len(), 6);
     }
 }

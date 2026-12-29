@@ -1,5 +1,9 @@
 # rdocx-pdf
 
+<p>
+  <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
+</p>
+
 `rdocx-pdf` preserves the former Word-family renderer import path while
 applications migrate to [`oxml-pdf`](https://docs.rs/oxml-pdf). Its public API
 is an exact re-export of the shared fixed-output backend.
@@ -19,7 +23,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-pdf | 8,223 compressed bytes, 27,160 member bytes, 6 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-pdf` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
+| Crates.io archive: rdocx-pdf | 8,431 compressed bytes, 27,730 member bytes, 6 members | 0.19.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-pdf` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 
 ## Use it when
 
@@ -43,7 +47,7 @@ let _ = renderer;
 
 ```toml
 [dependencies]
-rdocx-pdf = "0.18.0"
+rdocx-pdf = "0.19.0"
 ```
 
 For new code, replace both the dependency and the import with `oxml-pdf` and

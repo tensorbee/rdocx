@@ -125,6 +125,57 @@ PYTHON_RELEASE_METADATA = {
         "keywords": ("pptx", "powerpoint", "ooxml", "presentations", "pdf"),
     },
 }
+NPM_RELEASE_METADATA = {
+    "rdocx": {
+        "package": "@tensorbee-io/rdocx-wasm",
+        "crate": "rdocx-wasm",
+        "stem": "rdocx_wasm",
+        "readme": "crates/rdocx-wasm/README.md",
+        "description": (
+            "WebAssembly bindings for rdocx: DOCX creation, editing, "
+            "comparison, and deterministic PDF/HTML/Markdown export"
+        ),
+        "keywords": ("docx", "word", "pdf", "ooxml", "wasm", "webassembly", "document"),
+        "exports": (
+            "constructor",
+            "fromBytes",
+            "addParagraph",
+            "addHeading",
+            "addBoldParagraph",
+            "addTable",
+            "getText",
+            "paragraphCount",
+            "toDocxBytes",
+            "toPdf",
+            "toPdfWithOptions",
+            "compareToDocxBytes",
+            "acceptAllRevisions",
+            "rejectAllRevisions",
+            "toHtml",
+            "toHtmlFragment",
+            "toMarkdown",
+            "replacePlaceholder",
+        ),
+    },
+    "rpptx": {
+        "package": "@tensorbee-io/rpptx-wasm",
+        "crate": "rpptx-wasm",
+        "stem": "rpptx_wasm",
+        "readme": "crates/rpptx-wasm/README.md",
+        "description": (
+            "WebAssembly bindings for rpptx: PPTX creation, editing, and "
+            "lossless package round trips"
+        ),
+        "keywords": ("pptx", "powerpoint", "ooxml", "wasm", "webassembly", "presentation"),
+        "exports": (
+            "constructor",
+            "fromBytes",
+            "toBytes",
+            "slideCount",
+            "addSlide",
+        ),
+    },
+}
 PYTHON_RELEASE_CLASSIFIERS = {
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -3821,7 +3872,7 @@ def validate_unified_release_family(tag: str) -> dict[str, object]:
             publishable.add(package["name"])
     if publishable != selected:
         raise ValueError(f"selected publishable crates differ: missing={sorted(selected - publishable)}, extra={sorted(publishable - selected)}")
-    for crate in (*RELEASE_CRATES[distribution], f"{distribution}-py"):
+    for crate in (*RELEASE_CRATES[distribution], f"{distribution}-py", f"{distribution}-wasm"):
         manifest = tomllib.loads(
             (REPO / "crates" / crate / "Cargo.toml").read_text(encoding="utf-8")
         )
@@ -3829,8 +3880,10 @@ def validate_unified_release_family(tag: str) -> dict[str, object]:
         actual = workspace["workspace"]["package"]["version"] if isinstance(carrier, dict) and carrier.get("workspace") is True else carrier
         if actual != version:
             raise ValueError(f"{crate} is {actual}, expected {version}")
-        if crate in selected and (crate, version) not in locked:
+        if (crate in selected or crate.endswith("-wasm")) and (crate, version) not in locked:
             raise ValueError(f"Cargo.lock lacks {crate} {version}")
+        if crate.endswith("-wasm") and manifest["package"].get("publish") is not False:
+            raise ValueError(f"{crate} must keep publish = false for crates.io")
         if crate in dependencies and dependencies[crate]["version"] != version:
             raise ValueError(f"workspace dependency {crate} differs from {version}")
     project = tomllib.loads(
@@ -3870,8 +3923,9 @@ def cmd_unified_release_family(args: argparse.Namespace) -> int:
 
 
 def verify_published_unified_release(tag: str, directory: Path) -> dict[str, object]:
-    """Confirm both registries expose the selected exact version and Python bytes."""
-    from hashlib import sha256
+    """Confirm crates.io, PyPI, and npm expose the selected exact version and bytes."""
+    import base64
+    from hashlib import sha256, sha512
 
     family = validate_unified_release_family(tag)
     distribution = str(family["distribution"])
@@ -3884,6 +3938,13 @@ def verify_published_unified_release(tag: str, directory: Path) -> dict[str, obj
     }
     if len(expected_python) != 7:
         raise ValueError("reviewed family assets lack seven Python distributions")
+    npm_tarball_name = f"tensorbee-io-{distribution}-wasm-{version}.tgz"
+    npm_tarball_path = directory / npm_tarball_name
+    if not npm_tarball_path.is_file():
+        raise ValueError(f"reviewed family assets lack npm tarball {npm_tarball_name}")
+    expected_npm_integrity = "sha512-" + base64.b64encode(
+        sha512(npm_tarball_path.read_bytes()).digest()
+    ).decode("ascii")
 
     def fetch_json(url: str) -> dict[str, object]:
         request = urllib.request.Request(url, headers={"User-Agent": "rdocx-release/1"})
@@ -3894,6 +3955,8 @@ def verify_published_unified_release(tag: str, directory: Path) -> dict[str, obj
         return value
 
     pending = set(RELEASE_CRATES[distribution])
+    python_ready = False
+    npm_ready = False
     for attempt in range(20):
         for crate in tuple(sorted(pending)):
             try:
@@ -3916,13 +3979,32 @@ def verify_published_unified_release(tag: str, directory: Path) -> dict[str, obj
             python_ready = actual_python == expected_python
         except (KeyError, TypeError, urllib.error.HTTPError, urllib.error.URLError):
             python_ready = False
-        if not pending and python_ready:
+        try:
+            npm_packument = fetch_json(
+                f"https://registry.npmjs.org/@tensorbee-io%2F{distribution}-wasm"
+            )
+            versions = npm_packument.get("versions")
+            version_entry = (
+                versions.get(version) if isinstance(versions, dict) else None
+            )
+            dist = (
+                version_entry.get("dist") if isinstance(version_entry, dict) else None
+            )
+            npm_ready = (
+                isinstance(version_entry, dict)
+                and version_entry.get("version") == version
+                and isinstance(dist, dict)
+                and dist.get("integrity") == expected_npm_integrity
+            )
+        except (KeyError, TypeError, urllib.error.HTTPError, urllib.error.URLError):
+            npm_ready = False
+        if not pending and python_ready and npm_ready:
             return family
         if attempt < 19:
             time.sleep(30)
     raise ValueError(
         f"registry publication incomplete: crates={sorted(pending)}, "
-        f"PyPI exact files={python_ready}"
+        f"PyPI exact files={python_ready}, npm exact tarball={npm_ready}"
     )
 
 
@@ -3931,7 +4013,254 @@ def cmd_published_unified_release(args: argparse.Namespace) -> int:
         result = verify_published_unified_release(args.tag, Path(args.directory))
     except (OSError, TypeError, ValueError) as error:
         die(f"published unified release: {error}")
-    print(f"published-unified-release {result['tag']}: both registries, ok")
+    print(f"published-unified-release {result['tag']}: all three registries, ok")
+    return 0
+
+
+def _npm_node_wrapper(stem: str) -> str:
+    """Return the canonical Node.js ESM wrapper returning InitOutput from init()."""
+    return (
+        'import { readFileSync } from "node:fs";\n'
+        f'import {{ initSync }} from "./{stem}.js";\n'
+        f'export * from "./{stem}.js";\n\n'
+        f'const wasmBytes = readFileSync(new URL("./{stem}_bg.wasm", import.meta.url));\n'
+        "const wasm = initSync({ module: wasmBytes });\n\n"
+        "export default async function init() {\n"
+        "  return wasm;\n"
+        "}\n"
+    )
+
+
+def stage_npm_package(distribution: str, directory: Path) -> dict[str, object]:
+    """Patch a wasm-pack --target web output directory into a universal npm package."""
+    if distribution not in NPM_RELEASE_METADATA:
+        raise ValueError(f"unsupported npm distribution {distribution!r}")
+    if not directory.is_dir():
+        raise ValueError(f"{directory} is not a directory")
+    spec = NPM_RELEASE_METADATA[distribution]
+    stem = str(spec["stem"])
+    crate = str(spec["crate"])
+    manifest_path = directory / "package.json"
+    if not manifest_path.is_file():
+        raise ValueError(f"{directory} lacks wasm-pack package.json")
+    for required in (f"{stem}.js", f"{stem}.d.ts", f"{stem}_bg.wasm", f"{stem}_bg.wasm.d.ts"):
+        if not (directory / required).is_file():
+            raise ValueError(f"{directory} lacks {required}")
+
+    existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(existing, dict):
+        raise ValueError(f"{manifest_path} must contain a JSON object")
+    version = existing.get("version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError(f"invalid wasm-pack package version {version!r}")
+
+    (directory / "node.mjs").write_text(_npm_node_wrapper(stem), encoding="utf-8")
+    shutil.copyfile(REPO / str(spec["readme"]), directory / "README.md")
+    shutil.copyfile(REPO / "LICENSE", directory / "LICENSE")
+
+    patched = {
+        "name": spec["package"],
+        "version": version,
+        "description": spec["description"],
+        "type": "module",
+        "license": "MIT OR Apache-2.0",
+        "author": "Atul Sharma",
+        "repository": {
+            "type": "git",
+            "url": "git+https://github.com/tensorbee/rdocx.git",
+            "directory": f"crates/{crate}",
+        },
+        "homepage": "https://github.com/tensorbee/rdocx#readme",
+        "bugs": {"url": "https://github.com/tensorbee/rdocx/issues"},
+        "keywords": list(spec["keywords"]),
+        "main": f"./{stem}.js",
+        "module": f"./{stem}.js",
+        "types": f"./{stem}.d.ts",
+        "exports": {
+            ".": {
+                "node": {"types": f"./{stem}.d.ts", "import": "./node.mjs"},
+                "default": {"types": f"./{stem}.d.ts", "import": f"./{stem}.js"},
+            },
+            f"./{stem}_bg.wasm": f"./{stem}_bg.wasm",
+        },
+        "files": [
+            f"{stem}_bg.wasm",
+            f"{stem}.js",
+            f"{stem}.d.ts",
+            f"{stem}_bg.wasm.d.ts",
+            "node.mjs",
+            "README.md",
+            "LICENSE",
+        ],
+        "sideEffects": ["./node.mjs"],
+        "engines": {"node": ">=18"},
+        "publishConfig": {
+            "access": "public",
+            "provenance": True,
+        },
+    }
+    manifest_path.write_text(json.dumps(patched, indent=2) + "\n", encoding="utf-8")
+    gitignore = directory / ".gitignore"
+    if gitignore.exists():
+        gitignore.unlink()
+    return {"distribution": distribution, "package": spec["package"], "version": version}
+
+
+def cmd_stage_npm_package(args: argparse.Namespace) -> int:
+    try:
+        result = stage_npm_package(args.distribution, Path(args.directory))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        die(f"stage npm package: {error}")
+    print(f"stage-npm-package {result['package']}@{result['version']}: ok")
+    return 0
+
+
+def validate_npm_release_artifacts(tag: str, directory: Path) -> dict[str, object]:
+    """Validate the exact selected npm WASM tarball for a unified release tag."""
+    match = PYTHON_RELEASE_TAG_RE.fullmatch(tag)
+    if match is None or match.group("legacy") is not None:
+        raise ValueError(f"{tag!r} is not a unified release tag")
+    if not directory.is_dir():
+        raise ValueError(f"{directory} is not a directory")
+    distribution = "rdocx" if match.group("stable") else "rpptx"
+    version = match.group("version")
+    spec = NPM_RELEASE_METADATA[distribution]
+    stem = str(spec["stem"])
+    expected_name = f"tensorbee-io-{distribution}-wasm-{version}.tgz"
+    entries = sorted(directory.iterdir(), key=lambda path: path.name)
+    for entry in entries:
+        if entry.is_symlink() or not entry.is_file():
+            raise ValueError(f"npm artifact directory contains non-regular entry {entry.name!r}")
+    actual = [entry.name for entry in entries]
+    if actual != [expected_name]:
+        raise ValueError(
+            f"npm artifact set differs: actual={actual}, expected={[expected_name]}"
+        )
+    tarball_path = directory / expected_name
+    expected_members = {
+        "package/package.json",
+        "package/README.md",
+        "package/LICENSE",
+        f"package/{stem}.js",
+        f"package/{stem}.d.ts",
+        f"package/{stem}_bg.wasm",
+        f"package/{stem}_bg.wasm.d.ts",
+        "package/node.mjs",
+    }
+    payloads: dict[str, bytes] = {}
+    with tarfile.open(tarball_path, mode="r:gz") as archive:
+        members = archive.getmembers()
+        names = [member.name for member in members]
+        if any(
+            member.name.startswith("/")
+            or ".." in Path(member.name).parts
+            or not member.name.startswith("package/")
+            for member in members
+        ):
+            raise ValueError(f"{expected_name} contains a path outside package/")
+        if len(names) != len(set(names)):
+            raise ValueError(f"{expected_name} contains duplicate tar members")
+        if set(names) != expected_members:
+            raise ValueError(
+                f"{expected_name} members differ: missing={sorted(expected_members - set(names))}, "
+                f"extra={sorted(set(names) - expected_members)}"
+            )
+        for member in members:
+            if not member.isfile():
+                raise ValueError(f"{expected_name} member {member.name} is not a regular file")
+            extracted = archive.extractfile(member)
+            if extracted is None:
+                raise ValueError(f"{expected_name} could not read {member.name}")
+            payloads[member.name] = extracted.read()
+
+    manifest = json.loads(payloads["package/package.json"].decode("utf-8", errors="strict"))
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{expected_name} package.json must be a JSON object")
+    if manifest.get("name") != spec["package"]:
+        raise ValueError(f"{expected_name} name is {manifest.get('name')!r}, expected {spec['package']!r}")
+    if manifest.get("version") != version:
+        raise ValueError(f"{expected_name} version is {manifest.get('version')!r}, expected {version!r}")
+    if manifest.get("type") != "module":
+        raise ValueError(f"{expected_name} type must be 'module'")
+    if manifest.get("license") != "MIT OR Apache-2.0":
+        raise ValueError(f"{expected_name} license is {manifest.get('license')!r}")
+    if manifest.get("types") != f"./{stem}.d.ts":
+        raise ValueError(f"{expected_name} types is {manifest.get('types')!r}")
+    publish_cfg = manifest.get("publishConfig")
+    if (
+        not isinstance(publish_cfg, dict)
+        or publish_cfg.get("access") != "public"
+        or publish_cfg.get("provenance") is not True
+    ):
+        raise ValueError(f"{expected_name} lacks public provenance publishConfig")
+    exports = manifest.get("exports")
+    root_export = exports.get(".") if isinstance(exports, dict) else None
+    if (
+        not isinstance(exports, dict)
+        or not isinstance(root_export, dict)
+        or not isinstance(root_export.get("node"), dict)
+        or root_export["node"].get("import") != "./node.mjs"
+        or root_export["node"].get("types") != f"./{stem}.d.ts"
+        or not isinstance(root_export.get("default"), dict)
+        or root_export["default"].get("import") != f"./{stem}.js"
+        or root_export["default"].get("types") != f"./{stem}.d.ts"
+        or exports.get(f"./{stem}_bg.wasm") != f"./{stem}_bg.wasm"
+    ):
+        raise ValueError(f"{expected_name} lacks universal node/default/wasm exports")
+    repo_meta = manifest.get("repository")
+    if (
+        not isinstance(repo_meta, dict)
+        or repo_meta.get("url") != "git+https://github.com/tensorbee/rdocx.git"
+        or repo_meta.get("directory") != f"crates/{spec['crate']}"
+    ):
+        raise ValueError(f"{expected_name} repository metadata differs")
+
+    actual_node = payloads["package/node.mjs"].decode("utf-8", errors="strict").replace("\r\n", "\n")
+    if actual_node != _npm_node_wrapper(stem):
+        raise ValueError(f"{expected_name} node.mjs does not match canonical wrapper")
+    expected_readme = (REPO / str(spec["readme"])).read_text(encoding="utf-8").replace("\r\n", "\n")
+    actual_readme = payloads["package/README.md"].decode("utf-8", errors="strict").replace("\r\n", "\n")
+    if actual_readme != expected_readme:
+        raise ValueError(f"{expected_name} README.md does not match {spec['readme']}")
+    expected_license = (REPO / "LICENSE").read_text(encoding="utf-8").replace("\r\n", "\n")
+    actual_license = payloads["package/LICENSE"].decode("utf-8", errors="strict").replace("\r\n", "\n")
+    if actual_license != expected_license:
+        raise ValueError(f"{expected_name} LICENSE does not match repository LICENSE")
+
+    wasm_bytes = payloads[f"package/{stem}_bg.wasm"]
+    if not wasm_bytes.startswith(b"\x00asm"):
+        raise ValueError(f"{expected_name} {stem}_bg.wasm lacks WASM magic header")
+
+    dts_text = payloads[f"package/{stem}.d.ts"].decode("utf-8", errors="strict")
+    found_methods: set[str] = set()
+    for class_match in re.finditer(r"export class \w+ \{([\s\S]*?)\n\}", dts_text):
+        for method_match in re.finditer(r"^\s+(?:static\s+)?([A-Za-z_]\w*)\(", class_match.group(1), re.MULTILINE):
+            name = method_match.group(1)
+            if name != "free":
+                found_methods.add(name)
+    expected_exports = set(spec["exports"])
+    if found_methods != expected_exports:
+        raise ValueError(
+            f"{expected_name} TypeScript exports differ: "
+            f"missing={sorted(expected_exports - found_methods)}, "
+            f"extra={sorted(found_methods - expected_exports)}"
+        )
+
+    return {
+        "tag": tag,
+        "distribution": distribution,
+        "package": spec["package"],
+        "version": version,
+        "tarball": expected_name,
+    }
+
+
+def cmd_npm_release_artifacts(args: argparse.Namespace) -> int:
+    try:
+        result = validate_npm_release_artifacts(args.tag, Path(args.directory))
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError, tarfile.TarError) as error:
+        die(f"npm release artifacts: {error}")
+    print(f"npm-release-artifacts {result['tag']}: {result['package']}@{result['version']}, ok")
     return 0
 
 
@@ -5504,6 +5833,8 @@ def main() -> int:
     p = sub.add_parser("unified-release-family"); p.add_argument("tag"); p.set_defaults(fn=cmd_unified_release_family)
     p = sub.add_parser("published-unified-release"); p.add_argument("tag"); p.add_argument("directory"); p.set_defaults(fn=cmd_published_unified_release)
     p = sub.add_parser("python-release-artifacts"); p.add_argument("tag"); p.add_argument("directory"); p.set_defaults(fn=cmd_python_release_artifacts)
+    p = sub.add_parser("stage-npm-package"); p.add_argument("distribution", choices=["rdocx", "rpptx"]); p.add_argument("directory"); p.set_defaults(fn=cmd_stage_npm_package)
+    p = sub.add_parser("npm-release-artifacts"); p.add_argument("tag"); p.add_argument("directory"); p.set_defaults(fn=cmd_npm_release_artifacts)
     p = sub.add_parser("compatibility-report"); p.add_argument("packet"); mode = p.add_mutually_exclusive_group(required=True); mode.add_argument("--check", action="store_true"); mode.add_argument("--render", action="store_true"); p.set_defaults(fn=cmd_compatibility_report)
     p = sub.add_parser("compatibility-execute")
     p.add_argument("config")

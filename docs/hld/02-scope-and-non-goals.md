@@ -463,23 +463,22 @@ crate provides that boundary by then, M19 is archived rather than implemented.
   and tenant-bound connectors, custom functions, Python cells, VBA, XLM, and
   Microsoft-hosted storage or automation services without claiming to run them.
 
-### The WASM packages are deliberately unpublished
+### WASM npm packaging boundary
 
-`@tensorbee/rdocx-wasm` and `@tensorbee/rpptx-wasm` are built, optimised,
-packed as bundler tarballs and install-tested on every pull request. **They are
-not published to npm, and npm publication is not authorised.**
+`@tensorbee-io/rdocx-wasm` and `@tensorbee-io/rpptx-wasm` are built with
+`wasm-pack --target web`, staged with a universal Node.js ESM entrypoint
+(`node.mjs`) and conditional `exports`, optimised with pinned `wasm-opt`,
+packed, validated, and Node smoke-tested on every pull request. Pull-request
+CI remains an installation and validation gate only: its WASM job is asserted
+to contain none of `npm publish`, `wasm-pack publish`, `npm login`,
+`npm adduser`, `npm token`, `NODE_AUTH_TOKEN`, `NPM_TOKEN`, `--registry`,
+`id-token:`, `git tag`, or `gh release`.
 
-This is enforced rather than intended. The WASM CI job is asserted to contain
-none of `npm publish`, `wasm-pack publish`, `npm login`, `npm adduser`,
-`npm token`, `NODE_AUTH_TOKEN`, `NPM_TOKEN`, `--registry`, `id-token:`,
-`git tag` or `gh release`, so a step that could publish cannot be added without
-failing the release preflight.
-
-Both crates are `publish = false` for crates.io and inherit their Rust family's
-version. That inheritance is harmless while nothing ships, and it is the only
-thing that would need revisiting on the day npm publication is authorised.
-F-X030 was filed against that inheritance and archived once this position was
-confirmed, and its entry records what the work would be if the position changes.
+Both crates stay `publish = false` for crates.io and align their versions with
+their Rust release families (`vX.Y.Z` for `rdocx-wasm` and `rpptx-vX.Y.Z` for
+`rpptx-wasm`). Registry publication to npm occurs only through the reviewed
+unified family release workflow (`wheels.yml`, `environment: npm`, OIDC
+trusted publishing) triggered by `/release` after separate final approval.
 
 ### Deliberately not scheduled
 

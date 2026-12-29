@@ -211,7 +211,7 @@ impl ImageFormat {
             "tif" | "tiff" => Some(Self::Tiff),
             "webp" => Some(Self::Webp),
             "svg" => Some(Self::Svg),
-            "emf" => Some(Self::Emf),
+            "emf" | "emz" => Some(Self::Emf),
             "wmf" | "wmz" => Some(Self::Wmf),
             _ => None,
         }
@@ -330,7 +330,8 @@ pub fn probe(data: &[u8]) -> Option<ImageInfo> {
         ImageFormat::Bmp => probe_bmp(data),
         ImageFormat::Webp => probe_webp(data),
         ImageFormat::Emf => probe_emf(data),
-        ImageFormat::Tiff | ImageFormat::Svg | ImageFormat::Wmf => None,
+        ImageFormat::Wmf => probe_wmf(data),
+        ImageFormat::Tiff | ImageFormat::Svg => None,
     }
 }
 
@@ -368,6 +369,85 @@ fn probe_emf(data: &[u8]) -> Option<ImageInfo> {
         channels: 0,
         has_alpha: false,
     })
+}
+
+/// Probes Aldus Placeable WMF headers (magic `0x9AC6CDD7`) and standard
+/// non-placeable WMF headers (scanning for `META_SETWINDOWEXT`).
+fn probe_wmf(data: &[u8]) -> Option<ImageInfo> {
+    if data.starts_with(b"\xd7\xcd\xc6\x9a") {
+        // 22-byte Aldus Placeable header followed by 18-byte standard META_HEADER.
+        if data.len() < 40 || !is_standard_wmf(data.get(22..)?) {
+            return None;
+        }
+        let left = i64::from(read_le_u16(data, 6)? as i16);
+        let top = i64::from(read_le_u16(data, 8)? as i16);
+        let right = i64::from(read_le_u16(data, 10)? as i16);
+        let bottom = i64::from(read_le_u16(data, 12)? as i16);
+        let inch = i64::from(read_le_u16(data, 14)?);
+        if inch <= 0 {
+            return None;
+        }
+        let logical_w = (right - left).abs();
+        let logical_h = (bottom - top).abs();
+        if logical_w <= 0 || logical_h <= 0 {
+            return None;
+        }
+        let width_px = u32::try_from(((logical_w * 96) + inch / 2) / inch)
+            .ok()?
+            .max(1);
+        let height_px = u32::try_from(((logical_h * 96) + inch / 2) / inch)
+            .ok()?
+            .max(1);
+        return Some(ImageInfo {
+            format: ImageFormat::Wmf,
+            width_px,
+            height_px,
+            dpi_x: None,
+            dpi_y: None,
+            bit_depth: 0,
+            channels: 0,
+            has_alpha: false,
+        });
+    }
+    if data.len() < 18 || !is_standard_wmf(data) {
+        return None;
+    }
+    let mut offset = 18usize;
+    let mut records = 0usize;
+    while offset + 6 <= data.len() && records < 4096 {
+        records += 1;
+        let size_words = usize::try_from(read_le_u32(data, offset)?).ok()?;
+        let func = read_le_u16(data, offset + 4)?;
+        if size_words < 3 {
+            return None;
+        }
+        let size_bytes = size_words.checked_mul(2)?;
+        let end = offset.checked_add(size_bytes)?;
+        if end > data.len() {
+            return None;
+        }
+        if func == 0x0000 {
+            break;
+        }
+        if func == 0x020c && size_bytes >= 10 {
+            let logical_h = i64::from(read_le_u16(data, offset + 6)? as i16).abs();
+            let logical_w = i64::from(read_le_u16(data, offset + 8)? as i16).abs();
+            let width_px = u32::try_from(logical_w).ok().filter(|v| *v > 0)?;
+            let height_px = u32::try_from(logical_h).ok().filter(|v| *v > 0)?;
+            return Some(ImageInfo {
+                format: ImageFormat::Wmf,
+                width_px,
+                height_px,
+                dpi_x: None,
+                dpi_y: None,
+                bit_depth: 0,
+                channels: 0,
+                has_alpha: false,
+            });
+        }
+        offset = end;
+    }
+    None
 }
 
 fn probe_png(data: &[u8]) -> Option<ImageInfo> {
@@ -469,19 +549,17 @@ fn probe_jpeg(data: &[u8]) -> Option<ImageInfo> {
             }
             let density_x = read_be_u16(payload, 8)?;
             let density_y = read_be_u16(payload, 10)?;
-            if density_x == 0 || density_y == 0 {
-                return None;
-            }
             match payload[7] {
                 0 => {}
-                1 => {
+                1 if density_x > 0 && density_y > 0 => {
                     dpi_x = Some(f64::from(density_x));
                     dpi_y = Some(f64::from(density_y));
                 }
-                2 => {
+                2 if density_x > 0 && density_y > 0 => {
                     dpi_x = Some(f64::from(density_x) * 2.54);
                     dpi_y = Some(f64::from(density_y) * 2.54);
                 }
+                1 | 2 => {}
                 _ => return None,
             }
         }
@@ -1131,6 +1209,30 @@ mod tests {
     }
 
     #[test]
+    fn fx529_jpeg_jfif_zero_density_probes_dimensions_without_dpi() {
+        for units in [0u8, 1u8, 2u8] {
+            for (zero_x, zero_y) in [(true, true), (true, false), (false, true)] {
+                let mut zero_density = jpeg_with_jfif(units);
+                // Zero out Xdensity (bytes 14..16) and/or Ydensity (bytes 16..18) in JFIF APP0.
+                if zero_x {
+                    zero_density[14] = 0;
+                    zero_density[15] = 0;
+                }
+                if zero_y {
+                    zero_density[16] = 0;
+                    zero_density[17] = 0;
+                }
+                let info = probe(&zero_density).expect("JFIF zero density must still probe SOF");
+                assert_eq!((info.width_px, info.height_px), (32, 16));
+                assert_eq!((info.dpi_x, info.dpi_y), (None, None));
+            }
+        }
+
+        // Negative control: invalid density unit (> 2) still fails probe.
+        assert!(probe(&jpeg_with_jfif(3)).is_none());
+    }
+
+    #[test]
     fn jpeg_exif_before_progressive_sof_preserves_dimensions() {
         let info = probe(&progressive_jpeg_with_exif()).expect("valid progressive JPEG");
         assert_eq!((info.width_px, info.height_px), (48, 24));
@@ -1339,6 +1441,7 @@ mod tests {
             ("webp", ImageFormat::Webp, "webp", "image/webp"),
             ("svg", ImageFormat::Svg, "svg", "image/svg+xml"),
             ("emf", ImageFormat::Emf, "emf", "image/emf"),
+            ("emz", ImageFormat::Emf, "emf", "image/emf"),
             ("wmz", ImageFormat::Wmf, "wmf", "image/wmf"),
         ];
 
@@ -1437,5 +1540,53 @@ mod tests {
         assert_eq!((info.width_px, info.height_px), (199, 99));
         header[32..40].fill(0);
         assert!(probe(&header).is_none());
+    }
+
+    #[test]
+    fn fx512_wmf_probe_handles_placeable_and_standard_headers() {
+        // Aldus Placeable WMF: 1440 twips/inch, bbox (0,0)-(2880,1440) => 192x96 px at 96 DPI.
+        let mut placeable = Vec::new();
+        placeable.extend_from_slice(&0x9AC6_CDD7u32.to_le_bytes());
+        placeable.extend_from_slice(&0u16.to_le_bytes());
+        placeable.extend_from_slice(&0i16.to_le_bytes());
+        placeable.extend_from_slice(&0i16.to_le_bytes());
+        placeable.extend_from_slice(&2880i16.to_le_bytes());
+        placeable.extend_from_slice(&1440i16.to_le_bytes());
+        placeable.extend_from_slice(&1440u16.to_le_bytes());
+        placeable.extend_from_slice(&0u32.to_le_bytes());
+        placeable.extend_from_slice(&0u16.to_le_bytes());
+        // Standard 18-byte META_HEADER
+        placeable.extend_from_slice(&[1, 0, 9, 0, 0, 3]);
+        placeable.extend_from_slice(&12u32.to_le_bytes());
+        placeable.extend_from_slice(&0u16.to_le_bytes());
+        placeable.extend_from_slice(&3u32.to_le_bytes());
+        placeable.extend_from_slice(&0u16.to_le_bytes());
+        let info = probe(&placeable).expect("placeable WMF must probe");
+        assert_eq!(info.format, ImageFormat::Wmf);
+        assert_eq!((info.width_px, info.height_px), (192, 96));
+
+        // Zero inch rejects cleanly.
+        let mut bad_inch = placeable.clone();
+        bad_inch[14..16].copy_from_slice(&0u16.to_le_bytes());
+        assert!(probe(&bad_inch).is_none());
+
+        // Standard non-placeable WMF with META_SETWINDOWEXT (0x020C) y=120, x=240.
+        let mut standard = Vec::new();
+        standard.extend_from_slice(&[1, 0, 9, 0, 0, 3]);
+        standard.extend_from_slice(&17u32.to_le_bytes());
+        standard.extend_from_slice(&0u16.to_le_bytes());
+        standard.extend_from_slice(&5u32.to_le_bytes());
+        standard.extend_from_slice(&0u16.to_le_bytes());
+        // META_SETWINDOWEXT: 5 words (10 bytes), func 0x020C, y=120, x=240
+        standard.extend_from_slice(&5u32.to_le_bytes());
+        standard.extend_from_slice(&0x020Cu16.to_le_bytes());
+        standard.extend_from_slice(&120i16.to_le_bytes());
+        standard.extend_from_slice(&240i16.to_le_bytes());
+        // META_EOF: 3 words (6 bytes), func 0x0000
+        standard.extend_from_slice(&3u32.to_le_bytes());
+        standard.extend_from_slice(&0x0000u16.to_le_bytes());
+        let info = probe(&standard).expect("standard WMF with META_SETWINDOWEXT must probe");
+        assert_eq!(info.format, ImageFormat::Wmf);
+        assert_eq!((info.width_px, info.height_px), (240, 120));
     }
 }

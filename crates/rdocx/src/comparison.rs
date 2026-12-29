@@ -53,6 +53,7 @@ use oxml_opc::relationship::{Relationship, rel_types};
 use oxml_opc::{OpcPackage, part_identity};
 
 pub(crate) const COMMENT_COMPARISON_PART: &str = "/customXml/rdocxComparisonComments.xml";
+pub(crate) const RETAINED_COMMENT_COMPARISON_VERSION: u64 = 3;
 pub(crate) const COMMENT_COMPARISON_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml";
 pub(crate) const COMMENT_COMPARISON_OPEN: &str =
@@ -663,6 +664,85 @@ fn remap_comment_targets(document: &Document, snapshot: &mut serde_json::Value) 
         rewrite(root, &names)?;
     }
     Ok(())
+}
+
+/// Word needs the original definitions when an unresolved body deletion
+/// still owns every surviving marker of a removed thread.
+fn retains_deleted_body_comments(
+    candidate: &Document,
+    input_revision_ids: &HashSet<i32>,
+) -> Result<bool> {
+    let xml = candidate
+        .package
+        .get_part(&candidate.doc_part_name)
+        .ok_or_else(|| Error::Other("comparison candidate has no main story".into()))?;
+    let tree = crate::revision::XmlTree::parse(xml)?;
+    let mut found = false;
+    for marker in tree.elements.iter().filter(|element| {
+        element.word
+            && matches!(
+                element.local.as_str(),
+                "commentRangeStart" | "commentRangeEnd" | "commentReference"
+            )
+    }) {
+        let Some(parent) = marker.parent.map(|index| &tree.elements[index]) else {
+            return Ok(false);
+        };
+        let deletion = if marker.local == "commentReference" {
+            if !parent.word || parent.local != "r" {
+                return Ok(false);
+            }
+            let Some(owner) = parent.parent.map(|index| &tree.elements[index]) else {
+                return Ok(false);
+            };
+            owner
+        } else {
+            parent
+        };
+        if !deletion.word
+            || deletion.local != "del"
+            || deletion
+                .revision
+                .as_ref()
+                .is_none_or(|revision| input_revision_ids.contains(&revision.id))
+        {
+            return Ok(false);
+        }
+        let Some(paragraph) = deletion.parent.map(|index| &tree.elements[index]) else {
+            return Ok(false);
+        };
+        if !paragraph.word
+            || paragraph.local != "p"
+            || !paragraph.parent.is_some_and(|index| {
+                let owner = &tree.elements[index];
+                owner.word && owner.local == "body"
+            })
+        {
+            return Ok(false);
+        }
+        found = true;
+    }
+    Ok(found && candidate.comparison_comment_markers_use_main_story())
+}
+
+pub(crate) fn retained_comparison_comments(
+    record: &serde_json::Value,
+) -> Result<rdocx_oxml::comments::CT_Comments> {
+    let source = record
+        .get("original")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|parts| {
+            parts.iter().find(|part| {
+                part.get("type").and_then(serde_json::Value::as_str) == Some(rel_types::COMMENTS)
+            })
+        })
+        .and_then(|part| part.get("xml"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| Error::Other("retained comparison has no comment definitions".into()))?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(source)
+        .map_err(|error| Error::Other(error.to_string()))?;
+    Ok(rdocx_oxml::comments::CT_Comments::from_xml(&bytes)?)
 }
 
 pub(crate) fn apply_comment_snapshot(
@@ -2656,19 +2736,56 @@ impl Document {
             .package
             .get_part(&edited.doc_part_name)
             .map_or(0, <[u8]>::len);
-        if base_len <= 96 * 1024
-            && edited_len <= 96 * 1024
-            && let Ok(mut base_copy) = comparison_input(self)
-            && let Ok(mut edited_copy) = comparison_input(edited)
-            && base_copy.accept_all().is_ok()
-            && edited_copy.accept_all().is_ok()
-            && let Ok(diagnostics) =
-                base_copy.compare_with_options(&edited_copy, author, timestamp, options)
-        {
-            *self = base_copy;
-            return Ok(diagnostics);
-        }
-        compare_best_effort_fallback(self, edited, author, timestamp, options)
+        let base_snapshot = comparison_input(self);
+        let edited_snapshot = comparison_input(edited);
+        let (base_snapshot, edited_snapshot) = match (base_snapshot, edited_snapshot) {
+            (Ok(base_snapshot), Ok(edited_snapshot)) => {
+                if base_len <= 1024 * 1024 && edited_len <= 1024 * 1024 {
+                    let mut base_copy = base_snapshot.clone_for_staging();
+                    let mut edited_copy = edited_snapshot.clone_for_staging();
+                    if base_copy.accept_all().is_ok()
+                        && edited_copy.accept_all().is_ok()
+                        && let Ok(diagnostics) =
+                            base_copy.compare_with_options(&edited_copy, author, timestamp, options)
+                    {
+                        *self = base_copy;
+                        return Ok(diagnostics);
+                    }
+                }
+                (base_snapshot, edited_snapshot)
+            }
+            (base_res, edited_res) => {
+                let base_fallback = match base_res {
+                    Ok(snapshot) => snapshot,
+                    Err(err) => {
+                        if self.can_fallback_to_opened_package() {
+                            self.clone_for_staging()
+                        } else {
+                            return Err(err);
+                        }
+                    }
+                };
+                let edited_fallback = match edited_res {
+                    Ok(snapshot) => snapshot,
+                    Err(err) => {
+                        if edited.can_fallback_to_opened_package() {
+                            edited.clone_for_staging()
+                        } else {
+                            return Err(err);
+                        }
+                    }
+                };
+                (base_fallback, edited_fallback)
+            }
+        };
+        compare_best_effort_fallback_with_snapshots(
+            self,
+            base_snapshot,
+            edited_snapshot,
+            author,
+            timestamp,
+            options,
+        )
     }
 
     /// Compare supported Word stories using an explicit granularity and ignore policy.
@@ -2837,12 +2954,51 @@ impl Document {
         } else {
             Vec::new()
         };
+        let body_only_comment_removal = snapshot_comments
+            && options.ignored_stories.is_empty()
+            && edited_comments.as_array().is_some_and(Vec::is_empty)
+            && original_stories.iter().all(|story| {
+                matches!(
+                    story.kind,
+                    ComparisonStoryKind::Main | ComparisonStoryKind::Comment
+                )
+            });
         if snapshot_comments {
             original_stories.retain(|story| story.kind != ComparisonStoryKind::Comment);
             edited_stories.retain(|story| story.kind != ComparisonStoryKind::Comment);
         }
         original_stories.retain(|story| story.kind != ComparisonStoryKind::Footnote);
         edited_stories.retain(|story| story.kind != ComparisonStoryKind::Footnote);
+        if !story_ignored(options, ComparisonStoryKind::Endnote) {
+            let orig_endnotes: Vec<_> = original_stories
+                .iter()
+                .filter(|story| story.kind == ComparisonStoryKind::Endnote)
+                .cloned()
+                .collect();
+            let edit_endnotes: Vec<_> = edited_stories
+                .iter()
+                .filter(|story| story.kind == ComparisonStoryKind::Endnote)
+                .cloned()
+                .collect();
+            if orig_endnotes != edit_endnotes
+                && orig_endnotes.iter().all(|story| {
+                    is_boilerplate_only_endnotes_part(&original, story, options).unwrap_or(false)
+                })
+                && edit_endnotes.iter().all(|story| {
+                    is_boilerplate_only_endnotes_part(&edited, story, options).unwrap_or(false)
+                })
+            {
+                original_stories.retain(|story| story.kind != ComparisonStoryKind::Endnote);
+                edited_stories.retain(|story| story.kind != ComparisonStoryKind::Endnote);
+            }
+        }
+        reconcile_equivalent_header_footer_shells(
+            &original,
+            &mut edited,
+            &original_stories,
+            &mut edited_stories,
+            options,
+        )?;
         if original_stories != edited_stories {
             return Err(Error::Other(
                 "document comparison requires identical related-story shells".to_owned(),
@@ -3048,11 +3204,18 @@ impl Document {
         )?;
         if snapshot_comments {
             let revision_id = metadata.ids.allocate()?;
-            let mut carried_comments = edited_comments.clone();
-            remap_comment_targets(&candidate, &mut carried_comments)?;
-            apply_comment_snapshot(&mut candidate, &carried_comments, true)?;
+            let version = if body_only_comment_removal
+                && retains_deleted_body_comments(&candidate, &input_ids)?
+            {
+                RETAINED_COMMENT_COMPARISON_VERSION
+            } else {
+                let mut carried_comments = edited_comments.clone();
+                remap_comment_targets(&candidate, &mut carried_comments)?;
+                apply_comment_snapshot(&mut candidate, &carried_comments, true)?;
+                2
+            };
             let record = serde_json::to_vec(&serde_json::json!({
-                "version": 2,
+                "version": version,
                 "author": author,
                 "timestamp": timestamp,
                 "id": revision_id,
@@ -3745,6 +3908,604 @@ pub(crate) fn revision_story_parts(document: &Document) -> Result<Vec<(StoryKind
         });
         mapped
     })
+}
+
+fn main_story_has_endnote_reference(document: &Document) -> Result<bool> {
+    let Some(xml) = document.package.get_part(&document.doc_part_name) else {
+        return Ok(false);
+    };
+    let mut reader = NsReader::from_reader(xml);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_resolved_event_into(&mut buf) {
+            Ok((ResolveResult::Bound(Namespace(ns)), Event::Start(e) | Event::Empty(e)))
+                if ns == W_NS.as_bytes() && e.local_name().as_ref() == b"endnoteReference" =>
+            {
+                return Ok(true);
+            }
+            Ok((_, Event::Eof)) => return Ok(false),
+            Ok(_) => {}
+            Err(_) => return Ok(true),
+        }
+        buf.clear();
+    }
+}
+
+fn is_boilerplate_only_endnotes_part(
+    document: &Document,
+    story: &StoryPart,
+    options: &ComparisonOptions,
+) -> Result<bool> {
+    if story.kind != ComparisonStoryKind::Endnote {
+        return Ok(false);
+    }
+    if main_story_has_endnote_reference(document)? {
+        return Ok(false);
+    }
+    let xml = story_xml(document, story)?;
+    if modeled_revision_count_with_options(xml, options)? != 0 {
+        return Ok(false);
+    }
+    let mut reader = NsReader::from_reader(xml);
+    let mut buf = Vec::new();
+    let mut saw_root = false;
+    let mut depth = 0usize;
+    loop {
+        match reader.read_resolved_event_into(&mut buf) {
+            Ok((ns, Event::Start(e))) => {
+                let is_w = matches!(ns, ResolveResult::Bound(Namespace(u)) if u == W_NS.as_bytes());
+                if !is_w {
+                    return Ok(false);
+                }
+                let local = e.local_name();
+                match depth {
+                    0 => {
+                        if saw_root || local.as_ref() != b"endnotes" {
+                            return Ok(false);
+                        }
+                        saw_root = true;
+                        depth = 1;
+                    }
+                    1 => {
+                        if local.as_ref() != b"endnote"
+                            || !is_boilerplate_endnote_element(&reader, &e)
+                        {
+                            return Ok(false);
+                        }
+                        depth = 2;
+                    }
+                    _ => {
+                        if !is_boilerplate_endnote_descendant(local.as_ref()) {
+                            return Ok(false);
+                        }
+                        depth += 1;
+                    }
+                }
+            }
+            Ok((ns, Event::Empty(e))) => {
+                let is_w = matches!(ns, ResolveResult::Bound(Namespace(u)) if u == W_NS.as_bytes());
+                if !is_w {
+                    return Ok(false);
+                }
+                let local = e.local_name();
+                match depth {
+                    0 => {
+                        if saw_root || local.as_ref() != b"endnotes" {
+                            return Ok(false);
+                        }
+                        saw_root = true;
+                    }
+                    1 => {
+                        if local.as_ref() != b"endnote"
+                            || !is_boilerplate_endnote_element(&reader, &e)
+                        {
+                            return Ok(false);
+                        }
+                    }
+                    _ => {
+                        if !is_boilerplate_endnote_descendant(local.as_ref()) {
+                            return Ok(false);
+                        }
+                    }
+                }
+            }
+            Ok((_, Event::End(_))) => {
+                let Some(next) = depth.checked_sub(1) else {
+                    return Ok(false);
+                };
+                depth = next;
+            }
+            Ok((_, Event::Text(text))) => {
+                if !text.iter().all(u8::is_ascii_whitespace) {
+                    return Ok(false);
+                }
+            }
+            Ok((_, Event::CData(data))) => {
+                if !data.iter().all(u8::is_ascii_whitespace) {
+                    return Ok(false);
+                }
+            }
+            Ok((_, Event::GeneralRef(_))) => return Ok(false),
+            Ok((_, Event::Eof)) => return Ok(saw_root && depth == 0),
+            Ok(_) => {}
+            Err(_) => return Ok(false),
+        }
+        buf.clear();
+    }
+}
+
+fn is_boilerplate_endnote_element(
+    reader: &NsReader<&[u8]>,
+    element: &quick_xml::events::BytesStart<'_>,
+) -> bool {
+    let mut note_type = None;
+    for attr in element.attributes() {
+        let Ok(attr) = attr else {
+            return false;
+        };
+        let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attr.key);
+        if matches!(attr_ns, ResolveResult::Bound(Namespace(a_ns)) if a_ns == W_NS.as_bytes())
+            && attr_local.as_ref() == b"type"
+        {
+            note_type = Some(attr.value.into_owned());
+        }
+    }
+    matches!(
+        note_type.as_deref(),
+        Some(b"separator" | b"continuationSeparator" | b"continuationNotice")
+    )
+}
+
+fn is_boilerplate_endnote_descendant(local: &[u8]) -> bool {
+    matches!(
+        local,
+        b"p" | b"pPr"
+            | b"spacing"
+            | b"pStyle"
+            | b"r"
+            | b"rPr"
+            | b"rStyle"
+            | b"rFonts"
+            | b"sz"
+            | b"szCs"
+            | b"lang"
+            | b"separator"
+            | b"continuationSeparator"
+    )
+}
+
+fn canonicalize_story_references(references: &mut [rdocx_oxml::header_footer::HdrFtrRef]) {
+    references.sort_by(|left, right| {
+        left.hdr_ftr_type
+            .to_str()
+            .cmp(right.hdr_ftr_type.to_str())
+            .then_with(|| left.rel_id.cmp(&right.rel_id))
+    });
+}
+
+fn story_references_equivalent(
+    left: &[rdocx_oxml::header_footer::HdrFtrRef],
+    right: &[rdocx_oxml::header_footer::HdrFtrRef],
+) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    if left == right {
+        return true;
+    }
+    let mut left_keys: Vec<_> = left
+        .iter()
+        .map(|r| (r.hdr_ftr_type.to_str(), r.rel_id.as_str()))
+        .collect();
+    let mut right_keys: Vec<_> = right
+        .iter()
+        .map(|r| (r.hdr_ftr_type.to_str(), r.rel_id.as_str()))
+        .collect();
+    left_keys.sort_unstable();
+    right_keys.sort_unstable();
+    left_keys == right_keys
+}
+
+/// Collects body-level and direct top-level paragraph `<w:sectPr>` elements,
+/// matching the section scope traversed by `story_parts_with_options`
+/// (excluding `<w:sectPr>` nested inside content controls or raw XML blocks).
+fn document_sections(document: &Document) -> Vec<&rdocx_oxml::document::CT_SectPr> {
+    document
+        .document
+        .body
+        .content
+        .iter()
+        .filter_map(|content| match content.as_ref() {
+            BodyContent::Paragraph(paragraph) => paragraph
+                .properties
+                .as_ref()
+                .and_then(|properties| properties.sect_pr.as_ref()),
+            BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => None,
+        })
+        .chain(document.document.body.sect_pr.iter())
+        .collect()
+}
+
+fn xml_uses_rel_id_outside_standard_attrs(xml: &[u8], rel_ids: &HashSet<&str>) -> Result<bool> {
+    if rel_ids.is_empty() {
+        return Ok(false);
+    }
+    let mut reader = NsReader::from_reader(xml);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_resolved_event_into(&mut buf) {
+            Ok((_, Event::Start(e) | Event::Empty(e))) => {
+                for attr in e.attributes() {
+                    let attr = attr.map_err(|err| Error::Other(err.to_string()))?;
+                    let value = attr
+                        .decoded_and_normalized_value(
+                            quick_xml::XmlVersion::Implicit1_0,
+                            reader.decoder(),
+                        )
+                        .map_err(|err| Error::Other(err.to_string()))?;
+                    if !rel_ids.contains(value.as_ref()) {
+                        continue;
+                    }
+                    let (attr_ns, attr_local) = reader.resolver().resolve_attribute(attr.key);
+                    let is_standard =
+                        matches!(
+                            attr_ns,
+                            ResolveResult::Bound(Namespace(ns))
+                                if ns == rdocx_oxml::namespace::R_NS.as_bytes()
+                        ) && matches!(attr_local.as_ref(), b"id" | b"embed" | b"link");
+                    if !is_standard {
+                        return Ok(true);
+                    }
+                }
+            }
+            Ok((_, Event::Eof)) => return Ok(false),
+            Ok(_) => {}
+            Err(err) => return Err(Error::Other(err.to_string())),
+        }
+        buf.clear();
+    }
+}
+
+fn reconcile_equivalent_header_footer_shells(
+    original: &Document,
+    edited: &mut Document,
+    original_stories: &[StoryPart],
+    edited_stories: &mut Vec<StoryPart>,
+    options: &ComparisonOptions,
+) -> Result<()> {
+    // Only copy relative relationship targets when both main stories live in
+    // the same OPC directory so relative paths stay exact.
+    let orig_doc_dir = original
+        .doc_part_name
+        .rsplit_once('/')
+        .map(|(dir, _)| dir.to_ascii_lowercase());
+    let edit_doc_dir = edited
+        .doc_part_name
+        .rsplit_once('/')
+        .map(|(dir, _)| dir.to_ascii_lowercase());
+    if orig_doc_dir != edit_doc_dir {
+        return Ok(());
+    }
+    let orig_sections = document_sections(original);
+    let edit_sections = document_sections(edited);
+    if orig_sections.len() != edit_sections.len() {
+        return Ok(());
+    }
+    if orig_sections
+        .iter()
+        .chain(edit_sections.iter())
+        .any(|sect| sect.change.is_some())
+    {
+        return Ok(());
+    }
+    let (Some(orig_rels), Some(edit_rels)) = (
+        original.package.get_part_rels(&original.doc_part_name),
+        edited.package.get_part_rels(&edited.doc_part_name),
+    ) else {
+        return Ok(());
+    };
+
+    let resolve_slot = |doc: &Document,
+                        rels: &oxml_opc::relationship::Relationships,
+                        kind: ComparisonStoryKind,
+                        rel_id: &str|
+     -> Option<(String, String)> {
+        let expected_type = if kind == ComparisonStoryKind::Header {
+            rel_types::HEADER
+        } else {
+            rel_types::FOOTER
+        };
+        let mut matches = rels.items.iter().filter(|rel| rel.id == rel_id);
+        let rel = matches.next()?;
+        if matches.next().is_some()
+            || rel.rel_type != expected_type
+            || !crate::document::relationship_is_internal(rel)
+        {
+            return None;
+        }
+        let part_name = OpcPackage::resolve_rel_target(&doc.doc_part_name, &rel.target);
+        doc.package
+            .get_part(&part_name)
+            .map(|_| (part_name, rel.target.clone()))
+    };
+
+    // Map edited -> original part names (ASCII case-insensitive OPC keys) and
+    // relationship IDs across every section.
+    let mut part_e2o: HashMap<String, (String, String)> = HashMap::new();
+    let mut part_o2e: HashMap<String, String> = HashMap::new();
+    let mut rel_e2o: HashMap<String, String> = HashMap::new();
+    let mut rel_o2e: HashMap<String, String> = HashMap::new();
+    let mut orig_target_by_rel: HashMap<String, String> = HashMap::new();
+    let mut any_diff = false;
+
+    for (orig_sect, edit_sect) in orig_sections.iter().zip(edit_sections.iter()) {
+        for (kind, orig_refs, edit_refs) in [
+            (
+                ComparisonStoryKind::Header,
+                orig_sect.header_refs.as_slice(),
+                edit_sect.header_refs.as_slice(),
+            ),
+            (
+                ComparisonStoryKind::Footer,
+                orig_sect.footer_refs.as_slice(),
+                edit_sect.footer_refs.as_slice(),
+            ),
+        ] {
+            if story_ignored(options, kind) {
+                continue;
+            }
+            if orig_refs.len() != edit_refs.len() {
+                return Ok(());
+            }
+            let mut orig_by_type: HashMap<&str, (&str, String, String)> = HashMap::new();
+            for reference in orig_refs {
+                let Some((part_name, target)) =
+                    resolve_slot(original, orig_rels, kind, &reference.rel_id)
+                else {
+                    return Ok(());
+                };
+                if orig_by_type
+                    .insert(
+                        reference.hdr_ftr_type.to_str(),
+                        (&reference.rel_id, part_name, target),
+                    )
+                    .is_some()
+                {
+                    return Ok(());
+                }
+            }
+            let mut edit_seen_types: HashSet<&str> = HashSet::new();
+            for reference in edit_refs {
+                let slot_type = reference.hdr_ftr_type.to_str();
+                if !edit_seen_types.insert(slot_type) {
+                    return Ok(());
+                }
+                let Some(&(orig_rel_id, ref orig_part, ref orig_target)) =
+                    orig_by_type.get(slot_type)
+                else {
+                    return Ok(());
+                };
+                let Some((edit_part, edit_target)) =
+                    resolve_slot(edited, edit_rels, kind, &reference.rel_id)
+                else {
+                    return Ok(());
+                };
+                // Only rename parts within the same OPC directory so relative
+                // targets inside header/footer `.rels` remain exact.
+                if orig_part
+                    .rsplit_once('/')
+                    .map(|(dir, _)| dir.to_ascii_lowercase())
+                    != edit_part
+                        .rsplit_once('/')
+                        .map(|(dir, _)| dir.to_ascii_lowercase())
+                {
+                    return Ok(());
+                }
+                let edit_key = edit_part.to_ascii_lowercase();
+                let orig_key = orig_part.to_ascii_lowercase();
+                if let Some((prev_edit, prev_orig)) =
+                    part_e2o.insert(edit_key.clone(), (edit_part.clone(), orig_part.clone()))
+                    && (prev_edit != edit_part || prev_orig != *orig_part)
+                {
+                    return Ok(());
+                }
+                if let Some(prev) = part_o2e.insert(orig_key, edit_key)
+                    && prev != edit_part.to_ascii_lowercase()
+                {
+                    return Ok(());
+                }
+                if let Some(prev) = rel_e2o.insert(reference.rel_id.clone(), orig_rel_id.to_owned())
+                    && prev != orig_rel_id
+                {
+                    return Ok(());
+                }
+                if let Some(prev) = rel_o2e.insert(orig_rel_id.to_owned(), reference.rel_id.clone())
+                    && prev != reference.rel_id
+                {
+                    return Ok(());
+                }
+                orig_target_by_rel.insert(orig_rel_id.to_owned(), orig_target.clone());
+                if edit_part != *orig_part
+                    || reference.rel_id != orig_rel_id
+                    || edit_target != *orig_target
+                {
+                    any_diff = true;
+                }
+            }
+        }
+    }
+
+    // Also detect pure story-ordering differences when parts and rel_ids already match.
+    let order_diff = original_stories != edited_stories.as_slice();
+    if !any_diff && !order_diff {
+        return Ok(());
+    }
+
+    // Refuse part move if any destination part in `edited` is occupied by an
+    // unrelated non-mapped part (case-insensitive OPC lookup), or if any
+    // source part is missing.
+    for (_, orig_part) in part_e2o.values() {
+        let orig_key = orig_part.to_ascii_lowercase();
+        if edited.package.contains_part(orig_part) && !part_e2o.contains_key(&orig_key) {
+            return Ok(());
+        }
+    }
+    let moving_parts: Vec<(String, String)> = part_e2o
+        .values()
+        .filter(|(edit_part, orig_part)| edit_part != orig_part)
+        .map(|(edit_part, orig_part)| (edit_part.clone(), orig_part.clone()))
+        .collect();
+    if moving_parts
+        .iter()
+        .any(|(edit_part, _)| !edited.package.contains_part(edit_part))
+    {
+        return Ok(());
+    }
+
+    // Pre-plan collision-safe relationship ID remapping before mutating
+    // `edited.package` so any refusal leaves `edited` untouched.
+    let rel_remap: HashMap<String, String> = rel_e2o
+        .iter()
+        .filter(|(edit_id, orig_id)| edit_id != orig_id)
+        .map(|(edit_id, orig_id)| (edit_id.clone(), orig_id.clone()))
+        .collect();
+    let collision_remap: HashMap<String, String> = if !rel_remap.is_empty() {
+        let mut occupied: HashSet<String> = edited
+            .package
+            .get_part_rels(&edited.doc_part_name)
+            .map(|rels| rels.items.iter().map(|r| r.id.clone()).collect())
+            .unwrap_or_default();
+        occupied.extend(orig_rels.items.iter().map(|r| r.id.clone()));
+        occupied.extend(rel_remap.values().cloned());
+        let remapped_sources: HashSet<&String> = rel_remap.keys().collect();
+        let mut colliding_targets: HashSet<&str> = HashSet::new();
+        let mut plan: HashMap<String, String> = HashMap::new();
+        for target in rel_remap.values() {
+            if remapped_sources.contains(target)
+                || edited
+                    .package
+                    .get_part_rels(&edited.doc_part_name)
+                    .is_none_or(|rels| rels.items.iter().all(|r| r.id != *target))
+            {
+                continue;
+            }
+            colliding_targets.insert(target.as_str());
+            let mut ordinal = plan.len() + 1;
+            let replacement = loop {
+                let candidate = format!("rdocxComparisonHdrFtr{ordinal}");
+                if occupied.insert(candidate.clone()) {
+                    break candidate;
+                }
+                ordinal += 1;
+            };
+            plan.insert(target.clone(), replacement);
+        }
+        if !colliding_targets.is_empty() {
+            let source = edited
+                .package
+                .get_part(&edited.doc_part_name)
+                .ok_or_else(|| {
+                    Error::Other(format!("missing main story {}", edited.doc_part_name))
+                })?;
+            if xml_uses_rel_id_outside_standard_attrs(source, &colliding_targets)? {
+                return Ok(());
+            }
+        }
+        plan.extend(rel_remap);
+        plan
+    } else {
+        HashMap::new()
+    };
+
+    // 1. Swap-safe OPC part relocation on the private `edited` staging clone.
+    if !moving_parts.is_empty() {
+        let mut staged = Vec::with_capacity(moving_parts.len());
+        for (edit_part, orig_part) in &moving_parts {
+            let bytes = edited
+                .package
+                .remove_part(edit_part)
+                .ok_or_else(|| Error::Other(format!("missing header/footer part {edit_part}")))?;
+            let rels = edited.package.remove_part_rels(edit_part);
+            let ct = edited
+                .package
+                .content_types
+                .content_type_for(edit_part)
+                .map(str::to_owned);
+            edited.package.content_types.remove_override(edit_part);
+            staged.push((orig_part.clone(), bytes, rels, ct));
+        }
+        for (orig_part, bytes, rels, ct) in staged {
+            edited.package.set_part(&orig_part, bytes);
+            if let Some(rels) = rels {
+                edited.package.set_part_rels(&orig_part, rels);
+            }
+            if let Some(ct) = ct {
+                edited.package.content_types.add_override(&orig_part, &ct);
+            }
+        }
+    }
+
+    // 2. Apply relationship ID + target remapping on `edited`'s main story.
+    if !collision_remap.is_empty() {
+        let source = edited
+            .package
+            .get_part(&edited.doc_part_name)
+            .ok_or_else(|| Error::Other(format!("missing main story {}", edited.doc_part_name)))?;
+        let updated = crate::document::remap_xml_relationship_ids(source, &collision_remap)?;
+        edited.document =
+            crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);
+        edited.package.set_part(&edited.doc_part_name, updated);
+        if let Some(relationships) = edited.package.get_part_rels_mut(&edited.doc_part_name) {
+            for relationship in &mut relationships.items {
+                if let Some(updated_id) = collision_remap.get(&relationship.id) {
+                    relationship.id.clone_from(updated_id);
+                }
+            }
+        }
+    }
+    if any_diff && let Some(relationships) = edited.package.get_part_rels_mut(&edited.doc_part_name)
+    {
+        for relationship in &mut relationships.items {
+            if let Some(orig_target) = orig_target_by_rel.get(&relationship.id) {
+                relationship.target.clone_from(orig_target);
+            }
+        }
+        relationships.to_xml()?;
+    }
+
+    // 3. Realign `edited_stories` header/footer order with `original_stories`
+    // while strictly preserving every non-header/footer story already present
+    // in `edited_stories` (never dropping unmatched Endnote/Comment shells).
+    let mut refreshed = story_parts_with_options(edited, options)?;
+    let kept_edited_non_hf: Vec<StoryPart> = edited_stories
+        .iter()
+        .filter(|story| {
+            !matches!(
+                story.kind,
+                ComparisonStoryKind::Header | ComparisonStoryKind::Footer
+            )
+        })
+        .cloned()
+        .collect();
+    refreshed.retain(|story| {
+        matches!(
+            story.kind,
+            ComparisonStoryKind::Header | ComparisonStoryKind::Footer
+        )
+    });
+    refreshed.extend(kept_edited_non_hf);
+    let orig_set: HashSet<(ComparisonStoryKind, &str)> = original_stories
+        .iter()
+        .map(|story| (story.kind, story.part_name.as_str()))
+        .collect();
+    let edit_set: HashSet<(ComparisonStoryKind, &str)> = refreshed
+        .iter()
+        .map(|story| (story.kind, story.part_name.as_str()))
+        .collect();
+    if orig_set == edit_set && original_stories.len() == refreshed.len() {
+        *edited_stories = original_stories.to_vec();
+    }
+    Ok(())
 }
 
 fn story_xml<'a>(document: &'a Document, story: &StoryPart) -> Result<&'a [u8]> {
@@ -14809,6 +15570,7 @@ impl GuardRunProjection<'_> {
                     self.styles,
                     &cuts,
                     self.options,
+                    None,
                 )?
             {
                 self.values.push(value);
@@ -14867,13 +15629,17 @@ impl GuardRunProjection<'_> {
                 .iter()
                 .map(|r| self.snapshots.runs.get(&(std::ptr::from_ref(r) as usize)))
                 .collect();
-            if let Some(value) = resplit_run_value(
-                &source_para.runs,
+            let runs: Vec<&CT_R> = source_para.runs.iter().collect();
+            if let Some(value) = resplit_run_refs_value(
+                &runs,
                 &run_sources,
                 parent.as_ref(),
                 self.styles,
                 &[],
                 self.options,
+                self.snapshots
+                    .roots
+                    .get(&(std::ptr::from_ref(source_para) as usize)),
             )? {
                 self.values.push(value);
                 if target_para.runs.windows(2).any(|pair| {
@@ -17972,11 +18738,14 @@ fn compare_body_impl(
     }
     let original_paragraphs = paragraphs(&original.body.content);
     let edited_paragraphs = paragraphs(&edited.body.content);
+    let gate_paragraphs = metadata.options.granularity != ComparisonGranularity::Run;
     let (aligned, carried, terminal_pair, heading_pairs) = replace_changed_paragraph_runs(
         pair_gaps_by_kind(
             align(&original_signatures, &edited_signatures),
             &original_signatures,
             &edited_signatures,
+            gate_paragraphs.then_some(original_paragraphs.as_slice()),
+            gate_paragraphs.then_some(edited_paragraphs.as_slice()),
         ),
         &original_paragraphs,
         &edited_paragraphs,
@@ -22073,7 +22842,7 @@ fn resplit_run_value(
     options: &ComparisonOptions,
 ) -> Result<Option<ResplitValue>> {
     let refs: Vec<&CT_R> = runs.iter().collect();
-    resplit_run_refs_value(&refs, sources, parent, styles, cuts, options)
+    resplit_run_refs_value(&refs, sources, parent, styles, cuts, options, None)
 }
 
 fn resplit_values_equal(values: [&ResplitValue; 2]) -> bool {
@@ -22151,6 +22920,7 @@ fn resplit_control_equal(
         orig_styles,
         &orig.cuts,
         metadata.options,
+        None,
     )?
     else {
         return Ok(false);
@@ -22162,11 +22932,68 @@ fn resplit_control_equal(
         edit_styles,
         &edit.cuts,
         metadata.options,
+        None,
     )?
     else {
         return Ok(false);
     };
     Ok(resplit_values_equal([&v0, &v1]))
+}
+
+/// Check the physical run property owner for an already inherited, identical
+/// Word binding. A stand-alone or shadowed font binding still affects meaning.
+fn redundant_run_font_word_binding(
+    source: &RunSource,
+    paragraph: &str,
+    inherited: &NamespaceBindings,
+) -> Result<bool> {
+    // The run capture adds fallback namespace plumbing. Only the original
+    // paragraph and its physical parent can establish a genuinely inherited w.
+    if !root_namespace_bindings(paragraph, "p", inherited)?
+        .iter()
+        .any(|(name, uri)| name == "xmlns:w" && uri == W_NS)
+    {
+        return Ok(false);
+    }
+    let run_scope = root_namespace_bindings(&source.raw, "r", &source.parent)?;
+    let properties = direct_word_element_spans_in_scope(&source.raw, "rPr", &source.parent)?;
+    let [property_span] = properties.as_slice() else {
+        return Ok(false);
+    };
+    let properties = &source.raw[property_span.clone()];
+    let property_scope = root_namespace_bindings(properties, "rPr", &run_scope)?;
+    if !property_scope
+        .iter()
+        .any(|(name, uri)| name == "xmlns:w" && uri == W_NS)
+    {
+        return Ok(false);
+    }
+    let fonts = direct_word_element_spans_in_scope(properties, "rFonts", &run_scope)?;
+    let [font_span] = fonts.as_slice() else {
+        return Ok(false);
+    };
+    let fonts = &properties[font_span.clone()];
+    let mut reader = Reader::from_str(fonts);
+    let Event::Empty(fonts) = reader
+        .read_event()
+        .map_err(|error| Error::Other(error.to_string()))?
+    else {
+        return Ok(false);
+    };
+    if fonts.name().as_ref() != b"w:rFonts" {
+        return Ok(false);
+    }
+    for attribute in fonts.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        if attribute.key.as_ref() == b"xmlns:w" {
+            return Ok(attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, fonts.decoder())
+                .map_err(|error| Error::Other(error.to_string()))?
+                .as_ref()
+                == W_NS);
+        }
+    }
+    Ok(false)
 }
 
 fn resplit_run_refs_value(
@@ -22176,6 +23003,7 @@ fn resplit_run_refs_value(
     styles: &rdocx_oxml::styles::CT_Styles,
     cuts: &[usize],
     options: &ComparisonOptions,
+    guard_font_binding_owner: Option<&(String, NamespaceBindings)>,
 ) -> Result<Option<ResplitValue>> {
     if runs.len() != sources.len() {
         return Ok(None);
@@ -22204,11 +23032,19 @@ fn resplit_run_refs_value(
         let (direct, effective, rpr_shape) = if options.ignore_formatting {
             (None, rdocx_oxml::properties::CT_RPr::default(), None)
         } else {
-            (
-                run.properties.clone(),
-                resplit_effective_properties(styles, parent, run.properties.as_ref()),
-                rpr_shape,
-            )
+            let mut direct = run.properties.clone();
+            if let Some((paragraph, inherited)) = guard_font_binding_owner
+                && let Some(properties) = &mut direct
+                && matches!(
+                    properties.font_extra_attributes.as_slice(),
+                    [(name, uri)] if name == "xmlns:w" && uri == W_NS
+                )
+                && redundant_run_font_word_binding(source, paragraph, inherited)?
+            {
+                properties.font_extra_attributes.clear();
+            }
+            let effective = resplit_effective_properties(styles, parent, direct.as_ref());
+            (direct, effective, rpr_shape)
         };
         let key = ResplitFormatKey {
             direct,
@@ -25870,6 +26706,7 @@ fn retain_projection_separators(
         let joined = CT_Text {
             text: format!("{left}{right_edge}"),
             preserve_space: false,
+            embedded_paragraphs: None,
         };
         if granular_text(&joined, options).len() != 1 {
             continue;
@@ -26914,6 +27751,7 @@ fn granular_text(text: &CT_Text, options: &ComparisonOptions) -> Vec<CT_Text> {
             // whitespace whatever the source flag was.
             preserve_space: text.preserve_space || has_edge_whitespace(&value),
             text: value,
+            embedded_paragraphs: None,
         })
         .collect()
 }
@@ -28008,7 +28846,9 @@ fn section_properties_xml(
             ))),
         };
     };
-    if original.header_refs != edited.header_refs || original.footer_refs != edited.footer_refs {
+    if !story_references_equivalent(&original.header_refs, &edited.header_refs)
+        || !story_references_equivalent(&original.footer_refs, &edited.footer_refs)
+    {
         return Err(Error::Other(format!(
             "comparison cannot change related-story references at {location}"
         )));
@@ -28020,6 +28860,8 @@ fn section_properties_xml(
     original_modeled.change = None;
     let mut edited_modeled = edited.clone();
     edited_modeled.change = None;
+    edited_modeled.header_refs = original.header_refs.clone();
+    edited_modeled.footer_refs = original.footer_refs.clone();
     clear_default_orientation(&mut original_modeled);
     clear_default_orientation(&mut edited_modeled);
     if original_modeled == edited_modeled {
@@ -30487,6 +31329,8 @@ fn cell_paragraph_alignment(
             align(&left_signatures, &right_signatures),
             &left_signatures,
             &right_signatures,
+            None,
+            None,
         ),
         &left_paragraphs,
         &right_paragraphs,
@@ -31153,13 +31997,15 @@ fn compare_cell_from_xml(
     let terminal_pair = if may_be_terminal {
         let left_signatures = signatures(original);
         let right_signatures = signatures(edited);
+        let original_paragraphs = paragraphs(original);
+        let edited_paragraphs = paragraphs(edited);
         let paired = pair_gaps_by_kind(
             align(&left_signatures, &right_signatures),
             &left_signatures,
             &right_signatures,
+            None,
+            None,
         );
-        let original_paragraphs = paragraphs(original);
-        let edited_paragraphs = paragraphs(edited);
         if let Some(position) = paired.len().checked_sub(1) {
             terminal_hyperlink_pair(
                 position,
@@ -31566,11 +32412,14 @@ fn compare_control_from_xml(
         }
         let original_paragraphs = paragraphs(&original_content);
         let edited_paragraphs = paragraphs(&edited_content);
+        let gate_paragraphs = metadata.options.granularity != ComparisonGranularity::Run;
         let (aligned, carried, terminal_pair, heading_pairs) = replace_changed_paragraph_runs(
             pair_gaps_by_kind(
                 align(&original_signatures, &edited_signatures),
                 &original_signatures,
                 &edited_signatures,
+                gate_paragraphs.then_some(original_paragraphs.as_slice()),
+                gate_paragraphs.then_some(edited_paragraphs.as_slice()),
             ),
             &original_paragraphs,
             &edited_paragraphs,
@@ -34744,31 +35593,62 @@ fn align(original: &[String], edited: &[String]) -> Vec<(Option<usize>, Option<u
         matches
     } else {
         // Optional metadata is already dropped on decline. Keep the original
-        // delete-first recurrence on only the forced-prefix residual.
+        // delete-first recurrence on only the forced-prefix residual, comparing
+        // interned u32 IDs in a flat DP table to avoid O(len) string equality
+        // inside the inner loop.
         let original = &original[prefix..];
         let edited = &edited[prefix..];
-        let mut lcs = vec![vec![0usize; edited.len() + 1]; original.len() + 1];
-        for i in (0..original.len()).rev() {
-            for j in (0..edited.len()).rev() {
+        let mut intern: HashMap<&str, u32> =
+            HashMap::with_capacity(original.len().saturating_add(edited.len()));
+        let mut next_id = 0u32;
+        let orig_ids: Vec<u32> = original
+            .iter()
+            .map(|s| {
+                *intern.entry(s.as_str()).or_insert_with(|| {
+                    let id = next_id;
+                    next_id += 1;
+                    id
+                })
+            })
+            .collect();
+        let edit_ids: Vec<u32> = edited
+            .iter()
+            .map(|s| {
+                *intern.entry(s.as_str()).or_insert_with(|| {
+                    let id = next_id;
+                    next_id += 1;
+                    id
+                })
+            })
+            .collect();
+        let m = orig_ids.len();
+        let n = edit_ids.len();
+        let stride = n + 1;
+        let mut lcs = vec![0usize; (m + 1) * stride];
+        for i in (0..m).rev() {
+            let oi = orig_ids[i];
+            let row = i * stride;
+            let next_row = (i + 1) * stride;
+            for j in (0..n).rev() {
                 #[cfg(test)]
                 fx294_count(false, 7, 1);
-                lcs[i][j] = if original[i] == edited[j] {
-                    1 + lcs[i + 1][j + 1]
+                lcs[row + j] = if oi == edit_ids[j] {
+                    1 + lcs[next_row + j + 1]
                 } else {
-                    lcs[i + 1][j].max(lcs[i][j + 1])
+                    lcs[next_row + j].max(lcs[row + j + 1])
                 };
             }
         }
         let mut matches = Vec::new();
         let (mut i, mut j) = (0usize, 0usize);
-        while i < original.len() && j < edited.len() {
+        while i < m && j < n {
             #[cfg(test)]
             fx294_count(false, 8, 1);
-            if original[i] == edited[j] {
+            if orig_ids[i] == edit_ids[j] {
                 matches.push((i + prefix, j + prefix));
                 i += 1;
                 j += 1;
-            } else if lcs[i + 1][j] >= lcs[i][j + 1] {
+            } else if lcs[(i + 1) * stride + j] >= lcs[i * stride + j + 1] {
                 i += 1;
             } else {
                 j += 1;
@@ -34938,44 +35818,169 @@ fn unique_alignment_matches(
 
 /// Pair the owners left over in each gap between matched owners by kind, in
 /// order: a paragraph with a paragraph, a table with a table and a control
-/// with a control, as the prefix of their signatures names the kind. The
-/// others stay deleted, then inserted, before the next pair. [`align`] pairs
-/// them by position, which would delete and insert a changed table whole
-/// beside a deleted paragraph.
-fn pair_gaps_by_kind(aligned: Alignment, original: &[String], edited: &[String]) -> Alignment {
+/// with a control, as the prefix of their signatures names the kind. When real
+/// paragraph models are supplied, unmatched paragraphs in multi-paragraph gaps
+/// (`left.len() > 1 || right.len() > 1`) are paired only when their
+/// word-Jaccard similarity reaches 0.25 (or both are empty), avoiding unrelated
+/// paragraph mashing while keeping 1-for-1 in-place replacements paired to
+/// preserve `ignore_formatting` and opaque-property contracts. The others stay
+/// deleted, then inserted, before the next pair. [`align`] pairs them by
+/// position, which would delete and insert a changed table whole beside a
+/// deleted paragraph.
+fn pair_gaps_by_kind(
+    aligned: Alignment,
+    original: &[String],
+    edited: &[String],
+    original_paragraphs: Option<&[Option<&CT_P>]>,
+    edited_paragraphs: Option<&[Option<&CT_P>]>,
+) -> Alignment {
+    const PAIR_WEIGHT_UNIT: u64 = 1_000_000;
+    const PARA_SIM_THRESHOLD: f64 = 0.25;
+
     fn kind(signature: &str) -> &str {
         signature
             .split_once(':')
             .map_or(signature, |(kind, _)| kind)
     }
+
+    fn paragraph_words(paragraph: &CT_P) -> HashSet<String> {
+        let mut words = HashSet::new();
+        let mut current = String::new();
+        for ch in paragraph.text().chars() {
+            if ch.is_alphanumeric() || ch == '_' {
+                for lower in ch.to_lowercase() {
+                    current.push(lower);
+                }
+            } else if !current.is_empty() {
+                words.insert(std::mem::take(&mut current));
+            }
+        }
+        if !current.is_empty() {
+            words.insert(current);
+        }
+        words
+    }
+
+    fn owned_word_jaccard(wa: &HashSet<String>, wb: &HashSet<String>) -> f64 {
+        if wa.is_empty() && wb.is_empty() {
+            return 1.0;
+        }
+        let (smaller, larger) = if wa.len() <= wb.len() {
+            (wa, wb)
+        } else {
+            (wb, wa)
+        };
+        let inter = smaller.iter().filter(|w| larger.contains(*w)).count();
+        let union = wa.len() + wb.len() - inter;
+        if union == 0 {
+            0.0
+        } else {
+            inter as f64 / union as f64
+        }
+    }
+
     fn flush(
         gap: &mut (Vec<usize>, Vec<usize>),
         original: &[String],
         edited: &[String],
+        original_paragraphs: Option<&[Option<&CT_P>]>,
+        edited_paragraphs: Option<&[Option<&CT_P>]>,
         result: &mut Alignment,
     ) {
         let (left, right) = std::mem::take(gap);
-        let mut lcs = vec![vec![0usize; right.len() + 1]; left.len() + 1];
-        for i in (0..left.len()).rev() {
-            for j in (0..right.len()).rev() {
-                lcs[i][j] = if kind(&original[left[i]]) == kind(&edited[right[j]]) {
-                    1 + lcs[i + 1][j + 1]
-                } else {
-                    lcs[i + 1][j].max(lcs[i][j + 1])
-                };
-            }
+        if left.is_empty() || right.is_empty() {
+            result.extend(left.into_iter().map(|index| (Some(index), None)));
+            result.extend(right.into_iter().map(|index| (None, Some(index))));
+            return;
         }
+        let allow_single_gap_pair = left.len() == 1 && right.len() == 1;
+        let left_words: Option<Vec<Option<HashSet<String>>>> =
+            original_paragraphs.map(|paragraphs| {
+                left.iter()
+                    .map(|&idx| paragraphs.get(idx).and_then(|p| p.map(paragraph_words)))
+                    .collect()
+            });
+        let right_words: Option<Vec<Option<HashSet<String>>>> =
+            edited_paragraphs.map(|paragraphs| {
+                right
+                    .iter()
+                    .map(|&idx| paragraphs.get(idx).and_then(|p| p.map(paragraph_words)))
+                    .collect()
+            });
+        let pair_weight = |i: usize, j: usize| -> u64 {
+            let lk = kind(&original[left[i]]);
+            let rk = kind(&edited[right[j]]);
+            if lk != rk {
+                return 0;
+            }
+            if lk != "p" || allow_single_gap_pair {
+                return PAIR_WEIGHT_UNIT;
+            }
+            if let (Some(lw), Some(rw)) = (&left_words, &right_words)
+                && let (Some(wa), Some(wb)) = (&lw[i], &rw[j])
+            {
+                let sim = owned_word_jaccard(wa, wb);
+                if sim >= PARA_SIM_THRESHOLD {
+                    return ((sim * PAIR_WEIGHT_UNIT as f64).round() as u64).max(1);
+                }
+                return 0;
+            }
+            PAIR_WEIGHT_UNIT
+        };
+
         let mut pairs = Vec::new();
-        let (mut i, mut j) = (0usize, 0usize);
-        while i < left.len() && j < right.len() {
-            if kind(&original[left[i]]) == kind(&edited[right[j]]) {
-                pairs.push((i, j));
-                i += 1;
-                j += 1;
-            } else if lcs[i + 1][j] >= lcs[i][j + 1] {
-                i += 1;
-            } else {
-                j += 1;
+        if left.len().saturating_mul(right.len()) <= 40_000 {
+            let m = left.len();
+            let n = right.len();
+            let mut weights = vec![0u64; m * n];
+            for i in 0..m {
+                for j in 0..n {
+                    weights[i * n + j] = pair_weight(i, j);
+                }
+            }
+            let stride = n + 1;
+            let mut dp = vec![0u64; (m + 1) * stride];
+            for i in (0..m).rev() {
+                for j in (0..n).rev() {
+                    let skip = dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)]);
+                    let w = weights[i * n + j];
+                    dp[i * stride + j] = if w > 0 {
+                        (w + dp[(i + 1) * stride + (j + 1)]).max(skip)
+                    } else {
+                        skip
+                    };
+                }
+            }
+            let (mut i, mut j) = (0usize, 0usize);
+            while i < m && j < n {
+                let w = weights[i * n + j];
+                if w > 0 && dp[i * stride + j] == w + dp[(i + 1) * stride + (j + 1)] {
+                    pairs.push((i, j));
+                    i += 1;
+                    j += 1;
+                } else if dp[(i + 1) * stride + j] >= dp[i * stride + (j + 1)] {
+                    i += 1;
+                } else {
+                    j += 1;
+                }
+            }
+        } else {
+            let mut min_j = 0usize;
+            for i in 0..left.len() {
+                let mut best: Option<(usize, u64)> = None;
+                for j in min_j..right.len() {
+                    let w = pair_weight(i, j);
+                    if w > 0 && best.is_none_or(|(_, bw)| w > bw) {
+                        best = Some((j, w));
+                        if w == PAIR_WEIGHT_UNIT {
+                            break;
+                        }
+                    }
+                }
+                if let Some((j, _)) = best {
+                    pairs.push((i, j));
+                    min_j = j + 1;
+                }
             }
         }
         let (mut deleted, mut inserted) = (0usize, 0usize);
@@ -34996,7 +36001,14 @@ fn pair_gaps_by_kind(aligned: Alignment, original: &[String], edited: &[String])
     for pair in aligned {
         match pair {
             (Some(i), Some(j)) if original[i] == edited[j] => {
-                flush(&mut gap, original, edited, &mut result);
+                flush(
+                    &mut gap,
+                    original,
+                    edited,
+                    original_paragraphs,
+                    edited_paragraphs,
+                    &mut result,
+                );
                 result.push(pair);
             }
             (left, right) => {
@@ -35005,7 +36017,14 @@ fn pair_gaps_by_kind(aligned: Alignment, original: &[String], edited: &[String])
             }
         }
     }
-    flush(&mut gap, original, edited, &mut result);
+    flush(
+        &mut gap,
+        original,
+        edited,
+        original_paragraphs,
+        edited_paragraphs,
+        &mut result,
+    );
     result
 }
 
@@ -36931,6 +37950,8 @@ fn paragraph_formatting(paragraph: &CT_P) -> Option<CT_PPr> {
 fn normalized_paragraph_comparison_properties(mut properties: CT_PPr) -> Option<CT_PPr> {
     if let Some(section) = properties.sect_pr.as_mut() {
         clear_default_orientation(section);
+        canonicalize_story_references(&mut section.header_refs);
+        canonicalize_story_references(&mut section.footer_refs);
     }
     nonempty_paragraph_properties(properties)
 }
@@ -40287,11 +41308,52 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 
 const STRICT_W_NS: &[u8] = b"http://purl.oclc.org/ooxml/wordprocessingml/main";
 const MC_FALLBACK_NS: &[u8] = b"http://schemas.openxmlformats.org/markup-compatibility/2006";
+const M_NS: &[u8] = b"http://schemas.openxmlformats.org/officeDocument/2006/math";
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum FallbackRunKind {
+    Text,
+    /// Inline XML emitted inside `<w:r>...</w:r>` (`<w:tab/>`, `<w:cr/>`,
+    /// `<w:br .../>`, `<w:footnoteReference .../>`, `<w:drawing>...</w:drawing>`, etc.).
+    RunControl(String),
+    /// Direct `<w:p>` child XML emitted outside `<w:r>` (`<m:oMath>`,
+    /// `<m:oMathPara>`, `<w:hyperlink>`), carrying the normalized plain-run
+    /// projection used for symmetric formatting comparison against `base`.
+    ParaRaw {
+        xml: String,
+        wrap_inner_runs: bool,
+        plain_runs: Vec<FallbackRun>,
+    },
+    /// Base-side-only rich-element fingerprint that matches identical host
+    /// `RunControl` / `ParaRaw` tokens during `emit_diffed_paragraph` without
+    /// ever emitting `base`'s raw XML or note IDs into the hosted package.
+    /// When deleted, only `fallback_runs` (plain text for math/hyperlinks, or
+    /// empty for drawings/note references) are emitted.
+    BaseRichMatch {
+        match_key_tag: u8,
+        match_key: String,
+        fallback_runs: Vec<FallbackRun>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct FallbackRun {
     rpr_xml: Option<String>,
     text: String,
+    kind: FallbackRunKind,
+}
+
+#[derive(Clone, Copy)]
+struct FallbackExtractCtx<'a> {
+    is_strict: bool,
+    allowed_styles: Option<&'a HashSet<String>>,
+    allowed_nums: Option<&'a HashSet<String>>,
+    num_remap: Option<&'a HashMap<String, String>>,
+    allowed_footnotes: Option<&'a HashSet<i32>>,
+    allowed_endnotes: Option<&'a HashSet<i32>>,
+    allow_raw_safe: bool,
+    doc_has_math_ns: bool,
+    is_base_side: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -40383,6 +41445,13 @@ fn is_mc_elem(ns: &ResolveResult<'_>, qname: quick_xml::name::QName<'_>) -> bool
             && matches!(qname.prefix(), Some(p) if p.as_ref() == b"mc"))
 }
 
+fn is_math_elem(ns: &ResolveResult<'_>, qname: quick_xml::name::QName<'_>) -> bool {
+    matches!(ns, ResolveResult::Bound(Namespace(b)) if *b == M_NS)
+        || matches!(ns, ResolveResult::Unknown(p) if *p == b"m")
+        || (matches!(ns, ResolveResult::Unbound)
+            && matches!(qname.prefix(), Some(p) if p.as_ref() == b"m"))
+}
+
 fn escape_xml_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
@@ -40467,12 +41536,21 @@ fn write_sanitized_w_start(out: &mut String, local: &str, start: &BytesStart<'_>
     }
 }
 
+fn element_has_r_id_attr(e: &BytesStart<'_>) -> bool {
+    e.attributes()
+        .with_checks(false)
+        .flatten()
+        .any(|attr| attr.key.as_ref() == b"r:id")
+}
+
 fn sanitize_w_subtree(
     raw: &str,
     root_local: &str,
     allowed_children: &[&str],
     allowed_styles: Option<&HashSet<String>>,
     allowed_nums: Option<&HashSet<String>>,
+    num_remap: Option<&HashMap<String, String>>,
+    allow_r_id_refs: bool,
 ) -> Option<String> {
     let mut reader = NsReader::from_str(raw);
     let mut out = String::new();
@@ -40512,9 +41590,46 @@ fn sanitize_w_subtree(
                 }
                 if matches!(local, "ins" | "del" | "moveFrom" | "moveTo")
                     || local.ends_with("Change")
+                    || (!allow_r_id_refs
+                        && (matches!(
+                            local,
+                            "headerReference" | "footerReference" | "printerSettings"
+                        ) || element_has_r_id_attr(e)))
                 {
                     skip_depth = Some(depth);
                     continue;
+                }
+                if matches!(local, "pStyle" | "rStyle" | "tblStyle")
+                    && let Some(styles) = allowed_styles
+                {
+                    let val = first_w_val_attr(e);
+                    if val.as_deref().is_none_or(|v| !styles.contains(v)) {
+                        skip_depth = Some(depth);
+                        continue;
+                    }
+                }
+                if local == "numId" {
+                    let val = first_w_val_attr(e);
+                    let mapped = val.as_deref().map(|v| {
+                        num_remap
+                            .and_then(|m| m.get(v).map(String::as_str))
+                            .unwrap_or(v)
+                    });
+                    if let Some(nums) = allowed_nums
+                        && mapped.is_none_or(|v| !nums.contains(v))
+                    {
+                        skip_depth = Some(depth);
+                        continue;
+                    }
+                    if let Some((_, saw_num_id, _)) = num_pr_mark.as_mut() {
+                        *saw_num_id = true;
+                    }
+                    if let Some(mval) = mapped {
+                        out.push_str("<w:numId w:val=\"");
+                        out.push_str(&escape_xml_text(mval));
+                        out.push_str("\">");
+                        continue;
+                    }
                 }
                 if depth == 2 && local == "numPr" {
                     num_pr_mark = Some((out.len(), false, has_child));
@@ -40541,6 +41656,11 @@ fn sanitize_w_subtree(
                 }
                 if matches!(local, "ins" | "del" | "moveFrom" | "moveTo")
                     || local.ends_with("Change")
+                    || (!allow_r_id_refs
+                        && (matches!(
+                            local,
+                            "headerReference" | "footerReference" | "printerSettings"
+                        ) || element_has_r_id_attr(e)))
                 {
                     continue;
                 }
@@ -40553,14 +41673,28 @@ fn sanitize_w_subtree(
                     }
                 }
                 if local == "numId" {
-                    if let Some(nums) = allowed_nums {
-                        let val = first_w_val_attr(e);
-                        if val.as_deref().is_none_or(|v| !nums.contains(v)) {
-                            continue;
-                        }
+                    let val = first_w_val_attr(e);
+                    let mapped = val.as_deref().map(|v| {
+                        num_remap
+                            .and_then(|m| m.get(v).map(String::as_str))
+                            .unwrap_or(v)
+                    });
+                    if let Some(nums) = allowed_nums
+                        && mapped.is_none_or(|v| !nums.contains(v))
+                    {
+                        continue;
                     }
                     if let Some((_, saw_num_id, _)) = num_pr_mark.as_mut() {
                         *saw_num_id = true;
+                    }
+                    if let Some(mval) = mapped {
+                        if depth == 1 {
+                            has_child = true;
+                        }
+                        out.push_str("<w:numId w:val=\"");
+                        out.push_str(&escape_xml_text(mval));
+                        out.push_str("\"/>");
+                        continue;
                     }
                 }
                 if depth == 1 {
@@ -40616,15 +41750,42 @@ fn first_w_val_attr(e: &BytesStart<'_>) -> Option<String> {
     None
 }
 
+fn first_w_id_attr(e: &BytesStart<'_>) -> Option<String> {
+    for attr in e.attributes().with_checks(false).flatten() {
+        let local = oxml_core::xml::local_name(attr.key.as_ref());
+        if local == b"id"
+            && let Ok(v) = attr.normalized_value(XmlVersion::Implicit1_0)
+        {
+            return Some(v.into_owned());
+        }
+    }
+    None
+}
+
 fn raw_xml_is_verbatim_safe(raw: &str) -> bool {
     let mut reader = NsReader::from_str(raw);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut bm_starts = HashSet::<String>::new();
+    let mut bm_ends = HashSet::<String>::new();
+    let mut cm_starts = HashSet::<String>::new();
+    let mut cm_ends = HashSet::<String>::new();
+    let mut cm_refs = HashSet::<String>::new();
     loop {
         let (ns, event) = match reader.read_resolved_event() {
             Ok(pair) => pair,
             Err(_) => return false,
         };
         match event {
-            Event::Start(ref e) | Event::Empty(ref e) => {
+            Event::Start(ref e) => {
+                depth += 1;
+                if skip_depth.is_some() {
+                    continue;
+                }
+                if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                    skip_depth = Some(depth);
+                    continue;
+                }
                 if is_word_elem(&ns, e.name()) {
                     let local = e.local_name();
                     match local.as_ref() {
@@ -40635,23 +41796,241 @@ fn raw_xml_is_verbatim_safe(raw: &str) -> bool {
                         | b"moveFromRangeStart"
                         | b"moveFromRangeEnd"
                         | b"moveToRangeStart"
-                        | b"moveToRangeEnd"
-                        | b"sectPr"
-                        | b"commentRangeStart"
-                        | b"commentRangeEnd"
-                        | b"commentReference"
-                        | b"bookmarkStart"
-                        | b"bookmarkEnd" => return false,
+                        | b"moveToRangeEnd" => return false,
                         other if other.ends_with(b"Change") => return false,
+                        b"bookmarkStart" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !bm_starts.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"bookmarkEnd" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !bm_ends.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"commentRangeStart" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !cm_starts.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"commentRangeEnd" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !cm_ends.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"commentReference" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !cm_refs.insert(id) {
+                                return false;
+                            }
+                        }
                         _ => {}
                     }
                 }
+            }
+            Event::Empty(ref e) => {
+                if skip_depth.is_some() {
+                    continue;
+                }
+                if is_word_elem(&ns, e.name()) {
+                    let local = e.local_name();
+                    match local.as_ref() {
+                        b"ins"
+                        | b"del"
+                        | b"moveFrom"
+                        | b"moveTo"
+                        | b"moveFromRangeStart"
+                        | b"moveFromRangeEnd"
+                        | b"moveToRangeStart"
+                        | b"moveToRangeEnd" => return false,
+                        other if other.ends_with(b"Change") => return false,
+                        b"bookmarkStart" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !bm_starts.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"bookmarkEnd" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !bm_ends.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"commentRangeStart" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !cm_starts.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"commentRangeEnd" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !cm_ends.insert(id) {
+                                return false;
+                            }
+                        }
+                        b"commentReference" => {
+                            let Some(id) = first_w_id_attr(e) else {
+                                return false;
+                            };
+                            if !cm_refs.insert(id) {
+                                return false;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Event::End(_) => {
+                if let Some(sd) = skip_depth
+                    && depth == sd
+                {
+                    skip_depth = None;
+                }
+                depth = depth.saturating_sub(1);
             }
             Event::Eof => break,
             _ => {}
         }
     }
-    true
+    bm_starts == bm_ends && cm_starts == cm_ends && cm_refs == cm_starts
+}
+
+fn para_wrapper_has_only_direct_runs(raw: &str) -> bool {
+    let mut reader = NsReader::from_str(raw);
+    let mut depth = 0usize;
+    let mut saw_root = false;
+    loop {
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return false,
+        };
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                if depth == 1 {
+                    saw_root = true;
+                } else if depth == 2
+                    && !(is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"r")
+                {
+                    return false;
+                }
+            }
+            Event::Empty(ref e) => {
+                if depth == 0 {
+                    return false;
+                }
+                if depth == 1 && !(is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"r") {
+                    return false;
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    saw_root
+}
+
+fn extract_plain_text_from_xml(raw: &str) -> String {
+    let mut reader = NsReader::from_str(raw);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut in_text = false;
+    let mut out = String::new();
+    while let Ok((ns, event)) = reader.read_resolved_event() {
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                if skip_depth.is_some() {
+                    continue;
+                }
+                if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                    skip_depth = Some(depth);
+                } else if is_word_elem(&ns, e.name()) {
+                    match e.local_name().as_ref() {
+                        b"del" | b"moveFrom" | b"txbxContent" | b"instrText" | b"delInstrText" => {
+                            skip_depth = Some(depth);
+                        }
+                        b"t" => in_text = true,
+                        b"tab" => out.push('\t'),
+                        b"cr" => out.push('\n'),
+                        b"br" => out.push_str(sanitize_inline_break_xml(e).1),
+                        b"noBreakHyphen" => out.push('\u{2011}'),
+                        _ => {}
+                    }
+                } else if is_math_elem(&ns, e.name()) && e.local_name().as_ref() == b"t" {
+                    in_text = true;
+                }
+            }
+            Event::Empty(ref e) if skip_depth.is_none() => {
+                if is_word_elem(&ns, e.name()) {
+                    match e.local_name().as_ref() {
+                        b"tab" => out.push('\t'),
+                        b"cr" => out.push('\n'),
+                        b"br" => out.push_str(sanitize_inline_break_xml(e).1),
+                        b"noBreakHyphen" => out.push('\u{2011}'),
+                        _ => {}
+                    }
+                }
+            }
+            Event::Text(ref t) if in_text && skip_depth.is_none() => {
+                if let Ok(decoded) = t.decode() {
+                    out.push_str(&decoded);
+                }
+            }
+            Event::CData(ref c) if in_text && skip_depth.is_none() => {
+                if let Ok(decoded) = c.decode() {
+                    out.push_str(&decoded);
+                }
+            }
+            Event::GeneralRef(ref g) if in_text && skip_depth.is_none() => {
+                if let Ok(name) = g.decode()
+                    && let Some(resolved) = resolve_general_ref(&name)
+                {
+                    out.push_str(&resolved);
+                }
+            }
+            Event::End(ref e) => {
+                if let Some(sd) = skip_depth {
+                    if depth == sd {
+                        skip_depth = None;
+                    }
+                } else if (is_word_elem(&ns, e.name()) || is_math_elem(&ns, e.name()))
+                    && e.local_name().as_ref() == b"t"
+                {
+                    in_text = false;
+                }
+                depth = depth.saturating_sub(1);
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    out
 }
 
 fn read_balanced_element_slice<'a>(
@@ -40700,6 +42079,8 @@ const SAFE_PPR_CHILDREN: &[&str] = &[
     "jc",
     "outlineLvl",
     "bidi",
+    "rPr",
+    "sectPr",
 ];
 
 const SAFE_RPR_CHILDREN: &[&str] = &[
@@ -40757,11 +42138,99 @@ const SAFE_TCPR_CHILDREN: &[&str] = &[
     "vAlign",
 ];
 
-fn extract_fallback_paragraph(
+fn sanitize_inline_break_xml(e: &BytesStart<'_>) -> (String, &'static str) {
+    let mut br_type: Option<String> = None;
+    let mut br_clear: Option<String> = None;
+    for attr in e.attributes().with_checks(false).flatten() {
+        let key = attr.key.as_ref();
+        let Ok(val) = attr.normalized_value(XmlVersion::Implicit1_0) else {
+            continue;
+        };
+        if matches!(key, b"w:type" | b"type")
+            && br_type.is_none()
+            && matches!(val.as_ref(), "page" | "column" | "textWrapping")
+        {
+            br_type = Some(val.into_owned());
+        } else if matches!(key, b"w:clear" | b"clear")
+            && br_clear.is_none()
+            && matches!(val.as_ref(), "none" | "left" | "right" | "all")
+        {
+            br_clear = Some(val.into_owned());
+        }
+    }
+    let key = match br_type.as_deref() {
+        Some("page") => "\x0c",
+        Some("column") => "\x0b",
+        _ => "\n",
+    };
+    let mut xml = String::from("<w:br");
+    if let Some(t) = br_type {
+        xml.push_str(" w:type=\"");
+        xml.push_str(&t);
+        xml.push('"');
+    }
+    if let Some(c) = br_clear {
+        xml.push_str(" w:clear=\"");
+        xml.push_str(&c);
+        xml.push('"');
+    }
+    xml.push_str("/>");
+    (xml, key)
+}
+
+fn sanitize_empty_w_element(local: &str, e: &BytesStart<'_>) -> String {
+    let mut xml = String::new();
+    write_sanitized_w_start(&mut xml, local, e, true);
+    xml
+}
+
+fn push_note_reference_if_allowed(
+    runs: &mut Vec<FallbackRun>,
+    current_rpr: &Option<String>,
+    tag: &str,
+    e: &BytesStart<'_>,
+    allowed: Option<&HashSet<i32>>,
+    is_base_side: bool,
+) {
+    let Some(id) = first_w_id_attr(e).and_then(|v| v.trim().parse::<i32>().ok()) else {
+        return;
+    };
+    if allowed.is_some_and(|set| set.contains(&id)) {
+        runs.push(FallbackRun {
+            rpr_xml: current_rpr.clone(),
+            text: String::new(),
+            kind: FallbackRunKind::RunControl(format!("<w:{tag} w:id=\"{id}\"/>")),
+        });
+    } else if is_base_side && id > 0 {
+        runs.push(FallbackRun {
+            rpr_xml: current_rpr.clone(),
+            text: String::new(),
+            kind: FallbackRunKind::BaseRichMatch {
+                match_key_tag: 1,
+                match_key: format!("<w:{tag} w:id=\"{id}\"/>"),
+                fallback_runs: Vec::new(),
+            },
+        });
+    }
+}
+
+fn extract_fallback_runs_into(
     raw: &str,
-    is_strict: bool,
-    allowed_styles: Option<&HashSet<String>>,
-    allowed_nums: Option<&HashSet<String>>,
+    ctx: &FallbackExtractCtx<'_>,
+    runs: &mut Vec<FallbackRun>,
+) {
+    let sub = extract_fallback_paragraph_inner(raw, ctx, false);
+    runs.extend(sub.runs);
+}
+
+fn extract_fallback_paragraph(raw: &str, ctx: &FallbackExtractCtx<'_>) -> FallbackPara {
+    extract_fallback_paragraph_inner(raw, ctx, true)
+}
+
+fn extract_fallback_paragraph_inner(
+    raw: &str,
+    ctx: &FallbackExtractCtx<'_>,
+    allow_para_wrappers: bool,
 ) -> FallbackPara {
     let mut reader = NsReader::from_str(raw);
     let mut depth = 0usize;
@@ -40780,6 +42249,9 @@ fn extract_fallback_paragraph(
             Break,
             ReadPpr,
             ReadRpr,
+            ReadRunRaw,
+            ReadParaMath,
+            ReadParaHyperlink,
         }
         let step = {
             let (ns, event) = match reader.read_resolved_event() {
@@ -40791,16 +42263,43 @@ fn extract_fallback_paragraph(
                     depth += 1;
                     if skip_depth.is_some() {
                         ParaStep::Continue
-                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
-                        skip_depth = Some(depth);
-                        ParaStep::Continue
-                    } else if is_word_elem(&ns, e.name()) {
+                    } else if is_mc_elem(&ns, e.name()) {
                         match e.local_name().as_ref() {
-                            b"del" | b"moveFrom" => {
+                            b"Fallback" => {
                                 skip_depth = Some(depth);
                                 ParaStep::Continue
                             }
-                            b"pPr" if depth == 2 => ParaStep::ReadPpr,
+                            b"AlternateContent" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                ParaStep::ReadRunRaw
+                            }
+                            _ => ParaStep::Continue,
+                        }
+                    } else if is_math_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"oMath" | b"oMathPara"
+                                if allow_para_wrappers && depth == 2 && run_depth.is_none() =>
+                            {
+                                ParaStep::ReadParaMath
+                            }
+                            _ => ParaStep::Continue,
+                        }
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" | b"txbxContent" | b"instrText"
+                            | b"delInstrText" => {
+                                skip_depth = Some(depth);
+                                ParaStep::Continue
+                            }
+                            b"pPr" if allow_para_wrappers && depth == 2 => ParaStep::ReadPpr,
+                            b"hyperlink"
+                                if allow_para_wrappers
+                                    && depth == 2
+                                    && run_depth.is_none()
+                                    && (ctx.allow_raw_safe || ctx.is_base_side)
+                                    && !ctx.is_strict =>
+                            {
+                                ParaStep::ReadParaHyperlink
+                            }
                             b"r" => {
                                 run_depth = Some(depth);
                                 current_rpr = None;
@@ -40809,9 +42308,97 @@ fn extract_fallback_paragraph(
                             b"rPr" if run_depth.is_some_and(|rd| depth == rd + 1) => {
                                 ParaStep::ReadRpr
                             }
+                            b"drawing" | b"pict" | b"object"
+                                if run_depth.is_some_and(|rd| depth == rd + 1) =>
+                            {
+                                ParaStep::ReadRunRaw
+                            }
+                            b"footnoteReference" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                push_note_reference_if_allowed(
+                                    &mut runs,
+                                    &current_rpr,
+                                    "footnoteReference",
+                                    e,
+                                    ctx.allowed_footnotes,
+                                    ctx.is_base_side,
+                                );
+                                skip_depth = Some(depth);
+                                ParaStep::Continue
+                            }
+                            b"endnoteReference" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                push_note_reference_if_allowed(
+                                    &mut runs,
+                                    &current_rpr,
+                                    "endnoteReference",
+                                    e,
+                                    ctx.allowed_endnotes,
+                                    ctx.is_base_side,
+                                );
+                                skip_depth = Some(depth);
+                                ParaStep::Continue
+                            }
                             b"t" => {
                                 in_text = true;
                                 current_text.clear();
+                                ParaStep::Continue
+                            }
+                            b"br" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                let (xml, key) = sanitize_inline_break_xml(e);
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: key.to_owned(),
+                                    kind: FallbackRunKind::RunControl(xml),
+                                });
+                                ParaStep::Continue
+                            }
+                            b"tab" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: "\t".to_owned(),
+                                    kind: FallbackRunKind::RunControl("<w:tab/>".to_owned()),
+                                });
+                                ParaStep::Continue
+                            }
+                            b"cr" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: "\n".to_owned(),
+                                    kind: FallbackRunKind::RunControl("<w:cr/>".to_owned()),
+                                });
+                                ParaStep::Continue
+                            }
+                            b"noBreakHyphen" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: "\u{2011}".to_owned(),
+                                    kind: FallbackRunKind::RunControl(
+                                        "<w:noBreakHyphen/>".to_owned(),
+                                    ),
+                                });
+                                ParaStep::Continue
+                            }
+                            b"softHyphen" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: String::new(),
+                                    kind: FallbackRunKind::RunControl("<w:softHyphen/>".to_owned()),
+                                });
+                                ParaStep::Continue
+                            }
+                            b"sym" | b"ptab"
+                                if run_depth.is_some_and(|rd| depth == rd + 1)
+                                    && !element_has_r_id_attr(e) =>
+                            {
+                                if let Ok(local) = std::str::from_utf8(e.local_name().as_ref()) {
+                                    runs.push(FallbackRun {
+                                        rpr_xml: current_rpr.clone(),
+                                        text: String::new(),
+                                        kind: FallbackRunKind::RunControl(
+                                            sanitize_empty_w_element(local, e),
+                                        ),
+                                    });
+                                }
+                                skip_depth = Some(depth);
                                 ParaStep::Continue
                             }
                             _ => ParaStep::Continue,
@@ -40821,12 +42408,84 @@ fn extract_fallback_paragraph(
                     }
                 }
                 Event::Empty(ref e) => {
-                    if skip_depth.is_none()
-                        && is_word_elem(&ns, e.name())
-                        && e.local_name().as_ref() == b"pPr"
-                        && depth == 1
-                    {
-                        ppr_xml = None;
+                    if skip_depth.is_none() && is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"pPr" if allow_para_wrappers && depth == 1 => {
+                                ppr_xml = None;
+                            }
+                            b"br" if run_depth == Some(depth) => {
+                                let (xml, key) = sanitize_inline_break_xml(e);
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: key.to_owned(),
+                                    kind: FallbackRunKind::RunControl(xml),
+                                });
+                            }
+                            b"tab" if run_depth == Some(depth) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: "\t".to_owned(),
+                                    kind: FallbackRunKind::RunControl("<w:tab/>".to_owned()),
+                                });
+                            }
+                            b"cr" if run_depth == Some(depth) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: "\n".to_owned(),
+                                    kind: FallbackRunKind::RunControl("<w:cr/>".to_owned()),
+                                });
+                            }
+                            b"noBreakHyphen" if run_depth == Some(depth) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: "\u{2011}".to_owned(),
+                                    kind: FallbackRunKind::RunControl(
+                                        "<w:noBreakHyphen/>".to_owned(),
+                                    ),
+                                });
+                            }
+                            b"softHyphen" if run_depth == Some(depth) => {
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: String::new(),
+                                    kind: FallbackRunKind::RunControl("<w:softHyphen/>".to_owned()),
+                                });
+                            }
+                            b"sym" | b"ptab"
+                                if run_depth == Some(depth) && !element_has_r_id_attr(e) =>
+                            {
+                                if let Ok(local) = std::str::from_utf8(e.local_name().as_ref()) {
+                                    runs.push(FallbackRun {
+                                        rpr_xml: current_rpr.clone(),
+                                        text: String::new(),
+                                        kind: FallbackRunKind::RunControl(
+                                            sanitize_empty_w_element(local, e),
+                                        ),
+                                    });
+                                }
+                            }
+                            b"footnoteReference" if run_depth == Some(depth) => {
+                                push_note_reference_if_allowed(
+                                    &mut runs,
+                                    &current_rpr,
+                                    "footnoteReference",
+                                    e,
+                                    ctx.allowed_footnotes,
+                                    ctx.is_base_side,
+                                );
+                            }
+                            b"endnoteReference" if run_depth == Some(depth) => {
+                                push_note_reference_if_allowed(
+                                    &mut runs,
+                                    &current_rpr,
+                                    "endnoteReference",
+                                    e,
+                                    ctx.allowed_endnotes,
+                                    ctx.is_base_side,
+                                );
+                            }
+                            _ => {}
+                        }
                     }
                     ParaStep::Continue
                 }
@@ -40862,16 +42521,11 @@ fn extract_fallback_paragraph(
                         {
                             in_text = false;
                             if !current_text.is_empty() {
-                                if let Some(last) = runs.last_mut()
-                                    && last.rpr_xml == current_rpr
-                                {
-                                    last.text.push_str(&current_text);
-                                } else {
-                                    runs.push(FallbackRun {
-                                        rpr_xml: current_rpr.clone(),
-                                        text: std::mem::take(&mut current_text),
-                                    });
-                                }
+                                runs.push(FallbackRun {
+                                    rpr_xml: current_rpr.clone(),
+                                    text: std::mem::take(&mut current_text),
+                                    kind: FallbackRunKind::Text,
+                                });
                             }
                             current_text.clear();
                         }
@@ -40896,16 +42550,147 @@ fn extract_fallback_paragraph(
                         slice,
                         "pPr",
                         SAFE_PPR_CHILDREN,
-                        allowed_styles,
-                        allowed_nums,
+                        ctx.allowed_styles,
+                        ctx.allowed_nums,
+                        ctx.num_remap,
+                        ctx.allow_raw_safe && !ctx.is_strict,
                     );
                 }
                 depth -= 1;
             }
             ParaStep::ReadRpr => {
                 if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
-                    current_rpr =
-                        sanitize_w_subtree(slice, "rPr", SAFE_RPR_CHILDREN, allowed_styles, None);
+                    current_rpr = sanitize_w_subtree(
+                        slice,
+                        "rPr",
+                        SAFE_RPR_CHILDREN,
+                        ctx.allowed_styles,
+                        None,
+                        None,
+                        false,
+                    );
+                }
+                depth -= 1;
+            }
+            ParaStep::ReadRunRaw => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start)
+                    && !ctx.is_strict
+                    && raw_xml_is_verbatim_safe(slice)
+                {
+                    if ctx.allow_raw_safe {
+                        runs.push(FallbackRun {
+                            rpr_xml: current_rpr.clone(),
+                            text: String::new(),
+                            kind: FallbackRunKind::RunControl(slice.to_owned()),
+                        });
+                    } else if ctx.is_base_side {
+                        runs.push(FallbackRun {
+                            rpr_xml: current_rpr.clone(),
+                            text: String::new(),
+                            kind: FallbackRunKind::BaseRichMatch {
+                                match_key_tag: 1,
+                                match_key: slice.to_owned(),
+                                fallback_runs: Vec::new(),
+                            },
+                        });
+                    }
+                }
+                depth -= 1;
+            }
+            ParaStep::ReadParaMath => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                    let math_text = extract_plain_text_from_xml(slice);
+                    let plain_runs = if math_text.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![FallbackRun {
+                            rpr_xml: None,
+                            text: math_text.clone(),
+                            kind: FallbackRunKind::Text,
+                        }]
+                    };
+                    if ctx.allow_raw_safe
+                        && !ctx.is_strict
+                        && ctx.doc_has_math_ns
+                        && raw_xml_is_verbatim_safe(slice)
+                        && !slice.contains("r:id=")
+                        && !slice.contains("r:embed=")
+                    {
+                        runs.push(FallbackRun {
+                            rpr_xml: None,
+                            text: math_text,
+                            kind: FallbackRunKind::ParaRaw {
+                                xml: slice.to_owned(),
+                                wrap_inner_runs: false,
+                                plain_runs,
+                            },
+                        });
+                    } else if ctx.is_base_side
+                        && !ctx.is_strict
+                        && raw_xml_is_verbatim_safe(slice)
+                        && !slice.contains("r:id=")
+                        && !slice.contains("r:embed=")
+                    {
+                        runs.push(FallbackRun {
+                            rpr_xml: None,
+                            text: math_text,
+                            kind: FallbackRunKind::BaseRichMatch {
+                                match_key_tag: 2,
+                                match_key: slice.to_owned(),
+                                fallback_runs: plain_runs,
+                            },
+                        });
+                    } else if !math_text.is_empty() {
+                        runs.push(FallbackRun {
+                            rpr_xml: None,
+                            text: math_text,
+                            kind: FallbackRunKind::Text,
+                        });
+                    }
+                }
+                depth -= 1;
+            }
+            ParaStep::ReadParaHyperlink => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                    let valid_wrapper = !ctx.is_strict
+                        && raw_xml_is_verbatim_safe(slice)
+                        && !slice.contains("<w:txbxContent")
+                        && para_wrapper_has_only_direct_runs(slice);
+                    if valid_wrapper && (ctx.allow_raw_safe || ctx.is_base_side) {
+                        let plain_ctx = FallbackExtractCtx {
+                            allow_raw_safe: false,
+                            allowed_footnotes: None,
+                            allowed_endnotes: None,
+                            doc_has_math_ns: false,
+                            is_base_side: false,
+                            ..*ctx
+                        };
+                        let plain_runs =
+                            extract_fallback_paragraph_inner(slice, &plain_ctx, false).runs;
+                        if ctx.allow_raw_safe {
+                            runs.push(FallbackRun {
+                                rpr_xml: None,
+                                text: extract_plain_text_from_xml(slice),
+                                kind: FallbackRunKind::ParaRaw {
+                                    xml: slice.to_owned(),
+                                    wrap_inner_runs: true,
+                                    plain_runs,
+                                },
+                            });
+                        } else {
+                            runs.push(FallbackRun {
+                                rpr_xml: None,
+                                text: extract_plain_text_from_xml(slice),
+                                kind: FallbackRunKind::BaseRichMatch {
+                                    match_key_tag: 2,
+                                    match_key: slice.to_owned(),
+                                    fallback_runs: plain_runs,
+                                },
+                            });
+                        }
+                    } else {
+                        extract_fallback_runs_into(slice, ctx, &mut runs);
+                    }
                 }
                 depth -= 1;
             }
@@ -40913,7 +42698,11 @@ fn extract_fallback_paragraph(
     }
 
     let plain_text: String = runs.iter().map(|r| r.text.as_str()).collect();
-    let raw_safe_xml = if !is_strict && raw_xml_is_verbatim_safe(raw) {
+    let raw_safe_xml = if allow_para_wrappers
+        && ctx.allow_raw_safe
+        && !ctx.is_strict
+        && raw_xml_is_verbatim_safe(raw)
+    {
         Some(raw.to_owned())
     } else {
         None
@@ -40926,12 +42715,7 @@ fn extract_fallback_paragraph(
     }
 }
 
-fn extract_cell_paragraphs(
-    raw_tc: &str,
-    is_strict: bool,
-    allowed_styles: Option<&HashSet<String>>,
-    allowed_nums: Option<&HashSet<String>>,
-) -> FallbackCell {
+fn extract_cell_paragraphs(raw_tc: &str, ctx: &FallbackExtractCtx<'_>) -> FallbackCell {
     let mut reader = NsReader::from_str(raw_tc);
     let mut depth = 0usize;
     let mut skip_depth: Option<usize> = None;
@@ -40993,19 +42777,21 @@ fn extract_cell_paragraphs(
             CellStep::ReadTcPr => {
                 if let Some(slice) = read_balanced_element_slice(raw_tc, &mut reader, elem_start) {
                     grid_span = parse_grid_span(slice).unwrap_or(1).max(1);
-                    tc_pr_xml =
-                        sanitize_w_subtree(slice, "tcPr", SAFE_TCPR_CHILDREN, allowed_styles, None);
+                    tc_pr_xml = sanitize_w_subtree(
+                        slice,
+                        "tcPr",
+                        SAFE_TCPR_CHILDREN,
+                        ctx.allowed_styles,
+                        None,
+                        None,
+                        false,
+                    );
                 }
                 depth -= 1;
             }
             CellStep::ReadPara => {
                 if let Some(slice) = read_balanced_element_slice(raw_tc, &mut reader, elem_start) {
-                    paragraphs.push(extract_fallback_paragraph(
-                        slice,
-                        is_strict,
-                        allowed_styles,
-                        allowed_nums,
-                    ));
+                    paragraphs.push(extract_fallback_paragraph(slice, ctx));
                 }
                 depth -= 1;
             }
@@ -41035,12 +42821,7 @@ fn parse_grid_span(raw_tc_pr: &str) -> Option<usize> {
     }
 }
 
-fn extract_fallback_row(
-    raw_tr: &str,
-    is_strict: bool,
-    allowed_styles: Option<&HashSet<String>>,
-    allowed_nums: Option<&HashSet<String>>,
-) -> FallbackRow {
+fn extract_fallback_row(raw_tr: &str, ctx: &FallbackExtractCtx<'_>) -> FallbackRow {
     let mut reader = NsReader::from_str(raw_tr);
     let mut depth = 0usize;
     let mut skip_depth: Option<usize> = None;
@@ -41100,18 +42881,21 @@ fn extract_fallback_row(
             RowStep::Break => break,
             RowStep::ReadTrPr => {
                 if let Some(slice) = read_balanced_element_slice(raw_tr, &mut reader, elem_start) {
-                    tr_pr_xml = sanitize_w_subtree(slice, "trPr", SAFE_TRPR_CHILDREN, None, None);
+                    tr_pr_xml = sanitize_w_subtree(
+                        slice,
+                        "trPr",
+                        SAFE_TRPR_CHILDREN,
+                        None,
+                        None,
+                        None,
+                        false,
+                    );
                 }
                 depth -= 1;
             }
             RowStep::ReadTc => {
                 if let Some(slice) = read_balanced_element_slice(raw_tr, &mut reader, elem_start) {
-                    cells.push(extract_cell_paragraphs(
-                        slice,
-                        is_strict,
-                        allowed_styles,
-                        allowed_nums,
-                    ));
+                    cells.push(extract_cell_paragraphs(slice, ctx));
                 }
                 depth -= 1;
             }
@@ -41130,12 +42914,7 @@ fn extract_fallback_row(
     }
 }
 
-fn extract_fallback_table(
-    raw_tbl: &str,
-    is_strict: bool,
-    allowed_styles: Option<&HashSet<String>>,
-    allowed_nums: Option<&HashSet<String>>,
-) -> FallbackTable {
+fn extract_fallback_table(raw_tbl: &str, ctx: &FallbackExtractCtx<'_>) -> FallbackTable {
     let mut reader = NsReader::from_str(raw_tbl);
     let mut depth = 0usize;
     let mut skip_depth: Option<usize> = None;
@@ -41202,26 +42981,24 @@ fn extract_fallback_table(
                         slice,
                         "tblPr",
                         SAFE_TBLPR_CHILDREN,
-                        allowed_styles,
+                        ctx.allowed_styles,
                         None,
+                        None,
+                        false,
                     );
                 }
                 depth -= 1;
             }
             TblStep::ReadTblGrid => {
                 if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
-                    tbl_grid_xml = sanitize_w_subtree(slice, "tblGrid", &["gridCol"], None, None);
+                    tbl_grid_xml =
+                        sanitize_w_subtree(slice, "tblGrid", &["gridCol"], None, None, None, false);
                 }
                 depth -= 1;
             }
             TblStep::ReadTr => {
                 if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
-                    rows.push(extract_fallback_row(
-                        slice,
-                        is_strict,
-                        allowed_styles,
-                        allowed_nums,
-                    ));
+                    rows.push(extract_fallback_row(slice, ctx));
                 }
                 depth -= 1;
             }
@@ -41233,7 +43010,8 @@ fn extract_fallback_table(
         .map(|r| r.plain_text.as_str())
         .collect::<Vec<_>>()
         .join("\n");
-    let raw_safe_xml = if !is_strict && raw_xml_is_verbatim_safe(raw_tbl) {
+    let raw_safe_xml = if ctx.allow_raw_safe && !ctx.is_strict && raw_xml_is_verbatim_safe(raw_tbl)
+    {
         Some(raw_tbl.to_owned())
     } else {
         None
@@ -41247,11 +43025,7 @@ fn extract_fallback_table(
     }
 }
 
-fn extract_fallback_body(
-    xml: &str,
-    allowed_styles: Option<&HashSet<String>>,
-    allowed_nums: Option<&HashSet<String>>,
-) -> Result<FallbackBody> {
+fn extract_fallback_body(xml: &str, base_ctx: &FallbackExtractCtx<'_>) -> Result<FallbackBody> {
     let mut reader = NsReader::from_str(xml);
     let mut is_strict = false;
     let mut doc_open_tag = String::from(
@@ -41338,6 +43112,13 @@ fn extract_fallback_body(
                 _ => BodyStep::Continue,
             }
         };
+        let doc_has_math_ns =
+            doc_open_tag.contains("http://schemas.openxmlformats.org/officeDocument/2006/math");
+        let ctx = FallbackExtractCtx {
+            is_strict,
+            doc_has_math_ns: base_ctx.doc_has_math_ns && !is_strict && doc_has_math_ns,
+            ..*base_ctx
+        };
         match step {
             BodyStep::Continue => {}
             BodyStep::Break => break,
@@ -41352,22 +43133,14 @@ fn extract_fallback_body(
             BodyStep::ReadPara => {
                 if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
                     blocks.push(FallbackBlock::Paragraph(extract_fallback_paragraph(
-                        slice,
-                        is_strict,
-                        allowed_styles,
-                        allowed_nums,
+                        slice, &ctx,
                     )));
                 }
                 body_depth -= 1;
             }
             BodyStep::ReadTbl => {
                 if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
-                    blocks.push(FallbackBlock::Table(extract_fallback_table(
-                        slice,
-                        is_strict,
-                        allowed_styles,
-                        allowed_nums,
-                    )));
+                    blocks.push(FallbackBlock::Table(extract_fallback_table(slice, &ctx)));
                 }
                 body_depth -= 1;
             }
@@ -41391,6 +43164,8 @@ fn extract_fallback_body(
                         ],
                         None,
                         None,
+                        None,
+                        ctx.allow_raw_safe,
                     );
                 }
                 body_depth -= 1;
@@ -41406,7 +43181,7 @@ fn extract_fallback_body(
     })
 }
 
-fn lcs_diff<T: Eq>(left: &[T], right: &[T]) -> Vec<DiffOp> {
+fn lcs_diff<T: Eq + std::hash::Hash>(left: &[T], right: &[T]) -> Vec<DiffOp> {
     let mut prefix = 0usize;
     while prefix < left.len() && prefix < right.len() && left[prefix] == right[prefix] {
         prefix += 1;
@@ -41438,20 +43213,45 @@ fn lcs_diff<T: Eq>(left: &[T], right: &[T]) -> Vec<DiffOp> {
     } else if l_mid.len().saturating_mul(r_mid.len()) <= 2_000_000 {
         let m = l_mid.len();
         let n = r_mid.len();
+        let mut intern: HashMap<&T, u32> = HashMap::with_capacity(m.saturating_add(n));
+        let mut next_id = 0u32;
+        let l_ids: Vec<u32> = l_mid
+            .iter()
+            .map(|item| {
+                *intern.entry(item).or_insert_with(|| {
+                    let id = next_id;
+                    next_id += 1;
+                    id
+                })
+            })
+            .collect();
+        let r_ids: Vec<u32> = r_mid
+            .iter()
+            .map(|item| {
+                *intern.entry(item).or_insert_with(|| {
+                    let id = next_id;
+                    next_id += 1;
+                    id
+                })
+            })
+            .collect();
         let stride = n + 1;
         let mut dp = vec![0u32; (m + 1) * stride];
         for i in (0..m).rev() {
+            let li = l_ids[i];
+            let row = i * stride;
+            let next_row = (i + 1) * stride;
             for j in (0..n).rev() {
-                dp[i * stride + j] = if l_mid[i] == r_mid[j] {
-                    dp[(i + 1) * stride + (j + 1)] + 1
+                dp[row + j] = if li == r_ids[j] {
+                    dp[next_row + j + 1] + 1
                 } else {
-                    dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)])
+                    dp[next_row + j].max(dp[row + j + 1])
                 };
             }
         }
         let (mut i, mut j) = (0usize, 0usize);
         while i < m && j < n {
-            if l_mid[i] == r_mid[j] {
+            if l_ids[i] == r_ids[j] {
                 ops.push(DiffOp::Equal(prefix + i, prefix + j));
                 i += 1;
                 j += 1;
@@ -41491,10 +43291,19 @@ fn lcs_diff<T: Eq>(left: &[T], right: &[T]) -> Vec<DiffOp> {
 fn word_jaccard(a: &str, b: &str) -> f64 {
     let wa: HashSet<&str> = a.split_whitespace().collect();
     let wb: HashSet<&str> = b.split_whitespace().collect();
+    word_jaccard_sets(&wa, &wb)
+}
+
+fn word_jaccard_sets(wa: &HashSet<&str>, wb: &HashSet<&str>) -> f64 {
     if wa.is_empty() && wb.is_empty() {
         return 1.0;
     }
-    let inter = wa.intersection(&wb).count();
+    let (smaller, larger) = if wa.len() <= wb.len() {
+        (wa, wb)
+    } else {
+        (wb, wa)
+    };
+    let inter = smaller.iter().filter(|w| larger.contains(*w)).count();
     let union = wa.len() + wb.len() - inter;
     if union == 0 {
         0.0
@@ -41503,22 +43312,46 @@ fn word_jaccard(a: &str, b: &str) -> f64 {
     }
 }
 
-fn tokenize_runs(
-    runs: &[FallbackRun],
-    granularity: ComparisonGranularity,
-) -> Vec<(Option<String>, String)> {
+fn tokenize_runs(runs: &[FallbackRun], granularity: ComparisonGranularity) -> Vec<FallbackRun> {
+    let mut merged: Vec<FallbackRun> = Vec::with_capacity(runs.len());
+    if granularity == ComparisonGranularity::Run {
+        merged.extend(runs.iter().cloned());
+    } else {
+        // Coalesce adjacent plain-text runs with identical formatting so Word and
+        // Character diffs never split words across rsidR/adjacent run boundaries.
+        for run in runs {
+            if matches!(run.kind, FallbackRunKind::Text)
+                && let Some(last) = merged.last_mut()
+                && matches!(last.kind, FallbackRunKind::Text)
+                && last.rpr_xml == run.rpr_xml
+            {
+                last.text.push_str(&run.text);
+            } else {
+                merged.push(run.clone());
+            }
+        }
+    }
+
     let mut tokens = Vec::new();
-    for run in runs {
+    for run in &merged {
+        if !matches!(run.kind, FallbackRunKind::Text) {
+            tokens.push(run.clone());
+            continue;
+        }
         if run.text.is_empty() {
             continue;
         }
         match granularity {
             ComparisonGranularity::Run => {
-                tokens.push((run.rpr_xml.clone(), run.text.clone()));
+                tokens.push(run.clone());
             }
             ComparisonGranularity::Character => {
                 for ch in run.text.chars() {
-                    tokens.push((run.rpr_xml.clone(), ch.to_string()));
+                    tokens.push(FallbackRun {
+                        rpr_xml: run.rpr_xml.clone(),
+                        text: ch.to_string(),
+                        kind: FallbackRunKind::Text,
+                    });
                 }
             }
             ComparisonGranularity::Word => {
@@ -41534,22 +43367,38 @@ fn tokenize_runs(
                     };
                     if ch_mode == 3 {
                         if !cur.is_empty() {
-                            tokens.push((run.rpr_xml.clone(), std::mem::take(&mut cur)));
+                            tokens.push(FallbackRun {
+                                rpr_xml: run.rpr_xml.clone(),
+                                text: std::mem::take(&mut cur),
+                                kind: FallbackRunKind::Text,
+                            });
                             mode = 0;
                         }
-                        tokens.push((run.rpr_xml.clone(), ch.to_string()));
+                        tokens.push(FallbackRun {
+                            rpr_xml: run.rpr_xml.clone(),
+                            text: ch.to_string(),
+                            kind: FallbackRunKind::Text,
+                        });
                     } else if ch_mode == mode {
                         cur.push(ch);
                     } else {
                         if !cur.is_empty() {
-                            tokens.push((run.rpr_xml.clone(), std::mem::take(&mut cur)));
+                            tokens.push(FallbackRun {
+                                rpr_xml: run.rpr_xml.clone(),
+                                text: std::mem::take(&mut cur),
+                                kind: FallbackRunKind::Text,
+                            });
                         }
                         cur.push(ch);
                         mode = ch_mode;
                     }
                 }
                 if !cur.is_empty() {
-                    tokens.push((run.rpr_xml.clone(), cur));
+                    tokens.push(FallbackRun {
+                        rpr_xml: run.rpr_xml.clone(),
+                        text: cur,
+                        kind: FallbackRunKind::Text,
+                    });
                 }
             }
         }
@@ -41563,21 +43412,623 @@ fn alloc_rev_id(next_id: &mut i32) -> i32 {
     id
 }
 
-fn push_run_xml(out: &mut String, rpr_xml: Option<&str>, text: &str, deleted: bool) {
-    out.push_str("<w:r>");
-    if let Some(rpr) = rpr_xml {
-        out.push_str(rpr);
+fn push_rpr_with_change(
+    out: &mut String,
+    base_rpr: Option<&str>,
+    next_rpr: Option<&str>,
+    ignore_formatting: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if ignore_formatting || base_rpr == next_rpr {
+        if let Some(rpr) = next_rpr {
+            out.push_str(rpr);
+        }
+        return;
     }
-    if deleted {
-        out.push_str("<w:delText xml:space=\"preserve\">");
-        out.push_str(&escape_xml_text(text));
-        out.push_str("</w:delText>");
-    } else {
-        out.push_str("<w:t xml:space=\"preserve\">");
-        out.push_str(&escape_xml_text(text));
-        out.push_str("</w:t>");
+    let id = alloc_rev_id(next_id);
+    let old_rpr = base_rpr.unwrap_or("<w:rPr/>");
+    let change = format!(
+        "<w:rPrChange w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">{old_rpr}</w:rPrChange>"
+    );
+    match next_rpr {
+        Some(rpr) => {
+            if let Some(prefix) = rpr.strip_suffix("</w:rPr>") {
+                out.push_str(prefix);
+                out.push_str(&change);
+                out.push_str("</w:rPr>");
+            } else {
+                out.push_str("<w:rPr>");
+                out.push_str(&change);
+                out.push_str("</w:rPr>");
+            }
+        }
+        None => {
+            out.push_str("<w:rPr>");
+            out.push_str(&change);
+            out.push_str("</w:rPr>");
+        }
     }
-    out.push_str("</w:r>");
+}
+
+fn split_ppr_parts(ppr_xml: Option<&str>) -> (Option<String>, Option<String>, Option<String>) {
+    let Some(raw) = ppr_xml else {
+        return (None, None, None);
+    };
+    let mut reader = NsReader::from_str(raw);
+    let mut depth = 0usize;
+    let mut body = String::new();
+    let mut mark_rpr: Option<String> = None;
+    let mut sect_pr: Option<String> = None;
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => break,
+        };
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                if depth == 2 && is_word_elem(&ns, e.name()) {
+                    let local = e.local_name();
+                    let local_bytes = local.as_ref().to_vec();
+                    if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                        match local_bytes.as_slice() {
+                            b"rPr" => mark_rpr = Some(slice.to_owned()),
+                            b"sectPr" => sect_pr = Some(slice.to_owned()),
+                            other if other.ends_with(b"Change") => {}
+                            _ => body.push_str(slice),
+                        }
+                    }
+                    depth -= 1;
+                }
+            }
+            Event::Empty(ref e) => {
+                if depth == 1 && is_word_elem(&ns, e.name()) {
+                    let end = reader.buffer_position() as usize;
+                    if let Some(tag_slice) = raw.get(elem_start..end)
+                        && let Some(open_idx) = tag_slice.rfind('<')
+                    {
+                        let slice = &tag_slice[open_idx..];
+                        match e.local_name().as_ref() {
+                            b"rPr" => {}
+                            b"sectPr" => sect_pr = Some(slice.to_owned()),
+                            other if other.ends_with(b"Change") => {}
+                            _ => body.push_str(slice),
+                        }
+                    }
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let body_opt = (!body.is_empty()).then_some(body);
+    (body_opt, mark_rpr, sect_pr)
+}
+
+fn push_ppr_with_change(
+    out: &mut String,
+    base_ppr: Option<&str>,
+    next_ppr: Option<&str>,
+    ignore_formatting: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let (base_body, base_rpr, base_sect) = split_ppr_parts(base_ppr);
+    let (next_body, next_rpr, next_sect) = split_ppr_parts(next_ppr);
+    let body_changed = !ignore_formatting && base_body != next_body;
+    let rpr_changed = !ignore_formatting && base_rpr != next_rpr;
+    let eff_sect = next_sect.as_deref().or(base_sect.as_deref());
+    if next_body.is_none()
+        && next_rpr.is_none()
+        && eff_sect.is_none()
+        && !body_changed
+        && !rpr_changed
+    {
+        return;
+    }
+    out.push_str("<w:pPr>");
+    if let Some(body) = &next_body {
+        out.push_str(body);
+    }
+    push_rpr_with_change(
+        out,
+        base_rpr.as_deref(),
+        next_rpr.as_deref(),
+        ignore_formatting,
+        author_esc,
+        timestamp_esc,
+        next_id,
+    );
+    if let Some(sect) = eff_sect {
+        out.push_str(sect);
+    }
+    if body_changed {
+        let id = alloc_rev_id(next_id);
+        let old_ppr = match &base_body {
+            Some(body) => format!("<w:pPr>{body}</w:pPr>"),
+            None => "<w:pPr/>".to_owned(),
+        };
+        out.push_str(&format!(
+            "<w:pPrChange w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">{old_ppr}</w:pPrChange>"
+        ));
+    }
+    out.push_str("</w:pPr>");
+}
+
+fn fallback_run_diff_key(run: &FallbackRun) -> (u8, &str) {
+    match &run.kind {
+        FallbackRunKind::Text => (0, run.text.as_str()),
+        FallbackRunKind::RunControl(ctrl) => (1, ctrl.as_str()),
+        FallbackRunKind::ParaRaw { xml, .. } => (2, xml.as_str()),
+        FallbackRunKind::BaseRichMatch {
+            match_key_tag,
+            match_key,
+            ..
+        } => (*match_key_tag, match_key.as_str()),
+    }
+}
+
+fn is_host_only_run_control(ctrl: &str) -> bool {
+    ctrl.starts_with("<w:drawing")
+        || ctrl.starts_with("<w:pict")
+        || ctrl.starts_with("<w:object")
+        || ctrl.starts_with("<mc:AlternateContent")
+        || ctrl.starts_with("<w:footnoteReference")
+        || ctrl.starts_with("<w:endnoteReference")
+}
+
+fn fallback_para_formatting_equal(lp: &FallbackPara, rp: &FallbackPara) -> bool {
+    let (lb, lr, _) = split_ppr_parts(lp.ppr_xml.as_deref());
+    let (rb, rr, _) = split_ppr_parts(rp.ppr_xml.as_deref());
+    if lb != rb || lr != rr {
+        return false;
+    }
+    fn push_normalized(out: &mut Vec<FallbackRun>, run: &FallbackRun) {
+        match &run.kind {
+            FallbackRunKind::Text => {
+                if let Some(last) = out.last_mut()
+                    && matches!(last.kind, FallbackRunKind::Text)
+                    && last.rpr_xml == run.rpr_xml
+                {
+                    last.text.push_str(&run.text);
+                } else {
+                    out.push(run.clone());
+                }
+            }
+            FallbackRunKind::RunControl(ctrl) => {
+                if !is_host_only_run_control(ctrl) {
+                    out.push(run.clone());
+                }
+            }
+            FallbackRunKind::ParaRaw { plain_runs, .. }
+            | FallbackRunKind::BaseRichMatch {
+                fallback_runs: plain_runs,
+                ..
+            } => {
+                for sub in plain_runs {
+                    push_normalized(out, sub);
+                }
+            }
+        }
+    }
+    let normalize = |runs: &[FallbackRun]| -> Vec<FallbackRun> {
+        let mut out = Vec::with_capacity(runs.len());
+        for run in runs {
+            push_normalized(&mut out, run);
+        }
+        out
+    };
+    normalize(&lp.runs) == normalize(&rp.runs)
+}
+
+fn fallback_table_formatting_equal(lt: &FallbackTable, rt: &FallbackTable) -> bool {
+    if lt.tbl_pr_xml != rt.tbl_pr_xml || lt.rows.len() != rt.rows.len() {
+        return false;
+    }
+    lt.rows.iter().zip(&rt.rows).all(|(lr, rr)| {
+        lr.tr_pr_xml == rr.tr_pr_xml
+            && lr.cells.len() == rr.cells.len()
+            && lr.cells.iter().zip(&rr.cells).all(|(lc, rc)| {
+                lc.tc_pr_xml == rc.tc_pr_xml
+                    && lc.grid_span == rc.grid_span
+                    && lc.paragraphs.len() == rc.paragraphs.len()
+                    && lc
+                        .paragraphs
+                        .iter()
+                        .zip(&rc.paragraphs)
+                        .all(|(lp, rp)| fallback_para_formatting_equal(lp, rp))
+            })
+    })
+}
+
+fn rewrite_deleted_run_xml(run_xml: &str) -> String {
+    let mut reader = NsReader::from_str(run_xml);
+    let mut out = String::with_capacity(run_xml.len() + 16);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum Action {
+            Continue,
+            Break,
+            RawTag,
+            PushDelTextOpen,
+            PushDelTextClose,
+            PushEmptyDelText,
+            PushText(String),
+        }
+        let action = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => return String::new(),
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        Action::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"instrText" | b"delInstrText" => {
+                                skip_depth = Some(depth);
+                                Action::Continue
+                            }
+                            b"t" => Action::PushDelTextOpen,
+                            _ => Action::RawTag,
+                        }
+                    } else {
+                        Action::RawTag
+                    }
+                }
+                Event::Empty(ref e) => {
+                    if skip_depth.is_some()
+                        || (is_word_elem(&ns, e.name())
+                            && matches!(e.local_name().as_ref(), b"instrText" | b"delInstrText"))
+                    {
+                        Action::Continue
+                    } else if is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"t" {
+                        Action::PushEmptyDelText
+                    } else {
+                        Action::RawTag
+                    }
+                }
+                Event::End(ref e) => {
+                    if let Some(sd) = skip_depth {
+                        if depth == sd {
+                            skip_depth = None;
+                        }
+                        depth = depth.saturating_sub(1);
+                        Action::Continue
+                    } else {
+                        let is_t = is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"t";
+                        depth = depth.saturating_sub(1);
+                        if is_t {
+                            Action::PushDelTextClose
+                        } else {
+                            Action::RawTag
+                        }
+                    }
+                }
+                Event::Text(ref t) if skip_depth.is_none() => match t.decode() {
+                    Ok(decoded) => Action::PushText(decoded.into_owned()),
+                    Err(_) => Action::Continue,
+                },
+                Event::CData(ref c) if skip_depth.is_none() => match c.decode() {
+                    Ok(decoded) => Action::PushText(decoded.into_owned()),
+                    Err(_) => Action::Continue,
+                },
+                Event::GeneralRef(ref g) if skip_depth.is_none() => {
+                    if let Ok(name) = g.decode()
+                        && let Some(resolved) = resolve_general_ref(&name)
+                    {
+                        Action::PushText(resolved.to_owned())
+                    } else {
+                        Action::Continue
+                    }
+                }
+                Event::Eof => Action::Break,
+                _ => Action::Continue,
+            }
+        };
+        match action {
+            Action::Continue => {}
+            Action::Break => break,
+            Action::PushDelTextOpen => out.push_str("<w:delText xml:space=\"preserve\">"),
+            Action::PushDelTextClose => out.push_str("</w:delText>"),
+            Action::PushEmptyDelText => out.push_str("<w:delText/>"),
+            Action::PushText(s) => out.push_str(&escape_xml_text(&s)),
+            Action::RawTag => {
+                let end = reader.buffer_position() as usize;
+                if let Some(raw_tag) = run_xml
+                    .get(elem_start..end)
+                    .and_then(|s| s.rfind('<').map(|idx| &s[idx..]))
+                {
+                    out.push_str(raw_tag);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn emit_wrapped_para_raw(
+    out: &mut String,
+    xml: &str,
+    wrap_inner_runs: bool,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let tag = if inserted { "ins" } else { "del" };
+    if !wrap_inner_runs {
+        let id = alloc_rev_id(next_id);
+        out.push_str(&format!(
+            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">{xml}</w:{tag}>"
+        ));
+        return;
+    }
+    // Wrap each direct `<w:r>` inside `<w:hyperlink>` so the container shell
+    // stays directly under `<w:p>` (ECMA-376 legal). Non-`<w:r>` children are
+    // already filtered out by `para_wrapper_has_only_direct_runs`.
+    let mut reader = NsReader::from_str(xml);
+    let mut depth = 0usize;
+    let mut rewritten = String::with_capacity(xml.len() + 64);
+    let mut saw_root = false;
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return,
+        };
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                if depth == 1 {
+                    let end = reader.buffer_position() as usize;
+                    if let Some(open_tag) = xml
+                        .get(elem_start..end)
+                        .and_then(|s| s.rfind('<').map(|idx| &s[idx..]))
+                    {
+                        rewritten.push_str(open_tag);
+                        saw_root = true;
+                    } else {
+                        return;
+                    }
+                } else if depth == 2
+                    && is_word_elem(&ns, e.name())
+                    && e.local_name().as_ref() == b"r"
+                {
+                    if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
+                        let id = alloc_rev_id(next_id);
+                        rewritten.push_str(&format!(
+                            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+                        ));
+                        if inserted {
+                            rewritten.push_str(slice);
+                        } else {
+                            rewritten.push_str(&rewrite_deleted_run_xml(slice));
+                        }
+                        rewritten.push_str(&format!("</w:{tag}>"));
+                    }
+                    depth -= 1;
+                } else if depth == 2 {
+                    return;
+                }
+            }
+            Event::Empty(ref e) => {
+                if depth == 0 {
+                    return;
+                }
+                if depth == 1 && is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"r" {
+                    let id = alloc_rev_id(next_id);
+                    rewritten.push_str(&format!(
+                        "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\"><w:r/></w:{tag}>"
+                    ));
+                } else if depth == 1 {
+                    return;
+                }
+            }
+            Event::End(_) => {
+                if depth == 1 {
+                    let end = reader.buffer_position() as usize;
+                    if let Some(close_tag) = xml
+                        .get(elem_start..end)
+                        .and_then(|s| s.rfind('<').map(|idx| &s[idx..]))
+                    {
+                        rewritten.push_str(close_tag);
+                    }
+                }
+                depth = depth.saturating_sub(1);
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if saw_root {
+        out.push_str(&rewritten);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_run_xml_with_change(
+    out: &mut String,
+    base_rpr: Option<&str>,
+    next_rpr: Option<&str>,
+    ignore_formatting: bool,
+    text: &str,
+    kind: &FallbackRunKind,
+    deleted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    match kind {
+        FallbackRunKind::ParaRaw { xml, .. } => {
+            out.push_str(xml);
+        }
+        FallbackRunKind::BaseRichMatch { fallback_runs, .. } => {
+            for sub in fallback_runs {
+                push_run_xml(out, sub.rpr_xml.as_deref(), &sub.text, &sub.kind, deleted);
+            }
+        }
+        FallbackRunKind::RunControl(ctrl) => {
+            out.push_str("<w:r>");
+            push_rpr_with_change(
+                out,
+                base_rpr,
+                next_rpr,
+                ignore_formatting,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+            out.push_str(ctrl);
+            out.push_str("</w:r>");
+        }
+        FallbackRunKind::Text => {
+            out.push_str("<w:r>");
+            push_rpr_with_change(
+                out,
+                base_rpr,
+                next_rpr,
+                ignore_formatting,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+            if deleted {
+                out.push_str("<w:delText xml:space=\"preserve\">");
+                out.push_str(&escape_xml_text(text));
+                out.push_str("</w:delText>");
+            } else {
+                out.push_str("<w:t xml:space=\"preserve\">");
+                out.push_str(&escape_xml_text(text));
+                out.push_str("</w:t>");
+            }
+            out.push_str("</w:r>");
+        }
+    }
+}
+
+fn push_run_xml(
+    out: &mut String,
+    rpr_xml: Option<&str>,
+    text: &str,
+    kind: &FallbackRunKind,
+    deleted: bool,
+) {
+    match kind {
+        FallbackRunKind::ParaRaw { xml, .. } => {
+            out.push_str(xml);
+        }
+        FallbackRunKind::BaseRichMatch { fallback_runs, .. } => {
+            for sub in fallback_runs {
+                push_run_xml(out, sub.rpr_xml.as_deref(), &sub.text, &sub.kind, deleted);
+            }
+        }
+        FallbackRunKind::RunControl(ctrl) => {
+            out.push_str("<w:r>");
+            if let Some(rpr) = rpr_xml {
+                out.push_str(rpr);
+            }
+            out.push_str(ctrl);
+            out.push_str("</w:r>");
+        }
+        FallbackRunKind::Text => {
+            out.push_str("<w:r>");
+            if let Some(rpr) = rpr_xml {
+                out.push_str(rpr);
+            }
+            if deleted {
+                out.push_str("<w:delText xml:space=\"preserve\">");
+                out.push_str(&escape_xml_text(text));
+                out.push_str("</w:delText>");
+            } else {
+                out.push_str("<w:t xml:space=\"preserve\">");
+                out.push_str(&escape_xml_text(text));
+                out.push_str("</w:t>");
+            }
+            out.push_str("</w:r>");
+        }
+    }
+}
+
+fn find_rpr_open_tag(ppr: &str) -> Option<(usize, usize, bool)> {
+    let mut offset = 0usize;
+    while let Some(rel) = ppr[offset..].find("<w:rPr") {
+        let start = offset + rel;
+        let after = start + "<w:rPr".len();
+        let next = ppr.as_bytes().get(after).copied();
+        if matches!(next, Some(b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r'))
+            && let Some(end_rel) = ppr[after..].find('>')
+        {
+            let close_pos = after + end_rel;
+            let self_closing = ppr.as_bytes().get(close_pos.saturating_sub(1)) == Some(&b'/');
+            return Some((start, close_pos + 1, self_closing));
+        }
+        offset = after;
+    }
+    None
+}
+
+fn push_ppr_with_mark_rev(
+    out: &mut String,
+    ppr_xml: Option<&str>,
+    rev_tag: &str,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    // Never mark a section-break carrier paragraph mark as deleted or inserted.
+    if let Some(ppr) = ppr_xml
+        && ppr.contains("<w:sectPr")
+    {
+        out.push_str(ppr);
+        return;
+    }
+    let id = alloc_rev_id(next_id);
+    let rev = format!(
+        "<w:{rev_tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\"/>"
+    );
+    match ppr_xml {
+        None => {
+            out.push_str("<w:pPr><w:rPr>");
+            out.push_str(&rev);
+            out.push_str("</w:rPr></w:pPr>");
+        }
+        Some(ppr) => {
+            if let Some((_, tag_end, self_closing)) = find_rpr_open_tag(ppr) {
+                if self_closing {
+                    out.push_str(&ppr[..tag_end - 2]);
+                    out.push('>');
+                    out.push_str(&rev);
+                    out.push_str("</w:rPr>");
+                    out.push_str(&ppr[tag_end..]);
+                } else {
+                    out.push_str(&ppr[..tag_end]);
+                    out.push_str(&rev);
+                    out.push_str(&ppr[tag_end..]);
+                }
+            } else if let Some(prefix) = ppr.strip_suffix("</w:pPr>") {
+                out.push_str(prefix);
+                out.push_str("<w:rPr>");
+                out.push_str(&rev);
+                out.push_str("</w:rPr></w:pPr>");
+            } else {
+                out.push_str("<w:pPr><w:rPr>");
+                out.push_str(&rev);
+                out.push_str("</w:rPr></w:pPr>");
+            }
+        }
+    }
 }
 
 fn emit_unchanged_paragraph(out: &mut String, para: &FallbackPara) {
@@ -41590,7 +44041,7 @@ fn emit_unchanged_paragraph(out: &mut String, para: &FallbackPara) {
         out.push_str(ppr);
     }
     for run in &para.runs {
-        push_run_xml(out, run.rpr_xml.as_deref(), &run.text, false);
+        push_run_xml(out, run.rpr_xml.as_deref(), &run.text, &run.kind, false);
     }
     out.push_str("</w:p>");
 }
@@ -41599,85 +44050,243 @@ fn emit_whole_paragraph_rev(
     out: &mut String,
     para: &FallbackPara,
     inserted: bool,
+    mark_paragraph: bool,
     author_esc: &str,
     timestamp_esc: &str,
     next_id: &mut i32,
 ) {
     let tag = if inserted { "ins" } else { "del" };
     out.push_str("<w:p>");
-    if let Some(ppr) = &para.ppr_xml {
+    if mark_paragraph {
+        push_ppr_with_mark_rev(
+            out,
+            para.ppr_xml.as_deref(),
+            tag,
+            author_esc,
+            timestamp_esc,
+            next_id,
+        );
+    } else if let Some(ppr) = &para.ppr_xml {
         out.push_str(ppr);
     }
-    if !para.runs.is_empty() {
-        let id = alloc_rev_id(next_id);
-        out.push_str(&format!(
-            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
-        ));
-        for run in &para.runs {
-            push_run_xml(out, run.rpr_xml.as_deref(), &run.text, !inserted);
+    let mut rev_open = false;
+    for run in &para.runs {
+        if let FallbackRunKind::ParaRaw {
+            xml,
+            wrap_inner_runs,
+            ..
+        } = &run.kind
+        {
+            if rev_open {
+                out.push_str(&format!("</w:{tag}>"));
+                rev_open = false;
+            }
+            emit_wrapped_para_raw(
+                out,
+                xml,
+                *wrap_inner_runs,
+                inserted,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+            continue;
         }
+        if let FallbackRunKind::BaseRichMatch { fallback_runs, .. } = &run.kind {
+            if fallback_runs.is_empty() {
+                continue;
+            }
+            if !rev_open {
+                let id = alloc_rev_id(next_id);
+                out.push_str(&format!(
+                    "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+                ));
+                rev_open = true;
+            }
+            for sub in fallback_runs {
+                push_run_xml(out, sub.rpr_xml.as_deref(), &sub.text, &sub.kind, !inserted);
+            }
+            continue;
+        }
+        if !rev_open {
+            let id = alloc_rev_id(next_id);
+            out.push_str(&format!(
+                "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+            ));
+            rev_open = true;
+        }
+        push_run_xml(out, run.rpr_xml.as_deref(), &run.text, &run.kind, !inserted);
+    }
+    if rev_open {
         out.push_str(&format!("</w:{tag}>"));
     }
     out.push_str("</w:p>");
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_diffed_paragraph(
     out: &mut String,
     base: &FallbackPara,
     next: &FallbackPara,
     granularity: ComparisonGranularity,
+    ignore_formatting: bool,
     author_esc: &str,
     timestamp_esc: &str,
     next_id: &mut i32,
 ) {
-    if base.plain_text == next.plain_text {
-        emit_unchanged_paragraph(out, base);
-        return;
-    }
     let left_tokens = tokenize_runs(&base.runs, granularity);
     let right_tokens = tokenize_runs(&next.runs, granularity);
-    let left_texts: Vec<&str> = left_tokens.iter().map(|(_, t)| t.as_str()).collect();
-    let right_texts: Vec<&str> = right_tokens.iter().map(|(_, t)| t.as_str()).collect();
-    let ops = lcs_diff(&left_texts, &right_texts);
+    let left_keys: Vec<(u8, &str)> = left_tokens.iter().map(fallback_run_diff_key).collect();
+    let right_keys: Vec<(u8, &str)> = right_tokens.iter().map(fallback_run_diff_key).collect();
+    let formatting_changed = !ignore_formatting && !fallback_para_formatting_equal(base, next);
+    if left_keys == right_keys && !formatting_changed {
+        emit_unchanged_paragraph(out, next);
+        return;
+    }
 
-    // Coalesce consecutive ops of the same kind (0=equal, 1=del, 2=ins) with same rPr.
-    let mut segments: Vec<(u8, Option<String>, String)> = Vec::new();
-    for op in ops {
-        let (kind, rpr, txt) = match op {
-            DiffOp::Equal(_, j) => (0u8, right_tokens[j].0.as_ref(), right_tokens[j].1.as_str()),
-            DiffOp::Delete(i) => (1u8, left_tokens[i].0.as_ref(), left_tokens[i].1.as_str()),
-            DiffOp::Insert(j) => (2u8, right_tokens[j].0.as_ref(), right_tokens[j].1.as_str()),
-        };
-        if let Some(last) = segments.last_mut()
-            && last.0 == kind
-            && last.1.as_deref() == rpr.map(String::as_str)
+    let ops = if left_keys == right_keys {
+        (0..left_keys.len())
+            .map(|i| DiffOp::Equal(i, i))
+            .collect::<Vec<_>>()
+    } else {
+        lcs_diff(&left_keys, &right_keys)
+    };
+
+    // Coalesce consecutive plain-text ops of the same kind (0=equal, 1=del, 2=ins)
+    // with matching `(base_rpr, next_rpr)`.
+    struct DiffSeg {
+        op_kind: u8,
+        base_rpr: Option<String>,
+        rpr: Option<String>,
+        text: String,
+        kind: FallbackRunKind,
+    }
+    let mut segments: Vec<DiffSeg> = Vec::new();
+    let mut push_seg = |op_kind: u8,
+                        base_rpr: Option<&String>,
+                        rpr: Option<&String>,
+                        txt: &str,
+                        kind: &FallbackRunKind| {
+        if matches!(kind, FallbackRunKind::Text)
+            && let Some(last) = segments.last_mut()
+            && matches!(last.kind, FallbackRunKind::Text)
+            && last.op_kind == op_kind
+            && last.base_rpr.as_deref() == base_rpr.map(String::as_str)
+            && last.rpr.as_deref() == rpr.map(String::as_str)
         {
-            last.2.push_str(txt);
+            last.text.push_str(txt);
         } else {
-            segments.push((kind, rpr.cloned(), txt.to_owned()));
+            segments.push(DiffSeg {
+                op_kind,
+                base_rpr: base_rpr.cloned(),
+                rpr: rpr.cloned(),
+                text: txt.to_owned(),
+                kind: kind.clone(),
+            });
+        }
+    };
+    for op in ops {
+        match op {
+            DiffOp::Equal(i, j) => {
+                push_seg(
+                    0,
+                    left_tokens[i].rpr_xml.as_ref(),
+                    right_tokens[j].rpr_xml.as_ref(),
+                    right_tokens[j].text.as_str(),
+                    &right_tokens[j].kind,
+                );
+            }
+            DiffOp::Delete(i) => {
+                if let FallbackRunKind::BaseRichMatch { fallback_runs, .. } = &left_tokens[i].kind {
+                    for sub in fallback_runs {
+                        push_seg(1, None, sub.rpr_xml.as_ref(), sub.text.as_str(), &sub.kind);
+                    }
+                } else {
+                    push_seg(
+                        1,
+                        None,
+                        left_tokens[i].rpr_xml.as_ref(),
+                        left_tokens[i].text.as_str(),
+                        &left_tokens[i].kind,
+                    );
+                }
+            }
+            DiffOp::Insert(j) => {
+                push_seg(
+                    2,
+                    None,
+                    right_tokens[j].rpr_xml.as_ref(),
+                    right_tokens[j].text.as_str(),
+                    &right_tokens[j].kind,
+                );
+            }
         }
     }
 
     out.push_str("<w:p>");
-    let ppr = next.ppr_xml.as_deref().or(base.ppr_xml.as_deref());
-    if let Some(ppr) = ppr {
-        out.push_str(ppr);
-    }
+    push_ppr_with_change(
+        out,
+        base.ppr_xml.as_deref(),
+        next.ppr_xml.as_deref(),
+        ignore_formatting,
+        author_esc,
+        timestamp_esc,
+        next_id,
+    );
     let mut idx = 0usize;
     while idx < segments.len() {
-        let kind = segments[idx].0;
-        if kind == 0 {
-            push_run_xml(out, segments[idx].1.as_deref(), &segments[idx].2, false);
+        let op_kind = segments[idx].op_kind;
+        if op_kind == 0 {
+            push_run_xml_with_change(
+                out,
+                segments[idx].base_rpr.as_deref(),
+                segments[idx].rpr.as_deref(),
+                ignore_formatting,
+                &segments[idx].text,
+                &segments[idx].kind,
+                false,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
             idx += 1;
             continue;
         }
-        let tag = if kind == 2 { "ins" } else { "del" };
+        let inserted = op_kind == 2;
+        let tag = if inserted { "ins" } else { "del" };
+        if let FallbackRunKind::ParaRaw {
+            xml,
+            wrap_inner_runs,
+            ..
+        } = &segments[idx].kind
+        {
+            emit_wrapped_para_raw(
+                out,
+                xml,
+                *wrap_inner_runs,
+                inserted,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+            idx += 1;
+            continue;
+        }
         let id = alloc_rev_id(next_id);
         out.push_str(&format!(
             "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
         ));
-        while idx < segments.len() && segments[idx].0 == kind {
-            push_run_xml(out, segments[idx].1.as_deref(), &segments[idx].2, kind == 1);
+        while idx < segments.len()
+            && segments[idx].op_kind == op_kind
+            && !matches!(segments[idx].kind, FallbackRunKind::ParaRaw { .. })
+        {
+            push_run_xml(
+                out,
+                segments[idx].rpr.as_deref(),
+                &segments[idx].text,
+                &segments[idx].kind,
+                !inserted,
+            );
             idx += 1;
         }
         out.push_str(&format!("</w:{tag}>"));
@@ -41749,7 +44358,15 @@ fn emit_whole_row_rev(
                 out.push_str("<w:p/>");
             } else {
                 for p in &cell.paragraphs {
-                    emit_whole_paragraph_rev(out, p, inserted, author_esc, timestamp_esc, next_id);
+                    emit_whole_paragraph_rev(
+                        out,
+                        p,
+                        inserted,
+                        false,
+                        author_esc,
+                        timestamp_esc,
+                        next_id,
+                    );
                 }
             }
             out.push_str("</w:tc>");
@@ -41758,22 +44375,38 @@ fn emit_whole_row_rev(
     out.push_str("</w:tr>");
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_diffed_paragraph_slice(
     out: &mut String,
     left: &[FallbackPara],
     right: &[FallbackPara],
     granularity: ComparisonGranularity,
+    ignore_formatting: bool,
     author_esc: &str,
     timestamp_esc: &str,
     next_id: &mut i32,
 ) {
+    enum CellParaOp<'a> {
+        Unchanged(&'a FallbackPara),
+        Diff(&'a FallbackPara, &'a FallbackPara),
+        Delete(&'a FallbackPara),
+        Insert(&'a FallbackPara),
+    }
     let l_keys: Vec<&str> = left.iter().map(|p| p.plain_text.as_str()).collect();
     let r_keys: Vec<&str> = right.iter().map(|p| p.plain_text.as_str()).collect();
     let ops = lcs_diff(&l_keys, &r_keys);
+    let single_para_cell = left.len() == 1 && right.len() == 1;
+    let mut plan: Vec<CellParaOp<'_>> = Vec::with_capacity(ops.len());
     let mut i = 0usize;
     while i < ops.len() {
-        if let DiffOp::Equal(li, _) = ops[i] {
-            emit_unchanged_paragraph(out, &left[li]);
+        if let DiffOp::Equal(li, ri) = ops[i] {
+            let lp = &left[li];
+            let rp = &right[ri];
+            if ignore_formatting || fallback_para_formatting_equal(lp, rp) {
+                plan.push(CellParaOp::Unchanged(rp));
+            } else {
+                plan.push(CellParaOp::Diff(lp, rp));
+            }
             i += 1;
             continue;
         }
@@ -41791,18 +44424,95 @@ fn emit_diffed_paragraph_slice(
         for k in 0..pairs {
             let lp = &left[dels[k]];
             let rp = &right[inss[k]];
-            if pairs == 1 || word_jaccard(&lp.plain_text, &rp.plain_text) >= 0.25 {
-                emit_diffed_paragraph(out, lp, rp, granularity, author_esc, timestamp_esc, next_id);
+            if single_para_cell || word_jaccard(&lp.plain_text, &rp.plain_text) >= 0.25 {
+                plan.push(CellParaOp::Diff(lp, rp));
             } else {
-                emit_whole_paragraph_rev(out, lp, false, author_esc, timestamp_esc, next_id);
-                emit_whole_paragraph_rev(out, rp, true, author_esc, timestamp_esc, next_id);
+                plan.push(CellParaOp::Delete(lp));
+                plan.push(CellParaOp::Insert(rp));
             }
         }
         for &li in &dels[pairs..] {
-            emit_whole_paragraph_rev(out, &left[li], false, author_esc, timestamp_esc, next_id);
+            plan.push(CellParaOp::Delete(&left[li]));
         }
         for &ri in &inss[pairs..] {
-            emit_whole_paragraph_rev(out, &right[ri], true, author_esc, timestamp_esc, next_id);
+            plan.push(CellParaOp::Insert(&right[ri]));
+        }
+    }
+    // Compute safe paragraph-mark revision flags right-to-left: a paragraph mark
+    // may only be marked deleted (or inserted) when at least one later sibling
+    // survives accept_all (or reject_all) for it to merge into.
+    let mut mark_flags = vec![false; plan.len()];
+    let mut any_later_accept = false;
+    let mut any_later_reject = false;
+    for (pos, step) in plan.iter().enumerate().rev() {
+        match step {
+            CellParaOp::Unchanged(_) | CellParaOp::Diff(_, _) => {
+                any_later_accept = true;
+                any_later_reject = true;
+            }
+            CellParaOp::Delete(lp) => {
+                let has_sect = lp
+                    .ppr_xml
+                    .as_deref()
+                    .is_some_and(|ppr| ppr.contains("<w:sectPr"));
+                if any_later_accept && !has_sect {
+                    mark_flags[pos] = true;
+                } else {
+                    any_later_accept = true;
+                }
+                any_later_reject = true;
+            }
+            CellParaOp::Insert(rp) => {
+                let has_sect = rp
+                    .ppr_xml
+                    .as_deref()
+                    .is_some_and(|ppr| ppr.contains("<w:sectPr"));
+                if any_later_reject && !has_sect {
+                    mark_flags[pos] = true;
+                } else {
+                    any_later_reject = true;
+                }
+                any_later_accept = true;
+            }
+        }
+    }
+    for (step, mark_paragraph) in plan.into_iter().zip(mark_flags) {
+        match step {
+            CellParaOp::Unchanged(p) => emit_unchanged_paragraph(out, p),
+            CellParaOp::Diff(lp, rp) => {
+                emit_diffed_paragraph(
+                    out,
+                    lp,
+                    rp,
+                    granularity,
+                    ignore_formatting,
+                    author_esc,
+                    timestamp_esc,
+                    next_id,
+                );
+            }
+            CellParaOp::Delete(lp) => {
+                emit_whole_paragraph_rev(
+                    out,
+                    lp,
+                    false,
+                    mark_paragraph,
+                    author_esc,
+                    timestamp_esc,
+                    next_id,
+                );
+            }
+            CellParaOp::Insert(rp) => {
+                emit_whole_paragraph_rev(
+                    out,
+                    rp,
+                    true,
+                    mark_paragraph,
+                    author_esc,
+                    timestamp_esc,
+                    next_id,
+                );
+            }
         }
     }
 }
@@ -41853,17 +44563,20 @@ fn emit_whole_table_rev(
     out.push_str("</w:tbl>");
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_diffed_table(
     out: &mut String,
     base: &FallbackTable,
     next: &FallbackTable,
     granularity: ComparisonGranularity,
+    ignore_formatting: bool,
     author_esc: &str,
     timestamp_esc: &str,
     next_id: &mut i32,
 ) {
     if base.plain_text == next.plain_text
-        && let Some(raw) = &base.raw_safe_xml
+        && (ignore_formatting || fallback_table_formatting_equal(base, next))
+        && let Some(raw) = &next.raw_safe_xml
     {
         out.push_str(raw);
         return;
@@ -41873,15 +44586,15 @@ fn emit_diffed_table(
         return;
     }
     out.push_str("<w:tbl>");
-    if let Some(pr) = base.tbl_pr_xml.as_deref().or(next.tbl_pr_xml.as_deref()) {
+    if let Some(pr) = next.tbl_pr_xml.as_deref().or(base.tbl_pr_xml.as_deref()) {
         out.push_str(pr);
     } else {
         out.push_str("<w:tblPr/>");
     }
     out.push_str(&ensure_tbl_grid(
-        base.tbl_grid_xml
+        next.tbl_grid_xml
             .as_deref()
-            .or(next.tbl_grid_xml.as_deref()),
+            .or(base.tbl_grid_xml.as_deref()),
         &all_rows,
     ));
 
@@ -41890,25 +44603,66 @@ fn emit_diffed_table(
     let ops = lcs_diff(&l_keys, &r_keys);
     let mut idx = 0usize;
     while idx < ops.len() {
-        if let DiffOp::Equal(li, _) = ops[idx] {
-            let row = &base.rows[li];
+        if let DiffOp::Equal(li, ri) = ops[idx] {
+            let lr = &base.rows[li];
+            let rr = &next.rows[ri];
+            let same_shape = lr.cells.len() == rr.cells.len()
+                && lr
+                    .cells
+                    .iter()
+                    .zip(&rr.cells)
+                    .all(|(a, b)| a.grid_span == b.grid_span);
+            let row_fmt_equal = ignore_formatting
+                || (same_shape
+                    && lr.cells.iter().zip(&rr.cells).all(|(lc, rc)| {
+                        lc.paragraphs.len() == rc.paragraphs.len()
+                            && lc
+                                .paragraphs
+                                .iter()
+                                .zip(&rc.paragraphs)
+                                .all(|(lp, rp)| fallback_para_formatting_equal(lp, rp))
+                    }));
             out.push_str("<w:tr>");
-            if let Some(tr_pr) = &row.tr_pr_xml {
+            if let Some(tr_pr) = &rr.tr_pr_xml {
                 out.push_str(tr_pr);
             }
-            for cell in &row.cells {
-                out.push_str("<w:tc>");
-                if let Some(tc_pr) = &cell.tc_pr_xml {
-                    out.push_str(tc_pr);
-                }
-                if cell.paragraphs.is_empty() {
-                    out.push_str("<w:p/>");
-                } else {
-                    for p in &cell.paragraphs {
-                        emit_unchanged_paragraph(out, p);
+            if row_fmt_equal || !same_shape {
+                for cell in &rr.cells {
+                    out.push_str("<w:tc>");
+                    if let Some(tc_pr) = &cell.tc_pr_xml {
+                        out.push_str(tc_pr);
                     }
+                    if cell.paragraphs.is_empty() {
+                        out.push_str("<w:p/>");
+                    } else {
+                        for p in &cell.paragraphs {
+                            emit_unchanged_paragraph(out, p);
+                        }
+                    }
+                    out.push_str("</w:tc>");
                 }
-                out.push_str("</w:tc>");
+            } else {
+                for (lc, rc) in lr.cells.iter().zip(&rr.cells) {
+                    out.push_str("<w:tc>");
+                    if let Some(tc_pr) = rc.tc_pr_xml.as_deref().or(lc.tc_pr_xml.as_deref()) {
+                        out.push_str(tc_pr);
+                    }
+                    if lc.paragraphs.is_empty() && rc.paragraphs.is_empty() {
+                        out.push_str("<w:p/>");
+                    } else {
+                        emit_diffed_paragraph_slice(
+                            out,
+                            &lc.paragraphs,
+                            &rc.paragraphs,
+                            granularity,
+                            ignore_formatting,
+                            author_esc,
+                            timestamp_esc,
+                            next_id,
+                        );
+                    }
+                    out.push_str("</w:tc>");
+                }
             }
             out.push_str("</w:tr>");
             idx += 1;
@@ -41936,12 +44690,12 @@ fn emit_diffed_table(
                     .all(|(a, b)| a.grid_span == b.grid_span);
             if same_shape && !lr.cells.is_empty() {
                 out.push_str("<w:tr>");
-                if let Some(tr_pr) = lr.tr_pr_xml.as_deref().or(rr.tr_pr_xml.as_deref()) {
+                if let Some(tr_pr) = rr.tr_pr_xml.as_deref().or(lr.tr_pr_xml.as_deref()) {
                     out.push_str(tr_pr);
                 }
                 for (lc, rc) in lr.cells.iter().zip(&rr.cells) {
                     out.push_str("<w:tc>");
-                    if let Some(tc_pr) = lc.tc_pr_xml.as_deref().or(rc.tc_pr_xml.as_deref()) {
+                    if let Some(tc_pr) = rc.tc_pr_xml.as_deref().or(lc.tc_pr_xml.as_deref()) {
                         out.push_str(tc_pr);
                     }
                     if lc.paragraphs.is_empty() && rc.paragraphs.is_empty() {
@@ -41952,6 +44706,7 @@ fn emit_diffed_table(
                             &lc.paragraphs,
                             &rc.paragraphs,
                             granularity,
+                            ignore_formatting,
                             author_esc,
                             timestamp_esc,
                             next_id,
@@ -42004,10 +44759,12 @@ fn collect_num_ids(doc: &Document) -> HashSet<String> {
         .unwrap_or_default()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_fallback_document_xml(
     base_body: &FallbackBody,
     next_body: &FallbackBody,
     granularity: ComparisonGranularity,
+    ignore_formatting: bool,
     author_esc: &str,
     timestamp_esc: &str,
     mut next_id: i32,
@@ -42015,12 +44772,12 @@ fn build_fallback_document_xml(
 ) -> String {
     let mut out = String::with_capacity(8192);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
-    if canonical_root || base_body.is_strict {
+    if canonical_root || next_body.is_strict {
         out.push_str(
             "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
         );
     } else {
-        out.push_str(&base_body.doc_open_tag);
+        out.push_str(&next_body.doc_open_tag);
     }
     out.push_str("<w:body>");
 
@@ -42028,28 +44785,39 @@ fn build_fallback_document_xml(
     let r_keys: Vec<(u8, &str)> = next_body.blocks.iter().map(FallbackBlock::key).collect();
     let ops = lcs_diff(&l_keys, &r_keys);
 
+    enum BodyBlockOp<'a> {
+        UnchangedPara(&'a FallbackPara),
+        UnchangedTable(&'a FallbackTable),
+        DiffPara(&'a FallbackPara, &'a FallbackPara),
+        DiffTable(&'a FallbackTable, &'a FallbackTable),
+        DeletePara(&'a FallbackPara),
+        DeleteTable(&'a FallbackTable),
+        InsertPara(&'a FallbackPara),
+        InsertTable(&'a FallbackTable),
+    }
+
+    let has_other_blocks = base_body.blocks.len() > 1 || next_body.blocks.len() > 1;
+    let mut plan: Vec<BodyBlockOp<'_>> = Vec::with_capacity(ops.len());
     let mut idx = 0usize;
-    let mut emitted_any = false;
     while idx < ops.len() {
-        if let DiffOp::Equal(li, _) = ops[idx] {
-            emitted_any = true;
-            match &base_body.blocks[li] {
-                FallbackBlock::Paragraph(p) => emit_unchanged_paragraph(&mut out, p),
-                FallbackBlock::Table(t) => {
-                    if let Some(raw) = &t.raw_safe_xml {
-                        out.push_str(raw);
+        if let DiffOp::Equal(li, ri) = ops[idx] {
+            match (&base_body.blocks[li], &next_body.blocks[ri]) {
+                (FallbackBlock::Paragraph(lp), FallbackBlock::Paragraph(rp)) => {
+                    if ignore_formatting || fallback_para_formatting_equal(lp, rp) {
+                        plan.push(BodyBlockOp::UnchangedPara(rp));
                     } else {
-                        emit_diffed_table(
-                            &mut out,
-                            t,
-                            t,
-                            granularity,
-                            author_esc,
-                            timestamp_esc,
-                            &mut next_id,
-                        );
+                        plan.push(BodyBlockOp::DiffPara(lp, rp));
                     }
                 }
+                (FallbackBlock::Table(lt), FallbackBlock::Table(rt)) => {
+                    if ignore_formatting || fallback_table_formatting_equal(lt, rt) {
+                        plan.push(BodyBlockOp::UnchangedTable(rt));
+                    } else {
+                        plan.push(BodyBlockOp::DiffTable(lt, rt));
+                    }
+                }
+                (_, FallbackBlock::Table(t)) => plan.push(BodyBlockOp::UnchangedTable(t)),
+                (_, FallbackBlock::Paragraph(p)) => plan.push(BodyBlockOp::UnchangedPara(p)),
             }
             idx += 1;
             continue;
@@ -42065,13 +44833,37 @@ fn build_fallback_document_xml(
             }
             idx += 1;
         }
-        emitted_any = true;
 
         // Pair matching-kind blocks monotonically so neither base nor next order changes.
         let mut paired: Vec<(usize, Option<usize>)> = Vec::with_capacity(dels.len());
-        let allow_pairing = dels.len().saturating_mul(inss.len()) <= 40_000;
+        let allow_pairing =
+            !dels.is_empty() && !inss.is_empty() && dels.len().saturating_mul(inss.len()) <= 40_000;
+        let del_word_sets: Vec<HashSet<&str>> = if allow_pairing {
+            dels.iter()
+                .map(|&li| {
+                    base_body.blocks[li]
+                        .plain_text()
+                        .split_whitespace()
+                        .collect()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let ins_word_sets: Vec<HashSet<&str>> = if allow_pairing {
+            inss.iter()
+                .map(|&ri| {
+                    next_body.blocks[ri]
+                        .plain_text()
+                        .split_whitespace()
+                        .collect()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let mut min_ins_pos = 0usize;
-        for &li in &dels {
+        for (del_pos, &li) in dels.iter().enumerate() {
             let lb = &base_body.blocks[li];
             let mut best_j: Option<(usize, f64)> = None;
             if allow_pairing {
@@ -42085,8 +44877,8 @@ fn build_fallback_document_xml(
                     if !same_kind {
                         continue;
                     }
-                    let sim = word_jaccard(lb.plain_text(), rb.plain_text());
-                    let threshold = if dels.len() == 1 && inss.len() == 1 {
+                    let sim = word_jaccard_sets(&del_word_sets[del_pos], &ins_word_sets[pos]);
+                    let threshold = if dels.len() == 1 && inss.len() == 1 && !has_other_blocks {
                         0.0
                     } else {
                         0.25
@@ -42109,22 +44901,8 @@ fn build_fallback_document_xml(
             if let Some(pos) = matched_pos {
                 while next_ins_pos < pos {
                     match &next_body.blocks[inss[next_ins_pos]] {
-                        FallbackBlock::Paragraph(rp) => emit_whole_paragraph_rev(
-                            &mut out,
-                            rp,
-                            true,
-                            author_esc,
-                            timestamp_esc,
-                            &mut next_id,
-                        ),
-                        FallbackBlock::Table(rt) => emit_whole_table_rev(
-                            &mut out,
-                            rt,
-                            true,
-                            author_esc,
-                            timestamp_esc,
-                            &mut next_id,
-                        ),
+                        FallbackBlock::Paragraph(rp) => plan.push(BodyBlockOp::InsertPara(rp)),
+                        FallbackBlock::Table(rt) => plan.push(BodyBlockOp::InsertTable(rt)),
                     }
                     next_ins_pos += 1;
                 }
@@ -42135,80 +44913,179 @@ fn build_fallback_document_xml(
                 matched_pos.map(|pos| &next_body.blocks[inss[pos]]),
             ) {
                 (FallbackBlock::Paragraph(lp), Some(FallbackBlock::Paragraph(rp))) => {
-                    emit_diffed_paragraph(
-                        &mut out,
-                        lp,
-                        rp,
-                        granularity,
-                        author_esc,
-                        timestamp_esc,
-                        &mut next_id,
-                    );
+                    plan.push(BodyBlockOp::DiffPara(lp, rp));
                 }
                 (FallbackBlock::Table(lt), Some(FallbackBlock::Table(rt))) => {
-                    emit_diffed_table(
-                        &mut out,
-                        lt,
-                        rt,
-                        granularity,
-                        author_esc,
-                        timestamp_esc,
-                        &mut next_id,
-                    );
+                    plan.push(BodyBlockOp::DiffTable(lt, rt));
                 }
                 (FallbackBlock::Paragraph(lp), _) => {
-                    emit_whole_paragraph_rev(
-                        &mut out,
-                        lp,
-                        false,
-                        author_esc,
-                        timestamp_esc,
-                        &mut next_id,
-                    );
+                    plan.push(BodyBlockOp::DeletePara(lp));
                 }
                 (FallbackBlock::Table(lt), _) => {
-                    emit_whole_table_rev(
-                        &mut out,
-                        lt,
-                        false,
-                        author_esc,
-                        timestamp_esc,
-                        &mut next_id,
-                    );
+                    plan.push(BodyBlockOp::DeleteTable(lt));
                 }
             }
         }
         while next_ins_pos < inss.len() {
             match &next_body.blocks[inss[next_ins_pos]] {
-                FallbackBlock::Paragraph(rp) => {
-                    emit_whole_paragraph_rev(
-                        &mut out,
-                        rp,
-                        true,
-                        author_esc,
-                        timestamp_esc,
-                        &mut next_id,
-                    );
+                FallbackBlock::Paragraph(rp) => plan.push(BodyBlockOp::InsertPara(rp)),
+                FallbackBlock::Table(rt) => plan.push(BodyBlockOp::InsertTable(rt)),
+            }
+            next_ins_pos += 1;
+        }
+    }
+
+    // Compute safe paragraph-mark revision flags right-to-left: a paragraph mark
+    // may only be marked deleted (or inserted) when at least one later block in
+    // `<w:body>` survives accept_all (or reject_all).
+    let mut mark_flags = vec![false; plan.len()];
+    let mut any_later_accept = false;
+    let mut any_later_reject = false;
+    for (pos, step) in plan.iter().enumerate().rev() {
+        match step {
+            BodyBlockOp::UnchangedPara(_) | BodyBlockOp::DiffPara(_, _) => {
+                any_later_accept = true;
+                any_later_reject = true;
+            }
+            BodyBlockOp::UnchangedTable(t) => {
+                if t.raw_safe_xml.is_some() || !t.rows.is_empty() {
+                    any_later_accept = true;
+                    any_later_reject = true;
                 }
-                FallbackBlock::Table(rt) => {
-                    emit_whole_table_rev(
+            }
+            BodyBlockOp::DiffTable(lt, rt) => {
+                if lt.plain_text == rt.plain_text && rt.raw_safe_xml.is_some() {
+                    any_later_accept = true;
+                    any_later_reject = true;
+                } else {
+                    if !rt.rows.is_empty() {
+                        any_later_accept = true;
+                    }
+                    if !lt.rows.is_empty() {
+                        any_later_reject = true;
+                    }
+                }
+            }
+            BodyBlockOp::DeleteTable(lt) => {
+                if !lt.rows.is_empty() {
+                    any_later_reject = true;
+                }
+            }
+            BodyBlockOp::InsertTable(rt) => {
+                if !rt.rows.is_empty() {
+                    any_later_accept = true;
+                }
+            }
+            BodyBlockOp::DeletePara(lp) => {
+                let has_sect = lp
+                    .ppr_xml
+                    .as_deref()
+                    .is_some_and(|ppr| ppr.contains("<w:sectPr"));
+                if any_later_accept && !has_sect {
+                    mark_flags[pos] = true;
+                } else {
+                    any_later_accept = true;
+                }
+                any_later_reject = true;
+            }
+            BodyBlockOp::InsertPara(rp) => {
+                let has_sect = rp
+                    .ppr_xml
+                    .as_deref()
+                    .is_some_and(|ppr| ppr.contains("<w:sectPr"));
+                if any_later_reject && !has_sect {
+                    mark_flags[pos] = true;
+                } else {
+                    any_later_reject = true;
+                }
+                any_later_accept = true;
+            }
+        }
+    }
+
+    let body_content_start = out.len();
+    for (step, mark_paragraph) in plan.into_iter().zip(mark_flags) {
+        match step {
+            BodyBlockOp::UnchangedPara(p) => emit_unchanged_paragraph(&mut out, p),
+            BodyBlockOp::UnchangedTable(t) => {
+                if let Some(raw) = &t.raw_safe_xml {
+                    out.push_str(raw);
+                } else {
+                    emit_diffed_table(
                         &mut out,
-                        rt,
-                        true,
+                        t,
+                        t,
+                        granularity,
+                        ignore_formatting,
                         author_esc,
                         timestamp_esc,
                         &mut next_id,
                     );
                 }
             }
-            next_ins_pos += 1;
+            BodyBlockOp::DiffPara(lp, rp) => {
+                emit_diffed_paragraph(
+                    &mut out,
+                    lp,
+                    rp,
+                    granularity,
+                    ignore_formatting,
+                    author_esc,
+                    timestamp_esc,
+                    &mut next_id,
+                );
+            }
+            BodyBlockOp::DiffTable(lt, rt) => {
+                emit_diffed_table(
+                    &mut out,
+                    lt,
+                    rt,
+                    granularity,
+                    ignore_formatting,
+                    author_esc,
+                    timestamp_esc,
+                    &mut next_id,
+                );
+            }
+            BodyBlockOp::DeletePara(lp) => {
+                emit_whole_paragraph_rev(
+                    &mut out,
+                    lp,
+                    false,
+                    mark_paragraph,
+                    author_esc,
+                    timestamp_esc,
+                    &mut next_id,
+                );
+            }
+            BodyBlockOp::DeleteTable(lt) => {
+                emit_whole_table_rev(&mut out, lt, false, author_esc, timestamp_esc, &mut next_id);
+            }
+            BodyBlockOp::InsertPara(rp) => {
+                emit_whole_paragraph_rev(
+                    &mut out,
+                    rp,
+                    true,
+                    mark_paragraph,
+                    author_esc,
+                    timestamp_esc,
+                    &mut next_id,
+                );
+            }
+            BodyBlockOp::InsertTable(rt) => {
+                emit_whole_table_rev(&mut out, rt, true, author_esc, timestamp_esc, &mut next_id);
+            }
         }
     }
 
-    if !emitted_any {
+    if out.len() == body_content_start {
         out.push_str("<w:p/>");
     }
-    if let Some(sect_pr) = &base_body.sect_pr_xml {
+    if let Some(sect_pr) = next_body
+        .sect_pr_xml
+        .as_deref()
+        .or(base_body.sect_pr_xml.as_deref())
+    {
         out.push_str(sect_pr);
     } else {
         out.push_str(
@@ -42219,15 +45096,299 @@ fn build_fallback_document_xml(
     out
 }
 
-fn compare_best_effort_fallback(
+fn is_strict_ooxml_document_xml(xml: &str) -> bool {
+    let mut reader = NsReader::from_str(xml);
+    loop {
+        match reader.read_resolved_event() {
+            Ok((ns, Event::Start(ref e) | Event::Empty(ref e))) => {
+                return e.local_name().as_ref() == b"document"
+                    && matches!(ns, ResolveResult::Bound(Namespace(b)) if b == STRICT_W_NS);
+            }
+            Ok((_, Event::Eof)) | Err(_) => return false,
+            Ok(_) => {}
+        }
+    }
+}
+
+fn collect_package_note_ids(
+    pkg: &OpcPackage,
+    doc_part: &str,
+    rel_type: &str,
+    local: &[u8],
+) -> HashSet<i32> {
+    let mut ids = HashSet::new();
+    let Some(rel) = pkg.get_part_rels(doc_part).and_then(|rels| {
+        rels.items.iter().find(|r| {
+            r.rel_type == rel_type
+                && !r
+                    .target_mode
+                    .as_deref()
+                    .is_some_and(|m| m.eq_ignore_ascii_case("external"))
+        })
+    }) else {
+        return ids;
+    };
+    let part = OpcPackage::resolve_rel_target(doc_part, &rel.target);
+    let Some(bytes) = pkg.get_part(&part) else {
+        return ids;
+    };
+    let mut reader = NsReader::from_reader(bytes);
+    loop {
+        match reader.read_resolved_event() {
+            Ok((ns, Event::Start(ref e) | Event::Empty(ref e)))
+                if is_word_elem(&ns, e.name()) && e.local_name().as_ref() == local =>
+            {
+                let mut note_type: Option<String> = None;
+                for attr in e.attributes().with_checks(false).flatten() {
+                    if oxml_core::xml::local_name(attr.key.as_ref()) == b"type"
+                        && let Ok(v) = attr.normalized_value(XmlVersion::Implicit1_0)
+                    {
+                        note_type = Some(v.into_owned());
+                        break;
+                    }
+                }
+                let is_normal = note_type.is_none() || note_type.as_deref() == Some("normal");
+                if is_normal
+                    && let Some(id) = first_w_id_attr(e).and_then(|v| v.trim().parse::<i32>().ok())
+                    && id > 0
+                {
+                    ids.insert(id);
+                }
+            }
+            Ok((_, Event::Eof)) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+    ids
+}
+
+fn merge_base_styles_and_numbering_into_package(
+    pkg: &mut OpcPackage,
+    doc_part: &str,
+    base_snapshot: &Document,
+    edited_snapshot: &Document,
+) -> (HashSet<String>, HashSet<String>, HashMap<String, String>) {
+    let mut host_styles = collect_style_ids(edited_snapshot);
+    let mut host_nums = collect_num_ids(edited_snapshot);
+    let mut base_num_remap = HashMap::<String, String>::new();
+
+    // 1. Merge missing or differing base numbering definitions under fresh IDs.
+    if let Some(base_numbering) = &base_snapshot.numbering {
+        let mut merged_num = edited_snapshot
+            .numbering
+            .as_deref()
+            .cloned()
+            .unwrap_or_else(rdocx_oxml::numbering::CT_Numbering::new);
+        let mut max_abs_id = merged_num
+            .abstract_nums
+            .iter()
+            .map(|a| a.abstract_num_id)
+            .max()
+            .unwrap_or(0);
+        let mut max_num_id = merged_num.nums.iter().map(|n| n.num_id).max().unwrap_or(0);
+        let mut added_any_num = false;
+        let mut staged_nums = host_nums.clone();
+        let mut staged_remap = HashMap::<String, String>::new();
+        for base_num in &base_numbering.nums {
+            let Some(base_abs) = base_numbering
+                .abstract_nums
+                .iter()
+                .find(|a| a.abstract_num_id == base_num.abstract_num_id)
+            else {
+                continue;
+            };
+            let identical_in_edited = edited_snapshot
+                .numbering
+                .as_ref()
+                .and_then(|en| en.nums.iter().find(|n| n.num_id == base_num.num_id))
+                .is_some_and(|en_num| {
+                    en_num.level_overrides == base_num.level_overrides
+                        && edited_snapshot
+                            .numbering
+                            .as_ref()
+                            .and_then(|en| {
+                                en.abstract_nums
+                                    .iter()
+                                    .find(|a| a.abstract_num_id == en_num.abstract_num_id)
+                            })
+                            .is_some_and(|en_abs| en_abs.levels == base_abs.levels)
+                });
+            if identical_in_edited {
+                staged_remap.insert(base_num.num_id.to_string(), base_num.num_id.to_string());
+                continue;
+            }
+            max_abs_id = max_abs_id.saturating_add(1);
+            max_num_id = max_num_id.saturating_add(1);
+            let mut cloned_abs = base_abs.clone();
+            cloned_abs.abstract_num_id = max_abs_id;
+            cloned_abs.nsid = None;
+            cloned_abs.nsid_raw = None;
+            cloned_abs.multi_level_type_raw = None;
+            cloned_abs.tmpl = None;
+            cloned_abs.tmpl_raw = None;
+            cloned_abs.extra_xml.clear();
+            cloned_abs.extra_attributes.clear();
+            fn scrub_cloned_lvl(lvl: &mut rdocx_oxml::numbering::CT_Lvl) {
+                lvl.start_raw = None;
+                lvl.num_fmt_raw = None;
+                lvl.restart_raw = None;
+                lvl.p_style = None;
+                lvl.p_style_raw = None;
+                lvl.legal_raw = None;
+                lvl.suffix_raw = None;
+                lvl.lvl_text_raw = None;
+                lvl.lvl_jc_raw = None;
+                lvl.ppr_raw = None;
+                lvl.rpr_raw = None;
+                lvl.extra_xml.clear();
+                lvl.extra_attributes.clear();
+            }
+            for lvl in &mut cloned_abs.levels {
+                scrub_cloned_lvl(lvl);
+            }
+            let mut cloned_num = base_num.clone();
+            cloned_num.num_id = max_num_id;
+            cloned_num.abstract_num_id = max_abs_id;
+            cloned_num.abstract_num_id_raw = None;
+            cloned_num.extra_xml.clear();
+            cloned_num.extra_attributes.clear();
+            for ov in &mut cloned_num.level_overrides {
+                ov.original_raw = None;
+                ov.start_override_raw = None;
+                ov.extra_xml.clear();
+                ov.extra_attributes.clear();
+                if let Some(lvl) = &mut ov.level {
+                    scrub_cloned_lvl(lvl);
+                }
+            }
+            merged_num.abstract_nums.push(cloned_abs);
+            merged_num.nums.push(cloned_num);
+            staged_remap.insert(base_num.num_id.to_string(), max_num_id.to_string());
+            staged_nums.insert(max_num_id.to_string());
+            added_any_num = true;
+        }
+        if added_any_num {
+            if let Ok(bytes) = merged_num.to_xml()
+                && rdocx_oxml::numbering::CT_Numbering::from_xml(&bytes).is_ok()
+            {
+                let existing_part = pkg.get_part_rels(doc_part).and_then(|rels| {
+                    rels.items
+                        .iter()
+                        .find(|r| r.rel_type == rel_types::NUMBERING)
+                        .map(|r| OpcPackage::resolve_rel_target(doc_part, &r.target))
+                });
+                let num_part = existing_part.unwrap_or_else(|| {
+                    let resolved = OpcPackage::resolve_rel_target(doc_part, "numbering.xml");
+                    pkg.get_or_create_part_rels(doc_part)
+                        .add(rel_types::NUMBERING, "numbering.xml");
+                    pkg.content_types.add_override(
+                        &resolved,
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+                    );
+                    resolved
+                });
+                pkg.set_part(&num_part, bytes);
+                host_nums = staged_nums;
+                base_num_remap = staged_remap;
+            }
+        } else {
+            base_num_remap = staged_remap;
+        }
+    }
+
+    // 2. Merge missing base styles into hosted styles.xml without duplicating defaults.
+    let mut merged_styles = (*edited_snapshot.styles).clone();
+    let mut all_valid_styles = host_styles.clone();
+    for s in &base_snapshot.styles.styles {
+        all_valid_styles.insert(s.style_id.clone());
+    }
+    let mut staged_styles = host_styles.clone();
+    let mut added_any_style = false;
+    for style in &base_snapshot.styles.styles {
+        if staged_styles.contains(&style.style_id) {
+            continue;
+        }
+        let mut cloned = style.clone();
+        cloned.is_default = false;
+        cloned.extra_attributes.clear();
+        cloned.extra_xml.clear();
+        cloned.modeled_xml.clear();
+        cloned.table_properties_xml = None;
+        cloned.conditional_table_styles.clear();
+        if cloned
+            .based_on
+            .as_ref()
+            .is_some_and(|id| !all_valid_styles.contains(id))
+        {
+            cloned.based_on = None;
+        }
+        if cloned
+            .next_style
+            .as_ref()
+            .is_some_and(|id| !all_valid_styles.contains(id))
+        {
+            cloned.next_style = None;
+        }
+        if cloned
+            .linked_style
+            .as_ref()
+            .is_some_and(|id| !all_valid_styles.contains(id))
+        {
+            cloned.linked_style = None;
+        }
+        if let Some(ppr) = &mut cloned.ppr
+            && let Some(old_num) = ppr.num_id
+        {
+            ppr.num_id_raw = None;
+            if let Some(mapped) = base_num_remap
+                .get(&old_num.to_string())
+                .and_then(|v| v.parse::<u32>().ok())
+            {
+                ppr.num_id = Some(mapped);
+            } else if !host_nums.contains(&old_num.to_string()) {
+                ppr.num_id = None;
+                ppr.num_ilvl = None;
+            }
+        }
+        staged_styles.insert(cloned.style_id.clone());
+        merged_styles.styles.push(cloned);
+        added_any_style = true;
+    }
+    if added_any_style
+        && let Ok(bytes) = merged_styles.to_xml()
+        && rdocx_oxml::styles::CT_Styles::from_xml(&bytes).is_ok()
+    {
+        let existing_part = pkg.get_part_rels(doc_part).and_then(|rels| {
+            rels.items
+                .iter()
+                .find(|r| r.rel_type == rel_types::STYLES)
+                .map(|r| OpcPackage::resolve_rel_target(doc_part, &r.target))
+        });
+        let styles_part = existing_part.unwrap_or_else(|| {
+            let resolved = OpcPackage::resolve_rel_target(doc_part, "styles.xml");
+            pkg.get_or_create_part_rels(doc_part)
+                .add(rel_types::STYLES, "styles.xml");
+            pkg.content_types.add_override(
+                &resolved,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+            );
+            resolved
+        });
+        pkg.set_part(&styles_part, bytes);
+        host_styles = staged_styles;
+    }
+
+    (host_styles, host_nums, base_num_remap)
+}
+
+fn compare_best_effort_fallback_with_snapshots(
     base_doc: &mut Document,
-    edited_doc: &Document,
+    base_snapshot: Document,
+    edited_snapshot: Document,
     author: &str,
     timestamp: &str,
     options: &ComparisonOptions,
 ) -> Result<Vec<ComparisonDiagnostic>> {
-    let base_snapshot = comparison_input(base_doc)?;
-    let edited_snapshot = comparison_input(edited_doc)?;
     let base_xml_bytes = base_snapshot
         .package
         .get_part(&base_snapshot.doc_part_name)
@@ -42250,17 +45411,99 @@ fn compare_best_effort_fallback(
     let base_xml = std::str::from_utf8(base_xml_bytes).map_err(utf8_error)?;
     let edited_xml = std::str::from_utf8(edited_xml_bytes).map_err(utf8_error)?;
 
-    let base_styles = collect_style_ids(&base_snapshot);
-    let base_nums = collect_num_ids(&base_snapshot);
-    let base_body = extract_fallback_body(base_xml, Some(&base_styles), Some(&base_nums))?;
-    let next_body = extract_fallback_body(edited_xml, Some(&base_styles), Some(&base_nums))?;
+    // Host fallback redlines on the revised (`edited`) package so revised styles,
+    // numbering, section geometry, headers, footers, media and unchanged rich
+    // blocks survive Accept All cleanly (matching Word Compare). When `edited`
+    // uses Strict OOXML, host on a clean Transitional package and filter styles
+    // and numbering against that host package instead.
+    let edited_is_strict = is_strict_ooxml_document_xml(edited_xml);
+    let base_is_strict = is_strict_ooxml_document_xml(base_xml);
+    let (mut host_pkg, target_part) = if edited_is_strict {
+        let fresh = Document::new();
+        (fresh.package, fresh.doc_part_name)
+    } else {
+        (
+            edited_snapshot.package.clone(),
+            edited_snapshot.doc_part_name.clone(),
+        )
+    };
+    let (host_styles, host_nums, base_num_remap, allow_host_raw) = if edited_is_strict {
+        let fresh = Document::new();
+        (
+            collect_style_ids(&fresh),
+            collect_num_ids(&fresh),
+            HashMap::new(),
+            false,
+        )
+    } else if !base_is_strict {
+        let (styles, nums, remap) = merge_base_styles_and_numbering_into_package(
+            &mut host_pkg,
+            &target_part,
+            &base_snapshot,
+            &edited_snapshot,
+        );
+        (styles, nums, remap, true)
+    } else {
+        (
+            collect_style_ids(&edited_snapshot),
+            collect_num_ids(&edited_snapshot),
+            HashMap::new(),
+            true,
+        )
+    };
+    let host_footnotes =
+        collect_package_note_ids(&host_pkg, &target_part, rel_types::FOOTNOTES, b"footnote");
+    let host_endnotes =
+        collect_package_note_ids(&host_pkg, &target_part, rel_types::ENDNOTES, b"endnote");
 
-    let next_id = word_ids_with_options(base_xml_bytes, options)
+    let base_ctx = FallbackExtractCtx {
+        is_strict: base_is_strict,
+        allowed_styles: Some(&host_styles),
+        allowed_nums: Some(&host_nums),
+        num_remap: (!base_num_remap.is_empty()).then_some(&base_num_remap),
+        allowed_footnotes: None,
+        allowed_endnotes: None,
+        allow_raw_safe: false,
+        doc_has_math_ns: false,
+        is_base_side: true,
+    };
+    let next_ctx = FallbackExtractCtx {
+        is_strict: edited_is_strict,
+        allowed_styles: Some(&host_styles),
+        allowed_nums: Some(&host_nums),
+        num_remap: None,
+        allowed_footnotes: Some(&host_footnotes),
+        allowed_endnotes: Some(&host_endnotes),
+        allow_raw_safe: allow_host_raw,
+        doc_has_math_ns: allow_host_raw,
+        is_base_side: false,
+    };
+    let base_body = extract_fallback_body(base_xml, &base_ctx)?;
+    let next_body = extract_fallback_body(edited_xml, &next_ctx)?;
+
+    // Scan every XML part in the hosted package (and base document) with
+    // default options so ignored story scopes like text boxes cannot collide
+    // with newly allocated body revision IDs.
+    let scan_opts = ComparisonOptions::default();
+    let mut max_id = word_ids_with_options(base_xml_bytes, &scan_opts)
         .unwrap_or_default()
         .into_iter()
         .max()
-        .unwrap_or(0)
-        .saturating_add(1);
+        .unwrap_or(0);
+    for (part_name, bytes) in &edited_snapshot.package.parts {
+        if part_name
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("xml"))
+        {
+            let part_max = word_ids_with_options(bytes, &scan_opts)
+                .unwrap_or_default()
+                .into_iter()
+                .max()
+                .unwrap_or(0);
+            max_id = max_id.max(part_max);
+        }
+    }
+    let next_id = max_id.saturating_add(1);
 
     let author_esc = escape_xml_text(author);
     let timestamp_esc = escape_xml_text(timestamp);
@@ -42268,77 +45511,82 @@ fn compare_best_effort_fallback(
         &base_body,
         &next_body,
         options.granularity,
+        options.ignore_formatting,
         &author_esc,
         &timestamp_esc,
         next_id,
         false,
     );
 
-    let (mut pkg, target_part) = if base_body.is_strict {
-        let fresh = Document::new();
-        (fresh.package, fresh.doc_part_name)
-    } else {
-        (
-            base_snapshot.package.clone(),
-            base_snapshot.doc_part_name.clone(),
-        )
-    };
+    let mut pkg = host_pkg.clone();
     pkg.set_part(&target_part, out.into_bytes());
     let try_open_and_serialize = |candidate_pkg: OpcPackage| -> Result<Document> {
         let mut doc = Document::from_opened_package(candidate_pkg, false, None)?;
-        let _ = doc.to_bytes()?;
+        doc.prune_orphaned_comments_for_fallback();
+        doc.validate_staged_serialization()?;
         Ok(doc)
     };
     let rebuilt = match try_open_and_serialize(pkg) {
         Ok(doc) => doc,
         Err(_) => {
-            // Re-emit without raw-copied blocks onto a clean Transitional package when
-            // source XML carries raw namespace/section/numbering constraints that fail re-parse or save.
-            let mut clean_base = base_body;
-            for block in &mut clean_base.blocks {
-                match block {
-                    FallbackBlock::Paragraph(p) => p.raw_safe_xml = None,
-                    FallbackBlock::Table(t) => {
-                        t.raw_safe_xml = None;
-                        for r in &mut t.rows {
-                            for c in &mut r.cells {
-                                for p in &mut c.paragraphs {
-                                    p.raw_safe_xml = None;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // Re-emit without raw-copied blocks, host-only drawings, or math
+            // onto the host package so canonical `w:`/`r:` namespaces stay valid
+            // without discarding host styles, numbering, or footnotes.
+            let clean_next_ctx = FallbackExtractCtx {
+                is_strict: edited_is_strict,
+                allowed_styles: Some(&host_styles),
+                allowed_nums: Some(&host_nums),
+                num_remap: None,
+                allowed_footnotes: Some(&host_footnotes),
+                allowed_endnotes: Some(&host_endnotes),
+                allow_raw_safe: false,
+                doc_has_math_ns: false,
+                is_base_side: false,
+            };
+            let clean_next = extract_fallback_body(edited_xml, &clean_next_ctx)?;
             let clean_xml = build_fallback_document_xml(
-                &clean_base,
-                &next_body,
+                &base_body,
+                &clean_next,
                 options.granularity,
+                options.ignore_formatting,
                 &author_esc,
                 &timestamp_esc,
                 next_id,
                 true,
             );
-            let mut clean_pkg = if clean_base.is_strict {
-                Document::new().package
-            } else {
-                base_snapshot.package.clone()
-            };
-            clean_pkg.set_part(&target_part, clean_xml.clone().into_bytes());
+            let mut clean_pkg = host_pkg;
+            clean_pkg.set_part(&target_part, clean_xml.into_bytes());
             match try_open_and_serialize(clean_pkg) {
                 Ok(doc) => doc,
                 Err(_) => {
+                    let fresh = Document::new();
+                    let fresh_styles = collect_style_ids(&fresh);
+                    let fresh_nums = collect_num_ids(&fresh);
+                    let fresh_ctx = FallbackExtractCtx {
+                        is_strict: false,
+                        allowed_styles: Some(&fresh_styles),
+                        allowed_nums: Some(&fresh_nums),
+                        num_remap: None,
+                        allowed_footnotes: None,
+                        allowed_endnotes: None,
+                        allow_raw_safe: false,
+                        doc_has_math_ns: false,
+                        is_base_side: false,
+                    };
+                    let mut clean_base = extract_fallback_body(base_xml, &fresh_ctx)?;
+                    let mut clean_fresh_next = extract_fallback_body(edited_xml, &fresh_ctx)?;
                     clean_base.sect_pr_xml = None;
+                    clean_fresh_next.sect_pr_xml = None;
                     let fresh_xml = build_fallback_document_xml(
                         &clean_base,
-                        &next_body,
+                        &clean_fresh_next,
                         options.granularity,
+                        options.ignore_formatting,
                         &author_esc,
                         &timestamp_esc,
                         next_id,
                         true,
                     );
-                    let fresh = Document::new();
                     let fresh_part = fresh.doc_part_name;
                     let mut fresh_pkg = fresh.package;
                     fresh_pkg.set_part(&fresh_part, fresh_xml.into_bytes());
@@ -42356,6 +45604,280 @@ fn compare_best_effort_fallback(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx455_comparison_carries_deleted_comments_through_native_redline() {
+        use super::*;
+        use crate::{RunPosition, RunRange, StoryKind};
+
+        let mut original = Document::new();
+        original.add_paragraph("Delete the commented paragraph.");
+        original.add_paragraph("Keep this paragraph.");
+        let comment = original
+            .add_comment(
+                RunRange {
+                    start: RunPosition {
+                        body_index: 0,
+                        run_index: 0,
+                    },
+                    end: RunPosition {
+                        body_index: 0,
+                        run_index: 1,
+                    },
+                },
+                "Ada",
+                None,
+                "Original reviewer comment",
+            )
+            .unwrap();
+        let mut edited = Document::new();
+        edited.add_paragraph("Keep this paragraph.");
+        edited.add_paragraph("Edited-only text.");
+        let source = original.text();
+        let target = edited.text();
+
+        for best_effort in [false, true] {
+            let mut compared = original.clone_for_staging();
+            if best_effort {
+                compared
+                    .compare_best_effort(
+                        &edited,
+                        "Reviewer",
+                        "2026-12-20T13:00:00Z",
+                        &ComparisonOptions::default(),
+                    )
+                    .unwrap();
+            } else {
+                compared
+                    .compare(&edited, "Reviewer", "2026-12-20T13:00:00Z")
+                    .unwrap();
+            }
+            let package_bytes = compared.to_bytes().unwrap();
+            let tracked = Document::from_bytes(&package_bytes).unwrap();
+            assert_eq!(
+                tracked
+                    .comments()
+                    .iter()
+                    .map(|item| item.id())
+                    .collect::<Vec<_>>(),
+                [comment],
+                "best effort: {best_effort}",
+            );
+            tracked.validate_comment_ownership().unwrap();
+
+            let mut accepted = Document::from_bytes(&package_bytes).unwrap();
+            accepted.accept_all().unwrap();
+            assert_eq!(accepted.text(), target);
+            assert!(accepted.comments().is_empty());
+            assert!(
+                comment_snapshot(&accepted)
+                    .unwrap()
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
+            accepted.validate_comment_ownership().unwrap();
+
+            let mut rejected = Document::from_bytes(&package_bytes).unwrap();
+            rejected.reject_all().unwrap();
+            assert_eq!(rejected.text(), source);
+            assert_eq!(rejected.comments()[0].id(), comment);
+            rejected.validate_comment_ownership().unwrap();
+
+            let story = tracked
+                .stories()
+                .unwrap()
+                .into_iter()
+                .find(|story| story.kind() == StoryKind::Body)
+                .unwrap();
+            let comment_revision = crate::revision::comment_comparison_revision(&tracked, story)
+                .unwrap()
+                .unwrap()
+                .id();
+            let mut selectively_accepted = Document::from_bytes(&package_bytes).unwrap();
+            assert_eq!(
+                selectively_accepted
+                    .accept_revision_ids(&HashSet::from([comment_revision]))
+                    .unwrap(),
+                1
+            );
+            selectively_accepted.validate_comment_ownership().unwrap();
+            assert!(selectively_accepted.comments().is_empty());
+            assert!(
+                selectively_accepted
+                    .story_revisions()
+                    .unwrap()
+                    .iter()
+                    .any(|revision| revision.id() != comment_revision)
+            );
+            selectively_accepted.reject_all().unwrap();
+            assert_eq!(selectively_accepted.text(), source);
+            assert!(selectively_accepted.comments().is_empty());
+
+            let mut selectively_rejected = Document::from_bytes(&package_bytes).unwrap();
+            assert_eq!(
+                selectively_rejected
+                    .reject_revision_ids(&HashSet::from([comment_revision]))
+                    .unwrap(),
+                1
+            );
+            assert_eq!(selectively_rejected.comments()[0].id(), comment);
+            selectively_rejected.validate_comment_ownership().unwrap();
+            selectively_rejected.reject_all().unwrap();
+            assert_eq!(selectively_rejected.text(), source);
+
+            let mut with_new_thread = Document::from_bytes(&package_bytes).unwrap();
+            let additional = with_new_thread
+                .add_comment(
+                    RunRange {
+                        start: RunPosition {
+                            body_index: 1,
+                            run_index: 0,
+                        },
+                        end: RunPosition {
+                            body_index: 1,
+                            run_index: 1,
+                        },
+                    },
+                    "Jo",
+                    None,
+                    "Independent comment after comparison",
+                )
+                .unwrap();
+            with_new_thread
+                .accept_revision_ids(&HashSet::from([comment_revision]))
+                .unwrap();
+            assert_eq!(
+                with_new_thread
+                    .comments()
+                    .iter()
+                    .map(|thread| thread.id())
+                    .collect::<Vec<_>>(),
+                [additional],
+            );
+            with_new_thread.validate_comment_ownership().unwrap();
+
+            let mut body_accepted = Document::from_bytes(&package_bytes).unwrap();
+            let body_ids = body_accepted
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|revision| revision.id())
+                .filter(|id| *id != comment_revision)
+                .collect::<HashSet<_>>();
+            body_accepted.accept_revision_ids(&body_ids).unwrap();
+            assert!(body_accepted.comments().is_empty());
+            let before = body_accepted.to_bytes().unwrap();
+            let selection = HashSet::from([comment_revision]);
+
+            let mut reused = Document::from_bytes(&before).unwrap();
+            let new_id = reused
+                .add_comment(
+                    RunRange {
+                        start: RunPosition {
+                            body_index: 0,
+                            run_index: 0,
+                        },
+                        end: RunPosition {
+                            body_index: 0,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "Original reviewer comment",
+                )
+                .unwrap();
+            assert_ne!(new_id, comment);
+            let mut reused = Document::from_bytes(&reused.to_bytes().unwrap()).unwrap();
+            assert_eq!(reused.accept_revision_ids(&selection).unwrap(), 1);
+            assert_eq!(
+                reused
+                    .comments()
+                    .iter()
+                    .map(|thread| thread.id())
+                    .collect::<Vec<_>>(),
+                [new_id]
+            );
+            reused.validate_comment_ownership().unwrap();
+            assert_eq!(reused.text(), target);
+
+            let error = body_accepted.reject_revision_ids(&selection).unwrap_err();
+            assert!(
+                error.to_string().contains("source anchors were removed"),
+                "{error}"
+            );
+            assert_eq!(body_accepted.to_bytes().unwrap(), before);
+            assert_eq!(body_accepted.accept_revision_ids(&selection).unwrap(), 1);
+            assert!(
+                comment_snapshot(&body_accepted)
+                    .unwrap()
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
+            assert_eq!(body_accepted.text(), target);
+        }
+    }
+
+    #[test]
+    fn fx455_nonempty_edited_comment_bundle_keeps_the_existing_snapshot_route() {
+        use super::*;
+        use crate::{RunPosition, RunRange};
+
+        let range = RunRange {
+            start: RunPosition {
+                body_index: 0,
+                run_index: 0,
+            },
+            end: RunPosition {
+                body_index: 0,
+                run_index: 1,
+            },
+        };
+        let mut original = Document::new();
+        original.add_paragraph("Source paragraph.");
+        original.add_paragraph("Unrelated common paragraph.");
+        original
+            .add_comment(range, "Ada", None, "Original thread")
+            .unwrap();
+        let mut edited = Document::new();
+        edited.add_paragraph("Edited paragraph.");
+        edited.add_paragraph("Unrelated common paragraph.");
+        edited
+            .add_comment(range, "Jo", None, "Edited thread")
+            .unwrap();
+
+        let source_graph = comment_snapshot(&comparison_input(&original).unwrap()).unwrap();
+        let target_graph = comment_snapshot(&comparison_input(&edited).unwrap()).unwrap();
+        original
+            .compare(&edited, "Reviewer", "2026-12-20T13:00:00Z")
+            .unwrap();
+        let raw = original.package.get_part(COMMENT_COMPARISON_PART).unwrap();
+        let encoded = std::str::from_utf8(raw)
+            .unwrap()
+            .strip_prefix(COMMENT_COMPARISON_OPEN)
+            .unwrap()
+            .strip_suffix(COMMENT_COMPARISON_CLOSE)
+            .unwrap();
+        let record = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&record).unwrap();
+        assert_eq!(json["version"], 2);
+
+        let bytes = original.to_bytes().unwrap();
+        let mut accepted = Document::from_bytes(&bytes).unwrap();
+        accepted.accept_all().unwrap();
+        assert!(
+            comment_snapshots_match(&comment_snapshot(&accepted).unwrap(), &target_graph).unwrap()
+        );
+        let mut rejected = Document::from_bytes(&bytes).unwrap();
+        rejected.reject_all().unwrap();
+        assert!(
+            comment_snapshots_match(&comment_snapshot(&rejected).unwrap(), &source_graph).unwrap()
+        );
+    }
+
     #[test]
     fn fx294_late_bookmark_reader_preserves_its_first_failure_and_early_return() {
         use super::*;
@@ -47807,6 +51329,8 @@ mod tests {
                             align(&left_signatures, &right_signatures),
                             &left_signatures,
                             &right_signatures,
+                            Some(&left_paragraphs),
+                            Some(&right_paragraphs),
                         ),
                         &left_paragraphs,
                         &right_paragraphs,
@@ -48238,6 +51762,8 @@ mod tests {
                         align(&original_signatures, &edited_signatures),
                         &original_signatures,
                         &edited_signatures,
+                        Some(&original_paragraphs),
+                        Some(&edited_paragraphs),
                     ),
                     &original_paragraphs,
                     &edited_paragraphs,
@@ -48521,6 +52047,8 @@ mod tests {
                         align(&original_signatures, &edited_signatures),
                         &original_signatures,
                         &edited_signatures,
+                        Some(&original_paragraphs),
+                        Some(&edited_paragraphs),
                     ),
                     &original_paragraphs,
                     &edited_paragraphs,
@@ -49420,6 +52948,8 @@ mod tests {
                 align(&original_signatures, &edited_signatures),
                 &original_signatures,
                 &edited_signatures,
+                Some(&original_paragraphs),
+                Some(&edited_paragraphs),
             ),
             &original_paragraphs,
             &edited_paragraphs,
@@ -52676,11 +56206,13 @@ mod tests {
         assert_eq!(actual, expected);
         assert_eq!(segments, expected_segments);
         assert_eq!(
-            pair_gaps_by_kind(align(&original, &edited), &original, &edited),
+            pair_gaps_by_kind(align(&original, &edited), &original, &edited, None, None),
             pair_gaps_by_kind(
                 fx294_reference_alignment(&original, &edited),
                 &original,
-                &edited
+                &edited,
+                None,
+                None
             )
         );
     }
@@ -59337,10 +62869,10 @@ mod tests {
             .filter(|index| index % 7 != 0)
             .map(|index| format!("{}:new-{index}", ["p", "tbl", "sdt"][index % 3]))
             .collect::<Vec<_>>();
-        let paired = pair_gaps_by_kind(align(&original, &edited), &original, &edited);
+        let paired = pair_gaps_by_kind(align(&original, &edited), &original, &edited, None, None);
         assert_eq!(
             paired,
-            pair_gaps_by_kind(align(&original, &edited), &original, &edited)
+            pair_gaps_by_kind(align(&original, &edited), &original, &edited, None, None)
         );
         assert_eq!(
             paired
@@ -64386,6 +67918,57 @@ mod tests {
             .package
             .set_part(&document.doc_part_name, source.into_bytes());
         Document::from_package(document.package).unwrap()
+    }
+
+    #[test]
+    fn strict_comparison_restores_both_font_property_views_when_w_is_inherited() {
+        use super::{RunSource, direct_word_element_spans, redundant_run_font_word_binding};
+
+        let mut original = destination_diagnostic_document(
+            r#"<w:p><w:pPr><w:spacing w:line="276"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/><w:color w:val="C00000"/></w:rPr><w:t>Red Bold Text Demo</w:t></w:r></w:p>"#,
+            "canonical",
+        );
+        let edited = destination_diagnostic_document(
+            r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:spacing w:line="276"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:bCs/><w:color w:val="C00000"/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr><w:t>Red Heading Demo</w:t></w:r></w:p>"#,
+            "canonical",
+        );
+        original
+            .compare_with_options(
+                &edited,
+                "Reviewer",
+                "2026-12-18T00:00:00Z",
+                &ComparisonOptions::default(),
+            )
+            .expect("a redundant inherited Word font name binding does not change formatting");
+        let bytes = original.to_bytes().unwrap();
+        let mut accepted = Document::from_bytes(&bytes).unwrap();
+        assert!(accepted.accept_all().unwrap() > 0);
+        let mut rejected = Document::from_bytes(&bytes).unwrap();
+        assert!(rejected.reject_all().unwrap() > 0);
+        assert_eq!(accepted.paragraphs()[0].text(), "Red Heading Demo");
+        assert_eq!(rejected.paragraphs()[0].text(), "Red Bold Text Demo");
+
+        let proof = |paragraph: &str| {
+            let spans = direct_word_element_spans(paragraph, "r").unwrap();
+            assert_eq!(spans.len(), 1);
+            let source = RunSource::capture(None, paragraph, spans[0].clone()).unwrap();
+            redundant_run_font_word_binding(&source, paragraph, &Vec::new()).unwrap()
+        };
+        assert!(proof(&format!(
+            r#"<w:p xmlns:w="{W_NS}"><w:r><w:rPr><w:rFonts xmlns:w="{W_NS}" w:ascii="Arial"/></w:rPr></w:r></w:p>"#,
+        )));
+        assert!(!proof(&format!(
+            r#"<w:p xmlns:w="{W_NS}" xmlns:q="{W_NS}"><q:r><q:rPr xmlns:w="urn:producer"><w:rFonts xmlns:w="{W_NS}" w:ascii="Arial"/></q:rPr></q:r></w:p>"#,
+        )));
+        assert!(!proof(&format!(
+            r#"<w:p xmlns:w="{W_NS}" xmlns:q="{W_NS}"><w:r><w:rPr><q:rFonts xmlns:w="{W_NS}" w:ascii="Arial"/></w:rPr></w:r></w:p>"#,
+        )));
+        assert!(!proof(
+            r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:rPr><w:rFonts xmlns:w="urn:foreign" w:ascii="Arial"/></w:rPr></w:r></w:p>"#,
+        ));
+        assert!(!proof(&format!(
+            r#"<q:p xmlns:q="{W_NS}"><q:r><q:rPr><w:rFonts xmlns:w="{W_NS}" w:ascii="Arial"/></q:rPr></q:r></q:p>"#,
+        )));
     }
 
     #[test]
@@ -76953,6 +80536,8 @@ mod tests {
                     align(&original_signatures, &edited_signatures),
                     &original_signatures,
                     &edited_signatures,
+                    None,
+                    None,
                 );
                 if label == "same-name-new-domain" {
                     let paragraph = |document: &Document, index: usize| {
@@ -77344,7 +80929,7 @@ mod tests {
             };
             let left = sig(&old);
             let right = sig(&new);
-            let aligned = pair_gaps_by_kind(align(&left, &right), &left, &right);
+            let aligned = pair_gaps_by_kind(align(&left, &right), &left, &right, None, None);
             assert_eq!(
                 aligned,
                 vec![
@@ -78322,6 +81907,8 @@ mod tests {
                     align(&signatures[0], &signatures[1]),
                     &signatures[0],
                     &signatures[1],
+                    Some(&paragraphs[0]),
+                    Some(&paragraphs[1]),
                 ),
                 &paragraphs[0],
                 &paragraphs[1],
@@ -85308,7 +88895,8 @@ fn issue446_compaction_uses_source_space_ranges_and_segments() {
             compact.content,
             [RunContent::Text(CT_Text {
                 text: text.into(),
-                preserve_space: preserve || has_edge_whitespace(text)
+                preserve_space: preserve || has_edge_whitespace(text),
+                embedded_paragraphs: None,
             })]
         );
         assert_eq!(
@@ -85410,4 +88998,1845 @@ fn issue446_compaction_uses_source_space_ranges_and_segments() {
             );
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn fx503_best_effort_fallback_marks_whole_paragraph_revisions_and_clears_ghost_lines() {
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    let mut base = Document::new();
+    base.set_header("Original header");
+    base.add_paragraph("Alpha removed clause.");
+    base.add_paragraph("Shared middle anchor.");
+    base.add_paragraph("Final shared anchor.");
+
+    let mut edited = Document::new();
+    edited.set_footer("Revised footer");
+    edited.add_paragraph("Shared middle anchor.");
+    edited.add_paragraph("Gamma inserted clause.");
+    edited.add_paragraph("Final shared anchor.");
+
+    let diags = base
+        .compare_best_effort(&edited, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    assert!(!diags.is_empty(), "mismatched header/footer uses fallback");
+
+    let bytes = base.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&bytes).unwrap();
+    assert!(
+        report.is_valid(),
+        "fallback redline must pass OOXML validation: {report:?}"
+    );
+
+    let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let doc_xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        doc_xml.contains("<w:pPr><w:rPr><w:del "),
+        "non-final deleted paragraph must carry paragraph-mark del revision: {doc_xml}"
+    );
+    assert!(
+        doc_xml.contains("<w:pPr><w:rPr><w:ins "),
+        "non-final inserted paragraph must carry paragraph-mark ins revision: {doc_xml}"
+    );
+
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    let accepted_paras: Vec<String> = accepted
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .collect();
+    assert_eq!(
+        accepted_paras,
+        vec![
+            "Shared middle anchor.",
+            "Gamma inserted clause.",
+            "Final shared anchor."
+        ],
+        "non-final deleted paragraph disappears with zero ghost blank lines"
+    );
+
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    let rejected_paras: Vec<String> = rejected
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .collect();
+    assert_eq!(
+        rejected_paras,
+        vec![
+            "Alpha removed clause.",
+            "Shared middle anchor.",
+            "Final shared anchor."
+        ],
+        "non-final inserted paragraph disappears with zero ghost blank lines"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx503_best_effort_fallback_hosts_on_edited_styles_and_section_geometry() {
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    let mut base = Document::new();
+    base.set_header("Old header");
+    base.add_paragraph("Original body line.");
+
+    let mut edited = Document::new();
+    edited.set_footer("Revised footer");
+    edited.section_properties_mut().margin_left = Some(rdocx_oxml::Twips(720));
+    edited
+        .add_paragraph("Revised styled line referencing http://purl.oclc.org/ooxml/wordprocessingml/main literally.")
+        .set_style("Heading1");
+    edited.add_bullet_list_item("Revised numbered item.", 0);
+
+    let diags = base
+        .compare_best_effort(&edited, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    assert!(!diags.is_empty());
+    assert_eq!(base.footer_text().as_deref(), Some("Revised footer"));
+
+    let bytes = base.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&bytes).unwrap();
+    assert!(
+        report.is_valid(),
+        "edited-hosted fallback redline must validate cleanly: {report:?}"
+    );
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.footer_text().as_deref(), Some("Revised footer"));
+    assert_eq!(
+        accepted.section_properties().unwrap().margin_left,
+        Some(rdocx_oxml::Twips(720))
+    );
+    assert_eq!(accepted.paragraphs()[0].style_id(), Some("Heading1"));
+    assert!(
+        accepted.paragraphs()[1].numbering().is_some(),
+        "edited numbering must survive edited-hosted fallback"
+    );
+
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.paragraphs()[0].text(), "Original body line.");
+}
+
+#[cfg(test)]
+#[test]
+fn fx503_best_effort_fallback_preserves_breaks_tabs_and_cr() {
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    let mut base = Document::new();
+    let base_bytes = base.to_bytes().unwrap();
+    let mut base_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&base_bytes)).unwrap();
+    base_pkg.set_part(
+        "/word/document.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>KeepA</w:t><w:tab/><w:t>KeepB</w:t></w:r></w:p><w:p><w:r><w:t>DeletedBreak</w:t><w:br w:type="page"/></w:r></w:p><w:p><w:r><w:t>ColA</w:t><w:tab/><w:t>OldVal</w:t><w:br w:type="page"/><w:t>After</w:t><w:cr/><w:t>End</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#.to_vec(),
+    );
+    let mut base_doc = Document::from_opened_package(base_pkg, false, None).unwrap();
+    base_doc.set_header("Old header");
+
+    let mut edited = Document::new();
+    let edited_bytes = edited.to_bytes().unwrap();
+    let mut edited_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&edited_bytes)).unwrap();
+    edited_pkg.set_part(
+        "/word/document.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>KeepA</w:t><w:tab/><w:t>KeepB</w:t></w:r></w:p><w:p><w:r><w:t>InsertedBreak</w:t><w:cr/></w:r></w:p><w:p><w:r><w:t>ColA</w:t><w:tab/><w:t>NewVal</w:t><w:br w:type="page"/><w:t>After</w:t><w:cr/><w:t>End</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#.to_vec(),
+    );
+    let mut edited_doc = Document::from_opened_package(edited_pkg, false, None).unwrap();
+    edited_doc.set_footer("New footer");
+
+    let diags = base_doc
+        .compare_best_effort(&edited_doc, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    assert!(!diags.is_empty());
+
+    let bytes = base_doc.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&bytes).unwrap();
+    assert!(
+        report.is_valid(),
+        "breaks/tabs/cr fallback redline must pass OOXML validation: {report:?}"
+    );
+    let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let doc_xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        doc_xml.matches("<w:tab/>").count() >= 2,
+        "tabs in unchanged and diffed paragraphs must survive: {doc_xml}"
+    );
+    assert!(
+        doc_xml.matches("<w:br w:type=\"page\"/>").count() >= 2,
+        "page breaks in deleted and diffed paragraphs must survive: {doc_xml}"
+    );
+    assert!(
+        doc_xml.matches("<w:cr/>").count() >= 2,
+        "cr in inserted and diffed paragraphs must survive: {doc_xml}"
+    );
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert!(accepted.text().contains("NewVal"));
+    assert!(accepted.text().contains("InsertedBreak"));
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert!(rejected.text().contains("OldVal"));
+    assert!(rejected.text().contains("DeletedBreak"));
+}
+
+#[cfg(test)]
+#[test]
+fn fx503_best_effort_fallback_strips_dangling_r_ids_and_strict_edited_custom_styles() {
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+
+    // 1. Base paragraph carrying inline pPr/sectPr with printerSettings r:id must not
+    //    leak a dangling r:id into the edited-hosted package.
+    let mut base = Document::new();
+    let base_bytes = base.to_bytes().unwrap();
+    let mut base_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&base_bytes)).unwrap();
+    base_pkg.set_part(
+        "/word/document.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:pPr><w:sectPr><w:printerSettings r:id="rId99"/><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:t>Section one base.</w:t></w:r></w:p><w:p><w:r><w:t>Section two.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#.to_vec(),
+    );
+    let mut base_doc = Document::from_opened_package(base_pkg, false, None).unwrap();
+    base_doc.set_header("Old header");
+
+    let mut edited = Document::new();
+    edited.set_footer("New footer");
+    edited.add_paragraph("Section two.");
+    base_doc
+        .compare_best_effort(&edited, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    let out_bytes = base_doc.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&out_bytes).unwrap();
+    assert!(
+        report.is_valid(),
+        "dangling base printerSettings r:id must be stripped: {report:?}"
+    );
+    let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&out_bytes)).unwrap();
+    let out_xml = std::str::from_utf8(out_pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        !out_xml.contains("rId99"),
+        "dangling rId99 must not appear in output: {out_xml}"
+    );
+
+    // 2. Strict-OOXML edited document referencing an unknown custom style must
+    //    normalize cleanly onto a Transitional package without dangling style IDs.
+    let mut trans_base = Document::new();
+    trans_base.add_paragraph("Original text.");
+    let mut strict_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    strict_pkg.set_part(
+        "/word/document.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body><w:p><w:pPr><w:pStyle w:val="StrictOnlyCustomStyle"/></w:pPr><w:r><w:t>Strict edited text.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#.to_vec(),
+    );
+    let mut strict_bytes = Vec::new();
+    strict_pkg
+        .write_to(std::io::Cursor::new(&mut strict_bytes))
+        .unwrap();
+    let strict_edited = Document::from_bytes(&strict_bytes).unwrap();
+
+    trans_base
+        .compare_best_effort(&strict_edited, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    let strict_out = trans_base.to_bytes().unwrap();
+    let strict_report = crate::validate_document_bytes(&strict_out).unwrap();
+    assert!(
+        strict_report.is_valid(),
+        "Strict-OOXML edited fallback must validate cleanly: {strict_report:?}"
+    );
+    let strict_out_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&strict_out)).unwrap();
+    let strict_out_xml =
+        std::str::from_utf8(strict_out_pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        !strict_out_xml.contains("StrictOnlyCustomStyle"),
+        "unknown Strict-OOXML style must be filtered against fresh host styles: {strict_out_xml}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx503_best_effort_fallback_handles_ppr_rpr_attributes_tables_split_runs_and_part_ids() {
+    // 1. Existing <w:rPr> with formatting/attributes, self-closing <w:rPr/>, and <w:sectPr>
+    //    must keep valid CT_PPr/CT_ParaRPr schema order without duplicate <w:rPr>.
+    let mut id = 10;
+    let mut out = String::new();
+    push_ppr_with_mark_rev(
+        &mut out,
+        Some(r#"<w:pPr><w:rPr w:rsidR="00AA11BB"><w:b/></w:rPr></w:pPr>"#),
+        "del",
+        "Bench",
+        "2026-12-22T00:00:00Z",
+        &mut id,
+    );
+    assert_eq!(out.matches("<w:rPr").count(), 1, "no duplicate rPr: {out}");
+    assert!(
+        out.contains(r#"<w:rPr w:rsidR="00AA11BB"><w:del w:id="10""#),
+        "del must precede formatting inside attributed rPr: {out}"
+    );
+    assert!(out.find("<w:del ").unwrap() < out.find("<w:b/>").unwrap());
+
+    out.clear();
+    push_ppr_with_mark_rev(
+        &mut out,
+        Some(r#"<w:pPr><w:rPr w:rsidR="00AA11BB"/></w:pPr>"#),
+        "ins",
+        "Bench",
+        "2026-12-22T00:00:00Z",
+        &mut id,
+    );
+    assert_eq!(
+        out.matches("<w:rPr").count(),
+        1,
+        "expanded self-closing rPr: {out}"
+    );
+    assert!(
+        out.contains(r#"<w:rPr w:rsidR="00AA11BB"><w:ins w:id="11""#),
+        "ins inserted into expanded self-closing rPr: {out}"
+    );
+
+    out.clear();
+    push_ppr_with_mark_rev(
+        &mut out,
+        Some(r#"<w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr>"#),
+        "del",
+        "Bench",
+        "2026-12-22T00:00:00Z",
+        &mut id,
+    );
+    assert!(
+        !out.contains("<w:del"),
+        "sectPr carrier must not be marked: {out}"
+    );
+
+    // 2. Word granularity coalesces split plain-text runs across rsidR boundaries,
+    //    while Run granularity preserves distinct run boundaries.
+    let split_runs = vec![
+        FallbackRun {
+            rpr_xml: None,
+            text: "hel".to_owned(),
+            kind: FallbackRunKind::Text,
+        },
+        FallbackRun {
+            rpr_xml: None,
+            text: "lo".to_owned(),
+            kind: FallbackRunKind::Text,
+        },
+    ];
+    let word_tokens = tokenize_runs(&split_runs, ComparisonGranularity::Word);
+    assert_eq!(word_tokens.len(), 1);
+    assert_eq!(word_tokens[0].text, "hello");
+    let run_tokens = tokenize_runs(&split_runs, ComparisonGranularity::Run);
+    assert_eq!(run_tokens.len(), 2);
+
+    // 3. Deleted paragraph before empty table + trailing deleted paragraph + cell diff +
+    //    pre-existing revision ID in edited header all validate and resolve cleanly.
+    let mut base = Document::new();
+    base.set_header("Base header");
+    let base_bytes = base.to_bytes().unwrap();
+    let mut base_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&base_bytes)).unwrap();
+    base_pkg.set_part(
+        "/word/document.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Before table del</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Cell remove</w:t></w:r></w:p><w:p><w:r><w:t>Cell keep</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>Before empty table</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid/></w:tbl><w:sectPr/></w:body></w:document>"#.to_vec(),
+    );
+    let mut base_doc = Document::from_opened_package(base_pkg, false, None).unwrap();
+    base_doc.set_header("Base header");
+
+    let mut edited = Document::new();
+    edited.set_footer("Edited footer");
+    let edited_bytes = edited.to_bytes().unwrap();
+    let mut edited_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&edited_bytes)).unwrap();
+    edited_pkg.set_part(
+        "/word/document.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Cell keep</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>"#.to_vec(),
+    );
+    // Inject a revision w:id="50" in the footer part to verify cross-part ID avoidance.
+    let footer_part = edited_pkg
+        .parts
+        .keys()
+        .find(|k| k.starts_with("/word/footer") && k.ends_with(".xml"))
+        .cloned()
+        .unwrap();
+    edited_pkg.set_part(
+        &footer_part,
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:ins w:id="50" w:author="Old" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Edited footer</w:t></w:r></w:ins></w:p></w:ftr>"#.to_vec(),
+    );
+    let edited_doc = Document::from_opened_package(edited_pkg, false, None).unwrap();
+
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    let diags = base_doc
+        .compare_best_effort(&edited_doc, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    assert!(!diags.is_empty());
+
+    let bytes = base_doc.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&bytes).unwrap();
+    assert!(
+        report.is_valid(),
+        "cross-part IDs, empty table, and cell paragraph marks must validate: {report:?}"
+    );
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+}
+
+#[cfg(test)]
+#[test]
+fn fx503_best_effort_admits_clean_pairs_above_96_kib_through_strict_compare() {
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    let mut base = Document::new();
+    let mut edited = Document::new();
+    for idx in 0..850 {
+        let line = format!(
+            "Clause {idx:03}: standard commercial agreement covenant text repeated to exceed ninety six kilobytes cleanly."
+        );
+        base.add_paragraph(&line);
+        if idx == 200 {
+            edited.add_paragraph(
+                "Clause 200: revised commercial agreement covenant text repeated to exceed ninety six kilobytes cleanly.",
+            );
+        } else {
+            edited.add_paragraph(&line);
+        }
+    }
+    let base_bytes = base.to_bytes().unwrap();
+    let base_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&base_bytes)).unwrap();
+    assert!(
+        base_pkg.get_part("/word/document.xml").unwrap().len() > 96 * 1024,
+        "fixture must exceed previous 96 KiB strict gate"
+    );
+    let mut reopened_base = Document::from_bytes(&base_bytes).unwrap();
+    let reopened_edited = Document::from_bytes(&edited.to_bytes().unwrap()).unwrap();
+    let diags = reopened_base
+        .compare_best_effort(&reopened_edited, "Bench", "2026-12-22T00:00:00Z", &opts)
+        .unwrap();
+    assert!(
+        diags.is_empty(),
+        "clean >96 KiB pair should complete via strict comparison without fallback diagnostic: {diags:?}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx506_interned_diff_word_jaccard_and_staged_validation_parity() {
+    let left: Vec<String> = ["a", "b", "c", "b", "d", "e"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let right: Vec<String> = ["a", "x", "b", "d", "y", "e"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        lcs_diff(&left, &right),
+        vec![
+            DiffOp::Equal(0, 0),
+            DiffOp::Delete(1),
+            DiffOp::Delete(2),
+            DiffOp::Insert(1),
+            DiffOp::Equal(3, 2),
+            DiffOp::Equal(4, 3),
+            DiffOp::Insert(4),
+            DiffOp::Equal(5, 5),
+        ]
+    );
+    // Explicit delete-first tie-breaking when two equal-length LCS paths exist.
+    let tie_left: Vec<String> = ["a", "b"].into_iter().map(str::to_owned).collect();
+    let tie_right: Vec<String> = ["b", "a"].into_iter().map(str::to_owned).collect();
+    assert_eq!(
+        lcs_diff(&tie_left, &tie_right),
+        vec![DiffOp::Delete(0), DiffOp::Equal(1, 0), DiffOp::Insert(1)]
+    );
+    struct ForceDpReset;
+    impl Drop for ForceDpReset {
+        fn drop(&mut self) {
+            FX294_FORCE_DP.with(|force| force.set(false));
+        }
+    }
+    FX294_FORCE_DP.with(|force| force.set(true));
+    let _reset = ForceDpReset;
+    assert_eq!(
+        align(&tie_left, &tie_right),
+        vec![(Some(0), None), (Some(1), Some(0)), (None, Some(1))]
+    );
+    assert_eq!(
+        align(&left, &right),
+        vec![
+            (Some(0), Some(0)),
+            (Some(1), Some(1)),
+            (Some(2), None),
+            (Some(3), Some(2)),
+            (Some(4), Some(3)),
+            (None, Some(4)),
+            (Some(5), Some(5)),
+        ]
+    );
+    let wa: HashSet<&str> = "alpha beta gamma".split_whitespace().collect();
+    let wb: HashSet<&str> = "beta gamma delta".split_whitespace().collect();
+    assert!((word_jaccard_sets(&wa, &wb) - 0.5).abs() < 1e-12);
+    assert_eq!(word_jaccard_sets(&HashSet::new(), &HashSet::new()), 1.0);
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Validate staged serialization without full ZIP deflate.");
+    doc.validate_staged_serialization().unwrap();
+    let bytes = doc.to_bytes().unwrap();
+    assert!(crate::validate_document_bytes(&bytes).unwrap().is_valid());
+
+    // Refusal parity: an unsavable package with an overlong ZIP entry name is
+    // rejected identically by both `validate_staged_serialization` and `to_bytes`.
+    let mut bad = Document::new();
+    bad.add_paragraph("Invalid package entry name");
+    let oversized_name = format!("/word/{}.xml", "n".repeat(65_505));
+    bad.package.set_part(&oversized_name, b"<x/>".to_vec());
+    assert!(bad.validate_staged_serialization().is_err());
+    assert!(bad.to_bytes().is_err());
+}
+
+#[test]
+fn fx522_strict_reconciles_boilerplate_endnotes_empty_comments_and_renamed_header_footer_shells() {
+    // 1. One-sided boilerplate-only endnotes.xml reconciles cleanly in strict mode,
+    // while a normal endnote still refuses.
+    let mut base = Document::new();
+    base.add_paragraph("Original body paragraph.");
+    let mut edited = Document::new();
+    edited.add_paragraph("Edited body paragraph.");
+    let boilerplate_endnotes = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:endnotes xmlns:w="{W_NS}"><w:endnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:endnote><w:endnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:endnote></w:endnotes>"#
+    );
+    edited
+        .package
+        .set_part("/word/endnotes.xml", boilerplate_endnotes.into_bytes());
+    edited.package.content_types.add_override(
+        "/word/endnotes.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+    );
+    edited
+        .package
+        .get_or_create_part_rels(&edited.doc_part_name)
+        .add(rel_types::ENDNOTES, "endnotes.xml");
+    let mut strict_endnote = base.clone_for_staging();
+    strict_endnote
+        .compare(&edited, "Alice", "2026-09-26T00:00:00Z")
+        .expect("one-sided boilerplate endnotes.xml must pass strict compare");
+    assert_eq!(
+        strict_endnote.revisions().len(),
+        2,
+        "expected delete+insert pair in strict endnote compare"
+    );
+
+    // Adding a real normal endnote must still refuse strict compare.
+    let mut edited_real_endnote = edited.clone_for_staging();
+    let real_endnotes = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:endnotes xmlns:w="{W_NS}"><w:endnote w:id="1"><w:p><w:r><w:t>Real note</w:t></w:r></w:p></w:endnote></w:endnotes>"#
+    );
+    edited_real_endnote
+        .package
+        .set_part("/word/endnotes.xml", real_endnotes.into_bytes());
+    assert!(
+        base.clone_for_staging()
+            .compare(&edited_real_endnote, "Alice", "2026-09-26T00:00:00Z")
+            .is_err(),
+        "one-sided normal endnote must still refuse strict compare"
+    );
+
+    // Authored text inside a continuationNotice endnote must also refuse strict compare.
+    let mut edited_authored_notice = edited.clone_for_staging();
+    let authored_notice = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:endnotes xmlns:w="{W_NS}"><w:endnote w:type="continuationNotice" w:id="1"><w:p><w:r><w:t>Continued on next page.</w:t></w:r></w:p></w:endnote></w:endnotes>"#
+    );
+    edited_authored_notice
+        .package
+        .set_part("/word/endnotes.xml", authored_notice.into_bytes());
+    assert!(
+        base.clone_for_staging()
+            .compare(&edited_authored_notice, "Alice", "2026-09-26T00:00:00Z")
+            .is_err(),
+        "authored continuationNotice endnote must refuse strict compare"
+    );
+
+    // 2. One-sided empty comments.xml passes strict compare via comment snapshots.
+    let mut edited_empty_comments = Document::new();
+    edited_empty_comments.add_paragraph("Edited body with empty comments part.");
+    let empty_comments = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:comments xmlns:w="{W_NS}"/>"#
+    );
+    edited_empty_comments
+        .package
+        .set_part("/word/comments.xml", empty_comments.into_bytes());
+    edited_empty_comments.package.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    edited_empty_comments
+        .package
+        .get_or_create_part_rels(&edited_empty_comments.doc_part_name)
+        .add(rel_types::COMMENTS, "comments.xml");
+    base.clone_for_staging()
+        .compare(&edited_empty_comments, "Alice", "2026-09-26T00:00:00Z")
+        .expect("one-sided empty comments.xml must pass strict compare");
+
+    // 3. Swapped header part names (header1.xml <-> header2.xml), differing r:ids,
+    // and reversed <w:headerReference> XML order reconcile cleanly in strict mode.
+    let mut hdr_base = Document::new();
+    hdr_base.add_paragraph("Body original.");
+    hdr_base.set_header("Default Header Original");
+    hdr_base.set_first_page_header("First Header Original");
+    let mut hdr_edited = Document::new();
+    hdr_edited.add_paragraph("Body edited.");
+    // Add first-page header before default header so part numbers (header1/header2),
+    // rel IDs, and <w:headerReference> ordering are all swapped vs `hdr_base`.
+    hdr_edited.set_first_page_header("First Header Edited");
+    hdr_edited.set_header("Default Header Edited");
+    // Reopen both via bytes so staged XML reflects the distinct headerReference order.
+    let mut hdr_base = Document::from_bytes(&hdr_base.to_bytes().unwrap()).unwrap();
+    let hdr_edited = Document::from_bytes(&hdr_edited.to_bytes().unwrap()).unwrap();
+    hdr_base
+        .compare(&hdr_edited, "Alice", "2026-09-26T00:00:00Z")
+        .expect("swapped header part names and ref order must pass strict compare");
+    let hdr_xml = |doc: &Document, variant: rdocx_oxml::header_footer::HdrFtrType| -> String {
+        let rel_id = &doc
+            .section_properties()
+            .unwrap()
+            .header_refs
+            .iter()
+            .find(|r| r.hdr_ftr_type == variant)
+            .unwrap()
+            .rel_id;
+        let target = &doc
+            .package
+            .get_part_rels(&doc.doc_part_name)
+            .unwrap()
+            .items
+            .iter()
+            .find(|rel| rel.id == *rel_id)
+            .unwrap()
+            .target;
+        let part = OpcPackage::resolve_rel_target(&doc.doc_part_name, target);
+        std::str::from_utf8(doc.package.get_part(&part).unwrap())
+            .unwrap()
+            .to_owned()
+    };
+    let mut accepted = hdr_base.clone_for_staging();
+    accepted.accept_all().unwrap();
+    assert!(
+        hdr_xml(&accepted, rdocx_oxml::header_footer::HdrFtrType::Default)
+            .contains("Default Header Edited")
+    );
+    assert!(
+        hdr_xml(&accepted, rdocx_oxml::header_footer::HdrFtrType::First)
+            .contains("First Header Edited")
+    );
+    let mut rejected = hdr_base.clone_for_staging();
+    rejected.reject_all().unwrap();
+    assert!(
+        hdr_xml(&rejected, rdocx_oxml::header_footer::HdrFtrType::Default)
+            .contains("Default Header Original")
+    );
+    assert!(
+        hdr_xml(&rejected, rdocx_oxml::header_footer::HdrFtrType::First)
+            .contains("First Header Original")
+    );
+
+    // 4. Multi-section <w:pPr><w:sectPr> with reordered headerReference order
+    // plus an unrelated colliding r:id in `edited` reconciles cleanly and
+    // passes strict accept-all / reject-all parity.
+    let mut ms_base = Document::new();
+    ms_base.add_paragraph("Section one original.");
+    ms_base.set_header("Sec1 Default Orig");
+    ms_base.set_first_page_header("Sec1 First Orig");
+    let mut ms_base_bytes = ms_base.to_bytes().unwrap();
+    let mut ms_base_doc = Document::from_bytes(&ms_base_bytes).unwrap();
+    let sec1_refs = ms_base_doc
+        .section_properties()
+        .unwrap()
+        .header_refs
+        .clone();
+    let def_id = sec1_refs
+        .iter()
+        .find(|r| r.hdr_ftr_type == rdocx_oxml::header_footer::HdrFtrType::Default)
+        .unwrap()
+        .rel_id
+        .clone();
+    let first_id = sec1_refs
+        .iter()
+        .find(|r| r.hdr_ftr_type == rdocx_oxml::header_footer::HdrFtrType::First)
+        .unwrap()
+        .rel_id
+        .clone();
+    let r_ns = rdocx_oxml::namespace::R_NS;
+    let ms_base_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:r="{r_ns}"><w:body><w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="{def_id}"/><w:headerReference w:type="first" r:id="{first_id}"/></w:sectPr></w:pPr><w:r><w:t>Section one original.</w:t></w:r></w:p><w:p><w:r><w:t>Section two original.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    ms_base_doc
+        .package
+        .set_part(&ms_base_doc.doc_part_name, ms_base_xml.into_bytes());
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    ms_base_doc.package.write_to(&mut cursor).unwrap();
+    ms_base_bytes = cursor.into_inner();
+    let mut ms_base = Document::from_bytes(&ms_base_bytes).unwrap();
+
+    // Build `ms_edited` with reversed headerReference order on paragraph sectPr,
+    // shifted header r:ids, AND an unrelated hyperlink occupying `def_id`.
+    let mut ms_edited = Document::from_bytes(&ms_base_bytes).unwrap();
+    let old_def_target = ms_edited
+        .package
+        .get_part_rels(&ms_edited.doc_part_name)
+        .unwrap()
+        .items
+        .iter()
+        .find(|r| r.id == def_id)
+        .unwrap()
+        .target
+        .clone();
+    let old_first_target = ms_edited
+        .package
+        .get_part_rels(&ms_edited.doc_part_name)
+        .unwrap()
+        .items
+        .iter()
+        .find(|r| r.id == first_id)
+        .unwrap()
+        .target
+        .clone();
+    if let Some(rels) = ms_edited
+        .package
+        .get_part_rels_mut(&ms_edited.doc_part_name)
+    {
+        rels.items.retain(|r| r.id != def_id && r.id != first_id);
+        rels.items.push(oxml_opc::relationship::Relationship {
+            id: def_id.clone(),
+            rel_type: rel_types::HYPERLINK.to_owned(),
+            target: "https://example.com/colliding".to_owned(),
+            target_mode: Some("External".to_owned()),
+        });
+        rels.items.push(oxml_opc::relationship::Relationship {
+            id: "rId91".to_owned(),
+            rel_type: rel_types::HEADER.to_owned(),
+            target: old_first_target,
+            target_mode: None,
+        });
+        rels.items.push(oxml_opc::relationship::Relationship {
+            id: "rId92".to_owned(),
+            rel_type: rel_types::HEADER.to_owned(),
+            target: old_def_target,
+            target_mode: None,
+        });
+    }
+    let ms_edited_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:r="{r_ns}"><w:body><w:p><w:pPr><w:sectPr><w:headerReference w:type="first" r:id="rId91"/><w:headerReference w:type="default" r:id="rId92"/></w:sectPr></w:pPr><w:r><w:t>Section one edited.</w:t></w:r></w:p><w:p><w:hyperlink r:id="{def_id}"><w:r><w:t>Link</w:t></w:r></w:hyperlink></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    ms_edited
+        .package
+        .set_part(&ms_edited.doc_part_name, ms_edited_xml.into_bytes());
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    ms_edited.package.write_to(&mut cursor).unwrap();
+    let ms_edited = Document::from_bytes(&cursor.into_inner()).unwrap();
+    ms_base
+        .compare(&ms_edited, "Alice", "2026-09-26T00:00:00Z")
+        .expect(
+            "multi-section pPr/sectPr reorder + colliding unrelated r:id must pass strict compare",
+        );
+    let mut ms_acc = ms_base.clone_for_staging();
+    ms_acc.accept_all().unwrap();
+    assert_eq!(ms_acc.paragraphs()[0].text(), "Section one edited.");
+    assert_eq!(ms_acc.paragraphs()[1].text(), "Link");
+    let mut ms_rej = ms_base.clone_for_staging();
+    ms_rej.reject_all().unwrap();
+    assert_eq!(ms_rej.paragraphs()[0].text(), "Section one original.");
+    assert_eq!(ms_rej.paragraphs()[1].text(), "Section two original.");
+
+    // 5. Added AND removed single-sided headers remain refused in strict mode.
+    let mut added_hdr = Document::new();
+    added_hdr.add_paragraph("Original body paragraph.");
+    added_hdr.set_header("New Header");
+    assert!(
+        base.clone_for_staging()
+            .compare(&added_hdr, "Alice", "2026-09-26T00:00:00Z")
+            .is_err(),
+        "single-sided added header must remain refused in strict mode"
+    );
+    assert!(
+        added_hdr
+            .clone_for_staging()
+            .compare(&base, "Alice", "2026-09-26T00:00:00Z")
+            .is_err(),
+        "single-sided removed header must remain refused in strict mode"
+    );
+}
+
+#[test]
+fn fx522_best_effort_falls_back_when_comparison_input_fails_on_retained_raw_xml() {
+    // 1. Unmodified opened document whose eager `comparison_input` fails during
+    // staging normalization (`ensure_referenced_hyperlink_style` triggers
+    // `styles.xml` re-serialization over retained raw XML whose namespace
+    // meaning would change) recovers cleanly in `compare_best_effort` with
+    // full accept-all / reject-all text parity.
+    let mut seed = Document::new();
+    seed.add_paragraph("seed");
+    let seed_bytes = seed.to_bytes().unwrap();
+    let mut base = Document::from_bytes(&seed_bytes).unwrap();
+    let r_ns = rdocx_oxml::namespace::R_NS;
+    let doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:r="{r_ns}"><w:body><w:p><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>Alpha original text.</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let w_strict = "http://purl.oclc.org/ooxml/wordprocessingml/main";
+    let bad_styles_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w_strict}"><w:style w:type="paragraph" w:styleId="Normal"><w:pPr><w:shd w:val="clear" w:bad="1"/></w:pPr></w:style></w:styles>"#
+    );
+    base.package
+        .set_part(&base.doc_part_name, doc_xml.into_bytes());
+    base.package
+        .set_part("/word/styles.xml", bad_styles_xml.into_bytes());
+    base.package
+        .get_or_create_part_rels(&base.doc_part_name)
+        .items
+        .push(oxml_opc::relationship::Relationship {
+            id: "rId99".to_owned(),
+            rel_type: rel_types::HYPERLINK.to_owned(),
+            target: "https://example.com".to_owned(),
+            target_mode: Some("External".to_owned()),
+        });
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    base.package.write_to(&mut cursor).unwrap();
+    let bad_bytes = cursor.into_inner();
+    let mut clean_bad_base = Document::from_bytes(&bad_bytes).unwrap();
+    assert!(
+        clean_bad_base.can_fallback_to_opened_package(),
+        "unmodified opened package must qualify for raw-package fallback"
+    );
+    let err = comparison_input(&clean_bad_base)
+        .err()
+        .expect("precondition: eager comparison_input must fail on unmodified opened document");
+    assert!(
+        err.to_string().contains("shadowed")
+            || err
+                .to_string()
+                .contains("retained raw XML namespace meaning would change"),
+        "unexpected comparison_input error: {err}"
+    );
+    let mut edited = Document::new();
+    edited.add_paragraph("Alpha revised text.");
+    let diags = clean_bad_base
+        .compare_best_effort(
+            &edited,
+            "Alice",
+            "2026-09-26T00:00:00Z",
+            &ComparisonOptions::default(),
+        )
+        .expect("compare_best_effort must recover unmodified opened doc via fallback");
+    assert!(!diags.is_empty());
+    let saved = clean_bad_base.to_bytes().unwrap();
+    assert!(crate::validate_document_bytes(&saved).unwrap().is_valid());
+    let mut accepted = Document::from_bytes(&saved).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.paragraphs()[0].text(), "Alpha revised text.");
+    let mut rejected = Document::from_bytes(&saved).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.paragraphs()[0].text(), "Alpha original text.");
+
+    // 2. Dirty document with an unsaved in-memory edit must NOT silently drop
+    // that edit via raw-package fallback: `compare_best_effort` must refuse.
+    let mut dirty_bad_base = Document::from_bytes(&bad_bytes).unwrap();
+    dirty_bad_base.add_paragraph("Pending unserialized edit.");
+    assert!(
+        !dirty_bad_base.can_fallback_to_opened_package(),
+        "dirty document must not qualify for raw-package fallback"
+    );
+    assert!(
+        dirty_bad_base
+            .compare_best_effort(
+                &edited,
+                "Alice",
+                "2026-09-26T00:00:00Z",
+                &ComparisonOptions::default(),
+            )
+            .is_err(),
+        "compare_best_effort must refuse rather than drop unsaved in-memory edits"
+    );
+}
+
+#[test]
+fn fx543_pair_gaps_by_kind_similarity_gates_unrelated_paragraphs() {
+    let mut orig = Document::new();
+    orig.add_paragraph("Anchor paragraph stays identical.");
+    orig.add_paragraph("Completely unrelated alpha clause.");
+    orig.add_paragraph("Payment due within thirty days.");
+
+    let mut edit = Document::new();
+    edit.add_paragraph("Anchor paragraph stays identical.");
+    edit.add_paragraph("Indemnification covers third party claims.");
+    edit.add_paragraph("Payment due within sixty days.");
+
+    let options = ComparisonOptions::default();
+    let orig_sigs: Vec<String> = orig
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let edit_sigs: Vec<String> = edit
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let orig_paras: Vec<Option<&CT_P>> = orig
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    let edit_paras: Vec<Option<&CT_P>> = edit
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+
+    let aligned = pair_gaps_by_kind(
+        align(&orig_sigs, &edit_sigs),
+        &orig_sigs,
+        &edit_sigs,
+        Some(&orig_paras),
+        Some(&edit_paras),
+    );
+    // Anchor (0, 0) matches; unrelated index 1 stays unpaired (Some(1), None) + (None, Some(1));
+    // similar index 2 ("Payment due within thirty/sixty days") pairs as (Some(2), Some(2)).
+    assert_eq!(
+        aligned,
+        vec![
+            (Some(0), Some(0)),
+            (Some(1), None),
+            (None, Some(1)),
+            (Some(2), Some(2)),
+        ]
+    );
+
+    // Anchorless 1-paragraph document still pairs (Some(0), Some(0)) so strict
+    // comparison never leaves a mark-conflict on the sole paragraph.
+    let mut sole_a = Document::new();
+    sole_a.add_paragraph("Alpha original.");
+    let mut sole_b = Document::new();
+    sole_b.add_paragraph("Zeta replacement.");
+    let sa_sigs = vec![body_signature_with_options(
+        &sole_a.document.body.content[0],
+        &options,
+    )];
+    let sb_sigs = vec![body_signature_with_options(
+        &sole_b.document.body.content[0],
+        &options,
+    )];
+    let sa_p = vec![match sole_a.document.body.content[0].as_ref() {
+        BodyContent::Paragraph(p) => Some(p.as_ref()),
+        _ => None,
+    }];
+    let sb_p = vec![match sole_b.document.body.content[0].as_ref() {
+        BodyContent::Paragraph(p) => Some(p.as_ref()),
+        _ => None,
+    }];
+    let sole_aligned = pair_gaps_by_kind(
+        align(&sa_sigs, &sb_sigs),
+        &sa_sigs,
+        &sb_sigs,
+        Some(&sa_p),
+        Some(&sb_p),
+    );
+    assert_eq!(sole_aligned, vec![(Some(0), Some(0))]);
+}
+
+#[test]
+fn fx543_fallback_preserves_rich_inlines_ignores_txbx_and_prunes_orphan_comments() {
+    let m_ns = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+    let r_ns = rdocx_oxml::namespace::R_NS;
+    let wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    let wps_ns = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+
+    // Build edited package with footnote 1, balanced bookmark, drawing with
+    // w:txbxContent, hyperlink (w:anchor), oMath, and a comment on a changed para.
+    let mut edited_seed = Document::new();
+    edited_seed.add_paragraph("seed");
+    let edited_seed_bytes = edited_seed.to_bytes().unwrap();
+    let mut edited = Document::from_bytes(&edited_seed_bytes).unwrap();
+    let footnotes_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="{W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:t>Note body.</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+    );
+    edited
+        .package
+        .set_part("/word/footnotes.xml", footnotes_xml.into_bytes());
+    edited
+        .package
+        .get_or_create_part_rels(&edited.doc_part_name)
+        .add(rel_types::FOOTNOTES, "footnotes.xml");
+    edited.package.content_types.add_override(
+        "/word/footnotes.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+    );
+    let endnotes_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:endnotes xmlns:w="{W_NS}"><w:endnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:endnote><w:endnote w:id="1"><w:p><w:r><w:t>Endnote body.</w:t></w:r></w:p></w:endnote></w:endnotes>"#
+    );
+    edited
+        .package
+        .set_part("/word/endnotes.xml", endnotes_xml.into_bytes());
+    edited
+        .package
+        .get_or_create_part_rels(&edited.doc_part_name)
+        .add(rel_types::ENDNOTES, "endnotes.xml");
+    edited.package.content_types.add_override(
+        "/word/endnotes.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+    );
+    let comments_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:comments xmlns:w="{W_NS}"><w:comment w:id="10" w:author="Bob"><w:p><w:r><w:t>Changed para note</w:t></w:r></w:p></w:comment><w:comment w:id="11" w:author="Bob"><w:p><w:r><w:t>Kept para note</w:t></w:r></w:p></w:comment></w:comments>"#
+    );
+    edited
+        .package
+        .set_part("/word/comments.xml", comments_xml.into_bytes());
+    edited
+        .package
+        .get_or_create_part_rels(&edited.doc_part_name)
+        .add(rel_types::COMMENTS, "comments.xml");
+    edited.package.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+
+    let edited_doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:r="{r_ns}" xmlns:m="{m_ns}" xmlns:wp="{wp_ns}" xmlns:wps="{wps_ns}"><w:body>
+            <w:p><w:bookmarkStart w:id="1" w:name="KeepMark"/><w:commentRangeStart w:id="11"/><w:r><w:t>Unchanged anchored paragraph.</w:t></w:r><w:commentRangeEnd w:id="11"/><w:r><w:commentReference w:id="11"/></w:r><w:bookmarkEnd w:id="1"/></w:p>
+            <w:p><w:commentRangeStart w:id="10"/><w:r><w:t>Revised clause with note</w:t><w:footnoteReference w:id="1"/><w:endnoteReference w:id="1"/></w:r><w:commentRangeEnd w:id="10"/><w:r><w:commentReference w:id="10"/></w:r><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="1" name="TextBox 1"/><wps:txbx><w:txbxContent><w:p><w:r><w:t>TEXTBOX_SECRET</w:t></w:r></w:p></w:txbxContent></wps:txbx></wp:inline></w:drawing></w:r><w:hyperlink w:anchor="sec1"><w:r><w:t>Section One</w:t></w:r></w:hyperlink><m:oMath><m:r><m:t>x+y</m:t></m:r></m:oMath></w:p>
+        </w:body></w:document>"#
+    );
+    edited
+        .package
+        .set_part(&edited.doc_part_name, edited_doc_xml.into_bytes());
+    let mut cur = std::io::Cursor::new(Vec::new());
+    edited.package.write_to(&mut cur).unwrap();
+    let edited_doc = Document::from_bytes(&cur.into_inner()).unwrap();
+
+    let mut base_doc = Document::new();
+    base_doc.add_paragraph("Unchanged anchored paragraph.");
+    base_doc.add_paragraph("Original clause with note");
+    let base_bytes = base_doc.to_bytes().unwrap();
+
+    let mut base_out = Document::from_bytes(&base_bytes).unwrap();
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    let diags = compare_best_effort_fallback_with_snapshots(
+        &mut base_out,
+        Document::from_bytes(&base_bytes).unwrap(),
+        edited_doc,
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("fallback succeeds");
+    assert!(!diags.is_empty());
+
+    let saved = base_out.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&saved).unwrap();
+    assert!(
+        report.is_valid(),
+        "validation errors: {:?}",
+        report.findings
+    );
+
+    let out_doc = Document::from_bytes(&saved).unwrap();
+    let out_xml =
+        std::str::from_utf8(out_doc.package.get_part(&out_doc.doc_part_name).unwrap()).unwrap();
+    assert!(
+        out_xml.contains("KeepMark") && out_xml.contains("w:commentRangeStart w:id=\"11\""),
+        "self-balanced bookmark and comment on unchanged paragraph must survive verbatim: {out_xml}"
+    );
+    assert!(
+        out_xml.contains("w:footnoteReference w:id=\"1\"")
+            && out_xml.contains("w:endnoteReference w:id=\"1\""),
+        "validated footnoteReference and endnoteReference must survive fallback: {out_xml}"
+    );
+    assert!(
+        out_xml.contains("<w:drawing>") && out_xml.contains("TEXTBOX_SECRET"),
+        "drawing on host paragraph must survive fallback: {out_xml}"
+    );
+    assert!(
+        out_xml.contains("<w:hyperlink w:anchor=\"sec1\">")
+            && !out_xml.contains("<w:r><w:hyperlink"),
+        "hyperlink must remain a direct paragraph child outside <w:r>: {out_xml}"
+    );
+    assert!(
+        out_xml.contains("<m:oMath>"),
+        "oMath must survive fallback: {out_xml}"
+    );
+    // Comment 10 belonged to the diffed paragraph and was stripped -> must be pruned from comments.xml
+    // while Comment 11 on the unchanged paragraph survives cleanly.
+    out_doc.validate_comment_ownership().unwrap();
+    assert_eq!(out_doc.comments().len(), 1);
+    assert_eq!(out_doc.comments()[0].id(), 11);
+
+    // Accept All keeps edited clause + rich elements; Reject All restores original clause.
+    let mut accepted = Document::from_bytes(&saved).unwrap();
+    accepted.accept_all().unwrap();
+    let acc_bytes = accepted.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&acc_bytes)
+            .unwrap()
+            .is_valid()
+    );
+    let acc_doc = Document::from_bytes(&acc_bytes).unwrap();
+    let acc_xml =
+        std::str::from_utf8(acc_doc.package.get_part(&acc_doc.doc_part_name).unwrap()).unwrap();
+    assert!(
+        acc_xml.contains("Revised")
+            && !acc_xml.contains("Original")
+            && acc_xml.contains("w:footnoteReference w:id=\"1\"")
+            && acc_xml.contains("w:endnoteReference w:id=\"1\"")
+            && acc_xml.contains("<w:drawing>")
+            && acc_xml.contains("<m:oMath>")
+    );
+
+    let mut rejected = Document::from_bytes(&saved).unwrap();
+    rejected.reject_all().unwrap();
+    let rej_bytes = rejected.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&rej_bytes)
+            .unwrap()
+            .is_valid()
+    );
+    let rej_doc = Document::from_bytes(&rej_bytes).unwrap();
+    assert!(rej_doc.text().contains("Original clause with note"));
+    assert!(!rej_doc.text().contains("Revised"));
+
+    // Ensure txbxContent text was NOT leaked into outer paragraph's plain_text during extraction.
+    let extracted = extract_fallback_paragraph(
+        r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:t>Outer</w:t></w:r><w:r><w:drawing><wp:inline><wps:txbx><w:txbxContent><w:p><w:r><w:t>INNER_TXBX</w:t></w:r></w:p></w:txbxContent></wps:txbx></wp:inline></w:drawing></w:r></w:p>"#,
+        &FallbackExtractCtx {
+            is_strict: false,
+            allowed_styles: None,
+            allowed_nums: None,
+            num_remap: None,
+            allowed_footnotes: None,
+            allowed_endnotes: None,
+            allow_raw_safe: true,
+            doc_has_math_ns: false,
+            is_base_side: false,
+        },
+    );
+    assert_eq!(extracted.plain_text, "Outer");
+}
+
+#[test]
+fn fx543_fallback_merges_base_styles_numbering_and_emits_property_changes() {
+    // Base has custom style "BaseClause" + numbering list (numId=1) + unbolded text-equal para.
+    let mut base = Document::new();
+    base.add_paragraph("Deleted base-styled item")
+        .set_style("BaseClause");
+    base.add_paragraph("Formatting changed line");
+    let base_seed_bytes = base.to_bytes().unwrap();
+    let mut base_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&base_seed_bytes)).unwrap();
+    let base_styles_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{W_NS}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="BaseClause"><w:name w:val="BaseClause"/><w:pPr><w:spacing w:after="240"/></w:pPr></w:style></w:styles>"#
+    );
+    let base_num_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="{W_NS}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>"#
+    );
+    let base_doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><w:pStyle w:val="BaseClause"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Deleted base-styled item</w:t></w:r></w:p><w:p><w:r><w:t>Formatting changed line</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    base_pkg.set_part("/word/styles.xml", base_styles_xml.into_bytes());
+    base_pkg.set_part("/word/numbering.xml", base_num_xml.into_bytes());
+    base_pkg.set_part("/word/document.xml", base_doc_xml.into_bytes());
+    base_pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(rel_types::NUMBERING, "numbering.xml");
+    base_pkg.content_types.add_override(
+        "/word/numbering.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+    );
+    let mut base_cur = std::io::Cursor::new(Vec::new());
+    base_pkg.write_to(&mut base_cur).unwrap();
+    let base_bytes = base_cur.into_inner();
+
+    // Edited removes "BaseClause" paragraph (and has its own bullet numId=1 and lacks "BaseClause"),
+    // keeps "Formatting changed line" with bold + centered pPr.
+    let mut edited = Document::new();
+    {
+        let mut p = edited.add_paragraph("");
+        p.set_alignment(crate::Alignment::Center);
+        p.add_run("Formatting changed line").set_bold(true);
+    }
+    let edited_seed_bytes = edited.to_bytes().unwrap();
+    let mut edited_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&edited_seed_bytes)).unwrap();
+    let edited_num_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="{W_NS}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>"#
+    );
+    edited_pkg.set_part("/word/numbering.xml", edited_num_xml.into_bytes());
+    edited_pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(rel_types::NUMBERING, "numbering.xml");
+    edited_pkg.content_types.add_override(
+        "/word/numbering.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+    );
+    let mut edited_cur = std::io::Cursor::new(Vec::new());
+    edited_pkg.write_to(&mut edited_cur).unwrap();
+    let edited_bytes = edited_cur.into_inner();
+
+    let mut out = Document::from_bytes(&base_bytes).unwrap();
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+    compare_best_effort_fallback_with_snapshots(
+        &mut out,
+        Document::from_bytes(&base_bytes).unwrap(),
+        Document::from_bytes(&edited_bytes).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("fallback succeeds");
+    let saved = out.to_bytes().unwrap();
+    let report = crate::validate_document_bytes(&saved).unwrap();
+    assert!(
+        report.is_valid(),
+        "validation errors: {:?}",
+        report.findings
+    );
+
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert!(
+        reopened.styles.get_by_id("BaseClause").is_some(),
+        "missing base style must be merged into hosted styles.xml"
+    );
+    let xml =
+        std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap()).unwrap();
+    assert!(
+        xml.contains("w:pStyle w:val=\"BaseClause\""),
+        "deleted base paragraph must retain its merged BaseClause style: {xml}"
+    );
+    assert!(
+        xml.contains("w:numId w:val=\"2\""),
+        "conflicting base numId=1 must be remapped to fresh numId=2 on deleted paragraph: {xml}"
+    );
+    assert!(
+        xml.contains("<w:pPrChange ") && xml.contains("<w:rPrChange "),
+        "text-equal formatting-changed paragraph must emit pPrChange and rPrChange: {xml}"
+    );
+
+    let mut accepted = Document::from_bytes(&saved).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.text().trim(), "Formatting changed line");
+
+    let mut rejected = Document::from_bytes(&saved).unwrap();
+    rejected.reject_all().unwrap();
+    assert!(rejected.text().contains("Deleted base-styled item"));
+    assert!(rejected.text().contains("Formatting changed line"));
+
+    // ignore_formatting: true must suppress pPrChange and rPrChange.
+    let mut out_ignored = Document::from_bytes(&base_bytes).unwrap();
+    let ignore_opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ignore_formatting: true,
+        ..ComparisonOptions::default()
+    };
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_ignored,
+        Document::from_bytes(&base_bytes).unwrap(),
+        Document::from_bytes(&edited_bytes).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &ignore_opts,
+    )
+    .expect("ignore_formatting fallback succeeds");
+    let ignored_saved = out_ignored.to_bytes().unwrap();
+    let ignored_doc = Document::from_bytes(&ignored_saved).unwrap();
+    let ignored_xml = std::str::from_utf8(
+        ignored_doc
+            .package
+            .get_part(&ignored_doc.doc_part_name)
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        !ignored_xml.contains("<w:pPrChange") && !ignored_xml.contains("<w:rPrChange"),
+        "ignore_formatting: true must suppress property changes: {ignored_xml}"
+    );
+}
+
+#[test]
+fn fx543_pair_gaps_by_kind_anchored_single_gap_empty_and_run_granularity() {
+    let options = ComparisonOptions::default();
+
+    // 1-for-1 in-place gap between anchors stays paired to preserve ignore_formatting
+    // and opaque-property contracts.
+    let mut single_a = Document::new();
+    single_a.add_paragraph("Anchor one.");
+    single_a.add_paragraph("Alpha beta gamma.");
+    single_a.add_paragraph("Anchor two.");
+    let mut single_b = Document::new();
+    single_b.add_paragraph("Anchor one.");
+    single_b.add_paragraph("Zebra yak xray.");
+    single_b.add_paragraph("Anchor two.");
+    let ssigs_a: Vec<String> = single_a
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let ssigs_b: Vec<String> = single_b
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let sparas_a: Vec<Option<&CT_P>> = single_a
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    let sparas_b: Vec<Option<&CT_P>> = single_b
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        pair_gaps_by_kind(
+            align(&ssigs_a, &ssigs_b),
+            &ssigs_a,
+            &ssigs_b,
+            Some(&sparas_a),
+            Some(&sparas_b),
+        ),
+        vec![(Some(0), Some(0)), (Some(1), Some(1)), (Some(2), Some(2))]
+    );
+
+    // Multi-paragraph gap (2-vs-2) with 0% overlap stays unpaired when paragraph models
+    // are passed, while Run granularity (None) stays ungated.
+    let mut multi_a = Document::new();
+    multi_a.add_paragraph("Anchor one.");
+    multi_a.add_paragraph("Alpha beta gamma.");
+    multi_a.add_paragraph("Delta epsilon zeta.");
+    multi_a.add_paragraph("Anchor two.");
+    let mut multi_b = Document::new();
+    multi_b.add_paragraph("Anchor one.");
+    multi_b.add_paragraph("Zebra yak xray.");
+    multi_b.add_paragraph("Quartz velvet mango.");
+    multi_b.add_paragraph("Anchor two.");
+    let sigs_a: Vec<String> = multi_a
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let sigs_b: Vec<String> = multi_b
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let paras_a: Vec<Option<&CT_P>> = multi_a
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    let paras_b: Vec<Option<&CT_P>> = multi_b
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        pair_gaps_by_kind(
+            align(&sigs_a, &sigs_b),
+            &sigs_a,
+            &sigs_b,
+            Some(&paras_a),
+            Some(&paras_b),
+        ),
+        vec![
+            (Some(0), Some(0)),
+            (Some(1), None),
+            (Some(2), None),
+            (None, Some(1)),
+            (None, Some(2)),
+            (Some(3), Some(3)),
+        ]
+    );
+    assert_eq!(
+        pair_gaps_by_kind(align(&sigs_a, &sigs_b), &sigs_a, &sigs_b, None, None),
+        vec![
+            (Some(0), Some(0)),
+            (Some(1), Some(1)),
+            (Some(2), Some(2)),
+            (Some(3), Some(3)),
+        ]
+    );
+
+    // Empty-vs-empty paragraphs in a multi-paragraph gap stay paired (Jaccard == 1.0).
+    let mut empty_a = Document::new();
+    empty_a.add_paragraph("Anchor one.");
+    empty_a.add_paragraph("Alpha gamma.");
+    empty_a.add_paragraph("");
+    empty_a.add_paragraph("Anchor two.");
+    let mut empty_b = Document::new();
+    empty_b.add_paragraph("Anchor one.");
+    empty_b.add_paragraph("Zebra delta.");
+    empty_b.add_paragraph(" ");
+    empty_b.add_paragraph("Anchor two.");
+    let esigs_a: Vec<String> = empty_a
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let esigs_b: Vec<String> = empty_b
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| body_signature_with_options(c, &options))
+        .collect();
+    let eparas_a: Vec<Option<&CT_P>> = empty_a
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    let eparas_b: Vec<Option<&CT_P>> = empty_b
+        .document
+        .body
+        .content
+        .iter()
+        .map(|c| match c.as_ref() {
+            BodyContent::Paragraph(p) => Some(p.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        pair_gaps_by_kind(
+            align(&esigs_a, &esigs_b),
+            &esigs_a,
+            &esigs_b,
+            Some(&eparas_a),
+            Some(&eparas_b),
+        ),
+        vec![
+            (Some(0), Some(0)),
+            (Some(1), None),
+            (None, Some(1)),
+            (Some(2), Some(2)),
+            (Some(3), Some(3)),
+        ]
+    );
+}
+
+#[test]
+fn fx543_fallback_regression_guards_d2_d3_d4_d5_d7_d8_and_strict() {
+    let m_ns = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+    let r_ns = rdocx_oxml::namespace::R_NS;
+    let wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    let opts = ComparisonOptions {
+        granularity: ComparisonGranularity::Word,
+        ..ComparisonOptions::default()
+    };
+
+    // D2: Unchanged paragraphs with drawing, external hyperlink r:id, and pPr/sectPr
+    // headerReference must stay verbatim with ZERO spurious ins/del revisions.
+    let mut seed = Document::new();
+    seed.add_paragraph("seed");
+    let seed_bytes = seed.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    pkg.set_part(
+        "/word/header1.xml",
+        format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>Hdr</w:t></w:r></w:p></w:hdr>"#).into_bytes(),
+    );
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let hdr_rid = pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(rel_types::HEADER, "header1.xml");
+    let link_rid = pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add_external(rel_types::HYPERLINK, "https://example.com");
+    let unchanged_doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:r="{r_ns}" xmlns:wp="{wp_ns}"><w:body>
+            <w:p><w:r><w:t>Has drawing</w:t></w:r><w:r><w:drawing><wp:inline><wp:extent cx="100" cy="100"/><wp:docPr id="1" name="Pic"/></wp:inline></w:drawing></w:r></w:p>
+            <w:p><w:hyperlink r:id="{link_rid}"><w:r><w:t>External Link</w:t></w:r></w:hyperlink></w:p>
+            <w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="{hdr_rid}"/><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:t>Section carrier</w:t></w:r></w:p>
+        </w:body></w:document>"#
+    );
+    pkg.set_part("/word/document.xml", unchanged_doc_xml.into_bytes());
+    let mut cur = std::io::Cursor::new(Vec::new());
+    pkg.write_to(&mut cur).unwrap();
+    let identical_bytes = cur.into_inner();
+    let mut out_d2 = Document::from_bytes(&identical_bytes).unwrap();
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_d2,
+        Document::from_bytes(&identical_bytes).unwrap(),
+        Document::from_bytes(&identical_bytes).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("D2 fallback succeeds");
+    let d2_saved = out_d2.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&d2_saved)
+            .unwrap()
+            .is_valid()
+    );
+    let d2_doc = Document::from_bytes(&d2_saved).unwrap();
+    let d2_xml =
+        std::str::from_utf8(d2_doc.package.get_part(&d2_doc.doc_part_name).unwrap()).unwrap();
+    assert!(
+        !d2_xml.contains("<w:ins ") && !d2_xml.contains("<w:del "),
+        "unchanged paragraphs with drawing/external hyperlink/sectPr must emit zero spurious revisions: {d2_xml}"
+    );
+    assert!(d2_xml.contains("<w:drawing>") && d2_xml.contains(&format!("r:id=\"{link_rid}\"")));
+
+    // D2b: Formatting-changed and partially-edited paragraphs carrying unchanged
+    // drawing, external hyperlink, oMath, and footnoteReference must emit ZERO
+    // spurious ins/del around the rich elements and preserve them through both
+    // accept_all() and reject_all().
+    let make_rich_pair = |ppr_a: &str, word_a: &str| -> Vec<u8> {
+        let mut p = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+        p.set_part(
+            "/word/footnotes.xml",
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="{W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+            )
+            .into_bytes(),
+        );
+        p.get_or_create_part_rels("/word/document.xml")
+            .add(rel_types::FOOTNOTES, "footnotes.xml");
+        p.content_types.add_override(
+            "/word/footnotes.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+        );
+        let lrid = p
+            .get_or_create_part_rels("/word/document.xml")
+            .add_external(rel_types::HYPERLINK, "https://example.com");
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:r="{r_ns}" xmlns:m="{m_ns}" xmlns:wp="{wp_ns}"><w:body>
+                <w:p>{ppr_a}<w:r><w:t>Format only </w:t></w:r><w:r><w:drawing><wp:inline><wp:extent cx="100" cy="100"/><wp:docPr id="1" name="Pic"/></wp:inline></w:drawing></w:r><w:hyperlink r:id="{lrid}"><w:r><w:t>Site</w:t></w:r></w:hyperlink><m:oMath><m:r><m:t>a+b</m:t></m:r></m:oMath></w:p>
+                <w:p><w:r><w:t>{word_a} clause </w:t><w:footnoteReference w:id="1"/></w:r><w:hyperlink r:id="{lrid}"><w:r><w:t>Ref</w:t></w:r></w:hyperlink></w:p>
+            </w:body></w:document>"#
+        );
+        p.set_part("/word/document.xml", xml.into_bytes());
+        let mut c = std::io::Cursor::new(Vec::new());
+        p.write_to(&mut c).unwrap();
+        c.into_inner()
+    };
+    let d2b_base = make_rich_pair("", "Original");
+    let d2b_edit = make_rich_pair(r#"<w:pPr><w:jc w:val="center"/></w:pPr>"#, "Revised");
+    let mut out_d2b = Document::from_bytes(&d2b_base).unwrap();
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_d2b,
+        Document::from_bytes(&d2b_base).unwrap(),
+        Document::from_bytes(&d2b_edit).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("D2b fallback succeeds");
+    let d2b_saved = out_d2b.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&d2b_saved)
+            .unwrap()
+            .is_valid()
+    );
+    let d2b_doc = Document::from_bytes(&d2b_saved).unwrap();
+    let d2b_xml =
+        std::str::from_utf8(d2b_doc.package.get_part(&d2b_doc.doc_part_name).unwrap()).unwrap();
+    assert!(
+        d2b_xml.contains("<w:pPrChange ")
+            && !d2b_xml.contains("<w:ins><w:r><w:drawing")
+            && !d2b_xml.contains("<w:delText xml:space=\"preserve\">Site</w:delText>")
+            && !d2b_xml.contains("<w:delText xml:space=\"preserve\">a+b</w:delText>"),
+        "unchanged rich elements on formatting-changed/edited paras must stay unwrapped: {d2b_xml}"
+    );
+    for is_accept in [true, false] {
+        let mut resolved = Document::from_bytes(&d2b_saved).unwrap();
+        if is_accept {
+            resolved.accept_all().unwrap();
+        } else {
+            resolved.reject_all().unwrap();
+        }
+        let rbytes = resolved.to_bytes().unwrap();
+        assert!(crate::validate_document_bytes(&rbytes).unwrap().is_valid());
+        let rdoc = Document::from_bytes(&rbytes).unwrap();
+        let rxml =
+            std::str::from_utf8(rdoc.package.get_part(&rdoc.doc_part_name).unwrap()).unwrap();
+        assert!(
+            rxml.contains("<w:drawing>")
+                && rxml.contains("<m:oMath>")
+                && rxml.contains("w:footnoteReference w:id=\"1\"")
+                && rxml.contains("<w:hyperlink "),
+            "unchanged rich elements must survive both accept_all and reject_all (accept={is_accept}): {rxml}"
+        );
+    }
+
+    // D3: Base deletes <m:oMath> while edited omits xmlns:m -> valid XML, no unbound m: prefix.
+    let mut base_math = Document::from_bytes(&seed_bytes).unwrap();
+    base_math.package.set_part(
+        "/word/document.xml",
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" xmlns:m="{m_ns}"><w:body><w:p><m:oMath><m:r><m:t>x+y</m:t></m:r></m:oMath></w:p><w:p><w:r><w:t>Keep</w:t></w:r></w:p></w:body></w:document>"#
+        )
+        .into_bytes(),
+    );
+    let mut cur = std::io::Cursor::new(Vec::new());
+    base_math.package.write_to(&mut cur).unwrap();
+    let base_math_bytes = cur.into_inner();
+    let mut edited_no_math = Document::new();
+    edited_no_math.add_paragraph("Keep");
+    let edited_no_math_bytes = edited_no_math.to_bytes().unwrap();
+    let mut out_d3 = Document::from_bytes(&base_math_bytes).unwrap();
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_d3,
+        Document::from_bytes(&base_math_bytes).unwrap(),
+        Document::from_bytes(&edited_no_math_bytes).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("D3 fallback succeeds without xmlns:m on edited");
+    let d3_saved = out_d3.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&d3_saved)
+            .unwrap()
+            .is_valid()
+    );
+    let mut d3_rej = Document::from_bytes(&d3_saved).unwrap();
+    d3_rej.reject_all().unwrap();
+    assert!(d3_rej.text().contains("x+y"));
+
+    // D4: rewrite_deleted_run_xml rewrites empty <w:t/> to <w:delText/>.
+    let rewritten = rewrite_deleted_run_xml("<w:r><w:t/><w:t>abc</w:t></w:r>");
+    assert!(
+        !rewritten.contains("<w:t") && rewritten.contains("<w:delText/>"),
+        "empty w:t must become w:delText/: {rewritten}"
+    );
+
+    // D5: Split multi-paragraph comments fail raw_xml_is_verbatim_safe and prune cleanly.
+    assert!(!raw_xml_is_verbatim_safe(
+        r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:commentReference w:id="1"/></w:r></w:p>"#
+    ));
+    assert!(!raw_xml_is_verbatim_safe(
+        r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:commentRangeStart w:id="1"/><w:r><w:t>x</w:t></w:r><w:commentRangeEnd w:id="1"/></w:p>"#
+    ));
+
+    // D7: Unpaired base and edited paragraphs both citing footnote w:id="1" must NOT emit duplicates.
+    let footnotes_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="{W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+    );
+    let make_fn_doc = |text: &str| -> Vec<u8> {
+        let mut p = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+        p.set_part("/word/footnotes.xml", footnotes_xml.as_bytes().to_vec());
+        p.get_or_create_part_rels("/word/document.xml")
+            .add(rel_types::FOOTNOTES, "footnotes.xml");
+        p.content_types.add_override(
+            "/word/footnotes.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+        );
+        p.set_part(
+            "/word/document.xml",
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>Anchor</w:t></w:r></w:p><w:p><w:r><w:t>{text}</w:t><w:footnoteReference w:id="1"/></w:r></w:p></w:body></w:document>"#
+            )
+            .into_bytes(),
+        );
+        let mut c = std::io::Cursor::new(Vec::new());
+        p.write_to(&mut c).unwrap();
+        c.into_inner()
+    };
+    let fn_base = make_fn_doc("Alpha beta gamma");
+    let fn_edit = make_fn_doc("Zebra yak xray");
+    let mut out_d7 = Document::from_bytes(&fn_base).unwrap();
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_d7,
+        Document::from_bytes(&fn_base).unwrap(),
+        Document::from_bytes(&fn_edit).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("D7 fallback succeeds");
+    let d7_saved = out_d7.to_bytes().unwrap();
+    let d7_doc = Document::from_bytes(&d7_saved).unwrap();
+    let d7_xml =
+        std::str::from_utf8(d7_doc.package.get_part(&d7_doc.doc_part_name).unwrap()).unwrap();
+    assert_eq!(
+        d7_xml.matches("w:footnoteReference w:id=\"1\"").count(),
+        1,
+        "footnoteReference w:id=1 must not be duplicated across base and edited: {d7_xml}"
+    );
+
+    // D8: Text-equal formatting-changed table cell emits rPrChange and pPrChange.
+    let make_tbl_doc = |ppr: &str, rpr: &str| -> Vec<u8> {
+        let mut p = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+        p.set_part(
+            "/word/document.xml",
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p>{ppr}<w:r>{rpr}<w:t>Cell text</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+            )
+            .into_bytes(),
+        );
+        let mut c = std::io::Cursor::new(Vec::new());
+        p.write_to(&mut c).unwrap();
+        c.into_inner()
+    };
+    let tbl_base_bytes = make_tbl_doc("", "");
+    let tbl_edit_bytes = make_tbl_doc(
+        r#"<w:pPr><w:jc w:val="right"/></w:pPr>"#,
+        "<w:rPr><w:b/></w:rPr>",
+    );
+    let mut out_d8 = Document::from_bytes(&tbl_base_bytes).unwrap();
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_d8,
+        Document::from_bytes(&tbl_base_bytes).unwrap(),
+        Document::from_bytes(&tbl_edit_bytes).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("D8 fallback succeeds");
+    let d8_saved = out_d8.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&d8_saved)
+            .unwrap()
+            .is_valid()
+    );
+    let d8_doc = Document::from_bytes(&d8_saved).unwrap();
+    let d8_xml =
+        std::str::from_utf8(d8_doc.package.get_part(&d8_doc.doc_part_name).unwrap()).unwrap();
+    assert!(
+        d8_xml.contains("<w:pPrChange ") && d8_xml.contains("<w:rPrChange "),
+        "text-equal formatting-changed table cell must emit pPrChange and rPrChange: {d8_xml}"
+    );
+    let mut d8_acc = Document::from_bytes(&d8_saved).unwrap();
+    d8_acc.accept_all().unwrap();
+    let d8_acc_bytes = d8_acc.to_bytes().unwrap();
+    let d8_acc_doc = Document::from_bytes(&d8_acc_bytes).unwrap();
+    let d8_acc_xml = std::str::from_utf8(
+        d8_acc_doc
+            .package
+            .get_part(&d8_acc_doc.doc_part_name)
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        d8_acc_xml.contains("w:val=\"right\"") && d8_acc_xml.contains("<w:b/>"),
+        "D8 accept_all must keep edited cell formatting: {d8_acc_xml}"
+    );
+    let mut d8_rej = Document::from_bytes(&d8_saved).unwrap();
+    d8_rej.reject_all().unwrap();
+    let d8_rej_bytes = d8_rej.to_bytes().unwrap();
+    let d8_rej_doc = Document::from_bytes(&d8_rej_bytes).unwrap();
+    let d8_rej_xml = std::str::from_utf8(
+        d8_rej_doc
+            .package
+            .get_part(&d8_rej_doc.doc_part_name)
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        !d8_rej_xml.contains("w:val=\"right\"") && !d8_rej_xml.contains("<w:b/>"),
+        "D8 reject_all must restore original cell formatting: {d8_rej_xml}"
+    );
+
+    // Strict OOXML edited document skips style/numbering merging and raw-safe preservation.
+    let strict_w_ns = "http://purl.oclc.org/ooxml/wordprocessingml/main";
+    let mut strict_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    strict_pkg.set_part(
+        "/word/document.xml",
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{strict_w_ns}"><w:body><w:p><w:r><w:t>Strict edited text</w:t></w:r></w:p></w:body></w:document>"#
+        )
+        .into_bytes(),
+    );
+    let mut strict_cur = std::io::Cursor::new(Vec::new());
+    strict_pkg.write_to(&mut strict_cur).unwrap();
+    let strict_bytes = strict_cur.into_inner();
+    let mut out_strict = Document::from_bytes(&seed_bytes).unwrap();
+    compare_best_effort_fallback_with_snapshots(
+        &mut out_strict,
+        Document::from_bytes(&seed_bytes).unwrap(),
+        Document::from_bytes(&strict_bytes).unwrap(),
+        "Alice",
+        "2026-09-26T00:00:00Z",
+        &opts,
+    )
+    .expect("Strict OOXML fallback succeeds");
+    let strict_saved = out_strict.to_bytes().unwrap();
+    assert!(
+        crate::validate_document_bytes(&strict_saved)
+            .unwrap()
+            .is_valid()
+    );
 }

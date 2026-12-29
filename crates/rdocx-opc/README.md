@@ -1,5 +1,9 @@
 # rdocx-opc
 
+<p>
+  <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
+</p>
+
 `rdocx-opc` keeps existing Word package code compiling while it moves to
 [`oxml-opc`](https://docs.rs/oxml-opc). Every public item is an exact re-export,
 so migration changes the dependency and import path without changing package
@@ -22,7 +26,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-opc | 4,758 compressed bytes, 13,796 member bytes, 6 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-opc` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
+| Crates.io archive: rdocx-opc | 4,836 compressed bytes, 13,930 member bytes, 6 members | 0.19.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-opc` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 
 ## Use it when
 
@@ -45,7 +49,7 @@ assert!(package.parts.is_empty());
 
 ```toml
 [dependencies]
-rdocx-opc = "0.18.0"
+rdocx-opc = "0.19.0"
 ```
 
 For new code, replace both the dependency and the import with `oxml-opc` and

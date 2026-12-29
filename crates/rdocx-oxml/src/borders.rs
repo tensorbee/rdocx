@@ -452,6 +452,29 @@ pub struct CT_PBdr {
 }
 
 impl CT_PBdr {
+    /// Merge another paragraph-border layer edge by edge so overriding a subset
+    /// of sides preserves inherited edges on other sides (ECMA-376 section 17.3.1.24).
+    pub fn merge_from(&mut self, other: &Self) {
+        if other.top.is_some() {
+            self.top = other.top.clone();
+        }
+        if other.bottom.is_some() {
+            self.bottom = other.bottom.clone();
+        }
+        if other.left.is_some() {
+            self.left = other.left.clone();
+        }
+        if other.right.is_some() {
+            self.right = other.right.clone();
+        }
+        if other.between.is_some() {
+            self.between = other.between.clone();
+        }
+        if other.bar.is_some() {
+            self.bar = other.bar.clone();
+        }
+    }
+
     pub fn from_xml(reader: &mut Reader<&[u8]>) -> Result<Self> {
         Self::from_xml_with_prefixes(reader, &["w".to_owned()])
     }

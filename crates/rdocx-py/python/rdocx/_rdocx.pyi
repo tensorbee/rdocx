@@ -37,7 +37,7 @@ class _SignatureReport(_TypedDict):
 
 _Path = str | _os.PathLike[str]
 _RevisionView = _Literal["accepted", "tracked"]
-_RevisionStyle = _Literal["plain", "legal"]
+_RevisionStyle = _Literal["plain", "legal", "word"]
 _BorderStyle = _Literal[
     "none", "single", "thick", "double", "dotted", "dashed", "dotDash", "wave"
 ]
@@ -1192,8 +1192,10 @@ class Document:
         Missing directories fail, malformed supported font files fail, and
         empty valid inputs retain ordinary fallback.
         Tracked rendering accepts revision_style="legal" for blue double-underlined
-        insertions, red struck deletions and green moves. Plain is the default.
-        Unknown values or legal styling with accepted view raise ValueError.
+        insertions, red struck deletions and green moves, or revision_style="word"
+        for Word author colors and merged change bars (tracked view also renders
+        active comment balloons). Plain is the default. Unknown values or non-plain
+        styling with accepted view raise ValueError.
         """
     def to_pdfa_deterministic(
         self, profile: _Literal["pdfa-2b", "pdfa-3b"] = "pdfa-2b", *, fillable: bool = False
@@ -1248,6 +1250,7 @@ class Document:
         ignored_stories: _Sequence[
             _Literal["body", "header", "footer", "comment", "text_box", "footnote", "endnote"]
         ] | None = None,
+        best_effort: bool = False,
     ) -> tuple[ComparisonDiagnostic, ...]:
         """Record how ``edited`` differs from this document as tracked changes.
 
@@ -1260,14 +1263,20 @@ class Document:
         comments and anchors, and the comments of ``edited`` are not carried
         over. An unknown option value raises ``RdocxError``.
 
-        This document may already hold tracked changes, such as the redline of
-        an earlier comparison. A paragraph, table or content control that holds
-        one is kept byte for byte when ``edited`` holds it unchanged, and the
-        new revisions take ids that no compared story of either document
-        uses. Any other change to such a paragraph, table or content control
-        raises ``RdocxError`` with its location, and the document is left
-        unchanged. Section properties holding revisions must also stay
-        unchanged in both inputs. Changing them raises ``RdocxError``.
+        When ``best_effort=True``, comparison accepts pre-existing tracked changes
+        on private copies first and falls back to Word-compatible body-level
+        paragraph and table diffing hosted on ``edited``'s package when strict
+        XML-custody comparison cannot represent structural differences.
+
+        In strict mode (``best_effort=False``), this document may already hold
+        tracked changes, such as the redline of an earlier comparison. A
+        paragraph, table or content control that holds one is kept byte for byte
+        when ``edited`` holds it unchanged, and the new revisions take ids that
+        no compared story of either document uses. Any other change to such a
+        paragraph, table or content control raises ``RdocxError`` with its
+        location, and the document is left unchanged. Section properties holding
+        revisions must also stay unchanged in both inputs. Changing them raises
+        ``RdocxError``.
         """
     def compare_with_context(
         self,
@@ -1282,6 +1291,7 @@ class Document:
         ignored_stories: _Sequence[
             _Literal["body", "header", "footer", "comment", "text_box", "footnote", "endnote"]
         ] | None = None,
+        best_effort: bool = False,
     ) -> tuple[ComparisonDiagnostic, ...]: ...
     @property
     def comments(self) -> tuple[Comment, ...]: ...

@@ -180,26 +180,26 @@ README_CASES = (
 
 README_REQUIRED_TEXT = {
     REPO_ROOT / "README.md": (
-        'rdocx = "0.18.0"',
-        'rdocx = { version = "0.18.0", default-features = false }',
+        'rdocx = "0.19.0"',
+        'rdocx = { version = "0.19.0", default-features = false }',
         "rdocx convert report.docx --to pdf -o report.pdf",
         "rdocx convert report.docx --to html -o report.html",
         "rdocx convert report.docx --to md -o report.md",
         'rdocx replace report.docx --placeholder "Draft" --value "Final" -o final.docx',
     ),
     REPO_ROOT / "crates/rdocx-cli/README.md": (
-        "cargo install rdocx-cli --version '^0.18.0'",
+        "cargo install rdocx-cli --version '^0.19.0'",
         "rdocx convert report.docx --to pdf -o report.pdf",
     ),
-    REPO_ROOT / "crates/rdocx-html/README.md": ('rdocx-html = "0.18.0"',),
-    REPO_ROOT / "crates/rdocx-layout/README.md": ('rdocx-layout = "0.18.0"',),
+    REPO_ROOT / "crates/rdocx-html/README.md": ('rdocx-html = "0.19.0"',),
+    REPO_ROOT / "crates/rdocx-layout/README.md": ('rdocx-layout = "0.19.0"',),
     REPO_ROOT / "crates/rdocx-opc/README.md": (
-        'rdocx-opc = "0.18.0"',
+        'rdocx-opc = "0.19.0"',
         "use rdocx_opc::OpcPackage;",
     ),
-    REPO_ROOT / "crates/rdocx-oxml/README.md": ('rdocx-oxml = "0.18.0"',),
+    REPO_ROOT / "crates/rdocx-oxml/README.md": ('rdocx-oxml = "0.19.0"',),
     REPO_ROOT / "crates/rdocx-pdf/README.md": (
-        'rdocx-pdf = "0.18.0"',
+        'rdocx-pdf = "0.19.0"',
         "use rdocx_pdf::render_to_pdf;",
     ),
     REPO_ROOT / "crates/oxml-cli-support/README.md": (
@@ -223,9 +223,9 @@ README_REQUIRED_TEXT = {
         "Complete package saves preserve safe producer XML",
     ),
     REPO_ROOT / "crates/rdocx-wasm/README.md": (
-        'from "@tensorbee/rdocx-wasm"',
+        'from "@tensorbee-io/rdocx-wasm"',
         "doc.toDocxBytes()",
-        "wasm-pack build --target bundler --scope tensorbee crates/rdocx-wasm --out-name rdocx_wasm",
+        "wasm-pack build --target web --scope tensorbee-io --release crates/rdocx-wasm --out-name rdocx_wasm",
     ),
     REPO_ROOT / "crates/rpptx/README.md": (
         "use rpptx::Presentation;",
@@ -234,7 +234,7 @@ README_REQUIRED_TEXT = {
     REPO_ROOT / "crates/oxml-chart/README.md": ("AxisId::new(10_000_001)?",),
     REPO_ROOT / "crates/rpptx-chart/README.md": ("AxisId::new(10_000_001)?",),
     REPO_ROOT / "crates/rpptx-cli/README.md": (
-        "cargo install rpptx-cli --version '^0.16.0'",
+        "cargo install rpptx-cli --version '^0.17.0'",
         "rpptx convert deck.pptx --to pdf -o deck.pdf",
     ),
     REPO_ROOT / "crates/rpptx-py/README.md": (
@@ -258,9 +258,9 @@ README_REQUIRED_TEXT = {
         "does not write PDF or raster files",
     ),
     REPO_ROOT / "crates/rpptx-wasm/README.md": (
-        'from "@tensorbee/rpptx-wasm"',
+        'from "@tensorbee-io/rpptx-wasm"',
         "deck.toBytes()",
-        "wasm-pack build --target bundler --scope tensorbee crates/rpptx-wasm --out-name rpptx_wasm",
+        "wasm-pack build --target web --scope tensorbee-io --release crates/rpptx-wasm --out-name rpptx_wasm",
     ),
 }
 
@@ -271,7 +271,7 @@ ROOT_WORKFLOW_CLAIMS = {
     "Native layout": "Resolve Word flow content into positioned pages with bundled, system, embedded, or caller-provided fonts",
     "Fixed output": "PDF, PDF/A, PNG, JPEG, TIFF, and SVG",
     "Flow output": "HTML, HTML fragments, Markdown, MHTML, RTF, ODT, and EPUB",
-    "Automation": "Rust facade, CLI, Python binding, and locally built browser binding",
+    "Automation": "Rust facade, CLI, Python binding, and WebAssembly npm package",
 }
 CAPABILITY_CLASSIFICATIONS = {
     "complete",
@@ -289,7 +289,7 @@ COMPARISON_ROWS = {
         "HTML and Markdown export",
         "`rdocx-cli`",
         "`rdocx-py`, with a narrower facade",
-        "Workspace `rdocx-wasm` facade, deliberately unpublished",
+        "`@tensorbee-io/rdocx-wasm` (browser, bundler, and Node.js)",
     ),
     "python-docx": (
         "Create, open, change, and save",
@@ -368,31 +368,32 @@ MEASUREMENT_COLUMNS = (
 )
 MEASUREMENT_DATE = "2026-09-19"
 ARCHIVE_REMEASUREMENT_DATES = {
-    "oxml-chart": "2026-12-15",
-    "oxml-cli-support": "2026-12-15",
-    "oxml-core": "2026-12-19",
-    "oxml-drawing": "2026-12-15",
-    "oxml-layout": "2026-12-20",
-    "oxml-media": "2026-12-15",
-    "oxml-opc": "2026-12-19",
-    "oxml-pdf": "2026-12-18",
-    "oxml-sml": "2026-12-15",
-    "rdocx": "2026-12-20",
-    "rdocx-cli": "2026-12-19",
-    "rdocx-html": "2026-12-15",
-    "rdocx-layout": "2026-12-20",
-    "rdocx-opc": "2026-12-15",
-    "rdocx-oxml": "2026-12-19",
-    "rdocx-pdf": "2026-12-15",
-    "rpptx": "2026-12-18",
-    "rpptx-chart": "2026-12-15",
-    "rpptx-cli": "2026-12-15",
-    "rpptx-layout": "2026-12-18",
-    "rpptx-oxml": "2026-12-15",
-    "rpptx-render": "2026-12-18",
+    "oxml-chart": "2026-12-28",
+    "oxml-cli-support": "2026-12-28",
+    "oxml-core": "2026-12-28",
+    "oxml-drawing": "2026-12-28",
+    "oxml-layout": "2026-12-28",
+    "oxml-media": "2026-12-28",
+    "oxml-opc": "2026-12-28",
+    "oxml-pdf": "2026-12-28",
+    "oxml-sml": "2026-12-28",
+    "rdocx": "2026-12-28",
+    "rdocx-cli": "2026-12-28",
+    "rdocx-html": "2026-12-28",
+    "rdocx-layout": "2026-12-28",
+    "rdocx-opc": "2026-12-28",
+    "rdocx-oxml": "2026-12-28",
+    "rdocx-pdf": "2026-12-28",
+    "rpptx": "2026-12-28",
+    "rpptx-chart": "2026-12-28",
+    "rpptx-cli": "2026-12-28",
+    "rpptx-layout": "2026-12-28",
+    "rpptx-oxml": "2026-12-28",
+    "rpptx-render": "2026-12-28",
 }
 MEASUREMENT_PLATFORM = "macOS 26.6.2, Apple M5 Max, arm64"
 ARCHIVE_PLATFORM_BY_MEASUREMENT_DATE = {
+    "2026-12-28": "macOS 27.2.1, arm64",
     "2026-12-07": "macOS 27.2.1, arm64",
     "2026-12-08": "macOS 27.2.1, arm64",
     "2026-12-10": "macOS 27.2.1, arm64",
@@ -404,33 +405,33 @@ ARCHIVE_PLATFORM_BY_MEASUREMENT_DATE = {
 }
 ARCHIVE_COMPRESSION_TOLERANCE_BYTES = 64
 ARCHIVE_MEASUREMENTS = {
-    "oxml-chart": (140_717, 864_455, 6),
+    "oxml-chart": (140_859, 864_923, 6),
     "oxml-cli-support": (15_504, 58_762, 6),
-    "oxml-core": (32_121, 148_947, 15),
-    "oxml-drawing": (229_586, 1_504_237, 24),
-    "oxml-layout": (9_725_988, 14_871_716, 92),
-    "oxml-media": (13_019, 53_911, 6),
-    "oxml-opc": (155_373, 663_275, 12),
-    "oxml-pdf": (168_260, 778_163, 14),
-    "oxml-sml": (25_832, 118_677, 6),
-    "rdocx": (6_231_869, 66_929_777, 37),
-    "rdocx-cli": (149_922, 733_456, 8),
-    "rdocx-html": (63_037, 303_720, 11),
-    "rdocx-layout": (573_658, 3_116_673, 15),
-    "rdocx-opc": (4_758, 13_796, 6),
-    "rdocx-oxml": (1_650_565, 10_204_318, 32),
-    "rdocx-pdf": (8_223, 27_160, 6),
-    "rpptx": (834_233, 4_440_897, 16),
-    "rpptx-chart": (7_672, 24_871, 6),
-    "rpptx-cli": (72_753, 337_521, 8),
-    "rpptx-layout": (110_301, 626_003, 11),
-    "rpptx-oxml": (222_208, 1_403_911, 20),
-    "rpptx-render": (92_665, 505_399, 8),
+    "oxml-core": (32_132, 148_947, 15),
+    "oxml-drawing": (234_054, 1_523_224, 24),
+    "oxml-layout": (9_820_836, 15_397_104, 92),
+    "oxml-media": (14_223, 60_402, 6),
+    "oxml-opc": (155_389, 663_275, 12),
+    "oxml-pdf": (225_222, 1_071_529, 14),
+    "oxml-sml": (25_835, 118_677, 6),
+    "rdocx": (6_290_889, 67_266_247, 37),
+    "rdocx-cli": (150_417, 735_593, 8),
+    "rdocx-html": (63_127, 303_906, 11),
+    "rdocx-layout": (1_119_985, 6_386_637, 15),
+    "rdocx-opc": (4_836, 13_930, 6),
+    "rdocx-oxml": (1_757_988, 10_896_948, 32),
+    "rdocx-pdf": (8_431, 27_730, 6),
+    "rpptx": (834_254, 4_441_009, 16),
+    "rpptx-chart": (7_670, 24_871, 6),
+    "rpptx-cli": (72_743, 337_529, 8),
+    "rpptx-layout": (110_319, 626_003, 11),
+    "rpptx-oxml": (223_265, 1_408_055, 20),
+    "rpptx-render": (94_319, 514_934, 8),
 }
 # Current identities qualified by the retained archive measurement observations.
 PACKAGE_VERSIONS = {
-    **{name: "0.16.0" for name, _ in LOCAL_PATCHES if not name.startswith("rdocx")},
-    **{name: "0.18.0" for name, _ in LOCAL_PATCHES if name.startswith("rdocx")},
+    **{name: "0.17.0" for name, _ in LOCAL_PATCHES if not name.startswith("rdocx")},
+    **{name: "0.19.0" for name, _ in LOCAL_PATCHES if name.startswith("rdocx")},
 }
 PERFORMANCE_OBSERVATIONS = {
     "layout-throughput": "31,019.1 pages/s",

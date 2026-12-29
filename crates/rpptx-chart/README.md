@@ -19,7 +19,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rpptx-chart | 7,672 compressed bytes, 24,871 member bytes, 6 members | 0.16.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rpptx-chart` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
+| Crates.io archive: rpptx-chart | 7,670 compressed bytes, 24,871 member bytes, 6 members | 0.17.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rpptx-chart` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 
 ## Use it when
 
@@ -44,7 +44,7 @@ assert_ne!(category_axis, value_axis);
 
 ```toml
 [dependencies]
-rpptx-chart = "0.16.0"
+rpptx-chart = "0.17.0"
 ```
 
 For new code, replace both the dependency and the import with `oxml-chart` and

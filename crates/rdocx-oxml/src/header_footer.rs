@@ -196,6 +196,9 @@ pub struct CT_HdrFtr {
     pub paragraphs: Vec<CT_P>,
     /// Supported VML watermark shapes projected from the original part bytes.
     watermarks: Vec<VmlWatermark>,
+    /// Per-watermark flag indicating whether the VML shape was enclosed in a
+    /// tracked deletion (`w:del` or `w:moveFrom`) outside paragraph properties.
+    deleted_watermark_flags: Vec<bool>,
     /// Extra namespace declarations captured from the root element.
     pub extra_namespaces: Vec<(String, String)>,
     /// Non-namespace attributes of the root element, such as `mc:Ignorable`,
@@ -237,6 +240,7 @@ impl CT_HdrFtr {
         CT_HdrFtr {
             paragraphs: Vec::new(),
             watermarks: Vec::new(),
+            deleted_watermark_flags: Vec::new(),
             extra_namespaces: Vec::new(),
             root_attributes: Vec::new(),
             extra_xml: Vec::new(),
@@ -257,6 +261,24 @@ impl CT_HdrFtr {
     /// Return supported watermark projections in document order.
     pub fn watermarks(&self) -> &[VmlWatermark] {
         &self.watermarks
+    }
+
+    /// Return the first active watermark projection for the requested revision
+    /// view, excluding watermarks inside `<w:del>` or `<w:moveFrom>` when
+    /// `include_deleted` is false.
+    pub fn active_watermark(&self, include_deleted: bool) -> Option<&VmlWatermark> {
+        self.watermarks
+            .iter()
+            .enumerate()
+            .find(|(index, _)| {
+                include_deleted
+                    || !self
+                        .deleted_watermark_flags
+                        .get(*index)
+                        .copied()
+                        .unwrap_or(false)
+            })
+            .map(|(_, watermark)| watermark)
     }
 
     /// Parse from XML bytes (the content of header*.xml or footer*.xml).
@@ -294,7 +316,9 @@ impl CT_HdrFtr {
             cursor: Some(admitted.controls_for(xml)),
             capture: Some(capture),
         };
-        let watermarks = parse_vml_watermarks(xml);
+        let parsed_watermarks = parse_vml_watermarks_with_deletion(xml, false);
+        let (watermarks, deleted_watermark_flags): (Vec<_>, Vec<_>) =
+            parsed_watermarks.into_iter().unzip();
         let mut reader = Reader::from_reader(xml);
         // A raw child is captured with the text events of this reader, so
         // trimming them would drop the edge spaces of its text, such as the
@@ -388,6 +412,7 @@ impl CT_HdrFtr {
         Ok(CT_HdrFtr {
             paragraphs,
             watermarks,
+            deleted_watermark_flags,
             extra_namespaces,
             root_attributes,
             extra_xml,
@@ -1101,7 +1126,10 @@ impl Default for CT_HdrFtr {
 }
 
 fn parse_vml_watermark(xml: &[u8]) -> Option<VmlWatermark> {
-    parse_vml_watermarks(xml).into_iter().next()
+    parse_vml_watermarks_with_deletion(xml, false)
+        .into_iter()
+        .next()
+        .map(|(watermark, _)| watermark)
 }
 
 #[derive(Default)]
@@ -1114,6 +1142,9 @@ struct PendingWatermark {
     text: Option<String>,
     font_family: Option<String>,
     relationship_id: Option<String>,
+    explicit_image_watermark: bool,
+    is_absolute: bool,
+    has_inline_wrap: bool,
 }
 
 impl PendingWatermark {
@@ -1140,13 +1171,17 @@ impl PendingWatermark {
                 font_family: self.font_family,
                 opacity,
             }),
-            (None, Some(relationship_id)) => Some(VmlWatermark::Image {
-                relationship_id,
-                width_pt,
-                height_pt,
-                rotation_degrees: self.rotation,
-                opacity,
-            }),
+            (None, Some(relationship_id))
+                if self.explicit_image_watermark || (self.is_absolute && !self.has_inline_wrap) =>
+            {
+                Some(VmlWatermark::Image {
+                    relationship_id,
+                    width_pt,
+                    height_pt,
+                    rotation_degrees: self.rotation,
+                    opacity,
+                })
+            }
             _ => None,
         }
     }
@@ -1154,7 +1189,7 @@ impl PendingWatermark {
 
 // Match the existing DrawingML Choice projection, while keeping inactive VML
 // source physical and exact. An admitted choice must not paint its fallback too.
-fn alternate_content_watermarks(xml: &[u8]) -> Vec<VmlWatermark> {
+fn alternate_content_watermarks(xml: &[u8], in_deleted: bool) -> Vec<(VmlWatermark, bool)> {
     // Use the same qualified selection as CT_R::alt_drawings. Distinct selectors
     // can otherwise paint both a rejected modern branch and its fallback.
     if crate::drawing::parse_alternate_content(xml, &[]).is_some() {
@@ -1190,7 +1225,7 @@ fn alternate_content_watermarks(xml: &[u8]) -> Vec<VmlWatermark> {
                 else {
                     return Vec::new();
                 };
-                return parse_vml_watermarks(&scoped);
+                return parse_vml_watermarks_with_deletion(&scoped, in_deleted);
             }
             Event::Start(_) => depth += 1,
             Event::End(_) => depth = depth.saturating_sub(1),
@@ -1202,11 +1237,47 @@ fn alternate_content_watermarks(xml: &[u8]) -> Vec<VmlWatermark> {
     Vec::new()
 }
 
-fn parse_vml_watermarks(xml: &[u8]) -> Vec<VmlWatermark> {
+fn apply_watermark_child_element(
+    reader: &NsReader<&[u8]>,
+    is_office_word: bool,
+    is_vml: bool,
+    element: &BytesStart<'_>,
+    local: &[u8],
+    shape: &mut PendingWatermark,
+) {
+    if is_office_word && local == b"wrap" {
+        if unqualified_attribute(reader, element, b"type")
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("inline"))
+        {
+            shape.has_inline_wrap = true;
+        }
+    } else if is_vml && local == b"fill" {
+        if let Some(opacity) =
+            unqualified_attribute(reader, element, b"opacity").and_then(|value| value.parse().ok())
+        {
+            shape.opacity = opacity;
+            shape.explicit_image_watermark = true;
+        }
+    } else if is_vml && local == b"textpath" {
+        shape.text = unqualified_attribute(reader, element, b"string");
+        shape.font_family = unqualified_attribute(reader, element, b"style")
+            .and_then(|style| style_value(&style, "font-family"))
+            .map(|family| family.trim_matches(['\'', '"']).to_owned());
+    } else if is_vml && local == b"imagedata" {
+        shape.relationship_id = namespaced_attribute(reader, element, RELATIONSHIPS_NS, b"id");
+    }
+}
+
+fn parse_vml_watermarks_with_deletion(
+    xml: &[u8],
+    inherited_deleted: bool,
+) -> Vec<(VmlWatermark, bool)> {
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(true);
     let mut buffer = Vec::new();
     let mut in_pict = false;
+    let mut ppr_depth = 0_usize;
+    let mut deleted_depth = 0_usize;
     let mut pending = None;
     let mut watermarks = Vec::new();
 
@@ -1238,18 +1309,36 @@ fn parse_vml_watermarks(xml: &[u8]) -> Vec<VmlWatermark> {
                 else {
                     return Vec::new();
                 };
-                watermarks.extend(alternate_content_watermarks(&scoped));
+                watermarks.extend(alternate_content_watermarks(
+                    &scoped,
+                    inherited_deleted || deleted_depth > 0,
+                ));
             }
-            Event::Start(ref element) | Event::Empty(ref element) => {
+            Event::Start(ref element) => {
                 let name = element.name();
                 let local = local_name(name.as_ref());
-                if namespace_is(&namespace, W_NS) && local == b"pict" {
+                if namespace_is(&namespace, W_NS) && local == b"pPr" {
+                    ppr_depth += 1;
+                } else if namespace_is(&namespace, W_NS)
+                    && ppr_depth == 0
+                    && matches!(local, b"del" | b"moveFrom")
+                {
+                    deleted_depth += 1;
+                } else if namespace_is(&namespace, W_NS) && local == b"pict" {
                     in_pict = true;
                 } else if in_pict && namespace_is(&namespace, VML_NS) && local == b"shape" {
                     let Some(style) = unqualified_attribute(&reader, element, b"style") else {
                         buffer.clear();
                         continue;
                     };
+                    let shape_id = unqualified_attribute(&reader, element, b"id");
+                    let has_watermark_id = shape_id
+                        .as_deref()
+                        .is_some_and(crate::text::is_watermark_shape_id);
+                    let has_explicit_rotation = style_value(&style, "rotation").is_some();
+                    let has_style_opacity = style_value(&style, "opacity").is_some();
+                    let is_absolute = style_value(&style, "position")
+                        .is_some_and(|pos| pos.eq_ignore_ascii_case("absolute"));
                     pending = Some(PendingWatermark {
                         width: style_number(&style, "width", "pt"),
                         height: style_number(&style, "height", "pt"),
@@ -1257,45 +1346,62 @@ fn parse_vml_watermarks(xml: &[u8]) -> Vec<VmlWatermark> {
                         color: unqualified_attribute(&reader, element, b"fillcolor")
                             .map(|value| value.trim_start_matches('#').to_owned()),
                         opacity: style_number(&style, "opacity", "").unwrap_or(1.0),
+                        explicit_image_watermark: has_watermark_id
+                            || has_explicit_rotation
+                            || has_style_opacity,
+                        is_absolute,
+                        has_inline_wrap: false,
                         ..PendingWatermark::default()
                     });
-                } else if let Some(shape) = pending.as_mut()
-                    && namespace_is(&namespace, VML_NS)
-                    && local == b"fill"
-                {
-                    shape.opacity = unqualified_attribute(&reader, element, b"opacity")
-                        .and_then(|value| value.parse().ok())
-                        .unwrap_or(shape.opacity);
-                } else if let Some(shape) = pending.as_mut()
-                    && namespace_is(&namespace, VML_NS)
-                    && local == b"textpath"
-                {
-                    shape.text = unqualified_attribute(&reader, element, b"string");
-                    shape.font_family = unqualified_attribute(&reader, element, b"style")
-                        .and_then(|style| style_value(&style, "font-family"))
-                        .map(|family| family.trim_matches(['\'', '"']).to_owned());
-                } else if let Some(shape) = pending.as_mut()
-                    && namespace_is(&namespace, VML_NS)
-                    && local == b"imagedata"
-                {
-                    shape.relationship_id =
-                        namespaced_attribute(&reader, element, RELATIONSHIPS_NS, b"id");
+                } else if let Some(shape) = pending.as_mut() {
+                    let is_office_word =
+                        namespace_is(&namespace, "urn:schemas-microsoft-com:office:word");
+                    let is_vml = namespace_is(&namespace, VML_NS);
+                    apply_watermark_child_element(
+                        &reader,
+                        is_office_word,
+                        is_vml,
+                        element,
+                        local,
+                        shape,
+                    );
                 }
             }
-            Event::End(ref element)
-                if namespace_is(&namespace, VML_NS)
-                    && local_name(element.name().as_ref()) == b"shape" =>
-            {
-                if let Some(watermark) = pending.take().and_then(PendingWatermark::finish) {
-                    watermarks.push(watermark);
+            Event::Empty(ref element) => {
+                let name = element.name();
+                let local = local_name(name.as_ref());
+                if let Some(shape) = pending.as_mut() {
+                    let is_office_word =
+                        namespace_is(&namespace, "urn:schemas-microsoft-com:office:word");
+                    let is_vml = namespace_is(&namespace, VML_NS);
+                    apply_watermark_child_element(
+                        &reader,
+                        is_office_word,
+                        is_vml,
+                        element,
+                        local,
+                        shape,
+                    );
                 }
             }
-            Event::End(ref element)
-                if namespace_is(&namespace, W_NS)
-                    && local_name(element.name().as_ref()) == b"pict" =>
-            {
-                in_pict = false;
-                pending = None;
+            Event::End(ref element) => {
+                let name = element.name();
+                let local = local_name(name.as_ref());
+                if namespace_is(&namespace, W_NS) && local == b"pPr" {
+                    ppr_depth = ppr_depth.saturating_sub(1);
+                } else if namespace_is(&namespace, W_NS)
+                    && ppr_depth == 0
+                    && matches!(local, b"del" | b"moveFrom")
+                {
+                    deleted_depth = deleted_depth.saturating_sub(1);
+                } else if namespace_is(&namespace, VML_NS) && local == b"shape" {
+                    if let Some(watermark) = pending.take().and_then(PendingWatermark::finish) {
+                        watermarks.push((watermark, inherited_deleted || deleted_depth > 0));
+                    }
+                } else if namespace_is(&namespace, W_NS) && local == b"pict" {
+                    in_pict = false;
+                    pending = None;
+                }
             }
             Event::Eof => break,
             _ => {}
@@ -2286,5 +2392,108 @@ mod tests {
             parsed.watermarks(),
             [VmlWatermark::Text { text, .. }] if text == "DRAFT"
         ));
+    }
+
+    #[test]
+    fn fx492_inline_header_pict_not_hijacked_as_watermark_while_real_watermarks_stay_intact() {
+        let w10 = "urn:schemas-microsoft-com:office:word";
+        // Inline header logo without watermark indicators must not become a page watermark.
+        let inline_logo = format!(
+            r##"<w:hdr xmlns:w="{W_NS}" xmlns:v="{VML_NS}" xmlns:o="{OFFICE_NS}" xmlns:r="{RELATIONSHIPS_NS}" xmlns:w10="{w10}"><w:p><w:r><w:pict><v:shape id="Picture 4" o:spid="_x0000_i1028" type="#_x0000_t75" stroked="f" style="width:150pt;height:55pt;visibility:visible;mso-wrap-style:square"><w10:wrap type="inline"/><v:imagedata r:id="rId1" o:title=""/><o:lock v:ext="edit" rotation="t"/></v:shape></w:pict></w:r></w:p></w:hdr>"##
+        );
+        let parsed_inline = CT_HdrFtr::from_xml(inline_logo.as_bytes()).unwrap();
+        assert!(
+            parsed_inline.watermarks().is_empty(),
+            "inline header logo must not be projected as a centered page watermark"
+        );
+        let saved_inline = String::from_utf8(parsed_inline.to_xml_header().unwrap()).unwrap();
+        assert!(saved_inline.contains(r#"id="Picture 4""#));
+        assert!(saved_inline.contains(r#"<w10:wrap type="inline""#));
+
+        // Position:absolute paired with <w10:wrap type="inline"/> stays inline, not a watermark.
+        let inline_wrapped_abs = format!(
+            r##"<w:hdr xmlns:w="{W_NS}" xmlns:v="{VML_NS}" xmlns:r="{RELATIONSHIPS_NS}" xmlns:w10="{w10}"><w:p><w:r><w:pict><v:shape id="Picture 5" type="#_x0000_t75" style="position:absolute;width:100pt;height:40pt"><w10:wrap type="inline"/><v:imagedata r:id="rId2"/></v:shape></w:pict></w:r></w:p></w:hdr>"##
+        );
+        assert!(
+            CT_HdrFtr::from_xml(inline_wrapped_abs.as_bytes())
+                .unwrap()
+                .watermarks()
+                .is_empty(),
+            "inline-wrapped shape must stay mutually exclusive with image watermarks"
+        );
+
+        // Explicit image watermarks (id, rotation, absolute positioning, fill opacity, style opacity) stay intact.
+        for (label, shape) in [
+            (
+                "rdocx-id",
+                r#"<v:shape id="rdocx-watermark" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+            (
+                "word-picture-id",
+                r#"<v:shape id="WordPictureWatermark1234" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+            (
+                "powerplus-id",
+                r#"<v:shape id="PowerPlusWaterMarkObject9" style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+            (
+                "rotation",
+                r#"<v:shape style="width:72pt;height:36pt;rotation:0"><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+            (
+                "absolute",
+                r#"<v:shape style="position:absolute;width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+            (
+                "fill-opacity",
+                r#"<v:shape style="width:72pt;height:36pt"><v:fill opacity=".25"/><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+            (
+                "style-opacity",
+                r#"<v:shape style="width:72pt;height:36pt;opacity:0.4"><v:imagedata r:id="rId1"/></v:shape>"#,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:hdr xmlns:w="{W_NS}" xmlns:v="{VML_NS}" xmlns:r="{RELATIONSHIPS_NS}"><w:p><w:r><w:pict>{shape}</w:pict></w:r></w:p></w:hdr>"#
+            );
+            let parsed = CT_HdrFtr::from_xml(xml.as_bytes()).unwrap();
+            assert!(
+                matches!(
+                    parsed.watermarks(),
+                    [VmlWatermark::Image { relationship_id, .. }] if relationship_id == "rId1"
+                ),
+                "{label}: expected image watermark, got {:?}",
+                parsed.watermarks()
+            );
+        }
+    }
+
+    #[test]
+    fn fx566_deleted_vml_watermark_flagged() {
+        let xml = format!(
+            r#"<w:hdr xmlns:w="{W_NS}" xmlns:v="{VML_NS}">
+                <w:p>
+                    <w:pPr><w:rPr><w:del w:id="1" w:author="A"/></w:rPr></w:pPr>
+                    <w:del w:id="2" w:author="A"><w:r><w:pict>
+                        <v:shape id="PowerPlusWaterMarkObject1" style="position:absolute;width:200pt;height:50pt"><v:textpath string="DEL_WM"/></v:shape>
+                    </w:pict></w:r></w:del>
+                </w:p>
+                <w:p>
+                    <w:pPr><w:rPr><w:del w:id="3" w:author="A"/></w:rPr></w:pPr>
+                    <w:r><w:pict>
+                        <v:shape id="PowerPlusWaterMarkObject2" style="position:absolute;width:200pt;height:50pt"><v:textpath string="LIVE_WM"/></v:shape>
+                    </w:pict></w:r>
+                </w:p>
+            </w:hdr>"#
+        );
+        let parsed = CT_HdrFtr::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(parsed.watermarks().len(), 2);
+        assert!(
+            matches!(parsed.active_watermark(true), Some(VmlWatermark::Text { text, .. }) if text == "DEL_WM")
+        );
+        assert!(
+            matches!(parsed.active_watermark(false), Some(VmlWatermark::Text { text, .. }) if text == "LIVE_WM"),
+            "accepted view must skip deleted watermark and retain live watermark even under deleted paragraph mark"
+        );
     }
 }

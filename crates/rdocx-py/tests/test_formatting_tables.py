@@ -143,7 +143,18 @@ def test_font_and_paragraph_format_values_round_trip():
 def test_all_approved_underline_codes_round_trip():
     from rdocx import Document, WD_UNDERLINE
 
-    for style in (WD_UNDERLINE.DOT_DASH, WD_UNDERLINE.DOT_DOT_DASH):
+    for style in (
+        WD_UNDERLINE.DOT_DASH,
+        WD_UNDERLINE.DOT_DOT_DASH,
+        WD_UNDERLINE.DOTTED_HEAVY,
+        WD_UNDERLINE.DASH_HEAVY,
+        WD_UNDERLINE.DOT_DASH_HEAVY,
+        WD_UNDERLINE.DOT_DOT_DASH_HEAVY,
+        WD_UNDERLINE.WAVY_HEAVY,
+        WD_UNDERLINE.DASH_LONG,
+        WD_UNDERLINE.WAVY_DOUBLE,
+        WD_UNDERLINE.DASH_LONG_HEAVY,
+    ):
         document = Document()
         font = document.add_paragraph("").add_run("underlined").font
         font.underline = style

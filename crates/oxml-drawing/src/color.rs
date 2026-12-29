@@ -3,7 +3,8 @@ use std::io::Write;
 
 use oxml_core::OxmlError;
 use oxml_core::raw_xml::{capture_element, capture_empty_element};
-use oxml_core::units::{Angle, Percent1000};
+use oxml_core::units::Angle;
+pub use oxml_core::units::Percent1000;
 use oxml_core::xml::{get_attr, local_name, matches_local_name};
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use quick_xml::{Reader, Writer};
@@ -651,7 +652,13 @@ fn parse_component(component: &str, full_value: &str) -> Result<u8> {
 }
 
 fn parse_percent(element: &BytesStart<'_>) -> Result<Percent1000> {
-    parse_transform_i32(element).map(Percent1000)
+    let value = required_attr(element, b"val")?;
+    crate::namespace::parse_ooxml_percent_i32(&value)
+        .map(Percent1000)
+        .ok_or_else(|| ColorError::InvalidTransformValue {
+            element: String::from_utf8_lossy(local_name(element.name().as_ref())).into_owned(),
+            value,
+        })
 }
 
 fn parse_angle(element: &BytesStart<'_>) -> Result<Angle> {

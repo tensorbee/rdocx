@@ -1,5 +1,9 @@
 # rdocx-py
 
+<p>
+  <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
+</p>
+
 Native rdocx for Python
 
 `rdocx` gives Python applications a native DOCX workflow for creating,

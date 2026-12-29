@@ -1880,8 +1880,9 @@ pub fn parse_revision_style(name: &str) -> std::result::Result<RevisionStyle, St
     match name {
         "plain" => Ok(RevisionStyle::Plain),
         "legal" => Ok(RevisionStyle::Legal),
+        "word" => Ok(RevisionStyle::WordAuthors),
         _ => Err(format!(
-            "unknown revision style {name:?}, expected plain or legal"
+            "unknown revision style {name:?}, expected plain, legal or word"
         )),
     }
 }

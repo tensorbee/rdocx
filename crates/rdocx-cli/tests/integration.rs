@@ -3127,6 +3127,8 @@ fn issue_253_cli_revision_view_selects_tracked_output() {
             path_text(&output),
             "--revision-view",
             view,
+            "--revision-style",
+            "plain",
         ]);
         assert_eq!(
             assert_success_with_font_diagnostics(&result, view),
@@ -3192,6 +3194,43 @@ fn issue_253_cli_revision_view_selects_tracked_output() {
         fs::read(rendered.join("redline_page1.png")).unwrap(),
         tracked_png
     );
+}
+
+#[test]
+fn fx465_cli_tracked_pdf_defaults_to_word_author_colors() {
+    let temp = TempWorkspace::new("word-author-colors");
+    let input = temp.path.join("redline.docx");
+    let mut document = fixture_document(&["Original"]);
+    document
+        .compare(
+            &fixture_document(&["Tracked text"]),
+            "Reviewer",
+            "2026-09-30T12:00:00Z",
+        )
+        .unwrap();
+    document.save(&input).unwrap();
+    let render = |name: &str, style: Option<&str>| {
+        let output = temp.path.join(format!("{name}.pdf"));
+        let mut args = vec![
+            "convert",
+            path_text(&input),
+            "--to",
+            "pdf",
+            "-o",
+            path_text(&output),
+            "--revision-view",
+            "tracked",
+        ];
+        if let Some(style) = style {
+            args.extend(["--revision-style", style]);
+        }
+        assert_success_with_font_diagnostics(&cli(&args), name);
+        fs::read(output).unwrap()
+    };
+    let default = render("implicit", None);
+    let plain = render("plain", Some("plain"));
+    assert!(default != plain, "tracked PDF default uses author colors");
+    assert_eq!(default, render("word", Some("word")));
 }
 
 #[test]
@@ -3633,7 +3672,7 @@ fn cli_collaboration_commands_are_schema_stable_and_atomic() {
             "schema": 1,
             "scope": "all-supported-stories",
             "options": {
-                "granularity": "run",
+                "granularity": "word",
                 "ignore_formatting": false,
                 "ignore_whitespace": false,
                 "ignore_fields": false,
@@ -3669,7 +3708,7 @@ fn cli_collaboration_commands_are_schema_stable_and_atomic() {
                     "author": "Alice",
                     "timestamp": "2026-09-13T12:00:00Z",
                     "kind": "deletion",
-                    "text": "Comment target",
+                    "text": "Comment",
                     "story": {
                         "kind": "body",
                         "part_name": "/word/document.xml",
@@ -3681,7 +3720,7 @@ fn cli_collaboration_commands_are_schema_stable_and_atomic() {
                     "author": "Alice",
                     "timestamp": "2026-09-13T12:00:00Z",
                     "kind": "insertion",
-                    "text": "Edited target",
+                    "text": "Edited",
                     "story": {
                         "kind": "body",
                         "part_name": "/word/document.xml",
@@ -4599,7 +4638,7 @@ fn compare_record(original: &Path, edited: &Path, redline: &Path, options: &[&st
 }
 
 #[test]
-fn compare_defaults_to_whole_runs_and_word_marks_only_the_changed_word() {
+fn compare_defaults_to_word_and_supports_run_and_character_granularity() {
     const LOREM: &str =
         "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.";
     let edited_text = LOREM.replace("dolor", "DOLOR");
@@ -4610,7 +4649,7 @@ fn compare_defaults_to_whole_runs_and_word_marks_only_the_changed_word() {
     write_document(&edited, &[&edited_text, "Second paragraph"]);
 
     for (granularity, recorded, deleted) in [
-        (None, "run", LOREM),
+        (None, "word", "dolor"),
         (Some("run"), "run", LOREM),
         (Some("word"), "word", "dolor"),
         (Some("character"), "character", "dolor"),
@@ -4749,7 +4788,7 @@ fn compare_ignore_flags_keep_the_original_side() {
     assert!(document.comments().is_empty());
     assert_eq!(
         deleted_text(&package_part_text(&redline, "/word/document.xml")),
-        "old ending"
+        "old"
     );
 }
 
@@ -4764,7 +4803,7 @@ fn compare_ignore_story_names_follow_the_python_story_kinds() {
         document.save(path).unwrap();
     }
     let header = header_part_name(&original);
-    let both_tracked = ("old body".to_owned(), "old header".to_owned());
+    let both_tracked = ("old".to_owned(), "old".to_owned());
     let tracked_stories = |redline: &Path| {
         (
             deleted_text(&package_part_text(redline, "/word/document.xml")),
@@ -4780,20 +4819,14 @@ fn compare_ignore_story_names_follow_the_python_story_kinds() {
     let redline = temp.path.join("header-ignored.docx");
     let record = compare_record(&original, &edited, &redline, &["--ignore-story", "header"]);
     assert_eq!(record["options"]["ignored_stories"], json!(["header"]));
-    assert_eq!(
-        tracked_stories(&redline),
-        ("old body".to_owned(), String::new())
-    );
+    assert_eq!(tracked_stories(&redline), ("old".to_owned(), String::new()));
     assert!(package_part_text(&redline, &header).contains("old header"));
 
     let redline = temp.path.join("body-ignored.docx");
     let record = compare_record(&original, &edited, &redline, &["--ignore-story", "body"]);
     assert_eq!(record["options"]["ignored_stories"], json!(["body"]));
     assert_eq!(record["main_story_revisions"], 0);
-    assert_eq!(
-        tracked_stories(&redline),
-        (String::new(), "old header".to_owned())
-    );
+    assert_eq!(tracked_stories(&redline), (String::new(), "old".to_owned()));
 
     let others = ["footer", "comment", "text_box", "footnote", "endnote"];
     let options = others
@@ -4874,7 +4907,7 @@ fn compare_counts_the_revisions_it_creates_in_each_story() {
             "schema": 1,
             "scope": "all-supported-stories",
             "options": {
-                "granularity": "run",
+                "granularity": "word",
                 "ignore_formatting": false,
                 "ignore_whitespace": false,
                 "ignore_fields": false,
@@ -7905,7 +7938,7 @@ fn issue425_compare_keeps_the_revisions_of_an_earlier_redline() {
         package.save(output).unwrap();
     };
     edit_redline(">Edited later.<", ">Edited again.<", &edited);
-    edit_redline(">Reviewed twice.<", ">Reviewed thrice.<", &refused);
+    edit_redline(">twice<", ">thrice<", &refused);
 
     let second_review = compare(&redline, &edited, "Bob", &combined);
     assert_success(&second_review, "second compare");
@@ -7997,7 +8030,7 @@ fn issue425_compare_keeps_the_revisions_of_an_earlier_redline() {
     let stderr = String::from_utf8_lossy(&failed.stderr);
     assert!(
         stderr.contains(
-            "comparison cannot replace body/paragraph[0] whole, because it holds an existing tracked revision"
+            "comparison cannot change body/paragraph[0], which holds an existing tracked revision"
         ),
         "{stderr}"
     );
@@ -11434,9 +11467,9 @@ fn fx392_cli_shared_modes_refusal_and_both_positive_destinations() {
                 assert_eq!(
                     record["options"]["granularity"],
                     match mode_index {
-                        2 => "word",
+                        1 => "run",
                         3 => "character",
-                        _ => "run",
+                        _ => "word",
                     }
                 );
                 let listed = cli(&["revision", "list", path_text(&output), "--json"]);

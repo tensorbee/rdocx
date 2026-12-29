@@ -45,6 +45,8 @@ pub enum RevisionStyle {
     /// A change bar takes the colour of its change, black for a property
     /// change.
     Legal,
+    /// Color ordinary main-story insertions by author in Word palette order.
+    WordAuthors,
 }
 
 /// Image data keyed by relationship/embed ID.
@@ -246,6 +248,10 @@ impl MediaRegistry {
         }
     }
 
+    pub(crate) fn scope(&self) -> Option<&str> {
+        self.scope.as_deref()
+    }
+
     pub(crate) fn record_picture_draw_owner(&self, relationship_id: &str) {
         self.replay_picture_draw_owners(&[(relationship_id.to_owned(), self.scope.clone())]);
     }
@@ -376,6 +382,25 @@ pub struct LayoutInput {
     /// Word add one paragraph's space after to the next one's space before.
     /// Word otherwise keeps only the larger of the two.
     pub do_not_use_html_paragraph_auto_spacing: bool,
+    /// Whether `w:compat/w:doNotExpandShiftReturn` is on, which suppresses full
+    /// justification expansion on lines ending with a soft line break (`<w:br/>`).
+    pub do_not_expand_shift_return: bool,
+    /// Whether `w:compat/w:wpJustification` is on, which enables WordPerfect
+    /// uniform glyph and space compression on justified lines.
+    pub wp_justification: bool,
+    /// Whether `w:compat/w:doNotUseIndentAsNumberingTabStop` is on, which makes
+    /// Word honor legacy `w:tab w:val="num"` stops instead of the hanging indent.
+    pub do_not_use_indent_as_numbering_tab_stop: bool,
+    /// Whether `w:compat/w:allowSpaceOfSameStyleInTable` is on, which disables
+    /// `w:contextualSpacing` collapse between same-style paragraphs in table cells.
+    pub allow_space_of_same_style_in_table: bool,
+    /// Whether legacy `w:compat/w:splitPgBreakAndParaMark` (under `compatibilityMode < 15`)
+    /// renders the trailing empty paragraph mark line after `<w:br w:type="page"/>` on the
+    /// newly opened page instead of suppressing it.
+    pub split_pg_break_and_para_mark: bool,
+    /// Whether `w:displayBackgroundShape` is enabled in `word/settings.xml`,
+    /// controlling whether `<w:background>` paints in Print Layout / PDF output.
+    pub display_background_shape: bool,
     /// Document-wide OfficeMath defaults from the settings part.
     pub math_properties: Option<MathProperties>,
     /// Document-wide note policies from the settings part, footnotes then endnotes.
@@ -405,6 +430,9 @@ pub struct LayoutInput {
     pub images: HashMap<String, ImageData>,
     /// Parsed chart parts, or contextual relationship failures, keyed by ID.
     pub charts: HashMap<String, std::result::Result<Box<CT_ChartSpace>, String>>,
+    /// Pre-rendered SmartArt diagram drawings (`word/diagrams/drawing*.xml`)
+    /// keyed by the `<dgm:relIds r:dm="..."/>` data relationship ID.
+    pub diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape>,
     /// DrawingML theme used by the shared chart renderer.
     pub chart_theme: CT_OfficeStyleSheet,
     /// Standard Word chart colour mapping.

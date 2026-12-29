@@ -1,5 +1,9 @@
 # rdocx
 
+<p>
+  <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
+</p>
+
 [![CI](https://github.com/tensorbee/rdocx/actions/workflows/ci.yml/badge.svg)](https://github.com/tensorbee/rdocx/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/rdocx.svg)](https://crates.io/crates/rdocx)
 [![docs.rs](https://docs.rs/rdocx/badge.svg)](https://docs.rs/rdocx)
@@ -12,8 +16,8 @@ content you do not model, lay out the result, and deliver DOCX, PDF, page
 images, HTML, or Markdown without starting Microsoft Word or LibreOffice.
 
 This is an integrated native document stack, not only a DOCX writer. The same
-engine powers Rust, the command line, Python, and a locally built browser
-package. Project-owned layout and bundled fonts make deterministic output
+engine powers Rust, the command line, Python, and the `@tensorbee-io/rdocx-wasm`
+npm package. Project-owned layout and bundled fonts make deterministic output
 possible without an Office installation or conversion service.
 
 ## Built for complete document workflows
@@ -26,7 +30,7 @@ possible without an Office installation or conversion service.
 | Native layout | Resolve Word flow content into positioned pages with bundled, system, embedded, or caller-provided fonts |
 | Fixed output | PDF, PDF/A, PNG, JPEG, TIFF, and SVG |
 | Flow output | HTML, HTML fragments, Markdown, MHTML, RTF, ODT, and EPUB |
-| Automation | Rust facade, CLI, Python binding, and locally built browser binding |
+| Automation | Rust facade, CLI, Python binding, and WebAssembly npm package |
 
 Most applications need only `rdocx`. Specialist crates expose the OPC,
 WordprocessingML, layout, HTML, and fixed-output layers for applications that
@@ -41,7 +45,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx | 6,231,869 compressed bytes, 66,929,777 member bytes, 37 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-20 |
+| Crates.io archive: rdocx | 6,290,889 compressed bytes, 67,266,247 member bytes, 37 members | 0.19.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 | Large-document layout throughput | minimum 250 pages/s, observed 31,019.1 pages/s | rdocx 0.14.0 | macOS 26.6.2, Apple M5 Max, arm64 | release, one test thread | 1,000 one-page paragraphs with deterministic fonts | `cargo test -p rdocx --test regression_test --release a_thousand_page_document_paginates_and_renders_within_the_declared_limits -- --ignored --exact --nocapture --test-threads=1` | pages per wall-clock second | 2026-09-19 |
 | Large-document layout peak allocation | maximum 64 MiB, observed 29.03 MiB | rdocx 0.14.0 | macOS 26.6.2, Apple M5 Max, arm64 | release, one test thread | 1,000 one-page paragraphs with deterministic fonts | `cargo test -p rdocx --test regression_test --release a_thousand_page_document_paginates_and_renders_within_the_declared_limits -- --ignored --exact --nocapture --test-threads=1` | peak live allocation | 2026-09-19 |
 | Large-document PDF throughput | minimum 1,000 pages/s, observed 60,058.0 pages/s | rdocx 0.14.0 | macOS 26.6.2, Apple M5 Max, arm64 | release, one test thread | 1,000 deterministic layout pages | `cargo test -p rdocx --test regression_test --release a_thousand_page_document_paginates_and_renders_within_the_declared_limits -- --ignored --exact --nocapture --test-threads=1` | pages per wall-clock second | 2026-09-19 |
@@ -146,7 +150,7 @@ Most Rust applications need only the facade:
 
 ```toml
 [dependencies]
-rdocx = "0.18.0"
+rdocx = "0.19.0"
 ```
 
 Bundled metric-compatible fonts are always available through deterministic
@@ -155,14 +159,14 @@ features when an application must use only the bundled set:
 
 ```toml
 [dependencies]
-rdocx = { version = "0.18.0", default-features = false }
+rdocx = { version = "0.19.0", default-features = false }
 ```
 
 Native encryption and signing APIs are opt-in:
 
 ```toml
 [dependencies]
-rdocx = { version = "0.18.0", features = ["agile-encryption", "digital-signatures"] }
+rdocx = { version = "0.19.0", features = ["agile-encryption", "digital-signatures"] }
 ```
 
 The workspace requires Rust 1.93 or newer and uses edition 2024.
@@ -172,7 +176,7 @@ The workspace requires Rust 1.93 or newer and uses edition 2024.
 Install the CLI version from the same stable family:
 
 ```sh
-cargo install rdocx-cli --version '^0.18.0'
+cargo install rdocx-cli --version '^0.19.0'
 ```
 
 Common commands:
@@ -258,7 +262,7 @@ another renderer.
 
 | Project | DOCX open, create, edit | Preservation | Native layout and render | PDF and raster | HTML and Markdown | CLI | Python | Browser and WASM |
 |---|---|---|---|---|---|---|---|---|
-| [rdocx](https://github.com/tensorbee/rdocx) | Open, create, edit, and save | Unknown safe producer XML is retained byte for byte when it is not modelled | Yes, Word flow layout with deterministic bundled fonts | PDF and page images | HTML and Markdown export | `rdocx-cli` | `rdocx-py`, with a narrower facade | Workspace `rdocx-wasm` facade, deliberately unpublished |
+| [rdocx](https://github.com/tensorbee/rdocx) | Open, create, edit, and save | Unknown safe producer XML is retained byte for byte when it is not modelled | Yes, Word flow layout with deterministic bundled fonts | PDF and page images | HTML and Markdown export | `rdocx-cli` | `rdocx-py`, with a narrower facade | `@tensorbee-io/rdocx-wasm` (browser, bundler, and Node.js) |
 | [python-docx](https://python-docx.readthedocs.io/en/stable/user/documents.html) | Create, open, change, and save | Existing content that its API cannot manipulate is left alone on load and save. No byte-exact guarantee is stated | ND | ND | ND | ND | Primary API | ND |
 | [docx-rs](https://github.com/bokuweb/docx-rs) | Create and parse into the model used by its writer. Editing a parsed document is not separately documented | ND. The project states that its OOXML support is not exhaustive | ND | ND | ND | ND | ND | Document generation and DOCX-to-JSON parsing through WebAssembly |
 | [docx4j](https://github.com/plutext/docx4j) | Open, create, edit, and save | ND for unknown XML or byte-exact round trips | No project-owned page engine is documented. PDF paths use XSL-FO with Apache FOP, Microsoft Word through documents4j, or Microsoft Graph | PDF through the documented conversion paths. Raster output is ND | HTML export and first-party Markdown import and export | ND | ND | ND |

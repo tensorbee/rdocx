@@ -23,7 +23,7 @@ const MATH_TEXT_X_SCALE: f64 = 1.1;
 const NARY_OPERATOR_X_SCALE: f64 = 1.89;
 const NARY_UPPER_GAP_EM: f64 = 0.482;
 const NARY_LOWER_GAP_EM: f64 = 0.3;
-const DEFAULT_DISPLAY_PRE_SPACING: f64 = 8.36;
+const DEFAULT_DISPLAY_PRE_SPACING: f64 = 0.0;
 
 #[derive(Debug, Clone, Copy)]
 struct MathLayoutStyle {
@@ -709,6 +709,20 @@ fn apply_expression_limit_defaults(
                 }
             }
             MathExpression::Accent(value) => argument(&mut value.base, properties),
+            MathExpression::Function(value) => {
+                argument(&mut value.name, properties);
+                argument(&mut value.base, properties);
+            }
+            MathExpression::Bar(value) => argument(&mut value.base, properties),
+            MathExpression::EquationArray(value) => {
+                for eq in &mut value.equations {
+                    argument(eq, properties);
+                }
+            }
+            MathExpression::Box(value) => argument(&mut value.base, properties),
+            MathExpression::GroupCharacter(value) => argument(&mut value.base, properties),
+            MathExpression::Phantom(value) => argument(&mut value.base, properties),
+            MathExpression::BorderBox(value) => argument(&mut value.base, properties),
         }
     }
 }
@@ -915,6 +929,69 @@ fn layout_expression(
             source_path,
             diagnostics,
         ),
+        MathExpression::Function(value) => layout_function(
+            value,
+            fm,
+            font_family,
+            context,
+            color,
+            source_path,
+            diagnostics,
+        ),
+        MathExpression::Bar(value) => layout_bar(
+            value,
+            fm,
+            font_family,
+            context,
+            color,
+            source_path,
+            diagnostics,
+        ),
+        MathExpression::EquationArray(value) => layout_equation_array(
+            value,
+            fm,
+            font_family,
+            context,
+            color,
+            source_path,
+            diagnostics,
+        ),
+        MathExpression::Box(value) => layout_argument(
+            &value.base,
+            fm,
+            font_family,
+            context,
+            color,
+            &format!("{source_path}/base"),
+            diagnostics,
+        ),
+        MathExpression::GroupCharacter(value) => layout_group_character(
+            value,
+            fm,
+            font_family,
+            context,
+            color,
+            source_path,
+            diagnostics,
+        ),
+        MathExpression::Phantom(value) => layout_phantom(
+            value,
+            fm,
+            font_family,
+            context,
+            color,
+            source_path,
+            diagnostics,
+        ),
+        MathExpression::BorderBox(value) => layout_border_box(
+            value,
+            fm,
+            font_family,
+            context,
+            color,
+            source_path,
+            diagnostics,
+        ),
     }
 }
 
@@ -1090,7 +1167,7 @@ fn layout_text(
         .unwrap_or(DEFAULT_MATH_FONT);
     let font_id = fm.resolve_font_for_text(Some(family), bold, italic, text)?;
     let mut shaped = fm.shape_text(font_id, text, font_size)?;
-    let metrics = fm.metrics(font_id, font_size)?;
+    let metrics = fm.word_line_metrics(font_id, font_size)?;
     let data = fm.font_data(font_id)?;
     let math_alphabet_covered = ttf_parser::Face::parse(&data.data, data.face_index)
         .ok()
@@ -1169,6 +1246,7 @@ fn layout_text(
                 note: None,
                 note_reference_source: None,
                 tab_aligned: None,
+                horizontal_scale: None,
             })]),
         },
         if math_alphabet_covered {
@@ -2257,6 +2335,385 @@ fn layout_accent(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
+fn layout_function(
+    value: &rdocx_oxml::math::MathFunction,
+    fm: &mut FontManager,
+    font_family: Option<&str>,
+    context: MathLayoutStyle,
+    color: Color,
+    source_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<MeasuredMath> {
+    let mut name = layout_argument(
+        &value.name,
+        fm,
+        font_family,
+        context,
+        color,
+        &format!("{source_path}/name"),
+        diagnostics,
+    )?;
+    let base = layout_argument(
+        &value.base,
+        fm,
+        font_family,
+        context,
+        color,
+        &format!("{source_path}/base"),
+        diagnostics,
+    )?;
+    let base_starts_with_delim = matches!(
+        value.base.expressions.first(),
+        Some(MathExpression::Delimiter(_))
+    ) || matches!(
+        value.base.expressions.first(),
+        Some(MathExpression::Run(run)) if run.text.starts_with(['(', '[', '{'])
+    );
+    if name.width > 0.0 && base.width > 0.0 && !base_starts_with_delim {
+        name.width += context.font_size * 3.0 / 18.0;
+    }
+    Ok(layout_sequence(vec![name, base]))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_bar(
+    value: &rdocx_oxml::math::MathBar,
+    fm: &mut FontManager,
+    font_family: Option<&str>,
+    context: MathLayoutStyle,
+    color: Color,
+    source_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<MeasuredMath> {
+    let font_size = context.font_size;
+    let base = layout_argument(
+        &value.base,
+        fm,
+        font_family,
+        context,
+        color,
+        &format!("{source_path}/base"),
+        diagnostics,
+    )?;
+    let gap = font_size * GAP_EM / 2.0;
+    let rule = font_size * RULE_EM;
+    match value.position {
+        rdocx_oxml::math::MathBarPosition::Top => Ok(MeasuredMath {
+            terminal_italic_advance: 0.0,
+            top_padding: 0.0,
+            width: base.width,
+            ascent: base.ascent + gap + rule,
+            descent: base.descent,
+            group: group(vec![
+                translated(base.group, 0.0, gap + rule),
+                PositionedElement::Line {
+                    start: Point {
+                        x: 0.0,
+                        y: rule / 2.0,
+                    },
+                    end: Point {
+                        x: base.width,
+                        y: rule / 2.0,
+                    },
+                    width: rule,
+                    color,
+                    dash_pattern: None,
+                },
+            ]),
+        }),
+        rdocx_oxml::math::MathBarPosition::Bottom => {
+            let line_y = base.height() + gap + rule / 2.0;
+            Ok(MeasuredMath {
+                terminal_italic_advance: 0.0,
+                top_padding: base.top_padding,
+                width: base.width,
+                ascent: base.ascent,
+                descent: base.descent + gap + rule,
+                group: group(vec![
+                    translated(base.group, 0.0, 0.0),
+                    PositionedElement::Line {
+                        start: Point { x: 0.0, y: line_y },
+                        end: Point {
+                            x: base.width,
+                            y: line_y,
+                        },
+                        width: rule,
+                        color,
+                        dash_pattern: None,
+                    },
+                ]),
+            })
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_equation_array(
+    value: &rdocx_oxml::math::MathEquationArray,
+    fm: &mut FontManager,
+    font_family: Option<&str>,
+    context: MathLayoutStyle,
+    color: Color,
+    source_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<MeasuredMath> {
+    if value.equations.is_empty() {
+        return Ok(MeasuredMath::empty());
+    }
+    let font_size = context.font_size;
+    let mut rows = Vec::with_capacity(value.equations.len());
+    let mut max_width = 0.0_f64;
+    for (row_index, equation) in value.equations.iter().enumerate() {
+        let measured = layout_argument(
+            equation,
+            fm,
+            font_family,
+            context,
+            color,
+            &format!("{source_path}/equation/{row_index}"),
+            diagnostics,
+        )?;
+        max_width = max_width.max(measured.width);
+        rows.push(measured);
+    }
+    let row_gap = value
+        .row_spacing
+        .map_or(font_size * 0.25, |v| f64::from(v) / 20.0);
+    let height = rows.iter().map(MeasuredMath::height).sum::<f64>()
+        + row_gap * rows.len().saturating_sub(1) as f64;
+    let ascent = match value.base_justification {
+        Some(MatrixBaseJustification::Top) => rows[0].ascent,
+        Some(MatrixBaseJustification::Bottom) => {
+            height - rows.last().map_or(0.0, |row| row.descent)
+        }
+        Some(MatrixBaseJustification::Center) | None => {
+            height / 2.0 + (rows[0].ascent - rows[0].descent) / 2.0
+        }
+    };
+    let mut children = Vec::with_capacity(rows.len());
+    let mut y = 0.0;
+    for row in rows {
+        let row_height = row.height();
+        let x = (max_width - row.width) / 2.0;
+        children.push(translated(row.group, x, y));
+        y += row_height + row_gap;
+    }
+    Ok(MeasuredMath {
+        terminal_italic_advance: 0.0,
+        top_padding: 0.0,
+        width: max_width,
+        ascent,
+        descent: (height - ascent).max(0.0),
+        group: group(children),
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_group_character(
+    value: &rdocx_oxml::math::MathGroupCharacter,
+    fm: &mut FontManager,
+    font_family: Option<&str>,
+    context: MathLayoutStyle,
+    color: Color,
+    source_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<MeasuredMath> {
+    let font_size = context.font_size;
+    let base = layout_argument(
+        &value.base,
+        fm,
+        font_family,
+        context,
+        color,
+        &format!("{source_path}/base"),
+        diagnostics,
+    )?;
+    let ch = if value.character.is_empty() {
+        "\u{23DF}"
+    } else {
+        value.character.as_str()
+    };
+    let mut glyph = layout_text(
+        ch,
+        fm,
+        font_family,
+        context,
+        color,
+        false,
+        false,
+        source_path,
+        diagnostics,
+    )?;
+    if glyph.width > 0.0 && base.width > glyph.width {
+        let scale = (base.width / glyph.width).min(MAX_DELIMITER_SCALE);
+        glyph = horizontally_scaled(glyph, scale);
+    }
+    let gap = font_size * GAP_EM / 2.0;
+    let width = base.width.max(glyph.width);
+    let base_x = (width - base.width) / 2.0;
+    let glyph_x = (width - glyph.width) / 2.0;
+    let base_height = base.height();
+    let glyph_height = glyph.height();
+    let total_height = base_height + gap + glyph_height;
+    let (children, base_ascent_offset, glyph_ascent_offset) = match value.position {
+        rdocx_oxml::math::MathBarPosition::Top => (
+            vec![
+                translated(glyph.group, glyph_x, 0.0),
+                translated(base.group, base_x, glyph_height + gap),
+            ],
+            glyph_height + gap + base.ascent,
+            glyph.ascent,
+        ),
+        rdocx_oxml::math::MathBarPosition::Bottom => (
+            vec![
+                translated(base.group, base_x, 0.0),
+                translated(glyph.group, glyph_x, base_height + gap),
+            ],
+            base.ascent,
+            base_height + gap + glyph.ascent,
+        ),
+    };
+    let ascent = match (value.position, value.vertical_justification) {
+        (
+            rdocx_oxml::math::MathBarPosition::Bottom,
+            Some(rdocx_oxml::math::MathBarPosition::Bottom),
+        )
+        | (rdocx_oxml::math::MathBarPosition::Top, Some(rdocx_oxml::math::MathBarPosition::Top)) => {
+            glyph_ascent_offset
+        }
+        _ => base_ascent_offset,
+    };
+    Ok(MeasuredMath {
+        terminal_italic_advance: 0.0,
+        top_padding: 0.0,
+        width,
+        ascent,
+        descent: (total_height - ascent).max(0.0),
+        group: group(children),
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_phantom(
+    value: &rdocx_oxml::math::MathPhantom,
+    fm: &mut FontManager,
+    font_family: Option<&str>,
+    context: MathLayoutStyle,
+    color: Color,
+    source_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<MeasuredMath> {
+    let base = layout_argument(
+        &value.base,
+        fm,
+        font_family,
+        context,
+        color,
+        &format!("{source_path}/base"),
+        diagnostics,
+    )?;
+    let width = if value.zero_width { 0.0 } else { base.width };
+    let ascent = if value.zero_ascent { 0.0 } else { base.ascent };
+    let descent = if value.zero_descent {
+        0.0
+    } else {
+        base.descent
+    };
+    let painted_group = if !value.show {
+        group(Vec::new())
+    } else if value.zero_ascent && base.ascent != 0.0 {
+        // Keep visible glyph baselines aligned when ascent is smashed to 0.
+        group(vec![translated(base.group, 0.0, -base.ascent)])
+    } else {
+        base.group
+    };
+    Ok(MeasuredMath {
+        terminal_italic_advance: if value.zero_width {
+            0.0
+        } else {
+            base.terminal_italic_advance
+        },
+        top_padding: if value.zero_ascent {
+            0.0
+        } else {
+            base.top_padding
+        },
+        width,
+        ascent,
+        descent,
+        group: painted_group,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_border_box(
+    value: &rdocx_oxml::math::MathBorderBox,
+    fm: &mut FontManager,
+    font_family: Option<&str>,
+    context: MathLayoutStyle,
+    color: Color,
+    source_path: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<MeasuredMath> {
+    let font_size = context.font_size;
+    let base = layout_argument(
+        &value.base,
+        fm,
+        font_family,
+        context,
+        color,
+        &format!("{source_path}/base"),
+        diagnostics,
+    )?;
+    let pad = font_size * 0.12;
+    let rule = font_size * RULE_EM;
+    let w = base.width + pad * 2.0;
+    let h = base.height() + pad * 2.0;
+    let mut children = vec![translated(base.group, pad, pad)];
+    let mut push_line = |x1: f64, y1: f64, x2: f64, y2: f64| {
+        children.push(PositionedElement::Line {
+            start: Point { x: x1, y: y1 },
+            end: Point { x: x2, y: y2 },
+            width: rule,
+            color,
+            dash_pattern: None,
+        });
+    };
+    if !value.hide_top {
+        push_line(0.0, rule / 2.0, w, rule / 2.0);
+    }
+    if !value.hide_bottom {
+        push_line(0.0, h - rule / 2.0, w, h - rule / 2.0);
+    }
+    if !value.hide_left {
+        push_line(rule / 2.0, 0.0, rule / 2.0, h);
+    }
+    if !value.hide_right {
+        push_line(w - rule / 2.0, 0.0, w - rule / 2.0, h);
+    }
+    if value.strike_horizontal {
+        push_line(0.0, h / 2.0, w, h / 2.0);
+    }
+    if value.strike_vertical {
+        push_line(w / 2.0, 0.0, w / 2.0, h);
+    }
+    if value.strike_bltr {
+        push_line(0.0, h, w, 0.0);
+    }
+    if value.strike_tlbr {
+        push_line(0.0, 0.0, w, h);
+    }
+    Ok(MeasuredMath {
+        terminal_italic_advance: 0.0,
+        top_padding: 0.0,
+        width: w,
+        ascent: base.ascent + pad,
+        descent: base.descent + pad,
+        group: group(children),
+    })
+}
+
 fn vertically_scaled(value: MeasuredMath, target_height: f64) -> MeasuredMath {
     let height = value.height();
     if height <= 0.0 || target_height <= height {
@@ -2429,8 +2886,15 @@ mod tests {
             mirror_margins: false,
             gutter_at_top: false,
             do_not_use_html_paragraph_auto_spacing: false,
+            do_not_expand_shift_return: false,
+            display_background_shape: false,
+            do_not_use_indent_as_numbering_tab_stop: false,
+            allow_space_of_same_style_in_table: false,
+            split_pg_break_and_para_mark: false,
+            diagram_drawings: std::collections::HashMap::new(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
+            wp_justification: false,
             legacy_table_positioning: false,
             modern_footnote_layout: false,
             footnote_layout_like_word8: false,
@@ -2987,9 +3451,12 @@ mod tests {
                     bold: false,
                     italic: false,
                     underline: None,
+                    underline_color: None,
                     strike: false,
                     dstrike: false,
                     highlight: None,
+                    char_border: None,
+                    horizontal_scale: None,
                     baseline_offset: 0.0,
                     hyperlink_url: None,
                     field_kind: None,
@@ -3497,5 +3964,351 @@ mod tests {
         (expected.0 - actual.0).abs() <= tolerance
             && (expected.1 - actual.1).abs() <= tolerance
             && (expected.2 - actual.2).abs() <= tolerance
+    }
+
+    #[test]
+    fn fx567_seven_omml_elements_layout_geometry() {
+        use rdocx_oxml::math::{
+            MathBar, MathBarPosition, MathBorderBox, MathBox, MathEquationArray, MathFunction,
+            MathGroupCharacter, MathPhantom,
+        };
+
+        let mut fm = deterministic_font_manager();
+        let style = MathLayoutStyle::new(12.0, false);
+        let mut diag = Vec::new();
+        let text = |s: &str| MathArgument::text(s);
+
+        let count_kinds = |el: &GroupElement| -> (usize, usize) {
+            let mut texts = 0usize;
+            let mut lines = 0usize;
+            oxml_layout::walk(&el.children, &mut |child, _| match child {
+                PositionedElement::Text(_) => texts += 1,
+                PositionedElement::Line { .. } => lines += 1,
+                _ => {}
+            });
+            (texts, lines)
+        };
+
+        let plain_x = layout_expression(
+            &MathExpression::Run(MathRun::new("x")),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "x",
+            &mut diag,
+        )
+        .unwrap();
+        let plain_sin = layout_expression(
+            &MathExpression::Run(MathRun::new("sin")),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "sin",
+            &mut diag,
+        )
+        .unwrap();
+
+        // 1. m:func adds thin application space before bare argument, not before delimiter.
+        let func_bare = layout_expression(
+            &MathExpression::Function(MathFunction::new(text("sin"), text("x"))),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "func_bare",
+            &mut diag,
+        )
+        .unwrap();
+        assert!(func_bare.width > plain_sin.width + plain_x.width + 1.0);
+        let func_delim = layout_expression(
+            &MathExpression::Function(MathFunction::new(
+                text("sin"),
+                MathArgument::new(vec![MathExpression::Delimiter(MathDelimiter::new(
+                    "(",
+                    ")",
+                    vec![text("x")],
+                ))]),
+            )),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "func_delim",
+            &mut diag,
+        )
+        .unwrap();
+        assert!(func_delim.width > plain_sin.width);
+
+        // 2. m:bar top vs bottom adds 1 line and grows ascent or descent respectively.
+        let bar_top = layout_expression(
+            &MathExpression::Bar(MathBar::new(MathBarPosition::Top, text("x"))),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "bar_top",
+            &mut diag,
+        )
+        .unwrap();
+        assert_eq!(count_kinds(&bar_top.group).1, 1);
+        assert!(bar_top.ascent > plain_x.ascent);
+        let bar_bot = layout_expression(
+            &MathExpression::Bar(MathBar::new(MathBarPosition::Bottom, text("x"))),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "bar_bot",
+            &mut diag,
+        )
+        .unwrap();
+        assert_eq!(count_kinds(&bar_bot.group).1, 1);
+        assert!(bar_bot.descent > plain_x.descent);
+
+        // 3. m:eqArr stacks rows vertically with row spacing.
+        let mut eq_arr = MathEquationArray::new(vec![text("a=1"), text("b=2")]);
+        eq_arr.row_spacing = Some(100);
+        let measured_arr = layout_expression(
+            &MathExpression::EquationArray(eq_arr),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "eq_arr",
+            &mut diag,
+        )
+        .unwrap();
+        assert!(measured_arr.height() >= plain_x.height() * 2.0 + 4.9);
+
+        // 4. m:box lays out base transparently.
+        let measured_box = layout_expression(
+            &MathExpression::Box(MathBox::new(text("x"))),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "box",
+            &mut diag,
+        )
+        .unwrap();
+        assert!((measured_box.width - plain_x.width).abs() < 1e-6);
+
+        // 5. m:groupChr grows height above base.
+        let measured_gchr = layout_expression(
+            &MathExpression::GroupCharacter(MathGroupCharacter::new("\u{23DF}", text("a+b"))),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "gchr",
+            &mut diag,
+        )
+        .unwrap();
+        assert!(measured_gchr.height() > plain_x.height());
+        assert!(count_kinds(&measured_gchr.group).0 >= 2);
+
+        // 6a. m:phant show=false preserves dimensions but emits zero text elements.
+        let mut hidden = MathPhantom::new(text("x"));
+        hidden.show = false;
+        let measured_hidden = layout_expression(
+            &MathExpression::Phantom(hidden),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "phant_hidden",
+            &mut diag,
+        )
+        .unwrap();
+        assert!((measured_hidden.width - plain_x.width).abs() < 1e-6);
+        assert!((measured_hidden.ascent - plain_x.ascent).abs() < 1e-6);
+        assert_eq!(count_kinds(&measured_hidden.group).0, 0);
+
+        // 6b. m:phant show=true with zeroWid/zeroAsc/zeroDesc paints text with zeroed metrics.
+        let mut smashed = MathPhantom::new(text("x"));
+        smashed.zero_width = true;
+        smashed.zero_ascent = true;
+        smashed.zero_descent = true;
+        let measured_smashed = layout_expression(
+            &MathExpression::Phantom(smashed),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "phant_smashed",
+            &mut diag,
+        )
+        .unwrap();
+        assert_eq!(measured_smashed.width, 0.0);
+        assert_eq!(measured_smashed.ascent, 0.0);
+        assert_eq!(measured_smashed.descent, 0.0);
+        assert_eq!(count_kinds(&measured_smashed.group).0, 1);
+
+        // 7. m:borderBox emits 4 border lines by default, and respects hide + strike flags.
+        let full_bbox = layout_expression(
+            &MathExpression::BorderBox(MathBorderBox::new(text("x"))),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "bbox_full",
+            &mut diag,
+        )
+        .unwrap();
+        assert_eq!(count_kinds(&full_bbox.group).1, 4);
+        assert!(full_bbox.width > plain_x.width);
+
+        let mut custom_bbox = MathBorderBox::new(text("x"));
+        custom_bbox.hide_top = true;
+        custom_bbox.hide_left = true;
+        custom_bbox.strike_bltr = true;
+        custom_bbox.strike_tlbr = true;
+        let measured_custom_bbox = layout_expression(
+            &MathExpression::BorderBox(custom_bbox),
+            &mut fm,
+            None,
+            style,
+            Color::BLACK,
+            "bbox_custom",
+            &mut diag,
+        )
+        .unwrap();
+        assert_eq!(count_kinds(&measured_custom_bbox.group).1, 4);
+    }
+
+    #[test]
+    fn fx574_display_officemath_zero_default_presp_word_metrics_and_no_trailing_break() {
+        let word = rdocx_oxml::namespace::W_NS;
+        let math = rdocx_oxml::namespace::M_NS;
+
+        // 1. Default display pre_spacing is 0.0 when MathProperties omits preSp,
+        //    while explicit pre_spacing still applies.
+        let eq = OfficeMath::display(vec![CT_OMath::new(vec![MathExpression::Fraction(
+            MathFraction::new(text("1"), text("2")),
+        )])]);
+        let mut fm = deterministic_font_manager();
+        let (default_disp, is_display) = layout_officemath(
+            &eq,
+            &mut fm,
+            10.0,
+            Color::BLACK,
+            300.0,
+            None,
+            "d",
+            &mut Vec::new(),
+        )
+        .unwrap();
+        assert!(is_display);
+        let PositionedElement::Group(default_child) = &default_disp.group.children[0] else {
+            panic!("display child group");
+        };
+        assert_eq!(
+            default_child.transform.f, 0.0,
+            "default display pre_spacing must be 0.0"
+        );
+        let mut explicit = MathProperties::new();
+        explicit.pre_spacing = Some(160);
+        let (explicit_disp, _) = layout_officemath(
+            &eq,
+            &mut fm,
+            10.0,
+            Color::BLACK,
+            300.0,
+            Some(&explicit),
+            "d",
+            &mut Vec::new(),
+        )
+        .unwrap();
+        let PositionedElement::Group(explicit_child) = &explicit_disp.group.children[0] else {
+            panic!("explicit display child group");
+        };
+        assert_eq!(explicit_child.transform.f, 8.0);
+
+        // 2. Terminal <m:oMathPara> produces no spurious trailing blank line,
+        //    whereas <m:oMathPara> followed by a text run breaks onto a second line.
+        let terminal_xml = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:m="{math}"><w:body>
+                <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:t>BEFORE</w:t></w:r></w:p>
+                <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><m:oMathPara><m:oMath><m:f><m:num><m:r><m:t>NUM</m:t></m:r></m:num><m:den><m:r><m:t>DEN</m:t></m:r></m:den></m:f></m:oMath></m:oMathPara></w:p>
+                <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:t>AFTER</w:t></w:r></w:p>
+                <w:sectPr/>
+            </w:body></w:document>"#
+        );
+        let followed_xml = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:m="{math}"><w:body>
+                <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:t>BEFORE</w:t></w:r></w:p>
+                <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><m:oMathPara><m:oMath><m:f><m:num><m:r><m:t>NUM</m:t></m:r></m:num><m:den><m:r><m:t>DEN</m:t></m:r></m:den></m:f></m:oMath></m:oMathPara><w:r><w:t>TRAILER</w:t></w:r></w:p>
+                <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:t>AFTER</w:t></w:r></w:p>
+                <w:sectPr/>
+            </w:body></w:document>"#
+        );
+        let find_y = |xml: &str, needle: &str| -> f64 {
+            let doc = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let res = crate::layout_document_deterministic(&layout_input(doc)).unwrap();
+            let mut y = None;
+            walk(&res.pages[0].elements, &mut |el, t| {
+                if let PositionedElement::Text(run) = el
+                    && run.text.contains(needle)
+                    && y.is_none()
+                {
+                    y = Some(t.apply(run.origin).y);
+                }
+            });
+            y.unwrap_or_else(|| panic!("missing {needle}"))
+        };
+        let term_after = find_y(&terminal_xml, "AFTER");
+        let foll_trailer = find_y(&followed_xml, "TRAILER");
+        let foll_after = find_y(&followed_xml, "AFTER");
+        assert!(
+            foll_after > term_after + 8.0,
+            "followed <m:oMathPara> must be at least one text line taller than terminal <m:oMathPara> (term={term_after:.2}, foll={foll_after:.2})"
+        );
+        assert!(
+            (foll_trailer - term_after).abs() < 2.0,
+            "TRAILER after <m:oMathPara> must start where AFTER starts in terminal case (trailer={foll_trailer:.2}, term_after={term_after:.2})"
+        );
+
+        // 3. layout_text uses word_line_metrics so a font with OS/2 v3 USE_TYPO_METRICS
+        //    and oversized usWinDescent uses its typographic descent instead of raw win descent.
+        let caladea_id = fm.resolve_font(Some("Caladea"), false, false).unwrap();
+        let mut ttf = fm.font_data(caladea_id).unwrap().data.to_vec();
+        let num_tables = u16::from_be_bytes([ttf[4], ttf[5]]) as usize;
+        for i in 0..num_tables {
+            let rec = 12 + i * 16;
+            if &ttf[rec..rec + 4] == b"OS/2" {
+                let off = u32::from_be_bytes(ttf[rec + 8..rec + 12].try_into().unwrap()) as usize;
+                // Set OS/2 v3 + fsSelection bit 7 (USE_TYPO_METRICS), normal sTypo, huge usWinDescent.
+                ttf[off..off + 2].copy_from_slice(&3_u16.to_be_bytes());
+                let fs = u16::from_be_bytes([ttf[off + 62], ttf[off + 63]]) | 0x0080;
+                ttf[off + 62..off + 64].copy_from_slice(&fs.to_be_bytes());
+                ttf[off + 74..off + 76].copy_from_slice(&6000_u16.to_be_bytes());
+                ttf[off + 76..off + 78].copy_from_slice(&5000_u16.to_be_bytes());
+            } else if &ttf[rec..rec + 4] == b"hhea" {
+                let off = u32::from_be_bytes(ttf[rec + 8..rec + 12].try_into().unwrap()) as usize;
+                ttf[off + 4..off + 6].copy_from_slice(&6000_i16.to_be_bytes());
+                ttf[off + 6..off + 8].copy_from_slice(&(-5000_i16).to_be_bytes());
+            }
+        }
+        let mut custom_fm = FontManager::new_with_fonts(vec![("FX574MathTest".into(), ttf)]);
+        let measured = layout_text(
+            "x",
+            &mut custom_fm,
+            Some("FX574MathTest"),
+            MathLayoutStyle::new(10.0, false),
+            Color::BLACK,
+            false,
+            false,
+            "fx574-metrics",
+            &mut Vec::new(),
+        )
+        .unwrap();
+        assert!(
+            measured.descent < 10.0 && measured.ascent < 15.0,
+            "layout_text must use word_line_metrics rather than raw 5000-unit descent, got ascent={:.2} descent={:.2}",
+            measured.ascent,
+            measured.descent
+        );
     }
 }

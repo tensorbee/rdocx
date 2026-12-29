@@ -2332,11 +2332,24 @@ impl<'a> WordOwner<'a> {
             Self::Control(_) => (1, 0),
             Self::Table(_) => (0, 1),
             Self::Field(field) => (usize::from(field.has_ordered_result_owner()), 0),
+            Self::Drawing(drawing)
+                if drawing
+                    .inline
+                    .as_ref()
+                    .and_then(|inline| inline.group.as_ref())
+                    .is_some_and(crate::drawing::CT_GroupShape::has_text_box_content) =>
+            {
+                (16, 0)
+            }
             Self::Anchor(anchor)
                 if anchor
                     .shape
                     .as_ref()
-                    .is_some_and(|shape| shape.text_body.is_some() || !shape.text.is_empty()) =>
+                    .is_some_and(|shape| shape.text_body.is_some() || !shape.text.is_empty())
+                    || anchor
+                        .group
+                        .as_ref()
+                        .is_some_and(crate::drawing::CT_GroupShape::has_text_box_content) =>
             {
                 (16, 0)
             }
@@ -2458,6 +2471,22 @@ impl<'a> WordOwner<'a> {
                 if let Some(anchor) = &drawing.anchor {
                     push(WordOwner::Anchor(anchor));
                 }
+                if let Some(group) = drawing
+                    .inline
+                    .as_ref()
+                    .and_then(|inline| inline.group.as_ref())
+                {
+                    let mut shapes = Vec::new();
+                    group.collect_shapes(&mut shapes);
+                    for shape in shapes {
+                        if let Some(body) = &shape.text_body {
+                            pending.push(WordOwner::Body(body));
+                        }
+                        for p in &shape.text {
+                            pending.push(WordOwner::Paragraph(p));
+                        }
+                    }
+                }
             }
             WordOwner::Anchor(anchor) => {
                 if let Some(shape) = &anchor.shape
@@ -2470,6 +2499,18 @@ impl<'a> WordOwner<'a> {
                     // legacy paragraphs if an authoritative body is present.
                     for p in &shape.text {
                         pending.push(WordOwner::Paragraph(p));
+                    }
+                }
+                if let Some(group) = &anchor.group {
+                    let mut shapes = Vec::new();
+                    group.collect_shapes(&mut shapes);
+                    for shape in shapes {
+                        if let Some(body) = &shape.text_body {
+                            pending.push(WordOwner::Body(body));
+                        }
+                        for p in &shape.text {
+                            pending.push(WordOwner::Paragraph(p));
+                        }
                     }
                 }
             }
@@ -2835,6 +2876,24 @@ pub(crate) fn admit_word_model_reference(root: WordOwner<'_>) -> Result<()> {
                 if let Some(anchor) = &drawing.anchor {
                     push(WordOwner::Anchor(anchor));
                 }
+                if let Some(group) = drawing
+                    .inline
+                    .as_ref()
+                    .and_then(|inline| inline.group.as_ref())
+                    && group.has_text_box_content()
+                {
+                    let cost = word_owner_cost(cost, 16)?;
+                    let mut shapes = Vec::new();
+                    group.collect_shapes(&mut shapes);
+                    for shape in shapes {
+                        if let Some(body) = &shape.text_body {
+                            pending.push((WordOwner::Body(body), cost, table_depth));
+                        }
+                        for p in &shape.text {
+                            pending.push((WordOwner::Paragraph(p), cost, table_depth));
+                        }
+                    }
+                }
             }
             WordOwner::Anchor(anchor) => {
                 if let Some(shape) = &anchor.shape
@@ -2848,6 +2907,21 @@ pub(crate) fn admit_word_model_reference(root: WordOwner<'_>) -> Result<()> {
                     // legacy paragraphs if an authoritative body is present.
                     for p in &shape.text {
                         pending.push((WordOwner::Paragraph(p), cost, table_depth));
+                    }
+                }
+                if let Some(group) = &anchor.group
+                    && group.has_text_box_content()
+                {
+                    let cost = word_owner_cost(cost, 16)?;
+                    let mut shapes = Vec::new();
+                    group.collect_shapes(&mut shapes);
+                    for shape in shapes {
+                        if let Some(body) = &shape.text_body {
+                            pending.push((WordOwner::Body(body), cost, table_depth));
+                        }
+                        for p in &shape.text {
+                            pending.push((WordOwner::Paragraph(p), cost, table_depth));
+                        }
                     }
                 }
             }
@@ -11641,6 +11715,18 @@ impl<'a> HeldModelAcquisition<'a> {
                             self.enqueue(N::Word(WordOwner::Body(body)))?;
                         }
                     }
+                    if let Some(group) = &anchor.group {
+                        let mut shapes = Vec::new();
+                        group.collect_shapes(&mut shapes);
+                        for shape in shapes {
+                            for paragraph in &shape.text {
+                                self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?;
+                            }
+                            if let Some(body) = &shape.text_body {
+                                self.enqueue(N::Word(WordOwner::Body(body)))?;
+                            }
+                        }
+                    }
                 }
             },
             N::Content(item) => match item {
@@ -11711,6 +11797,18 @@ impl<'a> HeldModelAcquisition<'a> {
             N::Inline(inline) => {
                 if let Some(raw) = &inline.raw_xml {
                     self.raw_slot(owner, 0, 0, raw)?;
+                }
+                if let Some(group) = &inline.group {
+                    let mut shapes = Vec::new();
+                    group.collect_shapes(&mut shapes);
+                    for shape in shapes {
+                        for paragraph in &shape.text {
+                            self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?;
+                        }
+                        if let Some(body) = &shape.text_body {
+                            self.enqueue(N::Word(WordOwner::Body(body)))?;
+                        }
+                    }
                 }
             }
             N::Hyperlink(hyperlink) => {
@@ -23392,6 +23490,22 @@ impl BodyContent {
                     if let Some(anchor) = &drawing.anchor {
                         pending.push(WordOwner::Anchor(anchor));
                     }
+                    if let Some(group) = drawing
+                        .inline
+                        .as_ref()
+                        .and_then(|inline| inline.group.as_ref())
+                    {
+                        let mut shapes = Vec::new();
+                        group.collect_shapes(&mut shapes);
+                        for shape in shapes {
+                            if let Some(body) = &shape.text_body {
+                                pending.push(WordOwner::Body(body));
+                            }
+                            for paragraph in &shape.text {
+                                pending.push(WordOwner::Paragraph(paragraph));
+                            }
+                        }
+                    }
                 }
                 WordOwner::Anchor(anchor) => {
                     if let Some(shape) = &anchor.shape
@@ -23402,6 +23516,18 @@ impl BodyContent {
                         }
                         for paragraph in &shape.text {
                             pending.push(WordOwner::Paragraph(paragraph));
+                        }
+                    }
+                    if let Some(group) = &anchor.group {
+                        let mut shapes = Vec::new();
+                        group.collect_shapes(&mut shapes);
+                        for shape in shapes {
+                            if let Some(body) = &shape.text_body {
+                                pending.push(WordOwner::Body(body));
+                            }
+                            for paragraph in &shape.text {
+                                pending.push(WordOwner::Paragraph(paragraph));
+                            }
                         }
                     }
                 }
@@ -23923,10 +24049,17 @@ type DecodedSectionLeaf<'a> = (
     Vec<(std::ops::Range<usize>, BytesStart<'a>, usize, bool)>,
     Vec<(String, Option<String>)>,
 );
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SectionBeforeBindings {
+    Unknown,
+    Explicit,
+    ActiveScope { late_w14: bool },
+}
+
 struct SectionLeafReplay<'a, 'frame> {
     leaves: &'a mut [SectionLeafRow],
     before_frame: &'a [(&'frame str, &'frame str)],
-    before_known: bool,
+    before_known: SectionBeforeBindings,
     root_declarations_before: &'a [(String, String)],
     work: &'a mut SectionLeafWork,
     failure: &'a mut SectionLeafFailure,
@@ -31931,10 +32064,24 @@ impl CT_SectPr {
         };
         if leaf.iter().any(Self::section_leaf_has_output_context) && !data_payload {
             let mut lost_read = None;
-            let prior = Self::section_namespace_uses(raw, before_frame, work, None, &mut lost_read);
+            let mut raw_before_frame;
+            let effective_before = if matches!(
+                before_known,
+                SectionBeforeBindings::ActiveScope { late_w14: true }
+            ) && !before_frame.iter().any(|(prefix, _)| *prefix == "w14")
+                && crate::text::uses_w14_qualified_name(raw)
+            {
+                raw_before_frame = before_frame.to_vec();
+                raw_before_frame.push(("w14", crate::text::W14_NS));
+                raw_before_frame.as_slice()
+            } else {
+                before_frame
+            };
+            let prior =
+                Self::section_namespace_uses(raw, effective_before, work, None, &mut lost_read);
             let prior =
                 Self::section_leaf_namespace_result(prior, index, lost_read, failure, work)?;
-            if !before_known
+            if before_known == SectionBeforeBindings::Unknown
                 && !prior.is_empty()
                 && !Self::section_root_covers_namespace_uses(
                     &prior,
@@ -31955,6 +32102,15 @@ impl CT_SectPr {
             if prior != current {
                 return Err(OxmlError::InvalidValue(
                     "section namespace overlay changes an ordinary raw sibling".into(),
+                ));
+            }
+            if let SectionBeforeBindings::ActiveScope { late_w14 } = before_known
+                && prior
+                    .iter()
+                    .any(|(prefix, uri)| uri.is_none() && !(late_w14 && prefix == "w14"))
+            {
+                return Err(OxmlError::InvalidValue(
+                    "ordinary raw section sibling has unavailable original output bindings".into(),
                 ));
             }
         }
@@ -32978,10 +33134,15 @@ impl CT_SectPr {
                         Vec::new()
                     }
                 };
-            let before_known = source_context.is_some()
-                || snapshot_before
-                    .as_ref()
-                    .is_some_and(|snapshot| snapshot.paragraph_frame().is_some());
+            let before_known = if source_context.is_some() {
+                SectionBeforeBindings::Explicit
+            } else if let Some(snapshot) = snapshot_before.as_ref().filter(|s| s.is_active()) {
+                SectionBeforeBindings::ActiveScope {
+                    late_w14: snapshot.guarantees_w14_name(),
+                }
+            } else {
+                SectionBeforeBindings::Unknown
+            };
             // Root attribute/value dependencies cannot be retargeted by DATA.
             for attribute in root
                 .element()
@@ -33177,7 +33338,7 @@ impl CT_SectPr {
                 if conflict
                     && role == crate::text::XmlWriteRole::Source
                     && source_context.is_some()
-                    && before_known
+                    && before_known != SectionBeforeBindings::Unknown
                     && leaves[entry].1 == 2
                     && leaf_requirements
                         .iter()
@@ -35345,7 +35506,10 @@ fn attribute_in_namespace(
         binding
             .strip_prefix('\0')
             .and_then(|binding| binding.split_once('\0'))
-            .is_some_and(|(candidate, value)| candidate.as_bytes() == prefix && value == namespace)
+            .is_some_and(|(candidate, value)| {
+                candidate.as_bytes() == prefix
+                    && oxml_core::xml::is_same_ooxml_namespace_str(value, namespace)
+            })
     })
 }
 
@@ -35719,6 +35883,40 @@ impl Clone for CT_Body {
     }
 }
 
+impl CT_P {
+    /// Whether this paragraph's own paragraph mark carries a tracked deletion
+    /// (`w:pPr/w:rPr/w:del`) or moved-away (`w:pPr/w:rPr/w:moveFrom`) marker.
+    #[doc(hidden)]
+    pub fn paragraph_mark_removed(&self) -> bool {
+        let Some(properties) = self.properties.as_ref() else {
+            return false;
+        };
+        let Some(mark) = properties.rpr.as_ref() else {
+            return false;
+        };
+        // The model keeps a moved-away mark as preserved XML, read with the
+        // fixed `w` prefix and any binding the XML declares itself. A mark
+        // whose Word prefix is bound only outside it is not recognized, so
+        // that paragraph keeps its mark.
+        let moved_away = || {
+            mark.revision_xml.iter().any(|raw| {
+                let mut reader = Reader::from_reader(raw.as_slice());
+                matches!(
+                    reader.read_event(),
+                    Ok(Event::Start(start) | Event::Empty(start))
+                        if word_prefixes_at(&start, &["w".to_owned()], None).is_ok_and(|prefixes| {
+                            is_word_element(start.name().as_ref(), b"moveFrom", &prefixes)
+                        })
+                )
+            })
+        };
+        mark.revision_markers
+            .iter()
+            .any(|marker| marker.kind() == RevisionKind::Deletion)
+            || moved_away()
+    }
+}
+
 #[allow(non_snake_case)]
 impl CT_Body {
     pub fn new() -> Self {
@@ -35803,35 +36001,11 @@ impl CT_Body {
         else {
             return false;
         };
-        let Some(properties) = paragraph.properties.as_ref() else {
-            return false;
-        };
-        let Some(mark) = properties.rpr.as_ref() else {
-            return false;
-        };
-        // The model keeps a moved-away mark as preserved XML, read with the
-        // fixed `w` prefix and any binding the XML declares itself. A mark
-        // whose Word prefix is bound only outside it is not recognized, so
-        // that paragraph keeps its mark.
-        let moved_away = || {
-            mark.revision_xml.iter().any(|raw| {
-                let mut reader = Reader::from_reader(raw.as_slice());
-                matches!(
-                    reader.read_event(),
-                    Ok(Event::Start(start) | Event::Empty(start))
-                        if word_prefixes_at(&start, &["w".to_owned()], None).is_ok_and(|prefixes| {
-                            is_word_element(start.name().as_ref(), b"moveFrom", &prefixes)
-                        })
-                )
-            })
-        };
-        let removed = mark
-            .revision_markers
-            .iter()
-            .any(|marker| marker.kind() == RevisionKind::Deletion)
-            || moved_away();
-        removed
-            && properties.sect_pr.is_none()
+        paragraph.paragraph_mark_removed()
+            && paragraph
+                .properties
+                .as_ref()
+                .is_none_or(|properties| properties.sect_pr.is_none())
             && matches!(
                 self.content.get(index + 1).map(std::sync::Arc::as_ref),
                 Some(BodyContent::Paragraph(_))
@@ -36284,6 +36458,7 @@ impl CT_Body {
                                 extra_maps: read_output.as_ref().map(|_| &mut extras),
                                 text_facts: read_output.as_ref().map(|_| &mut texts),
                                 nested_maps: read_output.as_ref().map(|_| &mut maps),
+                                direct_document_body: end_local_name == b"body",
                                 ..Default::default()
                             },
                         )?;
@@ -75284,6 +75459,136 @@ mod tests {
                 .as_ref()
                 .and_then(|facts| facts.complete_no_start_txbx_content),
             Some(true)
+        );
+    }
+
+    #[test]
+    fn fx511_paragraph_mark_removed_detects_del_and_move_from_marks() {
+        let doc = CT_Document::from_xml(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body>
+                    <w:p><w:pPr><w:rPr><w:del w:id="1" w:author="A"/></w:rPr></w:pPr><w:r><w:t>del</w:t></w:r></w:p>
+                    <w:p><w:pPr><w:rPr><w:moveFrom w:id="2" w:author="A"/></w:rPr></w:pPr><w:r><w:t>move</w:t></w:r></w:p>
+                    <w:p><w:r><w:t>plain</w:t></w:r></w:p>
+                </w:body></w:document>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let paragraphs: Vec<&CT_P> = doc.body.paragraphs().collect();
+        assert_eq!(paragraphs.len(), 3);
+        assert!(paragraphs[0].paragraph_mark_removed());
+        assert!(paragraphs[1].paragraph_mark_removed());
+        assert!(!paragraphs[2].paragraph_mark_removed());
+    }
+
+    #[test]
+    fn fx522_body_sect_pr_with_raw_sibling_serializes_inside_document_scope() {
+        let doc = CT_Document::from_xml(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body>
+                    <w:p><w:r><w:t>Hello</w:t></w:r></w:p>
+                    <w:sectPr w:rsidR="003A37CF">
+                        <w:pgSz w:w="12240" w:h="15840"/>
+                        <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>
+                        <w:cols w:space="720"/>
+                        <w:formProt w:val="0"/>
+                        <w:docGrid w:linePitch="360"/>
+                    </w:sectPr>
+                </w:body></w:document>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let serialized = doc.to_xml().unwrap();
+        let xml = std::str::from_utf8(&serialized).unwrap();
+        assert!(xml.contains("<w:formProt w:val=\"0\"/>"), "{xml}");
+
+        // Standalone detached section without an active document binding scope
+        // must still refuse an ordinary raw sibling whose prefix is undeclared
+        // on <w:sectPr> itself.
+        let sect = doc.body.sect_pr.as_ref().unwrap();
+        let mut standalone = quick_xml::Writer::new(Vec::new());
+        let err = sect.to_xml(&mut standalone).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("ordinary raw section sibling has unavailable original output bindings"),
+            "unexpected error: {err}"
+        );
+
+        // Late-w14 parity: a body section carrying a w14-prefixed raw sibling
+        // alongside another sibling that references `w14` via `mc:Ignorable`
+        // inside a document whose root relies on late w14 declaration must
+        // serialize cleanly without tripping overlay mismatch or polluting
+        // sibling `prior`/`current` parity.
+        let mut doc_late_w14 = CT_Document::from_xml(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body>
+                    <w:p><w:r><w:t>Body</w:t></w:r></w:p>
+                    <w:sectPr w:rsidR="003A37CF">
+                        <w:pgSz w:w="12240" w:h="15840"/>
+                        <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+                        <w:formProt w:val="0"/>
+                        <w:custom xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14"/>
+                    </w:sectPr>
+                </w:body></w:document>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        doc_late_w14.body.sect_pr.as_mut().unwrap().push_extra_xml(
+            b"<w14:sectExt/>".to_vec(),
+            8,
+            2,
+        );
+        let late_xml = doc_late_w14.to_xml().unwrap();
+        let late_str = std::str::from_utf8(&late_xml).unwrap();
+        assert!(
+            late_str
+                .contains(r#"xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml""#),
+            "late w14 root declaration must be emitted on <w:document>: {late_str}"
+        );
+        assert!(late_str.contains("<w:formProt w:val=\"0\"/>"), "{late_str}");
+        assert!(late_str.contains("<w14:sectExt/>"), "{late_str}");
+
+        // Namespace overlay conflict inside document scope must still refuse:
+        // when a retained section leaf requires `x="urn:leaf"` on `<w:sectPr>`
+        // (hoisting an overlay `xmlns:x="urn:leaf"` onto `<w:sectPr>`), an
+        // ordinary raw sibling `<x:sibling/>` whose inherited `x` was unbound
+        // (`None`) must trip `"section namespace overlay changes an ordinary raw sibling"`.
+        let leaf_src = CT_Document::from_xml(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:leaf"><w:body><w:p/><w:sectPr><w:pgSz w:w="12240" w:h="15840" x:flag="leaf"/></w:sectPr></w:body></w:document>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let mut conflict_doc = CT_Document::from_xml(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body>
+                    <w:p><w:r><w:t>Conflict</w:t></w:r></w:p>
+                    <w:sectPr w:rsidR="003A37CF">
+                        <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+                        <x:sibling/>
+                    </w:sectPr>
+                </w:body></w:document>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let conflict_sect = conflict_doc.body.sect_pr.as_mut().unwrap();
+        let leaf_sect = leaf_src.body.sect_pr.as_ref().unwrap();
+        conflict_sect.page_width = leaf_sect.page_width;
+        conflict_sect.page_height = leaf_sect.page_height;
+        for raw in &leaf_sect.extra_xml {
+            conflict_sect.push_extra_xml(raw.clone(), 2, 0);
+        }
+        let conflict_err = conflict_doc.to_xml().unwrap_err();
+        assert!(
+            conflict_err
+                .to_string()
+                .contains("section namespace overlay changes an ordinary raw sibling"),
+            "unexpected conflict error: {conflict_err}"
         );
     }
 }

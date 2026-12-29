@@ -1486,6 +1486,7 @@ impl Importer<'_> {
             note: None,
             note_reference_source: None,
             tab_aligned: None,
+            horizontal_scale: None,
         };
         if state.graphics_supported && state.fill_supported && state.text_visible {
             self.ensure_shape_room(page, 1)?;

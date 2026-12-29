@@ -8,7 +8,7 @@ use quick_xml::{Reader, XmlVersion};
 use crate::content_control::{CT_Sdt, SdtContent};
 use crate::document::{BodyContent, CT_Document, CT_SectPr};
 use crate::numbering::{parse_scoped_ppr, parse_scoped_rpr, word_prefixes_at};
-use crate::properties::{CT_PPr, CT_RPr, is_word_element};
+use crate::properties::{CT_PPr, CT_RPr, is_word_attribute, is_word_element};
 use crate::raw_xml::capture_empty_element;
 use crate::table::{CT_Row, CT_Tbl, CT_TblPr, CT_Tc, CellContent};
 use crate::text::{AcceptedRunPath, AcceptedRunPathSegment, CT_P, CT_R, hyperlink_revision_index};
@@ -572,7 +572,7 @@ thread_local! {
 pub(crate) struct RevisionHeader {
     pub(crate) kind: RevisionKind,
     id: i32,
-    author: String,
+    pub(crate) author: String,
     timestamp: Option<String>,
 }
 
@@ -930,6 +930,195 @@ impl CT_Revision {
     #[doc(hidden)]
     pub fn content_paragraph(&self) -> Option<&CT_P> {
         self.content_paragraph.as_deref()
+    }
+
+    /// Return direct `<w:commentRangeStart>` / `<w:commentRangeEnd>` markers
+    /// inside a legacy-mode revision (`content_paragraph() == None`, such as
+    /// `<w:del>` or `<w:moveFrom>` without ordered field owners), together with
+    /// whether an `End` marker immediately precedes the next `<w:r>` at the
+    /// same container scope with no intervening non-comment-range sibling.
+    #[doc(hidden)]
+    pub fn legacy_comment_ranges(&self) -> Vec<(crate::text::CommentRangeMarker, bool)> {
+        use crate::text::CommentRangeMarker;
+        if self.content_paragraph.is_some()
+            || !self
+                .raw_xml
+                .windows(b"commentRange".len())
+                .any(|w| w == b"commentRange")
+        {
+            return Vec::new();
+        }
+        let mut reader = Reader::from_reader(self.raw_xml.as_slice());
+        let mut buf = Vec::new();
+        let mut skip_buf = Vec::new();
+        let mut markers: Vec<(CommentRangeMarker, bool)> = Vec::new();
+        let mut pending_ends: Vec<usize> = Vec::new();
+        let mut run_index = 0usize;
+        let mut raw_before = 0usize;
+        let mut container_stack: Vec<Vec<String>> = Vec::new();
+
+        let parse_id =
+            |e: &quick_xml::events::BytesStart<'_>, prefixes: &[String]| -> Option<i32> {
+                for attr in e.attributes().flatten() {
+                    if is_word_attribute(attr.key.as_ref(), b"id", prefixes)
+                        && let Ok(val) =
+                            attr.decoded_and_normalized_value(XmlVersion::Implicit1_0, e.decoder())
+                        && let Ok(id) = val.trim().parse::<i32>()
+                    {
+                        return Some(id);
+                    }
+                }
+                None
+            };
+
+        let read_comment_marker_has_child = |reader: &mut Reader<&[u8]>| -> bool {
+            let mut child_buf = Vec::new();
+            let mut has_child_content = false;
+            let mut sub_depth = 1usize;
+            while sub_depth > 0 {
+                match reader.read_event_into(&mut child_buf) {
+                    Ok(Event::Start(_)) => {
+                        has_child_content = true;
+                        sub_depth += 1;
+                    }
+                    Ok(Event::Empty(_)) => {
+                        has_child_content = true;
+                    }
+                    Ok(Event::Text(t)) if !t.as_ref().iter().all(u8::is_ascii_whitespace) => {
+                        has_child_content = true;
+                    }
+                    Ok(Event::End(_)) => sub_depth -= 1,
+                    Ok(Event::Eof) | Err(_) => break,
+                    _ => {}
+                }
+                child_buf.clear();
+            }
+            has_child_content
+        };
+
+        loop {
+            match reader.read_event_into(&mut buf) {
+                Ok(Event::Start(ref e)) => {
+                    let parent_prefixes = container_stack
+                        .last()
+                        .map_or(self.parse_word_prefixes.as_slice(), Vec::as_slice);
+                    let prefixes = word_prefixes_at(e, parent_prefixes, None)
+                        .unwrap_or(std::borrow::Cow::Borrowed(parent_prefixes));
+                    if container_stack.is_empty() {
+                        container_stack.push(prefixes.into_owned());
+                        buf.clear();
+                        continue;
+                    }
+                    let name = e.name();
+                    if is_word_element(name.as_ref(), b"r", &prefixes) {
+                        for idx in pending_ends.drain(..) {
+                            markers[idx].1 = true;
+                        }
+                        run_index += 1;
+                        raw_before = 0;
+                        skip_buf.clear();
+                        if reader.read_to_end_into(name, &mut skip_buf).is_err() {
+                            break;
+                        }
+                    } else if is_word_element(name.as_ref(), b"hyperlink", &prefixes) {
+                        pending_ends.clear();
+                        raw_before += 1;
+                        container_stack.push(prefixes.into_owned());
+                    } else if is_word_element(name.as_ref(), b"commentRangeStart", &prefixes) {
+                        let id = parse_id(e, &prefixes);
+                        let has_child_content = read_comment_marker_has_child(&mut reader);
+                        if let Some(id) = id {
+                            markers.push((
+                                CommentRangeMarker::Start {
+                                    id,
+                                    run_index,
+                                    raw_before,
+                                    has_child_content,
+                                },
+                                false,
+                            ));
+                        }
+                    } else if is_word_element(name.as_ref(), b"commentRangeEnd", &prefixes) {
+                        let id = parse_id(e, &prefixes);
+                        let has_child_content = read_comment_marker_has_child(&mut reader);
+                        if let Some(id) = id {
+                            let idx = markers.len();
+                            markers.push((
+                                CommentRangeMarker::End {
+                                    id,
+                                    run_index,
+                                    raw_before,
+                                    has_child_content,
+                                },
+                                false,
+                            ));
+                            pending_ends.push(idx);
+                        }
+                    } else {
+                        pending_ends.clear();
+                        raw_before += 1;
+                        skip_buf.clear();
+                        if reader.read_to_end_into(name, &mut skip_buf).is_err() {
+                            break;
+                        }
+                    }
+                }
+                Ok(Event::Empty(ref e)) => {
+                    if container_stack.is_empty() {
+                        break;
+                    }
+                    let parent_prefixes = container_stack
+                        .last()
+                        .map_or(self.parse_word_prefixes.as_slice(), Vec::as_slice);
+                    let prefixes = word_prefixes_at(e, parent_prefixes, None)
+                        .unwrap_or(std::borrow::Cow::Borrowed(parent_prefixes));
+                    let name = e.name();
+                    if is_word_element(name.as_ref(), b"commentRangeStart", &prefixes) {
+                        if let Some(id) = parse_id(e, &prefixes) {
+                            markers.push((
+                                CommentRangeMarker::Start {
+                                    id,
+                                    run_index,
+                                    raw_before,
+                                    has_child_content: false,
+                                },
+                                false,
+                            ));
+                        }
+                    } else if is_word_element(name.as_ref(), b"commentRangeEnd", &prefixes) {
+                        if let Some(id) = parse_id(e, &prefixes) {
+                            let idx = markers.len();
+                            markers.push((
+                                CommentRangeMarker::End {
+                                    id,
+                                    run_index,
+                                    raw_before,
+                                    has_child_content: false,
+                                },
+                                false,
+                            ));
+                            pending_ends.push(idx);
+                        }
+                    } else {
+                        // Empty `<w:r/>` is not pushed into `RevisionContent::Runs`
+                        // by `parse_content`, so treat it and any other empty
+                        // sibling as a non-run intervening element.
+                        pending_ends.clear();
+                        raw_before += 1;
+                    }
+                }
+                Ok(Event::End(_)) => {
+                    pending_ends.clear();
+                    if container_stack.pop().is_none() || container_stack.is_empty() {
+                        break;
+                    }
+                }
+                Ok(Event::Eof) | Err(_) => break,
+                _ => {}
+            }
+            buf.clear();
+        }
+        markers
     }
 
     /// Mutate physical read-projection metadata without rewriting revision XML.
@@ -1804,13 +1993,29 @@ fn validate_revision_nesting_depth(raw_xml: &[u8], word_prefixes: &[String]) -> 
 impl CT_Document {
     /// Return every valid modeled main-document revision in document order.
     pub fn revisions(&self) -> Vec<&CT_Revision> {
+        self.body.revisions()
+    }
+}
+
+impl crate::document::CT_Body {
+    /// Return every valid modeled revision in this body in source order.
+    pub fn revisions(&self) -> Vec<&CT_Revision> {
         let mut revisions = Vec::new();
-        for content in &self.body.content {
+        for content in &self.content {
             collect_body_content(content, &mut revisions);
         }
-        if let Some(section) = &self.body.sect_pr {
+        if let Some(section) = &self.sect_pr {
             collect_section_properties(section, &mut revisions);
         }
+        revisions
+    }
+}
+
+impl CT_P {
+    /// Return every valid modeled revision in this paragraph in source order.
+    pub fn collect_revisions(&self) -> Vec<&CT_Revision> {
+        let mut revisions = Vec::new();
+        collect_paragraph(self, &mut revisions);
         revisions
     }
 }

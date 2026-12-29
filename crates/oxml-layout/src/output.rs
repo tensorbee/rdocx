@@ -49,7 +49,11 @@ impl Color {
     /// Parse a hex color string like "FF0000" to Color.
     pub fn from_hex(hex: &str) -> Self {
         let hex = hex.trim_start_matches('#');
-        if hex.len() >= 6 {
+        if hex.len() >= 6
+            && hex.is_char_boundary(2)
+            && hex.is_char_boundary(4)
+            && hex.is_char_boundary(6)
+        {
             let r = u8::from_str_radix(&hex[0..2], 16).unwrap_or(0) as f64 / 255.0;
             let g = u8::from_str_radix(&hex[2..4], 16).unwrap_or(0) as f64 / 255.0;
             let b = u8::from_str_radix(&hex[4..6], 16).unwrap_or(0) as f64 / 255.0;
@@ -247,6 +251,8 @@ pub struct GlyphRun {
     pub note_reference_source: Option<SourceSpan>,
     /// Where a field placeholder sits in text aligned on a tab stop.
     pub tab_aligned: Option<TabAlignedField>,
+    /// Optional horizontal glyph scale factor (`w:rPr/w:w`, e.g., `0.8` for 80%).
+    pub horizontal_scale: Option<f64>,
 }
 
 /// Where a field placeholder sits in text aligned on a right, centre or
@@ -298,6 +304,8 @@ pub struct MultilingualGlyphRun {
     pub note: Option<crate::line::NoteRef>,
     /// Structural source of a note reference, independent of generated glyph text.
     pub note_reference_source: Option<SourceSpan>,
+    /// Optional horizontal glyph scale factor (`w:rPr/w:w`, e.g., `0.8` for 80%).
+    pub horizontal_scale: Option<f64>,
 }
 
 impl MultilingualGlyphRun {
@@ -343,6 +351,7 @@ impl MultilingualGlyphRun {
             note: self.note,
             note_reference_source: self.note_reference_source,
             tab_aligned: None,
+            horizontal_scale: self.horizontal_scale,
         }
     }
 }
@@ -586,26 +595,29 @@ pub struct GroupElement {
 
 /// Visit every non-group element in depth-first document order.
 pub fn walk(elements: &[PositionedElement], f: &mut impl FnMut(&PositionedElement, &Transform)) {
-    fn visit(
-        elements: &[PositionedElement],
-        accumulated: Transform,
-        f: &mut dyn FnMut(&PositionedElement, &Transform),
-    ) {
-        for element in elements {
-            match element {
-                PositionedElement::Group(group) => {
+    let mut stack: Vec<(Transform, &[PositionedElement])> = vec![(Transform::IDENTITY, elements)];
+    while let Some((accumulated, slice)) = stack.pop() {
+        let Some((element, rest)) = slice.split_first() else {
+            continue;
+        };
+        if !rest.is_empty() {
+            stack.push((accumulated, rest));
+        }
+        match element {
+            PositionedElement::Group(group) => {
+                if !group.children.is_empty() {
                     let child_to_page = group.transform.then(accumulated);
-                    visit(&group.children, child_to_page, f);
+                    stack.push((child_to_page, &group.children));
                 }
-                PositionedElement::MarkedContent { children, .. } => {
-                    visit(children, accumulated, f);
-                }
-                leaf => f(leaf, &accumulated),
             }
+            PositionedElement::MarkedContent { children, .. } => {
+                if !children.is_empty() {
+                    stack.push((accumulated, children));
+                }
+            }
+            leaf => f(leaf, &accumulated),
         }
     }
-
-    visit(elements, Transform::IDENTITY, f);
 }
 
 /// A single page of laid-out content.
@@ -1168,5 +1180,51 @@ mod walk_tests {
             }
             assert!(!candidate.linear_opacity_mask_is_valid(), "{bad}");
         }
+    }
+
+    #[test]
+    fn fx507_color_from_hex_and_iterative_walk_handle_utf8_and_deep_groups() {
+        assert_eq!(Color::from_hex("aééé"), Color::BLACK);
+        assert_eq!(Color::from_hex("FFaé00"), Color::BLACK);
+        assert_eq!(Color::from_hex("FF00aé"), Color::BLACK);
+        assert_eq!(Color::from_hex("🎉🎉"), Color::BLACK);
+        assert_eq!(
+            Color::from_hex("#FF0000"),
+            Color {
+                r: 1.0,
+                g: 0.0,
+                b: 0.0,
+                a: 1.0
+            }
+        );
+
+        // Build a 2,000-level nested group tree; iterative walk visits the leaf
+        // and accumulates every translation without overflowing the call stack.
+        let mut elem = PositionedElement::FilledRect {
+            rect: Rect {
+                x: 1.0,
+                y: 2.0,
+                width: 3.0,
+                height: 4.0,
+            },
+            color: Color::BLACK,
+        };
+        for _ in 0..2_000 {
+            elem = PositionedElement::Group(GroupElement {
+                transform: translate(1.0, 0.0),
+                clip: None,
+                opacity: 1.0,
+                effects: Vec::new(),
+                children: vec![elem],
+            });
+        }
+        let mut count = 0usize;
+        let mut leaf_x = 0.0_f64;
+        walk(&[elem], &mut |_, transform| {
+            count += 1;
+            leaf_x = transform.e;
+        });
+        assert_eq!(count, 1);
+        assert!((leaf_x - 2_000.0).abs() < 1e-6);
     }
 }
