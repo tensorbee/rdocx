@@ -1,6 +1,6 @@
 # F-X590, Preserve ordered revision equations and improve Word markup layout
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99.2
 **Size**: M
 

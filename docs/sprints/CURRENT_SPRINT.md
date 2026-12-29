@@ -26,9 +26,9 @@ additional native qualification in later sprints.
 | F-X457 | Qualify Times New Roman table metrics in Mac Word | S | pending | - |
 | F-X460 | Wrap overlong uninterrupted Word text | M | pending | - |
 | F-X468 | Honor Word's Latin ligature settings | M | pending | - |
-| F-X544 | Package the Word and PowerPoint WebAssembly bindings for npm | M | in-progress | - |
-| F-X590 | Preserve ordered revision equations and improve Word markup layout | M | in-progress | - |
-| F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | L | in-progress | codex |
+| F-X544 | Package the Word and PowerPoint WebAssembly bindings for npm | M | done | - |
+| F-X590 | Preserve ordered revision equations and improve Word markup layout | M | done | - |
+| F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | L | done | - |
 
 The wave records active public release acceptance. Previously integrated
 feature source is included in the release snapshot and the integrated review.
@@ -54,8 +54,8 @@ sprint history.
 The candidate includes the Word, shared OOXML, and PowerPoint source as a
 public snapshot based on the previous public release history. Local package
 checks cover `v0.19.0` and `rpptx-v0.17.0`, including both WASM carriers.
-Delivery statuses remain provisional until the integrated gate and evidence
-reconciliation are complete.
+The integrated verification and build-only rehearsal are recorded in
+`AS_BUILT.md`. Publication follows sprint close under the release workflow.
 
 ## Definition of done for this sprint
 

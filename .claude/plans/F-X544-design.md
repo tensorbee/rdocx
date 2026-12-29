@@ -1,6 +1,6 @@
 # F-X544, Package the Word and PowerPoint WebAssembly bindings for npm
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99.2
 **Size**: M
 

@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 478 | 451 | 3 | 20 |
-| **Total** | 809 | 739 | 3 | 63 |
+| X, Cross-cutting | 478 | 454 | 0 | 20 |
+| **Total** | 809 | 742 | 0 | 63 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1056,9 +1056,9 @@ HLD14 contract before adopting contributor changes.
 | F-X457 | Qualify Times New Roman table metrics in Mac Word | S102 | S | pending |
 | F-X460 | Wrap overlong uninterrupted Word text | S102 | M | pending |
 | F-X468 | Honor Word's Latin ligature settings | S102 | M | pending |
-| F-X544 | Package and release @tensorbee-io/rdocx-wasm and @tensorbee-io/rpptx-wasm to npm with dedicated JS/TS READMEs and release workflow support | S99.2 | M | in-progress |
-| F-X590 | Preserve ordered revision equations and improve Word markup layout | S99.2 | M | in-progress |
-| F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | S99.2 | L | in-progress |
+| F-X544 | Package and release @tensorbee-io/rdocx-wasm and @tensorbee-io/rpptx-wasm to npm with dedicated JS/TS READMEs and release workflow support | S99.2 | M | done |
+| F-X590 | Preserve ordered revision equations and improve Word markup layout | S99.2 | M | done |
+| F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | S99.2 | L | done |
 
 <!-- AUTOGEN:backlog-MX END -->
 

@@ -24707,3 +24707,85 @@ Cybersecurity-specific cases, vulnerability scanning and the signing-based
 three-host release qualification were excluded under the repository scope
 rule. The original viewer, cache and PDF parity failures remain in the local
 receipts alongside the passing reruns.
+
+## Sprint S99.2
+
+### F-X544, Package the Word and PowerPoint WebAssembly bindings for npm
+
+**Sprint.** S99.2
+**Completed.** 2026-12-29
+**Size.** M, estimated 2 to 3 days. Actual developer effort was not recorded.
+
+**What was built.** `@tensorbee-io/rdocx-wasm` and `@tensorbee-io/rpptx-wasm`
+include the public WASM binary, TypeScript declarations, and entrypoints for
+Node ESM and browsers. The release workflow stages, packs, validates, and
+installs the local tarball using its absolute path. It keeps the two family
+builds and release versions separate.
+
+**Review and checks.** The retained independent feature review reports zero
+defects, smells, and nitpicks in its fifth pass. The public candidate passed
+both hosted WASM jobs and exact package inventory checks. The downloaded
+packages initialized in a clean browser consumer and round-tripped each
+format. Word also exported a PDF. The npm organization recognized both names,
+and both trusted publishers were configured. Publication remains a separate
+release action.
+
+### F-X590, Preserve ordered revision equations and improve Word markup layout
+
+**Sprint.** S99.2
+**Completed.** 2026-12-29
+**Size.** M, estimated 2 to 3 days. Actual developer effort was not recorded.
+
+**What was built.** Tracked and Accepted Word rendering now use the same
+ordered equation projection through modeled revision and content-control
+owners. The changes cover hyperlink ordering, Accepted joins, change bars,
+comment and cell balloons, page breaks, and double underline geometry. The
+system-font fallback for unavailable Stencil Std prefers Impact.
+
+**Review and checks.** The retained fourth independent review reported zero
+defects and zero spec or HLD mismatches. The accepted note about interleaving
+mixed deleted and inserted cell balloons remains optional. Positioned
+regressions check equation order and both revision views, including nested
+owners. Deterministic hashes and the hosted animation and Linux raster checks
+passed. The native Word qualification evidence stays in the local sprint
+records. Benchmark continuation is recorded in the carry table.
+
+### F-X591, Prepare Word and PowerPoint release candidates with npm WASM packages
+
+**Sprint.** S99.2
+**Completed.** 2026-12-29
+**Size.** L, estimated 4 to 5 days. Actual developer effort was not recorded.
+
+**What was built.** Prepared Word `v0.19.0` and PowerPoint `rpptx-v0.17.0`
+on score-free public history. Both release notes and manifest checks passed.
+The build-only workflow produced both Python and npm families and twelve
+native CLI archives. The reviewed source retains Rust 1.93 compatibility and
+retries temporary Word corpus server errors.
+
+**Review and checks.** The retained public feature review and bounded
+successor reviews covered release metadata and packaging corrections. CI
+passed on the exact reviewed candidate. Both npm tarballs, all twelve Python
+wheels, both source distributions, and all twelve CLI archives were validated.
+The downloaded Apple Silicon Python wheels installed on Python 3.9 and 3.12
+and exported PDFs. Strict typing and stub checks passed. The release approval,
+final `main` identity check, registry writes, and issue #456 reply follow
+sprint close.
+
+## S99.2 final integrated acceptance
+
+The verified product source is `b88276c74623bff4093aa7f91ed0ffbcf365d8a7`.
+[CI run 52398020437](https://github.com/tensorbee/rdocx/actions/runs/52398020437)
+passed its aggregate gate in attempt 1, including the native compatibility
+and signing jobs, stable and minimum-toolchain suites, both Python suites,
+both fidelity jobs, WASM, documentation, and deterministic rendering checks.
+The local all-targets and all-features Clippy check passed. The deterministic
+hash harness matched all 49 entries against the reviewed baseline. All 22
+retained Rust dry-run archives matched the inventory and remained below
+10 MiB.
+
+[Build-only rehearsal 52416508831](https://github.com/tensorbee/rdocx/actions/runs/52416508831/attempts/4)
+passed at the same source. Earlier attempts retained their passing output
+while the PowerPoint Apple Silicon CLI waited for a hosted runner. The
+successful retry produced the missing archive and passed the aggregate CLI
+inventory check. The planned release versions remain unpublished. Nine
+stories remain carried to S100 and S102 as recorded in `CURRENT_SPRINT.md`.

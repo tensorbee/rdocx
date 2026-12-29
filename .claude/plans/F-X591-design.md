@@ -1,6 +1,6 @@
 # F-X591, Prepare Word and PowerPoint release candidates with npm WASM packages
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S99.2
 **Size**: L
 **Depends on**: F-X544
