@@ -127,6 +127,7 @@ defended.
 | S99 | M24 | 6 | 6 | 0 | 20 to 26 | 1 | Six collaboration stories delivered. The user waived final Word and Open XML SDK checks for F-292. Signing-specific F-296 work was excluded. December 19 measures calendar throughput. Individual effort was unrecorded. |
 | S99.1 | X | 7 | 2 | 5 | 24 to 31 planned, 6 to 8 retained | 2 | Delivered the local benchmark baseline and Mac Office font discovery. F-X433 through F-X437 carry to S99.2 for Mac fixes and full Word and leaderboard qualification. F-X439 through F-X442 in S114 hold the Windows work. December 19 and 20 measure calendar throughput. Individual effort was unrecorded. |
 | S99.2 | X | 12 | 3 | 9 | 33 to 44 planned, 8 to 11 retained | 2 | Delivered Word layout and release preparation for both package families. Deferred stories keep their recorded destinations. December 28 and 29 measure the public delivery window. Individual effort was unrecorded. |
+| S99.3 | X | 1 | 1 | 0 | 2 to 3 planned and retained | 1 | Corrected unified release packaging and qualified the new release candidates. Counts the December 29 public delivery date. Individual effort was unrecorded. |
 
 ## Completed features
 
@@ -825,6 +826,7 @@ defended.
 | F-X544 | S99.2 | M | 2 to 3 | not recorded | 2026-12-29 | Built and validated both npm WASM packages in hosted and local consumers. See AS_BUILT. |
 | F-X590 | S99.2 | M | 2 to 3 | not recorded | 2026-12-29 | Ordered revision equations and corrected Word markup layout. See AS_BUILT. |
 | F-X591 | S99.2 | L | 4 to 5 | not recorded | 2026-12-29 | Verified exact-source build-only rehearsals and prepared both release families. See AS_BUILT. |
+| F-X592 | S99.3 | M | 2 to 3 | not recorded | 2026-12-29 | Verified corrected npm and POSIX pax package preparation for both families. See AS_BUILT. |
 
 ## Velocity
 
@@ -948,6 +950,7 @@ five working days.
 | S99 | 6 | 1 | 30.00 |
 | S99.1 | 2 | 2 | 5.00 |
 | S99.2 | 3 | 2 | 7.50 |
+| S99.3 | 1 | 1 | 5.00 |
 
 S95.2 records two worked dates, 2026-10-17 and 2026-10-18. Its 5.00 stories per week counts two completed stories over those dates. It is calendar throughput, not person effort. F-X192 remains carried and is not counted as completed.
 

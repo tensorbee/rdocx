@@ -49,6 +49,53 @@ as a separate benchmark lane.
   [PR #466](https://github.com/tensorbee/rdocx/pull/466) and
   [PR #468](https://github.com/tensorbee/rdocx/pull/468).
 
+## rpptx-v0.17.1
+
+### Highlights
+
+PowerPoint 0.17.1 includes the slide rendering fixes and publishes the
+`@tensorbee-io/rpptx-wasm` package for browser and Node.js deck workflows.
+The release includes the shared OOXML and PowerPoint Rust crates, CLI and
+Python package at matching versions.
+
+### Added
+
+- Create and reopen PowerPoint packages in WebAssembly, add slides from deck
+  layouts, and serialize PPTX bytes through `WasmPresentation`.
+
+### Fixed
+
+- Handle zero miter limits and zero-radius custom geometry arcs in DrawingML,
+  following [PR #463](https://github.com/tensorbee/rdocx/pull/463) and
+  [PR #465](https://github.com/tensorbee/rdocx/pull/465).
+- Resolve caller font labels in fallback and preserve eligible slash-joined
+  text across lines, following
+  [PR #466](https://github.com/tensorbee/rdocx/pull/466) and
+  [PR #468](https://github.com/tensorbee/rdocx/pull/468).
+- Keep the first duplicate presentation behavior attribute, honor negative
+  picture stretch insets, advance tabs to the intended slide text stops,
+  choose the Latin face for ASCII spaces after CJK text, and read slide
+  modern comment references. These changes incorporate
+  [PR #464](https://github.com/tensorbee/rdocx/pull/464),
+  [PR #467](https://github.com/tensorbee/rdocx/pull/467),
+  [PR #469](https://github.com/tensorbee/rdocx/pull/469),
+  [PR #470](https://github.com/tensorbee/rdocx/pull/470), and
+  [PR #471](https://github.com/tensorbee/rdocx/pull/471).
+
+- Publish the verified npm tarball by its local file path and build Python
+  source distributions with POSIX pax headers.
+
+### Compatibility
+
+The default npm package covers deck creation and package round trips. Use
+`rpptx-cli` for native PDF rendering or enable the `render` feature for a local
+WASM build. Word 0.19.0 consumes the shared OOXML crates in this family.
+
+### Contributors
+
+- [@raychl](https://github.com/raychl) contributed the DrawingML, shared
+  layout, PowerPoint import, and slide rendering fixes linked above.
+
 ## rpptx-v0.17.0
 
 ### Highlights

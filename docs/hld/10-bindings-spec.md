@@ -4867,8 +4867,8 @@ The exact seven-package Word Rust family, `rdocx` Python distribution,
 `rdocx-wasm` (`@tensorbee-io/rdocx-wasm`), and inherited support carriers are
 prepared at `0.19.0`. The exact fifteen-package shared OOXML and PowerPoint
 family plus `rpptx-py`, its Python distribution, and `rpptx-wasm`
-(`@tensorbee-io/rpptx-wasm`) are prepared at `0.17.0`. Word's current
-dependency pins and OPC API calls require shared `0.17.0`, so the shared
+(`@tensorbee-io/rpptx-wasm`) are prepared at `0.17.1`. Word's current
+dependency pins and OPC API calls require shared `0.17.1`, so the shared
 family precedes Word publication. Preparation covers local metadata and
 artifact verification, without registry publication or tag authority. The previous `v0.17.0` and `rpptx-v0.15.0` releases
 remain immutable at reviewed main `eb980e94c`. Earlier unified `v0.16.4`

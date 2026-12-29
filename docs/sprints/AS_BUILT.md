@@ -24859,3 +24859,41 @@ six samples. The PDF bytes and page streams changed for `contract`,
 page-one PNGs changed for `invoice` and `quote`. The `letter` entries and
 all PDF resource entries matched during that step. The cumulative net
 counts and the last recorded contributor for each entry remain as stated.
+
+
+## Sprint S99.3
+
+### F-X592, Prepare corrected unified Word and PowerPoint releases
+
+**Sprint.** S99.3
+**Completed.** 2026-12-29
+**Size.** M, estimated 2 to 3 days. Actual developer effort was not recorded.
+
+**What was built.** The tag workflow passes a verified local absolute
+tarball path to npm. The npm matrix proves the operation offline in dry-run
+mode. Both Python source builds normalize GNU-format output from maturin to
+POSIX pax before attestation. PowerPoint and its shared OOXML crates advance
+to 0.17.1. Word retains 0.19.0 and consumes the new shared version.
+
+**Review and checks.** Independent feature review pass 2 found zero defects,
+smells, or nitpicks. Deterministic rendering matches all 49 recorded hashes.
+Local strict Clippy and both WASM target checks passed. The scoped release
+policy checks exercise the relative npm path and the POSIX pax conversion
+boundary. All 22 exact Rust publication dry-run archives are under 10 MiB.
+
+The verified product source is `b38131df701eb94d322428c82ebf86a2cd3cdc88`.
+[CI run 52488469664](https://github.com/tensorbee/rdocx/actions/runs/52488469664)
+passed all required jobs and the aggregate gate. The
+[build-only rehearsal 52488415238](https://github.com/tensorbee/rdocx/actions/runs/52488415238/attempts/3)
+passed at the same source. It reused successful artifacts from earlier jobs
+and completed the PowerPoint Apple Silicon CLI and final-source CI evidence.
+Both npm packages passed their fresh Node checks. The two source archives use
+POSIX pax, the twelve Python wheels match the expected platform inventory, and
+the twelve CLI archives contain the expected executables, README and license.
+The Apple Silicon Python wheels passed isolated Python 3.9 and 3.12 runtime
+checks, strict typing, and stub verification.
+
+The partial PowerPoint 0.17.0 tag and its crates.io and PyPI uploads remain in
+place. No npm or GitHub release was created for that attempt. The new families
+remain unpublished until sprint close and separate release approval. Issue
+#456 remains open for the score-free benchmark rerun after publication.

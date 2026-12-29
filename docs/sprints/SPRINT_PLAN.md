@@ -4055,6 +4055,16 @@ qualification.
 | F-X590 | Preserve ordered revision equations and improve Word markup layout | M | none |
 | F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | L | F-X544 |
 
+#### Sprint S99.3, Unified release follow-up
+
+Correct the npm tarball invocation and Python source archive format. Prepare
+PowerPoint 0.17.1 first so Word 0.19.0 can use the published shared crates.
+S100 keeps its separate drawing and native preview scope.
+
+| F-ID | Title | Size | Depends on |
+|------|-------|------|------------|
+| F-X592 | Prepare corrected unified Word and PowerPoint releases | M | F-X591 |
+
 #### Sprint S100, Drawings, diagrams, and embedded content
 
 **Goal**: complete the visible and packaged Word object surface across every

@@ -273,6 +273,29 @@ jobs:
           maturin-version: v1.13.3
           working-directory: crates/${{ matrix.package.crate }}
           args: --out ../../dist
+      - name: Write the source distribution in POSIX pax format
+        if: github.event_name == 'workflow_dispatch' || (matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v'))
+        shell: bash
+        run: |
+          python3 - <<'PYPA'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import gzip
+          import tarfile
+
+          archive, = Path("dist").glob("*.tar.gz")
+          with TemporaryDirectory(dir=archive.parent) as staging:
+              converted = Path(staging) / archive.name
+              with tarfile.open(archive, "r:gz") as source, converted.open("wb") as output:
+                  with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as stream:
+                      with tarfile.open(fileobj=stream, mode="w", format=tarfile.PAX_FORMAT) as target:
+                          for member in source:
+                              if not member.isfile():
+                                  raise ValueError(f"expected a regular source-distribution file: {member.name}")
+                              with source.extractfile(member) as content:
+                                  target.addfile(member, content)
+              converted.replace(archive)
+          PYPA
       - name: Attest built artifact
         if: github.event_name == 'push' && ((matrix.package.distribution == 'rdocx' && startsWith(github.ref, 'refs/tags/v')) || (matrix.package.distribution == 'rpptx' && startsWith(github.ref, 'refs/tags/rpptx-v')))
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -357,6 +380,7 @@ jobs:
             fi
           fi
           python3 scripts/sprint_workflow.py npm-release-artifacts "$selected_tag" dist
+          npm publish "$PWD/dist/$tarball" --dry-run --offline --ignore-scripts --access public
           consumer_root="$(mktemp -d "${RUNNER_TEMP}/npm-smoke.XXXXXX")"
           npm install --prefix "$consumer_root" --cache "$npm_cache" --ignore-scripts --no-audit --no-fund --package-lock=false "$PWD/dist/$tarball"
           (
@@ -443,7 +467,7 @@ jobs:
       - name: Publish to npm with trusted publishing
         shell: bash
         run: |
-          npm publish dist/*.tgz --provenance --access public
+          npm publish "$PWD"/dist/*.tgz --provenance --access public
 
   publish-pypi:
     name: Publish selected Python distribution

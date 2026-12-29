@@ -580,7 +580,7 @@ that version. The original 14-package family is published at the immutable
 The binding and WASM crates are not published there. `rpptx-wasm` is an
 implemented workspace crate with no crates.io publication path. Its reviewed
 npm package is `@tensorbee-io/rpptx-wasm`, aligned with the incubating family
-version (`0.17.0`) and published through the unified family workflow.
+version (`0.17.1`) and published through the unified family workflow.
 
 The exact incubating crates.io allowlist now contains 15 implemented shared
 and PowerPoint packages. They are
@@ -594,7 +594,7 @@ and 0.4.0 registry releases remain available, and no existing version or tag
 was moved. Manifest eligibility and allowlist membership do not authorize a
 later publication without a separately approved `/release` invocation at the
 exact reviewed SHA. The `rpptx-wasm` crate is aligned to the incubating
-`0.17.0` family version for npm packaging (`@tensorbee-io/rpptx-wasm`) while
+`0.17.1` family version for npm packaging (`@tensorbee-io/rpptx-wasm`) while
 staying `publish = false` on crates.io. The failed immutable
 `rpptx-v0.12.0` tag
 published no registry packages and created no GitHub release.
@@ -732,7 +732,7 @@ effective `workspace` shared-version group and the `v{{version}}` tag template.
 That shared-version group, the `rdocx` Python project and rdocx WASM
 contract literals are prepared at `0.19.0`, together with the exact
 seven-package stable family. Its release notes come from `/release-notes`.
-The prepared stable packages require shared OOXML `0.17.0`. The previous
+The prepared stable packages require shared OOXML `0.17.1`. The previous
 unified releases `v0.17.0` and `rpptx-v0.15.0` are immutable at reviewed
 main `eb980e94c`. Earlier complete unified
 stable releases, including immutable `v0.16.4` at
@@ -754,7 +754,7 @@ immutable registry releases, including the complete 0.12.0 family, remain
 available. No binding, WASM, Python, npm, or
 incubating package gained publication authority from the stable release.
 The 15 publishable `oxml-*` and `rpptx*` package manifests and the unpublished
-`rpptx-py` and `rpptx-wasm` crates use explicit version `0.17.0`, the named
+`rpptx-py` and `rpptx-wasm` crates use explicit version `0.17.1`, the named
 `incubating` group and the `rpptx-v{{version}}` tag template. The previous
 `rpptx-v0.15.0` release is immutable at `eb980e94c`. The crates.io
 allowlist remains exactly 15 packages. Earlier complete unified releases,
@@ -782,7 +782,7 @@ Python3.12 typing checks. Both WASM npm packages (`@tensorbee-io/rdocx-wasm`
 and `@tensorbee-io/rpptx-wasm`) align with their family versions and publish
 through `wheels.yml` under `/release`. Final integrated full verification,
 sprint review and SHA-bound hosted build-only rehearsal remain mandatory before
-close. The shared `0.17.0` family publishes before Word `0.19.0` because the verified
+close. The shared `0.17.1` family publishes before Word `0.19.0` because the verified
 internal pins and Word's calls to new shared OPC functions require it, each
 with its own approval at reviewed main. The patched local packaging dry run
 cannot show that order.
@@ -928,7 +928,11 @@ producer attestations. The Rust job reproduces the deterministic hash baseline
 before crates.io publication. The Python job publishes through the existing
 PyPI trusted publisher, and the npm job publishes the selected
 `@tensorbee-io/<family>-wasm` tarball through the npm trusted publisher with
-provenance. A successful release requires every selected registry entry and
+provenance. The npm build runs an offline publish dry run against the local
+tarball, and the publish job passes an absolute file path to npm. The Python
+source build writes POSIX pax headers before attestation, retaining the
+source distribution's file names, contents, and file metadata. A successful
+release requires every selected registry entry and
 owner to report the requested version, plus one matching GitHub release at the
 reviewed `main` SHA. `rdocx-wasm` inherits the stable workspace version and
 `rpptx-wasm` tracks the incubating family version, while both stay
