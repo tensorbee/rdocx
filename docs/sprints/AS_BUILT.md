@@ -24849,3 +24849,13 @@ F-X438 carries to S100, and F-X433, F-X434, F-X435, F-X436, F-X437, F-X457,
 F-X460, and F-X468 carry to S102 under the Word benchmark work. Use these
 records for sprint assignment while the planning index and carry heading await
 their next planning-view update.
+
+### F-X564 baseline entry correction
+
+The F-X564 row in the reconciliation above records 14 changes. The retained
+before and after manifests show 12 PDF entries and two PNG entries across
+six samples. The PDF bytes and page streams changed for `contract`,
+`feature_showcase`, `invoice`, `proposal`, `quote`, and `report`. The
+page-one PNGs changed for `invoice` and `quote`. The `letter` entries and
+all PDF resource entries matched during that step. The cumulative net
+counts and the last recorded contributor for each entry remain as stated.
