@@ -20,7 +20,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: oxml-core | 32,132 compressed bytes, 148,947 member bytes, 15 members | 0.17.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `oxml-core` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
+| Crates.io archive: oxml-core | 32,132 compressed bytes, 148,947 member bytes, 15 members | 0.17.1 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `oxml-core` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
 
 ## Use it when
 
@@ -42,4 +42,4 @@ let page_width = Length::inches(8.5);
 assert_eq!(page_width.to_twips(), 12_240);
 ```
 
-Add `oxml-core = "0.17.0"` to your dependencies. See the [API documentation](https://docs.rs/oxml-core) for XML and property types.
+Add `oxml-core = "0.17.1"` to your dependencies. See the [API documentation](https://docs.rs/oxml-core) for XML and property types.

@@ -19769,3 +19769,19 @@ publication approvals.
 
 **Test gate**: exact family validation, integrated full verification and
 sprint review, and a successful final-source build-only release rehearsal.
+
+
+#### F-X592, Prepare corrected unified Word and PowerPoint releases (M)
+
+Prepare PowerPoint 0.17.1 and Word 0.19.0 for the existing unified workflow
+after the partial PowerPoint 0.17.0 run. Hand npm an explicit local tarball
+path and rehearse that operation in dry-run mode. Produce POSIX pax Python
+source distributions before attestation. Align the selected family version
+carriers, shared dependencies, lockfile, and release notes.
+
+**Depends on**: F-X591.
+
+**Test gate**: exact family inventories, an offline publish rehearsal for each
+npm tarball, POSIX pax source distributions with preserved file inventories,
+the integrated full gate, clean sprint review, and final-source build-only
+rehearsal. Publication requires separate approval after close.
