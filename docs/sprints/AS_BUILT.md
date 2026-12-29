@@ -24789,3 +24789,63 @@ while the PowerPoint Apple Silicon CLI waited for a hosted runner. The
 successful retry produced the missing archive and passed the aggregate CLI
 inventory check. The planned release versions remain unpublished. Nine
 stories remain carried to S100 and S102 as recorded in `CURRENT_SPRINT.md`.
+
+### Deterministic Word baseline reconciliation
+
+The score-free snapshot `282ec08c7` imports the cumulative, previously
+labelled Word rendering baseline. Comparing its manifest with public base
+`98734c79d` changes 28 of 49 entries. Each of `contract`, `feature_showcase`,
+`invoice`, `letter`, `proposal`, `quote`, and `report` changes its first-page
+PNG, PDF bytes, PDF page streams, and PDF resources. The other 21 entries
+match. The manifest's single reason records the last change made before the
+import, the F-X590 double underline adjustment.
+
+The retained source-bound manifest pairs give the following chronological
+attribution. Counts describe each story's own step. An entry may change
+again in a later step.
+
+| Story | Declared change | Entries changed in that step |
+|-------|-----------------|------------------------------|
+| F-X467 | Exact line spacing in the showcase | 2 showcase PDF bytes and pages |
+| F-X488 | Trailing cell paragraph height after a nested table in the showcase | 2 showcase PDF bytes and pages |
+| F-X491 | Underlines use the font's TrueType metrics | 2 showcase PDF bytes and pages |
+| F-X501 | Run shading in the showcase | 2 showcase PDF bytes and pages |
+| F-X502 | Word group header banners | 8 letter and proposal entries, all four kinds for each |
+| F-X511 | Percentage table widths and grid geometry | 13 entries across contract, invoice, proposal, quote, and report |
+| F-X519 | Three-line widow control in the contract | 3 contract PNG, PDF bytes, and pages |
+| F-X523 | Spacing around an empty next-page section break in the showcase | 2 showcase PDF bytes and pages |
+| F-X540 | Word small capitals | 3 showcase PDF bytes, pages, and resources |
+| F-X542 | Default-off OpenType ligatures with Word opt-in | 27 entries across all seven samples |
+| F-X564 | Table paint order, border conflicts, shading, glyph highlights, and strikeouts | 14 PDF byte and page entries across all seven samples |
+| F-X590 | Word double underline offset and gap | 2 showcase PDF bytes and pages |
+
+At the snapshot, the last differing value for each of the 28 entries comes
+from F-X502 (proposal PNG), F-X542 (13 entries, including all seven PDF
+resources), F-X564 (12 entries), or F-X590 (showcase PDF bytes and pages).
+The snapshot manifest matches the retained cumulative manifest byte for byte.
+The public F-X590 follow-up `5341c0e08` changes only those same two showcase
+PDF entries again, after restoring the qualified size-based stroke thickness.
+The showcase PDF resources and first-page PNG match the snapshot.
+
+The Linux raster manifest update `c2fce54ab` is a separate observation. The
+paired Ubuntu 24.04 x86_64 runs with pinned Poppler 26.01.0 reproduced all
+seven public-base entries and repeated the candidate raster capture with
+identical results. All seven page-one rasters changed at the same dimensions
+as the base. Final hosted CI passed both the 49-entry deterministic hash
+harness and the Linux raster gate.
+
+### Completion and carry clarification, 2026-12-29
+
+This final acceptance supersedes the pre-final readiness statements in the
+approved F-X544, F-X590, and F-X591 design plans. Their final-source hosting,
+artifact, trusted publisher setup, fidelity, and integrated verification
+checks are complete as recorded above. Sprint close, separate release
+approval at the closed `main` SHA, registry publication and verification, and
+the Neurotic DOCX benchmark reply on issue #456 remain subsequent operations.
+
+The S99.2 scope is the three delivered stories listed above. The nine carried
+stories use the destinations in `CURRENT_SPRINT.md` and `BACKLOG.md`.
+F-X438 carries to S100, and F-X433, F-X434, F-X435, F-X436, F-X437, F-X457,
+F-X460, and F-X468 carry to S102 under the Word benchmark work. Use these
+records for sprint assignment while the planning index and carry heading await
+their next planning-view update.
