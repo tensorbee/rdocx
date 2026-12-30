@@ -38,7 +38,7 @@ new Word authoring in Rust, Python and WASM in this sprint.
 | F-302 | Embedded objects, icons, and alternative-format parts | M | pending | - |
 | F-X438 | Qualify direct RGB page rendering for native previews | M | in-progress | codex |
 | F-303 | Drawing and embedded-content layout completion | L | pending | - |
-| F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | M | pending | - |
+| F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | M | in-progress | codex |
 
 ## Sequencing note
 
