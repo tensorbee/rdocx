@@ -252,6 +252,26 @@ same authored, reopened and projected content as the native checks.
 
 Existing imported and default writer paths should stay unchanged.
 
+## Local provider checkpoint
+
+Integrated source `13e78c817` preserves the reviewed compatibility
+implementation. Nine focused Rust cases passed, with exact installed
+Python tests and typing, Node WASM and the installed npm API. The fourth
+independent microscope pass reported zero findings.
+
+Word and LibreOffice selected the intended SVG or PNG and the modeled
+rectangle paint. Both native renderers observed the matching text color
+and image opacity in the paired watermark controls. The exact wheel
+reproduced the ZIP parts in the native-tested inputs. Its receipt
+SHA-256 is `3284083465e36845dee00073b3c85b40bb3ce76c196bec33461c46deb1a42cd9`.
+The installed Chrome control exercised successive fallback edits and
+picture insertion around a paired watermark. Its receipt SHA-256 is
+`e7ba80d784fd1a22a28c62767ca15827332936a61a90f5ec29ae7c9bdef9bc97`.
+
+The compatibility authoring contract is ready for dependent layout
+work. Final integrated native, browser, package, workspace, and
+deterministic output checks remain pending.
+
 ## Implementation checklist
 
 - [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.

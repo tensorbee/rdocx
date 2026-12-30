@@ -13792,6 +13792,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 297,
                 # F-298 delivers checked insertion and projection for Word drawings.
                 298,
+                # F-299 delivers modeled compatibility writing for Word drawings.
+                299,
             }
         } | {"F-X192"}
         self.assertEqual(
