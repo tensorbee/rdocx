@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 1 | 15 |
-| X, Cross-cutting | 480 | 455 | 0 | 21 |
-| **Total** | 811 | 743 | 1 | 63 |
+| X, Cross-cutting | 480 | 455 | 1 | 20 |
+| **Total** | 811 | 743 | 2 | 62 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1047,7 +1047,7 @@ HLD14 contract before adopting contributor changes.
 | F-X435 | Produce redlines that reopen in Word | S102 | L | pending |
 | F-X436 | Expand comparison coverage with verified custody | S102 | L | pending |
 | F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | S102 | M | pending |
-| F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | pending |
+| F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | in-progress |
 | F-X439 | Replay the Windows Word baseline and qualify Office font selection | S114 | L | pending |
 | F-X440 | Qualify Windows conversion, pagination and tracked PDF markup | S114 | L | pending |
 | F-X441 | Qualify Windows redline reopening and revision projections | S114 | L | pending |

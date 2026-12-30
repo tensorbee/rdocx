@@ -36,7 +36,7 @@ new Word authoring in Rust, Python and WASM in this sprint.
 | F-300 | Charts at arbitrary Word insertion points | M | pending | - |
 | F-301 | SmartArt and diagram authoring in Word | L | pending | - |
 | F-302 | Embedded objects, icons, and alternative-format parts | M | pending | - |
-| F-X438 | Qualify direct RGB page rendering for native previews | M | pending | - |
+| F-X438 | Qualify direct RGB page rendering for native previews | M | in-progress | codex |
 | F-303 | Drawing and embedded-content layout completion | L | pending | - |
 | F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | M | pending | - |
 
