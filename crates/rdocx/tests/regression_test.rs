@@ -406941,9 +406941,49 @@ fn fx201_drawingml_watermark_styles_both_text_owners_and_paints_alpha() {
         fallback_layout.layout.pages[0].elements
     );
     assert_eq!(fallback_svg.matches("CONFIDENTIAL").count(), 1);
+    let requirements =
+        r#"Requires="wps w16" xmlns:w16="http://schemas.microsoft.com/office/word/2018/wordml""#;
+    let encoded = xml.replacen(
+        requirements,
+        r#"Requires="wps word2018" xmlns:word2018="http://schemas.microsoft.com/office/word/2018/wordm&#108;""#,
+        1,
+    );
+    assert_ne!(xml, encoded);
+    let mut alias_package = package.clone();
+    alias_package.set_part(&part, encoded.as_bytes().to_vec());
+    let mut aliased = Document::from_bytes(&f236_package_bytes(alias_package)).unwrap();
+    let alias_svg = aliased
+        .render_page_to_svg_deterministic(0)
+        .unwrap()
+        .unwrap()
+        .svg;
+    assert!(alias_svg.contains("fill-opacity=\"0.5\""));
+    assert_eq!(alias_svg.matches("CONFIDENTIAL").count(), 1);
+    assert_eq!(
+        f249_package(&aliased.to_bytes().unwrap())
+            .get_part(&part)
+            .unwrap(),
+        encoded.as_bytes()
+    );
+
+    let sibling_text_box = concat!(
+        "<wps:txbx><w:txbxContent><w:p><w:r><w:t>Sibling overwrite</w:t></w:r>",
+        "</w:p></w:txbxContent></wps:txbx>"
+    );
+    let sibling_shape = format!(
+        "<wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr>{sibling_text_box}<wps:bodyPr/></wps:wsp>"
+    );
+    let sibling_graphic_data = format!(
+        r#"<a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">{sibling_shape}</a:graphicData>"#
+    );
+    let sibling_graphic = format!("<a:graphic>{sibling_graphic_data}</a:graphic>");
     // A rebound modern owner remains opaque and cannot be projected beside
     // the one admitted VML fallback. Inspect actual paint, not one inventory.
     for changed in [
+        xml.replacen("</wps:txbx>", &format!("</wps:txbx>{sibling_text_box}"), 1),
+        xml.replacen("</a:graphicData>", &format!("{sibling_shape}</a:graphicData>"), 1),
+        xml.replacen("</a:graphic>", &format!("{sibling_graphic_data}</a:graphic>"), 1),
+        xml.replacen("</wp:anchor>", &format!("{sibling_graphic}</wp:anchor>"), 1),
         xml.replacen(
             "<mc:Choice ",
             "<mc:Choice xmlns:mc=\"urn:foreign-choice\" ",
@@ -406954,7 +406994,21 @@ fn fx201_drawingml_watermark_styles_both_text_owners_and_paints_alpha() {
             "<wp:anchor xmlns:wp=\"urn:foreign-anchor\" ",
             1,
         ),
+        xml.replacen(requirements, r#"Requires="wps w16" xmlns:w16="urn:producer""#, 1)
+            .replacen("<mc:AlternateContent ", r#"<mc:AlternateContent xmlns:w16="http://schemas.microsoft.com/office/word/2018/wordml" "#, 1),
+        xml.replacen("RDOCX DrawingML Watermark", "Ordinary anchored text", 1),
+        xml.replacen(
+            "</w:drawing></mc:Choice>",
+            r#"</w:drawing><x:extension xmlns:x="http://schemas.microsoft.com/office/word/2018/wordml"/></mc:Choice>"#,
+            1,
+        ),
+        xml.replacen(
+            "<w:rPr>",
+            r#"<w:rPr xmlns:x="http://schemas.microsoft.com/office/word/2018/wordml" x:new="1">"#,
+            1,
+        ),
     ] {
+        assert_ne!(changed, xml);
         let mut changed_package = package.clone();
         changed_package.set_part(&part, changed.as_bytes().to_vec());
         let mut changed_bytes = std::io::Cursor::new(Vec::new());
@@ -444542,6 +444596,18 @@ fn word_compatibility_authors_rectangle_and_watermarks_in_physical_owners() {
         .unwrap();
     let modern_xml = document.part_xml(first.part_name()).unwrap();
     assert!(modern_xml.contains("first modern") && !modern_xml.contains("<mc:Fallback"));
+    let modern_header =
+        rdocx_oxml::header_footer::CT_HdrFtr::from_xml(modern_xml.as_bytes()).unwrap();
+    assert_eq!(
+        modern_header
+            .paragraphs
+            .iter()
+            .flat_map(|paragraph| &paragraph.runs)
+            .flat_map(|run| &run.alt_drawings)
+            .filter(|drawing| drawing.anchor.is_some())
+            .count(),
+        1
+    );
     assert_eq!(document.part_xml(default.part_name()).unwrap(), default_xml);
     document
         .set_compatible_image_watermark_for(

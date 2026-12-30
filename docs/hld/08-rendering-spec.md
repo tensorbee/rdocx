@@ -4366,7 +4366,11 @@ centre. Authored text watermarks use the standard `textPlain` text warp in
 DrawingML body properties while retaining real styled text and the VML
 fallback. A declared Word2018 capability choice retains solid text fill, with a
 native Word-compatible type136 textpath VML fallback in the same physical owner.
-Only the selected branch projects paint. The complete source owner is fingerprinted
+The run-level selector recognizes the exact live Word2018 and WPS
+capability pair for the authored anchored plain-text watermark. It
+qualifies the complete choice, its single graphics and text-box path,
+and its modeled namespaces before paint selection. The inactive branch and the capability declarations remain
+in the retained source. The complete source owner is fingerprinted
 before publication. Text watermark authoring admits only opacity 0.5, with a named
 atomic unsupported error for other valid-range values before any owner allocation.
 Legacy VML authoring and image opacity retain their separate contracts. Full-range

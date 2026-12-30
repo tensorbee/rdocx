@@ -1417,7 +1417,9 @@ fn parse_alternate_content_admitted_depth(
                         namespace_matches(&namespace, crate::namespace::MC_NS, b"mc");
                     in_choice = compatibility
                         && local.as_ref() == b"Choice"
-                        && drawing_choice_supported(&reader, element);
+                        && (drawing_choice_supported(&reader, element)
+                            || word2018_watermark_choice(&reader, element, &raw[offset..])
+                                .is_some());
                     in_fallback = compatibility && local.as_ref() == b"Fallback";
                     if in_choice || in_fallback {
                         // Snapshot the actual qualified branch parent once.
@@ -1585,6 +1587,7 @@ fn parse_alternate_content_admitted_depth(
 }
 
 const WP14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing";
+const W16_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml";
 
 const WPS_NS: &str = drawing_ns::WPS;
 const WPG_NS: &str = drawing_ns::WPG;
@@ -1664,6 +1667,226 @@ fn drawing_choice_supported(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) 
                     })
             })
         })
+}
+
+// Word's paired watermark writer uses W16 as a capability discriminator.
+// The supported anchored WPS text still uses only the existing layout grammar.
+fn word2018_watermark_choice(
+    reader: &NsReader<&[u8]>,
+    choice: &BytesStart<'_>,
+    source: &[u8],
+) -> Option<()> {
+    let requires = attr_value_local(choice, b"Requires")?;
+    let mut tokens = requires.split_ascii_whitespace();
+    let (Some(first), Some(second), None) = (tokens.next(), tokens.next(), tokens.next()) else {
+        return None;
+    };
+    let resolve = |token: &str| {
+        reader
+            .resolver()
+            .bindings()
+            .find_map(|(prefix, namespace)| {
+                matches!(prefix, PrefixDeclaration::Named(name) if name == token.as_bytes())
+                    .then(|| decoded_namespace_uri(namespace.0))
+                    .flatten()
+            })
+    };
+    if !matches!(
+        (resolve(first)?.as_ref(), resolve(second)?.as_ref()),
+        (WPS_NS, W16_NS) | (W16_NS, WPS_NS)
+    ) {
+        return None;
+    }
+
+    // Inspect the complete physical Choice before the normal projection can
+    // return its first drawing. Retain the source and use this copy only for
+    // namespace-aware validation, including declarations local to descendants.
+    let mut physical = Reader::from_reader(source);
+    let Event::Start(start) = physical.read_event().ok()? else {
+        return None;
+    };
+    physical.read_to_end(start.name()).ok()?;
+    let bindings = reader
+        .resolver()
+        .bindings()
+        .map(|(prefix, namespace)| {
+            let prefix = match prefix {
+                PrefixDeclaration::Default => "",
+                PrefixDeclaration::Named(name) => std::str::from_utf8(name).ok()?,
+            };
+            Some((
+                prefix.to_owned(),
+                decoded_namespace_uri(namespace.0)?.into_owned(),
+            ))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let closed = crate::text::raw_with_external_bindings_and_map(
+        &source[..physical.buffer_position() as usize],
+        &bindings,
+        None,
+        None,
+        None,
+    )
+    .ok()?
+    .0;
+    qualify_word2018_watermark_payload(&closed)
+}
+
+fn word2018_watermark_payload_namespace(namespace: &ResolveResult<'_>) -> bool {
+    let ResolveResult::Bound(namespace) = namespace else {
+        return false;
+    };
+    let Some(uri) = decoded_namespace_uri(namespace.0) else {
+        return false;
+    };
+    [
+        crate::namespace::W_NS,
+        crate::text::W14_NS,
+        drawing_ns::WP,
+        drawing_ns::A,
+        WPS_NS,
+        "http://www.w3.org/XML/1998/namespace",
+    ]
+    .iter()
+    .any(|expected| oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), expected))
+}
+
+fn qualify_word2018_watermark_payload(choice: &[u8]) -> Option<()> {
+    const PATH: &[(&str, &[u8])] = &[
+        (crate::namespace::MC_NS, b"Choice"),
+        (crate::namespace::W_NS, b"drawing"),
+        (drawing_ns::WP, b"anchor"),
+        (drawing_ns::A, b"graphic"),
+        (drawing_ns::A, b"graphicData"),
+        (WPS_NS, b"wsp"),
+        (WPS_NS, b"bodyPr"),
+        (drawing_ns::A, b"prstTxWarp"),
+    ];
+    let mut reader = NsReader::from_reader(choice);
+    let mut depth = 0_usize;
+    let mut matching_depth = 0;
+    let mut selected_path = [false; PATH.len()];
+    let mut marker = false;
+    let mut saw_text_box = false;
+    let mut text_box_open = false;
+    let mut saw_text_story = false;
+    loop {
+        let (namespace, event) = reader.read_resolved_event().ok()?;
+        match &event {
+            Event::Start(element) | Event::Empty(element) => {
+                let local = element.local_name();
+                let on_path = depth == matching_depth
+                    && PATH.get(depth).is_some_and(|(uri, name)| {
+                        local.as_ref() == *name && decoded_namespace_matches(&namespace, uri)
+                    });
+                let doc_properties = depth == 3
+                    && matching_depth == 3
+                    && local.as_ref() == b"docPr"
+                    && decoded_namespace_matches(&namespace, drawing_ns::WP);
+                let is_text_box =
+                    local.as_ref() == b"txbx" && decoded_namespace_matches(&namespace, WPS_NS);
+                let is_text_story = local.as_ref() == b"txbxContent"
+                    && decoded_namespace_matches(&namespace, crate::namespace::W_NS);
+                if is_text_box {
+                    if depth != 6
+                        || matching_depth != 6
+                        || std::mem::replace(&mut saw_text_box, true)
+                        || !matches!(event, Event::Start(_))
+                    {
+                        return None;
+                    }
+                    text_box_open = true;
+                }
+                if is_text_story
+                    && (depth != 7
+                        || !text_box_open
+                        || std::mem::replace(&mut saw_text_story, true))
+                {
+                    return None;
+                }
+                if (depth == 0 && !on_path)
+                    || (depth > 0 && !word2018_watermark_payload_namespace(&namespace))
+                {
+                    return None;
+                }
+                if !on_path
+                    && ((matches!(depth, 1 | 2 | 4 | 5) && depth == matching_depth)
+                        || PATH.iter().any(|(uri, name)| {
+                            local.as_ref() == *name && decoded_namespace_matches(&namespace, uri)
+                        }))
+                {
+                    return None;
+                }
+                for attribute in element.attributes() {
+                    let attribute = attribute.ok()?;
+                    if attribute.key.as_ref() == b"xmlns"
+                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                    {
+                        continue;
+                    }
+                    let (namespace, _) = reader.resolver().resolve_attribute(attribute.key);
+                    if !matches!(namespace, ResolveResult::Unbound)
+                        && !word2018_watermark_payload_namespace(&namespace)
+                    {
+                        return None;
+                    }
+                }
+                if on_path {
+                    if std::mem::replace(&mut selected_path[depth], true) {
+                        return None;
+                    }
+                    match depth {
+                        2 if !matches!(
+                            attr_value_local(element, b"behindDoc").as_deref(),
+                            Some("1" | "true")
+                        ) =>
+                        {
+                            return None;
+                        }
+                        4 if attr_value_local(element, b"uri").as_deref() != Some(WPS_NS) => {
+                            return None;
+                        }
+                        7 if attr_value_local(element, b"prst").as_deref() != Some("textPlain") => {
+                            return None;
+                        }
+                        _ => {}
+                    }
+                }
+                if doc_properties
+                    && (std::mem::replace(&mut marker, true)
+                        || attr_value_local(element, b"name").as_deref()
+                            != Some("RDOCX DrawingML Watermark")
+                        || !attr_value_local(element, b"descr").is_some_and(|description| {
+                            description
+                                .strip_prefix("rdocx-watermark-text-v1:")
+                                .is_some_and(|value| value.parse::<u64>().is_ok())
+                        }))
+                {
+                    return None;
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                    matching_depth += usize::from(on_path);
+                }
+            }
+            Event::End(_) => {
+                depth = depth.checked_sub(1)?;
+                matching_depth = matching_depth.min(depth);
+                if depth == 6 {
+                    text_box_open = false;
+                }
+            }
+            Event::Text(text) if depth < 3 && !text.iter().all(u8::is_ascii_whitespace) => {
+                return None;
+            }
+            Event::CData(_) | Event::GeneralRef(_) if depth < 3 => return None,
+            Event::Eof => {
+                return (marker && saw_text_story && selected_path.into_iter().all(|seen| seen))
+                    .then_some(());
+            }
+            _ => {}
+        }
+    }
 }
 
 fn graphic_data_uri_is_diagram(element: &BytesStart) -> Result<bool> {

@@ -6019,6 +6019,12 @@ substituted into deterministic expectations.
 
 Text watermark opacity coverage includes exact named refusals for zero, one and a non-half interior value on absent and existing owners, with byte-identical package and settings. Qualified half-opacity controls select one WPS paint or one fallback-only type136 textpath paint, retain the inactive physical source and refuse foreign or rebound projection. Native endpoint failures remain evidence for the explicit limitation, not passed acceptance.
 
+The Word2018 capability control reopens both the paired and modern-only
+authoring paths, verifies escaped font attributes, and compares output
+through the alpha and fallback controls. Equivalent decoded namespace
+bindings select the modern watermark. A shadowed capability, an unrelated
+anchor or unknown Word2018 payload leaves the modern choice inactive.
+
 Comparison reference-leaf regressions cover mixed Text and GeneralRef events,
 all predefined references, decimal and hexadecimal equivalents, astral scalars,
 empty slices and newly exposed whitespace edges. Checked lexical errors precede
