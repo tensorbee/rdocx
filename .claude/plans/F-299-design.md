@@ -122,6 +122,20 @@ input. Publish both branches and any owner-local relationships together.
 Qualify the generated output with the modern native Word reference and
 the pinned compatibility renderer before accepting parity.
 
+### Native fallback preflight
+
+The local Word text-box chart fixture has a run-owned drawing choice
+and VML picture fallback. A derived compatibility control changes
+only the choice's supported namespace requirement to a test namespace
+unknown to Word. Both inputs reopened in Word for Mac 16.118.1
+(16.118.26121929) with identical chart text and identical page rasters
+at 150 DPI using Poppler 26.01.0. This isolates compatibility selection.
+The separate library-authored and legacy-renderer checks remain due.
+
+`s100-word-textbox-legacy-control.docx` is retained under
+`target/s100-word-reference/` with SHA-256
+`fbb1ad76e29fd851a53efbd6f70776d434b1a9289f32c57d9e39f0889ecbb18a`.
+
 ## Dependency readiness
 
 F-298 is pending. Use its supported shape kinds and owner transaction after its provider checkpoint.
