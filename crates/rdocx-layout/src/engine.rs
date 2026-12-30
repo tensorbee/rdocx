@@ -1132,7 +1132,15 @@ impl SourceRegistry {
                         .anchor
                         .as_ref()
                         .and_then(|a| a.diagram_data_rel_id.as_deref())
-                        .is_some_and(|id| self.diagram_drawing_ids.contains(id))
+                        .is_some_and(|id| {
+                            self.diagram_drawing_ids.contains(
+                                diagram_lookup_key(
+                                    diagram_story_scope(&path.story, &self.story_part_names),
+                                    id,
+                                )
+                                .as_ref(),
+                            )
+                        })
                 {
                     continue;
                 }
@@ -1142,10 +1150,15 @@ impl SourceRegistry {
                 if anchor.chart_rel_id.is_some()
                     || !anchor.embed_id.is_empty()
                     || anchor.group.is_some()
-                    || anchor
-                        .diagram_data_rel_id
-                        .as_deref()
-                        .is_some_and(|id| self.diagram_drawing_ids.contains(id))
+                    || anchor.diagram_data_rel_id.as_deref().is_some_and(|id| {
+                        self.diagram_drawing_ids.contains(
+                            diagram_lookup_key(
+                                diagram_story_scope(&path.story, &self.story_part_names),
+                                id,
+                            )
+                            .as_ref(),
+                        )
+                    })
                 {
                     children.push(TextBoxSourceBinding::Paragraphs(Vec::new()));
                     continue;
@@ -2454,7 +2467,15 @@ impl SequenceCollector<'_> {
                         .anchor
                         .as_ref()
                         .and_then(|a| a.diagram_data_rel_id.as_deref())
-                        .is_some_and(|id| self.input.diagram_drawings.contains_key(id))
+                        .is_some_and(|id| {
+                            self.input.diagram_drawings.contains_key(
+                                diagram_lookup_key(
+                                    diagram_story_scope(&path.story, &self.input.story_part_names),
+                                    id,
+                                )
+                                .as_ref(),
+                            )
+                        })
                 {
                     continue;
                 }
@@ -2464,10 +2485,15 @@ impl SequenceCollector<'_> {
                 if anchor.chart_rel_id.is_some()
                     || !anchor.embed_id.is_empty()
                     || anchor.group.is_some()
-                    || anchor
-                        .diagram_data_rel_id
-                        .as_deref()
-                        .is_some_and(|id| self.input.diagram_drawings.contains_key(id))
+                    || anchor.diagram_data_rel_id.as_deref().is_some_and(|id| {
+                        self.input.diagram_drawings.contains_key(
+                            diagram_lookup_key(
+                                diagram_story_scope(&path.story, &self.input.story_part_names),
+                                id,
+                            )
+                            .as_ref(),
+                        )
+                    })
                 {
                     continue;
                 }
@@ -19534,7 +19560,7 @@ fn layout_paragraph_with_source_and_table(
                 RunContent::CommentReference { .. } => {}
             }
         }
-        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input);
+        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input, media);
         if !outer_vanished {
             for (_, mut drawing) in
                 run.legacy_drawings_with_positions_excluding_alt(&alt_resolved_diagrams)
@@ -23483,7 +23509,7 @@ fn layout_inline_drawing(
         inline
             .diagram_data_rel_id
             .as_deref()
-            .and_then(|id| input.diagram_drawings.get(id))
+            .and_then(|id| layout_diagram_group(input, media, id))
     }) {
         let Some(_depth_guard) = InlineShapeDepthGuard::enter() else {
             return Ok(None);
@@ -25050,7 +25076,44 @@ fn resolve_wp14_size_rel_v(
     (resolved.is_finite() && resolved > 0.0).then_some(resolved)
 }
 
-fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput) -> Vec<bool> {
+fn diagram_lookup_key<'a>(scope: Option<&str>, id: &'a str) -> std::borrow::Cow<'a, str> {
+    match scope {
+        Some(scope) => std::borrow::Cow::Owned(format!("{scope}\0{id}")),
+        None => std::borrow::Cow::Borrowed(id),
+    }
+}
+
+fn diagram_story_scope<'a>(
+    story: &'a WordStory,
+    parts: &'a HashMap<WordStory, String>,
+) -> Option<&'a str> {
+    match story {
+        WordStory::Header { relationship_id } | WordStory::Footer { relationship_id } => {
+            Some(relationship_id)
+        }
+        WordStory::Footnote { .. } | WordStory::Endnote { .. } => {
+            parts.get(story).map(String::as_str)
+        }
+        WordStory::TextBox { part_name, .. } => parts.iter().find_map(|(story, physical)| {
+            (physical == part_name && !matches!(story, WordStory::TextBox { .. }))
+                .then(|| diagram_story_scope(story, parts))
+                .flatten()
+        }),
+        _ => None,
+    }
+}
+
+fn layout_diagram_group<'a>(
+    input: &'a LayoutInput,
+    media: &MediaRegistry,
+    id: &str,
+) -> Option<&'a rdocx_oxml::drawing::CT_GroupShape> {
+    input
+        .diagram_drawings
+        .get(diagram_lookup_key(media.chart_scope(), id).as_ref())
+}
+
+fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput, media: &MediaRegistry) -> Vec<bool> {
     if run.alt_drawings.is_empty() {
         return Vec::new();
     }
@@ -25065,7 +25128,7 @@ fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput) -> Vec<bool> {
                         .as_ref()
                         .and_then(|a| a.diagram_data_rel_id.as_deref())
                 })
-                .is_some_and(|id| input.diagram_drawings.contains_key(id))
+                .is_some_and(|id| layout_diagram_group(input, media, id).is_some())
         })
         .collect()
 }
@@ -25215,7 +25278,7 @@ fn collect_anchored_drawings_with_break_group(
             .copied()
             .filter(|&encoded| CT_R::raw_child_has_alternate_content_drawing(encoded))
             .map(CT_R::raw_child_position);
-        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input);
+        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input, media);
         for (alt_idx, drawing) in run.alt_drawings.iter().enumerate() {
             let (alt_group, alt_chars) = alt_raw_positions
                 .next()
@@ -25290,7 +25353,7 @@ fn collect_anchored_drawings_with_break_group(
                 anchor
                     .diagram_data_rel_id
                     .as_deref()
-                    .and_then(|id| input.diagram_drawings.get(id))
+                    .and_then(|id| layout_diagram_group(input, media, id))
             })
         } else {
             None

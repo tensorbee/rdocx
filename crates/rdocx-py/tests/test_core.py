@@ -30560,3 +30560,46 @@ def test_word_story_chart_checks_owner_and_updates_workbook():
             assert before.read(name) == after.read(name)
         xml = ElementTree.fromstring(after.read(updated.chart_part_name.lstrip("/")))
         assert [node.text for node in xml.findall(".//{*}numCache/{*}pt/{*}v")] == ["43", "46"]
+
+
+def test_word_diagram_binding_owns_template_and_stales_occurrence():
+    import os
+    from pathlib import Path
+
+    import rdocx
+
+    fixture = os.environ.get("RDOCX_F301_PARTS")
+    if not fixture:
+        pytest.skip("set RDOCX_F301_PARTS to the qualified two-node Word template")
+    directory = Path(fixture)
+    roles = ("data", "layout", "quickStyle", "colors", "drawing")
+    parts = tuple((directory / f"{role}.xml").read_bytes() for role in roles)
+    template = rdocx.DiagramTemplate.from_parts(*parts)
+    assert template.node_count == 2
+    with pytest.raises(rdocx.XmlError):
+        rdocx.DiagramTemplate.from_parts(parts[0] + b"<extra/>", *parts[1:])
+    document = rdocx.Document()
+    document.add_table(rows=1, cols=1)
+    item = next(item for item in document.story_items if item.story.kind == "table_cell" and item.kind == "paragraph")
+    position = rdocx.StoryRunPosition(item=item, run_index=0)
+    options = rdocx.DiagramOptions(template, 4_114_800, 2_400_300, [("first", "East"), ("second", "West")])
+    occurrence = document.insert_diagram_at(position, options)
+    assert occurrence.story.kind == "table_cell"
+    assert occurrence.nodes == (("first", "East"), ("second", "West"))
+    original = document.to_bytes()
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        document.insert_diagram_at(position, options)
+    assert document.to_bytes() == original
+
+    reopened = rdocx.Document.from_bytes(original)
+    fresh, = reopened.diagrams()
+    assert reopened.diagram_template(fresh).node_count == 2
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        reopened.set_diagram_node_text(occurrence, "first", "Foreign")
+    assert reopened.to_bytes() == original
+    changed = reopened.set_diagram_node_text(fresh, "first", "North")
+    assert changed.nodes == (("first", "North"), ("second", "West"))
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        reopened.set_diagram_node_text(fresh, "first", "Stale")
+    round_trip = rdocx.Document.from_bytes(reopened.to_bytes())
+    assert round_trip.diagrams()[0].nodes == changed.nodes

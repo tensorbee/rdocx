@@ -445,7 +445,7 @@ pub struct LayoutInput {
     /// Related stories prefix the ID with their part scope and a NUL separator.
     pub charts: HashMap<String, std::result::Result<Box<CT_ChartSpace>, String>>,
     /// Pre-rendered SmartArt diagram drawings (`word/diagrams/drawing*.xml`)
-    /// keyed by the `<dgm:relIds r:dm="..."/>` data relationship ID.
+    /// keyed by the data relationship ID in the producing chart/story scope.
     pub diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape>,
     /// DrawingML theme used by the shared chart renderer.
     pub chart_theme: CT_OfficeStyleSheet,

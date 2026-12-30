@@ -261,6 +261,9 @@ fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyListLevel>()?;
     module.add_class::<PyChart>()?;
     module.add_class::<document::PyChartOccurrence>()?;
+    module.add_class::<document::PyDiagramTemplate>()?;
+    module.add_class::<document::PyDiagramOptions>()?;
+    module.add_class::<document::PyDiagramOccurrence>()?;
     module.add_class::<PyParagraph>()?;
     module.add_class::<PyParagraphCollection>()?;
     module.add_class::<PyRun>()?;

@@ -7007,3 +7007,23 @@ path. When `WordPieces` is omitted in private qualification builds, `PyDocument`
 rebuilds owner inventories on demand with identical owner routes, revision
 scopes, error order and saved package bytes while retaining `BindingPieces` in
 ordinary releases avoids full-inventory rebuild RSS overhead across warm edits.
+
+
+## Word diagram bindings
+
+Python exposes `DiagramTemplate.from_parts`, `DiagramOptions`,
+`DiagramOccurrence` and the document methods `diagrams`,
+`diagram_template`, `insert_diagram_at` and `set_diagram_node_text`.
+The WASM names are `WasmDiagramTemplate.fromParts`, `WasmDiagramOptions`,
+`WasmDiagramOccurrence`, `diagrams`, `diagramTemplate`, `insertDiagramAt`
+and `setDiagramNodeText`. Construct a template with five complete XML
+parts, ordered as data, layout, quick style, colors and cached drawing.
+An owned template can be adopted by another document. Insertion
+takes checked run placement, positive integer EMU dimensions and an
+ordered sequence of unique nonempty key and text pairs. The returned
+occurrence exposes those pairs in order. An imported editable diagram
+with no caller keys exposes its model identifiers.
+
+Occurrences belong to the issuing document and generation. Fetch a fresh
+occurrence after a change. A text edit returns the updated occurrence,
+and equivalent text retains the current generation.

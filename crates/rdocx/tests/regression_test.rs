@@ -445781,3 +445781,537 @@ fn word_chart_edits_marker_fields_without_replacing_the_retained_shape() {
         assert_eq!(opaque.to_bytes().unwrap(), before);
     }
 }
+
+fn word_diagram_fixture_parts() -> [Vec<u8>; 5] {
+    use oxml_drawing::diagram::DGM_NS;
+    use oxml_drawing::namespace::A_NS;
+    let layout_id = "urn:microsoft.com/office/officeart/2005/8/layout/default";
+    let data = format!(
+        r#"<d:dataModel xmlns:d="{DGM_NS}" xmlns:a="{A_NS}" xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram">
+      <d:ptLst>
+        <d:pt modelId="root" type="doc"><d:prSet loTypeId="{layout_id}" qsTypeId="style" csTypeId="colors"/></d:pt>
+        <d:pt modelId="data-a"><d:t><a:bodyPr/><a:p><a:r><a:t>Old A</a:t></a:r></a:p></d:t></d:pt>
+        <d:pt modelId="data-b"><d:t><a:bodyPr/><a:p><a:r><a:t>Old B</a:t></a:r></a:p></d:t></d:pt>
+        <d:pt modelId="pres-a" type="pres"><d:prSet presAssocID="data-a"/></d:pt>
+        <d:pt modelId="pres-b" type="pres"><d:prSet presAssocID="data-b"/></d:pt>
+      </d:ptLst>
+      <d:cxnLst>
+        <d:cxn modelId="e1" srcId="root" destId="data-a" srcOrd="0" destOrd="0"/>
+        <d:cxn modelId="e2" srcId="root" destId="data-b" srcOrd="1" destOrd="0"/>
+        <d:cxn modelId="e3" type="presOf" srcId="data-a" destId="pres-a" srcOrd="0" destOrd="0"/>
+        <d:cxn modelId="e4" type="presOf" srcId="data-b" destId="pres-b" srcOrd="0" destOrd="0"/>
+      </d:cxnLst>
+      <d:bg/><d:whole/><d:extLst><a:ext uri="http://schemas.microsoft.com/office/drawing/2008/diagram"><dsp:dataModelExt relId="template-cache"/></a:ext></d:extLst>
+    </d:dataModel>"#
+    );
+    let layout = format!(
+        r#"<d:layoutDef xmlns:d="{DGM_NS}" uniqueId="{layout_id}">
+      <d:catLst><d:cat type="list" pri="400"/></d:catLst>
+      <d:layoutNode name="diagram">
+        <d:choose>
+          <d:if func="var" arg="dir" op="equ" val="norm"><d:alg type="snake"><d:param type="grDir" val="tR"/></d:alg></d:if>
+          <d:else><d:alg type="snake"><d:param type="grDir" val="tL"/></d:alg></d:else>
+        </d:choose>
+        <d:forEach axis="ch" ptType="node">
+          <d:layoutNode name="node"><d:alg type="tx"/><d:shape type="rect"/><d:presOf axis="desOrSelf" ptType="node"/></d:layoutNode>
+          <d:forEach axis="followSib" ptType="sibTrans"><d:layoutNode name="sibTrans"><d:alg type="sp"/></d:layoutNode></d:forEach>
+        </d:forEach>
+      </d:layoutNode>
+    </d:layoutDef>"#
+    );
+    let style = format!(
+        r#"<d:styleDef xmlns:d="{DGM_NS}" uniqueId="style"><d:styleLbl name="node1"/></d:styleDef>"#
+    );
+    let colors = format!(
+        r#"<d:colorsDef xmlns:d="{DGM_NS}" xmlns:a="{A_NS}" uniqueId="colors"><d:styleLbl name="node1"><d:fillClrLst><a:srgbClr val="216B69"/></d:fillClrLst></d:styleLbl></d:colorsDef>"#
+    );
+    let shape = |model: &str, offset: u32, text: &str, color: &str, id: u32| {
+        format!(
+            r#"<s:sp modelId="{model}"><s:nvSpPr><s:cNvPr id="{id}" name="slot"/><s:cNvSpPr/></s:nvSpPr>
+        <s:spPr><a:xfrm><a:off x="{offset}" y="127000"/><a:ext cx="762000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></s:spPr>
+        <s:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></s:txBody>
+        </s:sp>"#
+        )
+    };
+    let a = shape("pres-a", 1016000, "Old A", "216B69", 1);
+    let b = shape("pres-b", 0, "Old B", "008352", 2);
+    let cache = format!(
+        r#"<s:drawing xmlns:s="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="{A_NS}">
+      <s:spTree>
+        <s:nvGrpSpPr><s:cNvPr id="0" name=""/><s:cNvGrpSpPr/></s:nvGrpSpPr>
+        <s:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1778000" cy="762000"/><a:chOff x="0" y="0"/><a:chExt cx="1778000" cy="762000"/></a:xfrm></s:grpSpPr>
+        {a}{b}
+      </s:spTree>
+    </s:drawing>"#
+    );
+    [data, layout, style, colors, cache].map(String::into_bytes)
+}
+
+fn word_diagram_fixture(parts: &[Vec<u8>; 5]) -> rdocx::DiagramSpec {
+    let template = rdocx::DiagramTemplate::from_xml_parts(
+        &parts[0], &parts[1], &parts[2], &parts[3], &parts[4],
+    )
+    .unwrap();
+    assert_eq!(template.node_count(), 2);
+    rdocx::DiagramSpec {
+        template,
+        width: Length::emu(2_286_000),
+        height: Length::emu(1_016_000),
+        nodes: vec![
+            ("first".into(), "Alpha".into()),
+            ("second".into(), "Beta".into()),
+        ],
+    }
+}
+
+#[test]
+fn word_diagram_author_reopen_edit() {
+    let parts = word_diagram_fixture_parts();
+    let spec = word_diagram_fixture(&parts);
+    let mut doc = Document::new();
+    doc.add_paragraph("Body");
+    doc.set_header("Header diagram");
+    let owner = f254_story(&doc, StoryKind::Header);
+    let position = StoryRunPosition {
+        location: f254_item(&doc, &owner, 0),
+        run_index: 1,
+    };
+    let authored = doc.insert_diagram_at(&position, &spec).unwrap();
+    assert_eq!(authored.location.story().part_name(), owner.part_name());
+    assert_eq!(authored.nodes, spec.nodes);
+    let bytes = doc.to_bytes().unwrap();
+    let package = f249_package(&bytes);
+    let rel = package.get_part_rels(owner.part_name()).unwrap();
+    let graph: Vec<_> = rel
+        .items
+        .iter()
+        .filter(|edge| edge.rel_type.contains("diagram"))
+        .collect();
+    assert_eq!(graph.len(), 5);
+    assert!(
+        package
+            .get_part_rels("/word/document.xml")
+            .unwrap()
+            .items
+            .iter()
+            .all(|edge| !edge.rel_type.contains("diagram"))
+    );
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert!(reopened.diagram_template(&authored).is_err());
+    assert_eq!(reopened.to_bytes().unwrap(), bytes);
+    let occurrence = reopened.diagrams().unwrap().pop().unwrap();
+    assert_eq!(occurrence.nodes, spec.nodes);
+    let edited = reopened
+        .set_diagram_node_text(&occurrence, "first", "Gamma")
+        .unwrap();
+    assert_eq!(
+        edited.nodes,
+        [
+            ("first".into(), "Gamma".into()),
+            ("second".into(), "Beta".into())
+        ]
+    );
+    assert!(
+        reopened
+            .set_diagram_node_text(&occurrence, "first", "stale edit")
+            .is_err()
+    );
+    let changed = reopened.to_bytes().unwrap();
+    assert_eq!(
+        reopened
+            .set_diagram_node_text(&edited, "first", "Gamma")
+            .unwrap(),
+        edited
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), changed);
+    let updated = f249_package(&changed);
+    for edge in graph {
+        let name = oxml_opc::OpcPackage::resolve_rel_target(owner.part_name(), &edge.target);
+        let before = package.get_part(&name).unwrap();
+        let after = updated.get_part(&name).unwrap();
+        if edge.rel_type.ends_with("diagramData") || edge.rel_type.ends_with("diagramDrawing") {
+            assert_eq!(
+                String::from_utf8_lossy(after),
+                String::from_utf8_lossy(before).replacen(">Alpha<", ">Gamma<", 1)
+            );
+        } else {
+            assert_eq!(before, after);
+        }
+    }
+    let template = reopened.diagram_template(&edited).unwrap();
+    let mut another = Document::new();
+    another.add_paragraph("Portable");
+    let position = StoryRunPosition {
+        location: another.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let new = another
+        .insert_diagram_at(&position, &rdocx::DiagramSpec { template, ..spec })
+        .unwrap();
+    assert_eq!(new.nodes[0].1, "Alpha");
+}
+
+#[test]
+fn word_diagram_preserves_unknown_extension() {
+    let mut parts = word_diagram_fixture_parts();
+    let opaque = "<vendor:extra xmlns:vendor='urn:producer' xmlns:dsp='http://schemas.microsoft.com/office/drawing/2008/diagram' vendor:attr='&#65;'><vendor:child/><dsp:dataModelExt relId='not-the-cache'/></vendor:extra>";
+    parts[0] = String::from_utf8_lossy(&parts[0])
+        .replace("<d:bg/>", &format!("<d:bg/>{opaque}"))
+        .into_bytes();
+    let spec = word_diagram_fixture(&parts);
+    let mut doc = Document::new();
+    doc.add_paragraph("body marker");
+    doc.set_header("header marker");
+    let position = f300_story_position(&doc, StoryKind::Header);
+    let diagram = doc.insert_diagram_at(&position, &spec).unwrap();
+    doc.set_diagram_node_text(&diagram, "second", "Delta")
+        .unwrap();
+    let package = f249_package(&doc.to_bytes().unwrap());
+    let data = word_part_xml(&package, "/word/diagrams/data1.xml");
+    assert!(data.contains(opaque));
+    assert!(data.contains(">Delta<"));
+    assert!(
+        word_diagram_rendered_text(&doc)
+            .is_superset(&HashSet::from(["Alpha".to_owned(), "Delta".to_owned(),]))
+    );
+    let mut bad = parts;
+    bad[0] = String::from_utf8_lossy(&bad[0])
+        .replace("<vendor:child/>", "<unknown:unbound/>")
+        .into_bytes();
+    assert!(
+        rdocx::DiagramTemplate::from_xml_parts(&bad[0], &bad[1], &bad[2], &bad[3], &bad[4])
+            .is_err()
+    );
+}
+
+#[test]
+fn word_diagram_rejects_invalid_role_graph() {
+    let parts = word_diagram_fixture_parts();
+    let mut spec = word_diagram_fixture(&parts);
+    let mut doc = Document::new();
+    doc.add_paragraph("owner");
+    let position = StoryRunPosition {
+        location: doc.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let before = doc.to_bytes().unwrap();
+    spec.nodes[1].0 = spec.nodes[0].0.clone();
+    assert!(doc.insert_diagram_at(&position, &spec).is_err());
+    assert_eq!(doc.to_bytes().unwrap(), before);
+    spec.nodes[1].0 = "second".to_owned();
+    let diagram = doc.insert_diagram_at(&position, &spec).unwrap();
+    let bytes = doc.to_bytes().unwrap();
+    assert!(
+        doc.set_diagram_node_text(&diagram, "missing", "invalid")
+            .is_err()
+    );
+    assert_eq!(doc.to_bytes().unwrap(), bytes);
+    let mut package = f249_package(&bytes);
+    package
+        .content_types
+        .add_override("/word/diagrams/colors1.xml", "application/xml");
+    let mut broken = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let found = broken.diagrams().unwrap().pop().unwrap();
+    assert!(found.nodes.is_empty());
+    let before = broken.to_bytes().unwrap();
+    assert!(broken.diagram_template(&found).is_err());
+    assert!(
+        broken
+            .set_diagram_node_text(&found, "first", "invalid")
+            .is_err()
+    );
+    assert_eq!(broken.to_bytes().unwrap(), before);
+    let mut wrong = parts;
+    wrong[1] = String::from_utf8_lossy(&wrong[1])
+        .replace("layout/default", "layout/foreign")
+        .into_bytes();
+    assert!(
+        rdocx::DiagramTemplate::from_xml_parts(
+            &wrong[0], &wrong[1], &wrong[2], &wrong[3], &wrong[4]
+        )
+        .is_err()
+    );
+    wrong[1].extend(b"<duplicate/>");
+    assert!(
+        rdocx::DiagramTemplate::from_xml_parts(
+            &wrong[0], &wrong[1], &wrong[2], &wrong[3], &wrong[4]
+        )
+        .is_err()
+    );
+}
+
+fn word_diagram_rendered_text(document: &Document) -> HashSet<String> {
+    let layout = document.layout_deterministic().unwrap();
+    let mut labels = HashSet::new();
+    for page in &layout.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            let label = match element {
+                oxml_layout::PositionedElement::Text(run) => &run.text,
+                oxml_layout::PositionedElement::MultilingualText(run) => &run.logical_text,
+                _ => return,
+            };
+            labels.insert(label.clone());
+        });
+    }
+    labels
+}
+
+#[test]
+fn word_diagram_cache_marker_agrees_across_authoring_adoption_and_layout() {
+    let mut parts = word_diagram_fixture_parts();
+    let canonical = String::from_utf8(parts[0].clone()).unwrap();
+    for prefix in ["a", "d"] {
+        let compatible_marker = format!(
+            "<{prefix}:ext uri='http://schemas.microsoft.com/office/drawing/2008/diagram'><dsp:dataModelExt relId='template-cache'/></{prefix}:ext>"
+        );
+        let current_marker = "<a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\"><dsp:dataModelExt relId=\"template-cache\"/></a:ext>";
+        parts[0] = canonical
+            .replace(current_marker, &compatible_marker)
+            .into_bytes();
+        let mut doc = Document::new();
+        doc.add_paragraph("body");
+        doc.set_header("diagram marker");
+        let position = f300_story_position(&doc, StoryKind::Header);
+        let spec = word_diagram_fixture(&parts);
+        let inserted = doc.insert_diagram_at(&position, &spec).unwrap();
+        let authored = doc.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&authored).unwrap();
+        let diagram = reopened.diagrams().unwrap().pop().unwrap();
+        assert_eq!(diagram.nodes, spec.nodes);
+        assert_eq!(reopened.diagram_template(&diagram).unwrap().node_count(), 2);
+        reopened
+            .set_diagram_node_text(&diagram, "second", "Delta")
+            .unwrap();
+        assert!(
+            word_diagram_rendered_text(&reopened)
+                .is_superset(&HashSet::from(["Alpha".to_owned(), "Delta".to_owned(),]))
+        );
+
+        let package = f249_package(&authored);
+        let owner = inserted.location.story().part_name();
+        let graph = package.get_part_rels(owner).unwrap();
+        let data = graph
+            .items
+            .iter()
+            .find(|edge| edge.rel_type.ends_with("diagramData"))
+            .unwrap();
+        let cache = graph
+            .items
+            .iter()
+            .find(|edge| edge.rel_type.ends_with("diagramDrawing"))
+            .unwrap();
+        let data_name = oxml_opc::OpcPackage::resolve_rel_target(owner, &data.target);
+        let data_xml = word_part_xml(&package, &data_name);
+        assert!(data_xml.contains(&compatible_marker.replace("template-cache", &cache.id)));
+    }
+
+    let mut doc = Document::new();
+    doc.add_paragraph("body");
+    doc.set_header("diagram marker");
+    let position = f300_story_position(&doc, StoryKind::Header);
+    let inserted = doc
+        .insert_diagram_at(
+            &position,
+            &word_diagram_fixture(&word_diagram_fixture_parts()),
+        )
+        .unwrap();
+    let authored = doc.to_bytes().unwrap();
+    for prefix in ["a", "d"] {
+        let duplicate = format!(
+            "<{prefix}:ext uri='http://schemas.microsoft.com/office/drawing/2008/diagram'><dsp:dataModelExt relId='duplicate-cache'/></{prefix}:ext>"
+        );
+        let with_duplicate =
+            |data: &str| data.replace("</d:extLst>", &format!("{duplicate}</d:extLst>"));
+        let invalid = with_duplicate(&canonical);
+        assert!(
+            rdocx::DiagramTemplate::from_xml_parts(
+                invalid.as_bytes(),
+                &parts[1],
+                &parts[2],
+                &parts[3],
+                &parts[4],
+            )
+            .is_err()
+        );
+
+        let mut package = f249_package(&authored);
+        let owner = inserted.location.story().part_name();
+        let data = package
+            .get_part_rels(owner)
+            .unwrap()
+            .items
+            .iter()
+            .find(|edge| edge.rel_type.ends_with("diagramData"))
+            .unwrap();
+        let data_name = oxml_opc::OpcPackage::resolve_rel_target(owner, &data.target);
+        let data_xml = with_duplicate(&word_part_xml(&package, &data_name));
+        package.set_part(&data_name, data_xml.into_bytes());
+        let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let before = reopened.to_bytes().unwrap();
+        let diagram = reopened.diagrams().unwrap().pop().unwrap();
+        assert!(diagram.nodes.is_empty());
+        assert!(reopened.diagram_template(&diagram).is_err());
+        assert!(
+            reopened
+                .set_diagram_node_text(&diagram, "first", "Refused")
+                .is_err()
+        );
+        assert_eq!(reopened.to_bytes().unwrap(), before);
+        let layout = word_diagram_rendered_text(&reopened);
+        assert!(!layout.contains("Alpha") && !layout.contains("Beta"));
+    }
+}
+
+#[test]
+fn word_diagram_layout_resolves_header_cache_in_its_physical_owner() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Body chart");
+    doc.set_header("Header diagram");
+    let body = f300_insert(&mut doc, StoryKind::Body, 13);
+    let position = f300_story_position(&doc, StoryKind::Header);
+    let diagram = doc
+        .insert_diagram_at(
+            &position,
+            &word_diagram_fixture(&word_diagram_fixture_parts()),
+        )
+        .unwrap();
+    let bytes = doc.to_bytes().unwrap();
+    let owner = diagram.location.story().part_name();
+    let mut package = f249_package(&bytes);
+    let edges = package.get_part_rels(owner).unwrap();
+    let cache = edges
+        .items
+        .iter()
+        .find(|edge| edge.rel_type.ends_with("diagramDrawing"))
+        .unwrap()
+        .id
+        .clone();
+    assert_ne!(body.relationship_id, cache);
+    let main = body.location.story().part_name();
+    let mut xml = word_part_xml(&package, main);
+    let rels = package.get_or_create_part_rels(main);
+    if let Some(incumbent) = rels.items.iter_mut().find(|edge| edge.id == cache) {
+        incumbent.id = "rId900".into();
+        xml = xml.replace(&format!("r:id=\"{cache}\""), "r:id=\"rId900\"");
+    }
+    rels.items
+        .iter_mut()
+        .find(|edge| edge.id == body.relationship_id)
+        .unwrap()
+        .id = cache.clone();
+    xml = xml.replace(
+        &format!("r:id=\"{}\"", body.relationship_id),
+        &format!("r:id=\"{cache}\""),
+    );
+    package.set_part(main, xml.into_bytes());
+    let reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    assert!(
+        word_diagram_rendered_text(&reopened)
+            .is_superset(&HashSet::from(["Alpha".to_owned(), "Beta".to_owned(),]))
+    );
+    assert_eq!(
+        reopened.render_page_to_png_deterministic(0, 72.0).unwrap(),
+        Document::from_bytes(&bytes)
+            .unwrap()
+            .render_page_to_png_deterministic(0, 72.0)
+            .unwrap()
+    );
+}
+
+#[test]
+fn word_diagram_reopens_supported_insertion_points() {
+    let mut document = document_with_comparison_stories("diagram owner");
+    document.add_table(1, 1);
+    let template = word_diagram_fixture(&word_diagram_fixture_parts());
+    let kinds = [
+        StoryKind::Body,
+        StoryKind::TableCell,
+        StoryKind::Header,
+        StoryKind::Footer,
+        StoryKind::Footnote,
+        StoryKind::Endnote,
+    ];
+    for kind in kinds {
+        let position = f300_story_position(&document, kind);
+        document.insert_diagram_at(&position, &template).unwrap();
+    }
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let diagrams = reopened.diagrams().unwrap();
+    assert_eq!(diagrams.len(), kinds.len());
+    for kind in kinds {
+        let item = diagrams
+            .iter()
+            .find(|item| item.location.story().kind() == kind)
+            .unwrap();
+        assert_eq!(item.nodes, template.nodes);
+    }
+    let position = f300_story_position(&reopened, StoryKind::Comment);
+    let bytes = reopened.to_bytes().unwrap();
+    assert!(reopened.insert_diagram_at(&position, &template).is_err());
+    assert_eq!(reopened.to_bytes().unwrap(), bytes);
+
+    let mut paired = fx202_pair_branches(&["diagram box"], &["diagram box"]);
+    let position = f300_story_position(&paired, StoryKind::TextBox);
+    let authored = paired.insert_diagram_at(&position, &template).unwrap();
+    let xml = document_xml(&mut paired);
+    for branch in xml
+        .split_once("<mc:Fallback")
+        .map(|(choice, fallback)| [choice, fallback])
+        .unwrap()
+    {
+        assert!(branch.contains(&format!("r:dm=\"{}\"", authored.relationship_id)));
+    }
+    let mut reopened = Document::from_bytes(&paired.to_bytes().unwrap()).unwrap();
+    let diagrams = reopened.diagrams().unwrap();
+    assert_eq!(diagrams.len(), 1);
+    let updated = reopened
+        .set_diagram_node_text(&diagrams[0], "first", "Paired edit")
+        .unwrap();
+    assert_eq!(updated.nodes[0].1, "Paired edit");
+}
+
+#[test]
+fn word_diagram_refuses_case_aliased_shared_data_and_cache() {
+    use oxml_opc::relationship::rel_types;
+    let spec = word_diagram_fixture(&word_diagram_fixture_parts());
+    let mut document = Document::new();
+    document.add_paragraph("first diagram");
+    document.add_paragraph("second diagram");
+    for index in 0..2 {
+        let position = StoryRunPosition {
+            location: document.paragraph_story_location(index).unwrap().unwrap(),
+            run_index: 1,
+        };
+        document.insert_diagram_at(&position, &spec).unwrap();
+    }
+    let baseline = document.to_bytes().unwrap();
+    for role in [rel_types::DIAGRAM_DATA, rel_types::DIAGRAM_DRAWING] {
+        let mut package = f249_package(&baseline);
+        let rels = package.get_or_create_part_rels("/word/document.xml");
+        let [first, second]: [usize; 2] = rels
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, edge)| edge.rel_type == role)
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap();
+        assert_ne!(rels.items[first].id, rels.items[second].id);
+        let target = rels.items[first].target.clone();
+        rels.items[second].target = target.to_ascii_uppercase();
+        assert_ne!(rels.items[second].target, target);
+        let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let diagrams = reopened.diagrams().unwrap();
+        assert_eq!(diagrams.len(), 2);
+        assert!(diagrams.iter().all(|diagram| diagram.nodes == spec.nodes));
+        let bytes = reopened.to_bytes().unwrap();
+        assert!(
+            reopened
+                .set_diagram_node_text(&diagrams[0], "first", "Refused")
+                .is_err_and(|error| error.to_string().contains("shared by another occurrence")),
+            "{role}"
+        );
+        assert_eq!(reopened.to_bytes().unwrap(), bytes, "{role}");
+    }
+}

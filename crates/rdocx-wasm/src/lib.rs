@@ -330,6 +330,82 @@ impl WasmDocument {
         })
     }
 
+    #[wasm_bindgen(js_name = insertDiagramAt)]
+    pub fn insert_diagram_at(
+        &mut self,
+        position: &WasmStoryRunPosition,
+        diagram: &WasmDiagramOptions,
+    ) -> Result<WasmDiagramOccurrence, JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &position.generation) {
+            return Err(JsValue::from_str(
+                "diagram position is stale or belongs to another document",
+            ));
+        }
+        let inner = self
+            .inner
+            .insert_diagram_at(&position.position, &diagram.0)
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(WasmDiagramOccurrence {
+            inner,
+            generation: Rc::clone(&self.story_generation),
+        })
+    }
+
+    pub fn diagrams(&self) -> Result<Vec<WasmDiagramOccurrence>, JsValue> {
+        Ok(self
+            .inner
+            .diagrams()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|inner| WasmDiagramOccurrence {
+                inner,
+                generation: Rc::clone(&self.story_generation),
+            })
+            .collect())
+    }
+
+    #[wasm_bindgen(js_name = diagramTemplate)]
+    pub fn diagram_template(
+        &self,
+        occurrence: &WasmDiagramOccurrence,
+    ) -> Result<WasmDiagramTemplate, JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &occurrence.generation) {
+            return Err(JsValue::from_str(
+                "diagram occurrence is stale or belongs to another document",
+            ));
+        }
+        self.inner
+            .diagram_template(&occurrence.inner)
+            .map(WasmDiagramTemplate)
+            .map_err(to_js_error)
+    }
+
+    #[wasm_bindgen(js_name = setDiagramNodeText)]
+    pub fn set_diagram_node_text(
+        &mut self,
+        occurrence: &WasmDiagramOccurrence,
+        node_id: &str,
+        text: &str,
+    ) -> Result<WasmDiagramOccurrence, JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &occurrence.generation) {
+            return Err(JsValue::from_str(
+                "diagram occurrence is stale or belongs to another document",
+            ));
+        }
+        let inner = self
+            .inner
+            .set_diagram_node_text(&occurrence.inner, node_id, text)
+            .map_err(to_js_error)?;
+        if inner != occurrence.inner {
+            self.story_generation = Rc::new(());
+        }
+        Ok(WasmDiagramOccurrence {
+            inner,
+            generation: Rc::clone(&self.story_generation),
+        })
+    }
+
     /// Get the text content of the entire document.
     #[wasm_bindgen(js_name = "getText")]
     pub fn get_text(&self) -> String {
@@ -980,6 +1056,121 @@ impl WasmChartOccurrence {
         self.inner
             .chart_type
             .and_then(|value| i32::try_from(value).ok())
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDiagramTemplate(rdocx::DiagramTemplate);
+
+#[wasm_bindgen]
+impl WasmDiagramTemplate {
+    #[wasm_bindgen(js_name = fromParts)]
+    pub fn from_parts(
+        data: &[u8],
+        layout: &[u8],
+        quick_style: &[u8],
+        colors: &[u8],
+        drawing: &[u8],
+    ) -> Result<Self, JsValue> {
+        rdocx::DiagramTemplate::from_xml_parts(data, layout, quick_style, colors, drawing)
+            .map(Self)
+            .map_err(to_js_error)
+    }
+
+    #[wasm_bindgen(getter, js_name = nodeCount)]
+    pub fn node_count(&self) -> usize {
+        self.0.node_count()
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDiagramOptions(rdocx::DiagramSpec);
+
+#[wasm_bindgen]
+impl WasmDiagramOptions {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        template: &WasmDiagramTemplate,
+        #[wasm_bindgen(unchecked_param_type = "number")] width: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] height: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Array<[string, string]>")] nodes: JsValue,
+    ) -> Result<Self, JsValue> {
+        let dimension = |value, name| {
+            checked_picture_integer(value, 1, i64::from(i32::MAX), name).map(rdocx::Length::emu)
+        };
+        if !js_sys::Array::is_array(&nodes) {
+            return Err(JsValue::from_str(
+                "diagram nodes must be an array of key/text pairs",
+            ));
+        }
+        let array = js_sys::Array::from(&nodes);
+        if array.length() as usize != template.0.node_count() {
+            return Err(JsValue::from_str(
+                "diagram nodes must match the template slot count",
+            ));
+        }
+        let nodes = array
+            .iter()
+            .map(|pair| {
+                if !js_sys::Array::is_array(&pair) {
+                    return Err(JsValue::from_str("diagram node needs a key and text"));
+                }
+                let values = js_sys::Array::from(&pair);
+                if values.length() != 2 {
+                    return Err(JsValue::from_str("diagram node needs a key and text"));
+                }
+                let key = values.get(0).as_string();
+                let text = values.get(1).as_string();
+                key.zip(text)
+                    .ok_or_else(|| JsValue::from_str("diagram keys and text must be strings"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self(rdocx::DiagramSpec {
+            template: template.0.clone(),
+            width: dimension(&width, "diagram width")?,
+            height: dimension(&height, "diagram height")?,
+            nodes,
+        }))
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDiagramOccurrence {
+    inner: rdocx::DiagramOccurrence,
+    generation: Rc<()>,
+}
+
+#[wasm_bindgen]
+impl WasmDiagramOccurrence {
+    #[wasm_bindgen(getter, js_name = storyKind)]
+    pub fn story_kind(&self) -> String {
+        wasm_story_kind(self.inner.location.story().kind())
+    }
+
+    #[wasm_bindgen(getter, js_name = partName)]
+    pub fn part_name(&self) -> String {
+        self.inner.location.story().part_name().to_owned()
+    }
+
+    #[wasm_bindgen(getter, js_name = drawingId)]
+    pub fn drawing_id(&self) -> u32 {
+        self.inner.drawing_id
+    }
+
+    #[wasm_bindgen(getter, js_name = relationshipId)]
+    pub fn relationship_id(&self) -> String {
+        self.inner.relationship_id.clone()
+    }
+
+    #[wasm_bindgen(getter, unchecked_return_type = "Array<[string, string]>")]
+    pub fn nodes(&self) -> js_sys::Array {
+        self.inner
+            .nodes
+            .iter()
+            .map(|(key, text)| {
+                js_sys::Array::of2(&JsValue::from_str(key), &JsValue::from_str(text))
+            })
+            .collect()
     }
 }
 
@@ -2315,6 +2506,20 @@ mod tests {
         let xml =
             std::str::from_utf8(result.get_part(&isolated.chart_part_name()).unwrap()).unwrap();
         assert!(xml.contains("<c:v>43</c:v>"));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_diagram_binding_checks_complete_named_parts() {
+        const EMPTY_DATA: &[u8] = b"<d:dataModel xmlns:d=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"><d:ptLst/><d:cxnLst/></d:dataModel>";
+        let foreign_role =
+            b"<d:colorsDef xmlns:d=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"/>";
+        assert!(WasmDiagramTemplate::from_parts(EMPTY_DATA, foreign_role, b"", b"", b"").is_err());
+        let mut trailing = EMPTY_DATA.to_vec();
+        trailing.extend_from_slice(b"<extra/>");
+        assert!(WasmDiagramTemplate::from_parts(&trailing, foreign_role, b"", b"", b"").is_err());
+        let document = WasmDocument::new();
+        assert!(document.diagrams().unwrap().is_empty());
     }
 
     #[cfg(target_arch = "wasm32")]

@@ -5183,6 +5183,16 @@ DrawingML text through the grouped-shape pipeline, `w:rPr/w:fitText` scales
 contiguous runs to their declared width via `horizontal_scale`, and
 `w:tcPr/w:tcFitText` compresses overflowing cell text via `horizontal_scale`
 without stretching short text.
+
+Word SmartArt cache selection uses the physical story relationship
+scope at layout. A main-story relationship ID can equal a header's
+diagram cache ID and resolve to an entirely different part. Resolving
+one owner never supplies a cached group to a different owner. For a
+qualified authored template, the explicit child canvas and Word drawing
+extent scale the cached shapes through the existing grouped-shape route.
+Native Word can reflow its live diagram for a different aspect ratio.
+The deterministic cache rendering and live layout have separate controls.
+
 Contiguous on-page table chunks (flowed, floating, nested, and header/footer
 tables) paint in three passes: all cell shadings first, then deduplicated
 orthogonal borders resolved by ECMA-376 section 17.4.39 precedence (band width,

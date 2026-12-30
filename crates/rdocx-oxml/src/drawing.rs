@@ -1,5 +1,7 @@
 //! Drawing elements for inline and anchor images: `CT_Drawing`, `CT_Inline`, `CT_Anchor`.
 
+use std::ops::Range;
+
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::name::{Namespace, PrefixDeclaration, ResolveResult};
 use quick_xml::reader::NsReader;
@@ -1645,12 +1647,20 @@ fn diagram_data_relationship_id(xml: &[u8]) -> Result<Option<String>> {
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
+    let mut graphic = false;
     let mut diagram_graphic_data_depth = None;
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
         match event {
             Event::Start(ref element) => {
-                if diagram_graphic_data_depth.is_none()
+                // A diagram inside a text box belongs to that inner story,
+                // not to the outer drawing frame that carries the box.
+                if depth == 1 {
+                    graphic = namespace_matches(&namespace, drawing_ns::A, b"a")
+                        && matches_local_name(element.name().as_ref(), b"graphic");
+                }
+                if depth == 2
+                    && graphic
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                     && graphic_data_uri_is_diagram(element)?
@@ -1692,26 +1702,72 @@ fn diagram_data_relationship_id(xml: &[u8]) -> Result<Option<String>> {
 /// Extract the `<dsp:dataModelExt relId="..."/>` relationship ID pointing to a
 /// SmartArt pre-rendered `word/diagrams/drawing*.xml` part from `data*.xml`.
 pub fn extract_diagram_drawing_rel_id(data_xml: &[u8]) -> Option<String> {
+    diagram_drawing_relationship_marker(data_xml).map(|(id, _)| id)
+}
+
+/// Find the unique Word diagram cache relationship and its original opening tag.
+pub fn diagram_drawing_relationship_marker(data_xml: &[u8]) -> Option<(String, Range<usize>)> {
     let mut reader = NsReader::from_reader(data_xml);
-    let mut buf = Vec::new();
-    while let Ok((ns, event)) = reader.read_resolved_event_into(&mut buf) {
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let mut path = [false; 3];
+    let mut root_seen = false;
+    let mut extension_list_seen = false;
+    let mut drawing = None;
+    loop {
+        let event_start = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event_into(&mut buffer).ok()?;
+        let opens = matches!(event, Event::Start(_));
         match event {
-            Event::Start(ref e) | Event::Empty(ref e)
-                if is_dsp_ns(&ns) && e.local_name().as_ref() == b"dataModelExt" =>
-            {
-                if let Some(rel_id) = attr_value_local(e, b"relId") {
-                    let trimmed = rel_id.trim();
-                    if !trimmed.is_empty() {
-                        return Some(trimmed.to_owned());
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let local = element.local_name();
+                match depth {
+                    0 => {
+                        if root_seen || local.as_ref() != b"dataModel" || !is_diagram_ns(&namespace)
+                        {
+                            return None;
+                        }
+                        root_seen = true;
+                        path[0] = true;
                     }
+                    1 => {
+                        path[1] =
+                            path[0] && local.as_ref() == b"extLst" && is_diagram_ns(&namespace);
+                        if path[1] && std::mem::replace(&mut extension_list_seen, true) {
+                            return None;
+                        }
+                    }
+                    2 => {
+                        // Existing Word caches also use the diagram namespace on this wrapper.
+                        path[2] = path[1]
+                            && local.as_ref() == b"ext"
+                            && (is_diagram_ns(&namespace)
+                                || namespace_matches(&namespace, drawing_ns::A, b"a"))
+                            && attr_value_local(element, b"uri").as_deref() == Some(DSP_NS);
+                    }
+                    3 if path[2] && local.as_ref() == b"dataModelExt" && is_dsp_ns(&namespace) => {
+                        let id = attr_value_local(element, b"relId")?;
+                        let id = id.trim();
+                        if id.is_empty() || drawing.is_some() {
+                            return None;
+                        }
+                        drawing = Some((
+                            id.to_owned(),
+                            event_start..reader.buffer_position() as usize,
+                        ));
+                    }
+                    _ => {}
+                }
+                if opens {
+                    depth = depth.checked_add(1)?;
                 }
             }
-            Event::Eof => break,
+            Event::End(_) => depth = depth.checked_sub(1)?,
+            Event::Eof => return if depth == 0 { drawing } else { None },
             _ => {}
         }
-        buf.clear();
+        buffer.clear();
     }
-    None
 }
 
 fn parse_drawingml_pct_ratio(raw: &str) -> Option<f64> {

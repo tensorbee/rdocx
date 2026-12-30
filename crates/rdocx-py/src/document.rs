@@ -3830,6 +3830,106 @@ impl PyChartOccurrence {
     }
 }
 
+#[pyclass(name = "DiagramTemplate", frozen, skip_from_py_object)]
+pub struct PyDiagramTemplate(rdocx::DiagramTemplate);
+
+#[pymethods]
+impl PyDiagramTemplate {
+    #[staticmethod]
+    fn from_parts(
+        py: Python<'_>,
+        data: &[u8],
+        layout: &[u8],
+        quick_style: &[u8],
+        colors: &[u8],
+        drawing: &[u8],
+    ) -> PyResult<Self> {
+        rdocx::DiagramTemplate::from_xml_parts(data, layout, quick_style, colors, drawing)
+            .map(Self)
+            .map_err(|error| diagram_to_pyerr(py, error))
+    }
+
+    #[getter]
+    fn node_count(&self) -> usize {
+        self.0.node_count()
+    }
+}
+
+#[pyclass(name = "DiagramOptions", frozen, skip_from_py_object)]
+pub struct PyDiagramOptions(rdocx::DiagramSpec);
+
+#[pymethods]
+impl PyDiagramOptions {
+    #[new]
+    fn new(
+        template: PyRef<'_, PyDiagramTemplate>,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        nodes: Vec<(String, String)>,
+    ) -> PyResult<Self> {
+        let width = checked_section_length(Some(width), "diagram width")?.unwrap();
+        let height = checked_section_length(Some(height), "diagram height")?.unwrap();
+        if width <= 0 || height <= 0 || width > i64::from(i32::MAX) || height > i64::from(i32::MAX)
+        {
+            return Err(PyValueError::new_err(
+                "diagram dimensions must be positive drawing EMUs",
+            ));
+        }
+        if nodes.len() != template.0.node_count() {
+            return Err(PyValueError::new_err(
+                "diagram nodes must match the template slot count",
+            ));
+        }
+        Ok(Self(rdocx::DiagramSpec {
+            template: template.0.clone(),
+            width: rdocx::Length::emu(width),
+            height: rdocx::Length::emu(height),
+            nodes,
+        }))
+    }
+}
+
+#[pyclass(name = "DiagramOccurrence", frozen, skip_from_py_object)]
+pub struct PyDiagramOccurrence {
+    inner: rdocx::DiagramOccurrence,
+    binding: oxml_py_support::ContentPath,
+}
+
+#[pymethods]
+impl PyDiagramOccurrence {
+    #[getter]
+    fn story(&self) -> PyStory {
+        let mut story = story_snapshot(self.inner.location.story());
+        story.binding = Some(self.binding.clone());
+        story
+    }
+    #[getter]
+    fn drawing_id(&self) -> u32 {
+        self.inner.drawing_id
+    }
+    #[getter]
+    fn relationship_id(&self) -> &str {
+        &self.inner.relationship_id
+    }
+    #[getter]
+    fn nodes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        PyTuple::new(
+            py,
+            self.inner
+                .nodes
+                .iter()
+                .map(|(key, text)| (key.as_str(), text.as_str())),
+        )
+    }
+}
+
+fn diagram_to_pyerr(py: Python<'_>, error: rdocx::Error) -> PyErr {
+    match error {
+        rdocx::Error::Other(message) => PyValueError::new_err(message),
+        error => rdocx_to_pyerr(py, error),
+    }
+}
+
 /// Owned, read-only snapshot of one qualified direct-body chart occurrence.
 #[pyclass(name = "Chart", frozen)]
 pub struct PyChart {
@@ -20371,6 +20471,109 @@ impl PyDocument {
         Ok(result)
     }
 
+    fn insert_diagram_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        diagram: PyRef<'_, PyDiagramOptions>,
+    ) -> PyResult<Py<PyDiagramOccurrence>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .insert_diagram_at(&position, &diagram.0)
+            .map_err(|error| diagram_to_pyerr(py, error))?;
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.insert_diagram_at",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyDiagramOccurrence {
+                inner,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
+    fn diagrams<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.ensure_word_authority(py)?;
+        let binding = self.capture_snapshot(smallvec![])?;
+        let occurrences = self
+            .inner
+            .diagrams()
+            .map_err(|error| diagram_to_pyerr(py, error))?
+            .into_iter()
+            .map(|inner| {
+                Py::new(
+                    py,
+                    PyDiagramOccurrence {
+                        inner,
+                        binding: binding.clone(),
+                    },
+                )
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, occurrences)
+    }
+
+    fn diagram_template(
+        &mut self,
+        py: Python<'_>,
+        occurrence: PyRef<'_, PyDiagramOccurrence>,
+    ) -> PyResult<PyDiagramTemplate> {
+        self.ensure_word_authority(py)?;
+        self.validate_diagram_occurrence(py, &occurrence)?;
+        self.inner
+            .diagram_template(&occurrence.inner)
+            .map(PyDiagramTemplate)
+            .map_err(|error| diagram_to_pyerr(py, error))
+    }
+
+    fn set_diagram_node_text(
+        &mut self,
+        py: Python<'_>,
+        occurrence: PyRef<'_, PyDiagramOccurrence>,
+        node_id: &str,
+        text: &str,
+    ) -> PyResult<Py<PyDiagramOccurrence>> {
+        self.ensure_word_authority(py)?;
+        self.validate_diagram_occurrence(py, &occurrence)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .set_diagram_node_text(&occurrence.inner, node_id, text)
+            .map_err(|error| diagram_to_pyerr(py, error))?;
+        if inner == occurrence.inner {
+            return Py::new(
+                py,
+                PyDiagramOccurrence {
+                    inner,
+                    binding: occurrence.binding.clone(),
+                },
+            );
+        }
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.set_diagram_node_text",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyDiagramOccurrence {
+                inner,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
     fn story_charts<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         self.ensure_word_authority(py)?;
         let charts = self
@@ -23355,6 +23558,33 @@ impl PyDocument {
             "Re-fetch it with document.stories.",
         )
         .map_err(|error| crate::stale_to_pyerr(py, error))
+    }
+
+    fn validate_diagram_occurrence(
+        &self,
+        py: Python<'_>,
+        occurrence: &PyDiagramOccurrence,
+    ) -> PyResult<()> {
+        occurrence
+            .binding
+            .validate_scopes(
+                &self.revisions,
+                "diagram",
+                "Re-fetch it with document.diagrams().",
+            )
+            .map_err(|error| crate::stale_to_pyerr(py, error))?;
+        if occurrence.binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "diagram".into(),
+                    captured_revision: occurrence.binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.diagrams().".into(),
+                },
+            ));
+        }
+        Ok(())
     }
 
     fn validate_owned_item(&self, py: Python<'_>, item: &PyStoryItem) -> PyResult<()> {

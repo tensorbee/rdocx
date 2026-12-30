@@ -443,6 +443,16 @@ source alpha and independent same-owner targets. Installed binding checks exerci
 the same pair and fallback edit. Integrated Word and compatibility-renderer
 checks compare authored modern and legacy output in the owning story.
 
+F-301 separates the SmartArt model move from the Word authoring change.
+The extraction gate applies PowerPoint alias, opaque source and exact
+relationship remap controls and the deterministic hash harness. The Word
+tests cover five checked physical relationships, exact data/cache text
+replacement, refusal of missing or wrong roles, and opaque XML
+preservation. A visible header diagram and a body chart share a
+relationship ID to distinguish physical cache ownership. Native Word and
+installed Python and WASM comparisons use two qualified nodes, an explicit
+logical canvas, and a variant with distinct layout order and fill.
+
 The drawing/complex-Field regression uses real inline/anchored image graphs, normal package admission and a drawing sharing Begin's physical run. It records the faithful first snapshot, shared source group, normalized analysis values and private guard/public Results before each required-success assertion. Unchanged public positives remain distinct from changed-input failures. Setup/compiler failures supply no semantic RED.
 
 The complete matrix also covers End/separate/nested/incomplete shells, drawing-free and VML controls, actual related owner/opposite graphs, sparse property/ignore traversal, wrong-source/late-error atomicity and both independently reopened literal destinations. Existing marked-only cleaning and guard-inspection clone controls stay exact. Related source retention and drawing-bearing root detachment have real measured cost, with no invented Field-constructor counter, free-clone or per-paragraph containing-owner claim. Installed/native/schema/Word, immutable49/seven samples and final resource evidence remain separate from local correspondence.

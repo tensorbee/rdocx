@@ -4540,3 +4540,22 @@ Transitional and ISO/IEC 29500-1 Strict relationship URIs and attribute
 namespaces so Strict OOXML packages retain their authored themes, headers,
 footers, images, charts, diagrams, footnotes, endnotes, hyperlinks and embedded
 fonts.
+
+
+## Word diagram parts
+
+A Word SmartArt drawing carries data, layout, quick-style and color
+relationships through `dgm:relIds`. Resolve those relationships and the
+cached drawing in the relationship set of the physical paragraph owner.
+Resolve `dsp:dataModelExt/@relId` in that same owner, including header,
+footer and note parts. Destination packages allocate all five part names,
+relationship identifiers and content types in one staged mutation. A
+typed template transports the content, topology and logical cache canvas.
+The destination supplies its own package paths and identifiers.
+
+A checked diagram edit matches the point and presentation identities,
+edits the selected data text and corresponding cache text, then reopens
+both before publication. Equivalent text is a no-op. Unknown material
+outside the edited spans keeps its original bytes. Refuse missing or
+ambiguous roles, wrong content types and shared data or cache targets
+when a selected edit cannot be isolated.

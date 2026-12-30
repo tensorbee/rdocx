@@ -909,3 +909,15 @@ def _chart_snapshots_remain_factory_only() -> None:
 
     class _OccurrenceSubclass(rdocx.ChartOccurrence):  # type: ignore[misc]
         pass
+
+
+def _word_diagram_contract(
+    document: rdocx.Document, position: rdocx.StoryRunPosition, raw: bytes
+) -> tuple[tuple[str, str], ...]:
+    template = rdocx.DiagramTemplate.from_parts(raw, raw, raw, raw, raw)
+    options = rdocx.DiagramOptions(template, 4_114_800, 2_400_300, [("a", "Alpha"), ("b", "Beta")])
+    occurrence = document.insert_diagram_at(position, options)
+    refreshed = document.diagrams()[0]
+    reopened_template = document.diagram_template(refreshed)
+    assert reopened_template.node_count == template.node_count
+    return document.set_diagram_node_text(occurrence, "a", "Gamma").nodes

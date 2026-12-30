@@ -163,7 +163,12 @@ NPM_RELEASE_METADATA = {
                 "insertChartAt",
                 "storyCharts",
                 "setStoryChartData",
+                "insertDiagramAt", "diagrams", "diagramTemplate", "setDiagramNodeText",
             ),
+            "WasmDiagramTemplate": ("static fromParts", "readonly nodeCount"),
+            "WasmDiagramOptions": ("constructor",),
+            "WasmDiagramOccurrence": ("readonly storyKind", "readonly partName", "readonly drawingId",
+                                      "readonly relationshipId", "readonly nodes"),
             "WasmChartOptions": ("constructor",),
             "WasmChartData": ("constructor",),
             "WasmChartOccurrence": (

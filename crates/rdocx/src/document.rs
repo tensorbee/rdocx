@@ -15,7 +15,7 @@ use oxml_chart::{CT_ChartSpace, ChartData, ChartKind};
 use oxml_core::app_properties::AppProperties;
 use oxml_opc::content_types;
 use oxml_opc::relationship::rel_types;
-use oxml_opc::{OpcPackage, PackageReadLimits, write_atomic_file};
+use oxml_opc::{OpcPackage, PackageReadLimits, part_identity, write_atomic_file};
 use oxml_sml::Workbook;
 use quick_xml::Writer;
 use quick_xml::XmlVersion;
@@ -3313,6 +3313,865 @@ pub struct ChartOccurrence {
     pub chart_type: Option<i64>,
     pub kind: Option<ChartKind>,
     source_stamp: u64,
+}
+
+const WORD_DIAGRAM_DSP_NS: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
+const WORD_DIAGRAM_KEY_NS: &str = "urn:rdocx:diagram";
+const WORD_DIAGRAM_ROLES: [(&str, &str, &str); 5] = [
+    (
+        "data",
+        rel_types::DIAGRAM_DATA,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml",
+    ),
+    (
+        "layout",
+        rel_types::DIAGRAM_LAYOUT,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml",
+    ),
+    (
+        "quickStyle",
+        rel_types::DIAGRAM_QUICK_STYLE,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml",
+    ),
+    (
+        "colors",
+        rel_types::DIAGRAM_COLORS,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml",
+    ),
+    (
+        "drawing",
+        rel_types::DIAGRAM_DRAWING,
+        "application/vnd.ms-office.drawingml.diagramDrawing+xml",
+    ),
+];
+
+/// A checked, owned editable diagram template without package ownership.
+#[derive(Debug, Clone)]
+pub struct DiagramTemplate {
+    data: oxml_drawing::diagram::CT_DiagramData,
+    parts: [Vec<u8>; 5],
+    cache_relationship_value: Range<usize>,
+    slots: Vec<DiagramSlot>,
+    source_canvas: Option<(Range<usize>, Option<usize>, i64, i64)>,
+}
+
+/// A Word diagram template, destination size, and ordered caller keys and text.
+#[derive(Debug, Clone)]
+pub struct DiagramSpec {
+    pub template: DiagramTemplate,
+    pub width: Length,
+    pub height: Length,
+    pub nodes: Vec<(String, String)>,
+}
+
+/// A drawing and its visible nodes in one checked physical Word story.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramOccurrence {
+    pub location: ContentLocation,
+    pub drawing_id: u32,
+    pub relationship_id: String,
+    pub nodes: Vec<(String, String)>,
+    relationship_ids: [Option<String>; 4],
+    document_id: u64,
+    source_stamp: Option<u64>,
+    extent: (i64, i64),
+}
+
+#[derive(Debug, Clone)]
+struct DiagramSlot {
+    id: String,
+    key: String,
+    point_open_end: usize,
+    key_value: Option<Range<usize>>,
+    ignorable: Option<Range<usize>>,
+    data_text: DiagramTextSpan,
+    cached_text: Vec<DiagramTextSpan>,
+}
+
+#[derive(Debug, Clone)]
+enum DiagramTextSpan {
+    Text {
+        interior: Range<usize>,
+        opening: Range<usize>,
+        space_value: Option<Range<usize>>,
+    },
+    Empty {
+        insert: usize,
+    },
+}
+
+impl DiagramTextSpan {
+    fn edits(&self, text: &str, edits: &mut Vec<(Range<usize>, Vec<u8>)>) {
+        let xml = quick_xml::escape::escape(text);
+        match self {
+            Self::Text {
+                interior,
+                opening,
+                space_value,
+            } => {
+                edits.push((interior.clone(), xml.as_bytes().to_vec()));
+                if text.trim() != text {
+                    let at = opening.end - 1;
+                    let edit = space_value.as_ref().map_or_else(
+                        || (at..at, b" xml:space=\"preserve\"".to_vec()),
+                        |range| (range.clone(), b"preserve".to_vec()),
+                    );
+                    edits.push(edit);
+                }
+            }
+            Self::Empty { insert } => edits.push((
+                *insert..*insert,
+                format!(
+                    "<a:r xmlns:a=\"{}\"><a:t xml:space=\"preserve\">{xml}</a:t></a:r>",
+                    drawing_ns::A
+                )
+                .into_bytes(),
+            )),
+        }
+    }
+}
+
+struct DiagramXmlElement {
+    parent: Option<usize>,
+    uri: String,
+    name: Vec<u8>,
+    attributes: Vec<DiagramXmlAttribute>,
+    opening: Range<usize>,
+    closing: Option<usize>,
+    has_non_text_content: bool,
+}
+
+struct DiagramXmlAttribute {
+    uri: String,
+    name: Vec<u8>,
+    value: String,
+    span: Range<usize>,
+}
+
+impl DiagramXmlElement {
+    fn attribute(&self, uri: &str, name: &[u8]) -> Option<&DiagramXmlAttribute> {
+        self.attributes
+            .iter()
+            .find(|attr| attr.uri == uri && attr.name == name)
+    }
+
+    fn attr(&self, uri: &str, name: &[u8]) -> Option<&str> {
+        self.attribute(uri, name).map(|attr| attr.value.as_str())
+    }
+}
+
+struct DiagramXml {
+    nodes: Vec<DiagramXmlElement>,
+}
+
+impl DiagramXml {
+    fn parse(xml: &[u8]) -> Result<Self> {
+        oxml_core::xml::validate_strict_xml_1_0(xml)
+            .map_err(|error| Error::Other(format!("invalid diagram XML: {error:?}")))?;
+        let mut reader = NsReader::from_reader(xml);
+        let mut nodes: Vec<DiagramXmlElement> = Vec::new();
+        let mut stack: Vec<usize> = Vec::new();
+        let mut root_seen = false;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let event = reader.read_event().map_err(rdocx_oxml::OxmlError::from)?;
+            let after = reader.buffer_position() as usize;
+            let opening = matches!(event, Event::Start(_));
+            match event {
+                Event::Start(start) | Event::Empty(start) => {
+                    if nodes.len() == 16_384 || stack.len() == 64 {
+                        return Err(word_diagram_error(
+                            "diagram XML exceeds the modeled element bound",
+                        ));
+                    }
+                    if stack.is_empty() && std::mem::replace(&mut root_seen, true) {
+                        return Err(word_diagram_error("diagram XML has multiple roots"));
+                    }
+                    let (namespace, _) = reader.resolver().resolve_element(start.name());
+                    let uri = match namespace {
+                        ResolveResult::Bound(uri) => std::str::from_utf8(uri.as_ref())
+                            .map_err(rdocx_oxml::OxmlError::from)?
+                            .to_owned(),
+                        _ => String::new(),
+                    };
+                    let mut attributes = Vec::new();
+                    for attr in start.attributes() {
+                        let attr = attr.map_err(rdocx_oxml::OxmlError::from)?;
+                        if attr.key.as_namespace_binding().is_some() {
+                            continue;
+                        }
+                        let (ns, local) = reader.resolver().resolve_attribute(attr.key);
+                        let ns = match ns {
+                            ResolveResult::Bound(uri) => std::str::from_utf8(uri.as_ref())
+                                .map_err(rdocx_oxml::OxmlError::from)?
+                                .to_owned(),
+                            _ => String::new(),
+                        };
+                        let value = attr
+                            .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                            .map_err(rdocx_oxml::OxmlError::from)?
+                            .into_owned();
+                        let raw = attr.value.as_ref();
+                        let offset = (raw.as_ptr() as usize)
+                            .checked_sub(xml.as_ptr() as usize)
+                            .filter(|at| *at <= xml.len() && raw.len() <= xml.len() - at)
+                            .ok_or_else(|| {
+                                word_diagram_error("diagram attribute has no source span")
+                            })?;
+                        attributes.push(DiagramXmlAttribute {
+                            uri: ns,
+                            name: local.as_ref().to_vec(),
+                            value,
+                            span: offset..offset + raw.len(),
+                        });
+                    }
+                    let parent = stack.last().copied();
+                    if let Some(parent) = parent {
+                        nodes[parent].has_non_text_content = true;
+                    }
+                    let index = nodes.len();
+                    nodes.push(DiagramXmlElement {
+                        parent,
+                        uri,
+                        name: start.local_name().as_ref().to_vec(),
+                        attributes,
+                        opening: before..after,
+                        closing: None,
+                        has_non_text_content: false,
+                    });
+                    if opening {
+                        stack.push(index);
+                    }
+                }
+                Event::End(_) => {
+                    let index = stack
+                        .pop()
+                        .ok_or_else(|| word_diagram_error("unbalanced diagram XML"))?;
+                    nodes[index].closing = Some(before);
+                }
+                Event::Decl(_)
+                    if before == 0 || (before == 3 && xml.starts_with(b"\xef\xbb\xbf")) => {}
+                Event::Decl(_) | Event::DocType(_) => {
+                    return Err(word_diagram_error(
+                        "invalid diagram XML declaration or document type",
+                    ));
+                }
+                Event::Text(text)
+                    if stack.is_empty() && !text.iter().all(u8::is_ascii_whitespace) =>
+                {
+                    return Err(word_diagram_error(
+                        "unexpected text outside the diagram root",
+                    ));
+                }
+                Event::GeneralRef(_) | Event::CData(_) if stack.is_empty() => {
+                    return Err(word_diagram_error(
+                        "unexpected content outside the diagram root",
+                    ));
+                }
+                Event::Comment(_) | Event::PI(_) => {
+                    if let Some(index) = stack.last() {
+                        nodes[*index].has_non_text_content = true;
+                    }
+                }
+                Event::Eof if root_seen && stack.is_empty() => return Ok(Self { nodes }),
+                Event::Eof => return Err(word_diagram_error("incomplete diagram XML")),
+                _ => {}
+            }
+        }
+    }
+
+    fn children<'a>(
+        &'a self,
+        parent: usize,
+        uri: &'a str,
+        name: &'a [u8],
+    ) -> impl Iterator<Item = usize> + 'a {
+        self.nodes
+            .iter()
+            .enumerate()
+            .skip(parent + 1)
+            .filter_map(move |(index, node)| {
+                (node.parent == Some(parent) && node.uri == uri && node.name == name)
+                    .then_some(index)
+            })
+    }
+
+    fn unique(&self, parent: usize, uri: &str, name: &[u8]) -> Result<usize> {
+        let mut children = self.children(parent, uri, name);
+        let first = children.next();
+        first.filter(|_| children.next().is_none()).ok_or_else(|| {
+            word_diagram_error(format!(
+                "missing or ambiguous diagram {} slot",
+                String::from_utf8_lossy(name)
+            ))
+        })
+    }
+
+    fn text(&self, body: usize) -> Result<DiagramTextSpan> {
+        let paragraph = self.unique(body, drawing_ns::A, b"p")?;
+        let mut runs = self.children(paragraph, drawing_ns::A, b"r");
+        if let Some(run) = runs.next() {
+            if runs.next().is_some()
+                || self
+                    .children(paragraph, drawing_ns::A, b"br")
+                    .next()
+                    .is_some()
+                || self
+                    .children(paragraph, drawing_ns::A, b"fld")
+                    .next()
+                    .is_some()
+            {
+                return Err(word_diagram_error("diagram text requires one editable run"));
+            }
+            let text = &self.nodes[self.unique(run, drawing_ns::A, b"t")?];
+            let closing = text
+                .closing
+                .filter(|_| !text.has_non_text_content)
+                .ok_or_else(|| word_diagram_error("diagram text has no admitted scalar content"))?;
+            return Ok(DiagramTextSpan::Text {
+                interior: text.opening.end..closing,
+                opening: text.opening.clone(),
+                space_value: text
+                    .attribute("http://www.w3.org/XML/1998/namespace", b"space")
+                    .map(|attr| attr.span.clone()),
+            });
+        }
+        let end = self.unique(paragraph, drawing_ns::A, b"endParaRPr")?;
+        if self
+            .children(paragraph, drawing_ns::A, b"br")
+            .next()
+            .is_some()
+            || self
+                .children(paragraph, drawing_ns::A, b"fld")
+                .next()
+                .is_some()
+        {
+            return Err(word_diagram_error(
+                "diagram text contains an unsupported run",
+            ));
+        }
+        Ok(DiagramTextSpan::Empty {
+            insert: self.nodes[end].opening.start,
+        })
+    }
+}
+
+fn next_diagram_document_id() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+fn word_diagram_error(message: impl Into<String>) -> Error {
+    Error::Other(message.into())
+}
+
+impl DiagramTemplate {
+    /// Parse the five complete parts used by the Word diagram bindings.
+    pub fn from_xml_parts(
+        data: &[u8],
+        layout: &[u8],
+        quick_style: &[u8],
+        colors: &[u8],
+        drawing: &[u8],
+    ) -> Result<Self> {
+        use oxml_drawing::diagram::*;
+        Self::from_parts(
+            CT_DiagramData::from_xml(data)?,
+            CT_DiagramLayoutDefinition::from_xml(layout)?,
+            CT_DiagramStyleDefinition::from_xml(quick_style)?,
+            CT_DiagramColorsDefinition::from_xml(colors)?,
+            CT_DiagramDrawing::from_xml(drawing)?,
+        )
+    }
+
+    /// Qualify a complete template from the supported Word list family.
+    pub fn from_parts(
+        data: oxml_drawing::diagram::CT_DiagramData,
+        layout: oxml_drawing::diagram::CT_DiagramLayoutDefinition,
+        quick_style: oxml_drawing::diagram::CT_DiagramStyleDefinition,
+        colors: oxml_drawing::diagram::CT_DiagramColorsDefinition,
+        drawing: oxml_drawing::diagram::CT_DiagramDrawing,
+    ) -> Result<Self> {
+        Self::qualify(data, layout, quick_style, colors, drawing, None)
+    }
+
+    fn from_story_parts(parts: [&[u8]; 5], extent: (i64, i64)) -> Result<Self> {
+        use oxml_drawing::diagram::*;
+        Self::qualify(
+            CT_DiagramData::from_xml(parts[0])?,
+            CT_DiagramLayoutDefinition::from_xml(parts[1])?,
+            CT_DiagramStyleDefinition::from_xml(parts[2])?,
+            CT_DiagramColorsDefinition::from_xml(parts[3])?,
+            CT_DiagramDrawing::from_xml(parts[4])?,
+            Some(extent),
+        )
+    }
+
+    fn qualify(
+        data: oxml_drawing::diagram::CT_DiagramData,
+        layout: oxml_drawing::diagram::CT_DiagramLayoutDefinition,
+        quick_style: oxml_drawing::diagram::CT_DiagramStyleDefinition,
+        colors: oxml_drawing::diagram::CT_DiagramColorsDefinition,
+        drawing: oxml_drawing::diagram::CT_DiagramDrawing,
+        source_extent: Option<(i64, i64)>,
+    ) -> Result<Self> {
+        use oxml_drawing::diagram::DGM_NS;
+        qualify_word_diagram_layout(&layout)?;
+        let parts = [
+            data.to_xml()?,
+            layout.to_xml(),
+            quick_style.to_xml(),
+            colors.to_xml(),
+            drawing.to_xml(),
+        ];
+        let [data_xml, layout_xml, style_xml, colors_xml, cache] =
+            parts.each_ref().map(|part| DiagramXml::parse(part));
+        let (data_xml, layout_xml, style_xml, colors_xml, cache) =
+            (data_xml?, layout_xml?, style_xml?, colors_xml?, cache?);
+        for part in [&data_xml, &layout_xml, &style_xml, &colors_xml, &cache] {
+            if part.nodes.iter().any(|node| {
+                node.attributes.iter().any(|attr| {
+                    oxml_core::xml::is_rel_namespace(attr.uri.as_bytes()) && !attr.value.is_empty()
+                })
+            }) {
+                return Err(word_diagram_error(
+                    "diagram template requires a part outside the five diagram roles",
+                ));
+            }
+        }
+        let (_, marker) = rdocx_oxml::drawing::diagram_drawing_relationship_marker(&parts[0])
+            .ok_or_else(|| word_diagram_error("diagram cache extension is absent or ambiguous"))?;
+        let (start, end) = story_attribute_value_span(&parts[0][marker.clone()], b"relId")
+            .ok_or_else(|| word_diagram_error("diagram cache relationship has no source span"))?;
+        let cache_relationship_value = marker.start + start..marker.start + end;
+        let point_list = data_xml.unique(0, DGM_NS, b"ptLst")?;
+        let mut point_xml = HashMap::new();
+        for point in data_xml.children(point_list, DGM_NS, b"pt") {
+            let id = data_xml.nodes[point]
+                .attr("", b"modelId")
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| word_diagram_error("diagram point has no model identity"))?;
+            if point_xml.insert(id, point).is_some() {
+                return Err(word_diagram_error("duplicate diagram point identity"));
+            }
+        }
+        let mut root_points = data.points().iter().filter(|point| matches!(&point.kind, oxml_drawing::diagram::DiagramPointKind::Other(kind) if kind == "doc"));
+        let root = root_points
+            .next()
+            .filter(|_| root_points.next().is_none())
+            .ok_or_else(|| word_diagram_error("diagram must have one document point"))?;
+        let root_props = &data_xml.nodes
+            [data_xml.unique(point_xml[root.model_id.as_str()], DGM_NS, b"prSet")?];
+        for (attribute, identity) in [
+            (b"loTypeId".as_slice(), layout.unique_id.as_deref()),
+            (b"qsTypeId", quick_style.unique_id.as_deref()),
+            (b"csTypeId", colors.unique_id.as_deref()),
+        ] {
+            if identity.is_none_or(str::is_empty) || root_props.attr("", attribute) != identity {
+                return Err(word_diagram_error(
+                    "diagram resource identity does not match its role",
+                ));
+            }
+        }
+        if quick_style.labels.is_empty() || colors.labels.is_empty() {
+            return Err(word_diagram_error(
+                "diagram style and colors need modeled labels",
+            ));
+        }
+        let (slots, anchor) =
+            diagram_word_slots(&data, &data_xml, &point_xml, &cache, &root.model_id)?;
+        let group = rdocx_oxml::drawing::parse_diagram_drawing(&parts[4])?;
+        if group.children.is_empty() {
+            return Err(word_diagram_error("diagram has no modeled cached drawing"));
+        }
+        let frame = (group.ch_ext_cx.0, group.ch_ext_cy.0);
+        let source_canvas = if frame.0 <= 0 || frame.1 <= 0 {
+            let (width, height) = source_extent
+                .filter(|(width, height)| *width > 0 && *height > 0)
+                .ok_or_else(|| {
+                    word_diagram_error("diagram cache has no positive logical canvas")
+                })?;
+            let props = &cache.nodes[anchor];
+            if cache
+                .children(anchor, drawing_ns::A, b"xfrm")
+                .next()
+                .is_some()
+                || props.has_non_text_content
+            {
+                return Err(word_diagram_error(
+                    "diagram cache has an unsupported canvas",
+                ));
+            }
+            Some((props.opening.clone(), props.closing, width, height))
+        } else {
+            None
+        };
+        Ok(Self {
+            data,
+            parts,
+            cache_relationship_value,
+            slots,
+            source_canvas,
+        })
+    }
+
+    /// Number of ordered editable nodes in the template.
+    pub fn node_count(&self) -> usize {
+        self.slots.len()
+    }
+
+    fn nodes(&self) -> Vec<(String, String)> {
+        self.slots
+            .iter()
+            .map(|slot| {
+                let text = self
+                    .data
+                    .points()
+                    .iter()
+                    .find(|point| point.model_id == slot.id)
+                    .and_then(|point| point.text.as_ref())
+                    .map_or_else(String::new, |text| text.plain_text());
+                (slot.key.clone(), text)
+            })
+            .collect()
+    }
+
+    fn edited_parts(
+        &self,
+        replacements: &[(usize, &str, Option<&str>)],
+        cache_relationship: Option<&str>,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
+        let mut typed = self.data.clone();
+        let mut data_edits = Vec::new();
+        let mut drawing_edits = Vec::new();
+        if let Some(id) = cache_relationship {
+            data_edits.push((
+                self.cache_relationship_value.clone(),
+                crate::escape_word_attribute(id).into_bytes(),
+            ));
+        }
+        for &(index, text, key) in replacements {
+            let slot = &self.slots[index];
+            oxml_core::xml::reject_non_xml_characters("diagram node text", text)?;
+            typed.set_node_text(&slot.id, text)?;
+            let value = typed
+                .points()
+                .iter()
+                .find(|point| point.model_id == slot.id)
+                .and_then(|point| point.text.as_ref())
+                .ok_or_else(|| word_diagram_error("selected diagram text disappeared"))?
+                .plain_text();
+            slot.data_text.edits(&value, &mut data_edits);
+            for span in &slot.cached_text {
+                span.edits(&value, &mut drawing_edits);
+            }
+            if let Some(key) = key.filter(|key| *key != slot.key) {
+                let value = crate::escape_word_attribute(key);
+                if let Some(range) = &slot.key_value {
+                    data_edits.push((range.clone(), value.into_bytes()));
+                } else {
+                    let mut suffix = 0;
+                    let prefix = loop {
+                        let prefix = format!("rdxdiag{suffix}");
+                        if !self.parts[0]
+                            .windows(prefix.len())
+                            .any(|bytes| bytes == prefix.as_bytes())
+                        {
+                            break prefix;
+                        }
+                        suffix += 1;
+                    };
+                    let at = slot.point_open_end - 1;
+                    let mut declarations = format!(
+                        " xmlns:{prefix}=\"{WORD_DIAGRAM_KEY_NS}\" {prefix}:key=\"{value}\""
+                    );
+                    if let Some(range) = &slot.ignorable {
+                        data_edits.push((range.end..range.end, format!(" {prefix}").into_bytes()));
+                    } else {
+                        let mc = format!("{prefix}mc");
+                        declarations.push_str(&format!(
+                            " xmlns:{mc}=\"{MC_NS}\" {mc}:Ignorable=\"{prefix}\""
+                        ));
+                    }
+                    data_edits.push((at..at, declarations.into_bytes()));
+                }
+            }
+        }
+        if replacements.iter().any(|(_, _, key)| key.is_some())
+            && let Some((opening, closing, width, height)) = &self.source_canvas
+        {
+            let transform = format!(
+                "<a:xfrm xmlns:a=\"{}\"><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{width}\" cy=\"{height}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{width}\" cy=\"{height}\"/></a:xfrm>",
+                drawing_ns::A
+            );
+            if let Some(end) = closing {
+                drawing_edits.push((*end..*end, transform.into_bytes()));
+            } else {
+                let raw = &self.parts[4][opening.clone()];
+                let name = raw[1..]
+                    .split(|byte| byte.is_ascii_whitespace() || *byte == b'/')
+                    .next()
+                    .ok_or_else(|| word_diagram_error("diagram canvas name is absent"))?;
+                let mut expansion = raw[..raw.len() - 2].to_vec();
+                expansion.extend_from_slice(b">");
+                expansion.extend_from_slice(transform.as_bytes());
+                expansion.extend_from_slice(b"</");
+                expansion.extend_from_slice(name);
+                expansion.extend_from_slice(b">");
+                drawing_edits.push((opening.clone(), expansion));
+            }
+        }
+        let splice = |original: &[u8], mut edits: Vec<(Range<usize>, Vec<u8>)>| {
+            let mut bytes = original.to_vec();
+            edits.sort_by_key(|(span, _)| span.start);
+            for (span, replacement) in edits.into_iter().rev() {
+                bytes.splice(span, replacement);
+            }
+            bytes
+        };
+        Ok((
+            splice(&self.parts[0], data_edits),
+            splice(&self.parts[4], drawing_edits),
+        ))
+    }
+}
+
+fn qualify_word_diagram_layout(
+    layout: &oxml_drawing::diagram::CT_DiagramLayoutDefinition,
+) -> Result<()> {
+    use oxml_drawing::diagram::{DiagramRenderInstruction, DiagramRenderInstructionKind as Kind};
+    fn attr<'a>(node: &'a DiagramRenderInstruction, name: &str) -> Option<&'a str> {
+        node.attributes
+            .iter()
+            .find_map(|(key, value)| (key == name).then_some(value.as_str()))
+    }
+    fn admitted(node: &DiagramRenderInstruction) -> bool {
+        match &node.kind {
+            Kind::Algorithm => {
+                if !matches!(attr(node, "type"), Some("snake" | "tx" | "sp")) {
+                    return false;
+                }
+            }
+            Kind::Parameter => {
+                if !matches!(
+                    (attr(node, "type"), attr(node, "val")),
+                    (Some("grDir"), Some("tL" | "tR"))
+                        | (Some("flowDir"), Some("row"))
+                        | (Some("contDir"), Some("sameDir"))
+                        | (Some("off"), Some("ctr"))
+                ) {
+                    return false;
+                }
+            }
+            Kind::Condition => {
+                if (
+                    attr(node, "func"),
+                    attr(node, "arg"),
+                    attr(node, "op"),
+                    attr(node, "val"),
+                ) != (Some("var"), Some("dir"), Some("equ"), Some("norm"))
+                {
+                    return false;
+                }
+            }
+            Kind::Unsupported(_) => return false,
+            Kind::Shape if !matches!(attr(node, "type"), None | Some("rect")) => return false,
+            _ => {}
+        }
+        node.children.iter().all(admitted)
+    }
+    fn contains_algorithm(node: &DiagramRenderInstruction, algorithm: &str) -> bool {
+        (node.kind == Kind::Algorithm && attr(node, "type") == Some(algorithm))
+            || node
+                .children
+                .iter()
+                .any(|child| contains_algorithm(child, algorithm))
+    }
+    let projection = layout.render_projection();
+    if layout.unique_id.as_deref()
+        != Some("urn:microsoft.com/office/officeart/2005/8/layout/default")
+        || !layout.categories.iter().any(|category| category == "list")
+        || !projection.root.as_ref().is_some_and(|root| {
+            root.kind == Kind::LayoutNode
+                && attr(root, "name") == Some("diagram")
+                && admitted(root)
+                && ["snake", "tx", "sp"]
+                    .into_iter()
+                    .all(|algorithm| contains_algorithm(root, algorithm))
+                && root.children.iter().any(|node| node.kind == Kind::Choose)
+                && root.children.iter().any(|node| {
+                    node.kind == Kind::ForEach
+                        && attr(node, "axis") == Some("ch")
+                        && attr(node, "ptType") == Some("node")
+                        && node.children.iter().any(|child| {
+                            child.kind == Kind::LayoutNode && attr(child, "name") == Some("node")
+                        })
+                })
+        })
+    {
+        return Err(word_diagram_error(
+            "unsupported Word diagram layout program",
+        ));
+    }
+    Ok(())
+}
+
+fn diagram_word_slots(
+    data: &oxml_drawing::diagram::CT_DiagramData,
+    data_xml: &DiagramXml,
+    points: &HashMap<&str, usize>,
+    cache: &DiagramXml,
+    root: &str,
+) -> Result<(Vec<DiagramSlot>, usize)> {
+    use oxml_drawing::diagram::{
+        DGM_NS, DiagramConnectionKind as Connection, DiagramPointKind as Point,
+    };
+    let tree = cache.unique(0, WORD_DIAGRAM_DSP_NS, b"spTree")?;
+    let frame = cache.unique(tree, WORD_DIAGRAM_DSP_NS, b"grpSpPr")?;
+    let mut ids = HashSet::new();
+    let mut data_order = data
+        .points()
+        .iter()
+        .filter(|point| point.kind == Point::Node)
+        .peekable();
+    if data_order.peek().is_none() {
+        return Err(word_diagram_error("diagram has no editable list nodes"));
+    }
+    let mut connections = HashMap::new();
+    let mut presentations = HashMap::new();
+    let mut presentation_parents = HashMap::new();
+    let point_has_kind = |id: &str, kind: &[u8]| {
+        data_xml.nodes[points[id]]
+            .attr("", b"type")
+            .unwrap_or("node")
+            .as_bytes()
+            == kind
+    };
+    for edge in data.connections() {
+        let src = edge.source_id.as_str();
+        let dst = edge.destination_id.as_str();
+        if edge.model_id.is_empty()
+            || points.contains_key(edge.model_id.as_str())
+            || !ids.insert(edge.model_id.as_str())
+            || !points.contains_key(src)
+            || !points.contains_key(dst)
+        {
+            return Err(word_diagram_error(
+                "diagram has missing or duplicate connection identities",
+            ));
+        }
+        let owned = match edge.kind {
+            Connection::ParentOf => {
+                src == root
+                    && point_has_kind(dst, b"node")
+                    && connections.insert(dst, edge.source_order).is_none()
+            }
+            Connection::PresentationOf => {
+                !point_has_kind(src, b"pres")
+                    && point_has_kind(dst, b"pres")
+                    && presentations.insert(dst, src).is_none()
+                    && data_xml.nodes[data_xml.unique(points[dst], DGM_NS, b"prSet")?]
+                        .attr("", b"presAssocID")
+                        == Some(src)
+            }
+            Connection::PresentationParentOf => {
+                point_has_kind(src, b"pres")
+                    && point_has_kind(dst, b"pres")
+                    && presentation_parents.insert(dst, src).is_none()
+            }
+            Connection::Other(_) => false,
+        };
+        if !owned {
+            return Err(word_diagram_error(
+                "diagram connection roles are unsupported or ambiguous",
+            ));
+        }
+    }
+    for &start in presentation_parents.keys() {
+        let mut point = start;
+        for _ in 0..presentation_parents.len() {
+            let Some(next) = presentation_parents.get(point) else {
+                break;
+            };
+            if *next == start {
+                return Err(word_diagram_error(
+                    "diagram presentation connections form a cycle",
+                ));
+            }
+            point = next;
+        }
+    }
+    let mut by_point: HashMap<&str, Vec<DiagramTextSpan>> = HashMap::new();
+    for shape in cache.children(tree, WORD_DIAGRAM_DSP_NS, b"sp") {
+        let model = cache.nodes[shape]
+            .attr("", b"modelId")
+            .ok_or_else(|| word_diagram_error("diagram cache shape lacks a presentation point"))?;
+        let owner = *presentations
+            .get(model)
+            .ok_or_else(|| word_diagram_error("diagram cache shape has no data connection"))?;
+        let point = points[model];
+        let props = &data_xml.nodes[data_xml.unique(point, DGM_NS, b"prSet")?];
+        if data_xml.nodes[point].attr("", b"type") != Some("pres")
+            || props.attr("", b"presAssocID") != Some(owner)
+        {
+            return Err(word_diagram_error(
+                "diagram cache presentation ownership does not match",
+            ));
+        }
+        if data_xml
+            .children(points[owner], DGM_NS, b"t")
+            .next()
+            .is_some()
+        {
+            let body = cache.unique(shape, WORD_DIAGRAM_DSP_NS, b"txBody")?;
+            by_point.entry(owner).or_default().push(cache.text(body)?);
+        }
+    }
+    let mut slots = Vec::new();
+    let mut orders = HashSet::new();
+    let mut seen_keys = HashSet::new();
+    for point in data_order {
+        let id = point.model_id.as_str();
+        let node = &data_xml.nodes[points[id]];
+        let key = node
+            .attr(WORD_DIAGRAM_KEY_NS, b"key")
+            .unwrap_or(id)
+            .to_owned();
+        if key.is_empty()
+            || !seen_keys.insert(key.clone())
+            || point.text.is_none()
+            || !connections
+                .get(id)
+                .is_some_and(|order| orders.insert(*order))
+        {
+            return Err(word_diagram_error(
+                "diagram list node is uneditable or has duplicate identity",
+            ));
+        }
+        let text = data_xml.unique(points[id], DGM_NS, b"t")?;
+        slots.push(DiagramSlot {
+            id: point.model_id.clone(),
+            key,
+            point_open_end: node.opening.end,
+            key_value: node
+                .attribute(WORD_DIAGRAM_KEY_NS, b"key")
+                .map(|attr| attr.span.clone()),
+            ignorable: node
+                .attribute(MC_NS, b"Ignorable")
+                .map(|attr| attr.span.clone()),
+            data_text: data_xml.text(text)?,
+            cached_text: by_point
+                .remove(id)
+                .ok_or_else(|| word_diagram_error("diagram list node has no cached text shape"))?,
+        });
+    }
+    if !by_point.is_empty() {
+        return Err(word_diagram_error(
+            "diagram cache has unsupported editable shapes",
+        ));
+    }
+    Ok((slots, frame))
 }
 
 /// Frozen facts for one admitted physical picture in a checked paragraph.
@@ -16238,6 +17097,7 @@ pub struct Document {
     pub(crate) embedded_invalidated_signatures: HashSet<(String, String)>,
     /// Whether retained package signature evidence is known invalid.
     pub(crate) package_signatures_invalidated: bool,
+    diagram_document_id: u64,
     /// Relationship-resolved glossary and building-block entries.
     pub(crate) glossary: Option<Arc<rdocx_oxml::glossary::CT_GlossaryDocument>>,
     /// Existing glossary relationship target.
@@ -44263,6 +45123,7 @@ impl Document {
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated: false,
+            diagram_document_id: next_diagram_document_id(),
             glossary: None,
             glossary_part_name: None,
             glossary_dirty: false,
@@ -44553,6 +45414,7 @@ impl Document {
             comments_extended_owned: self.comments_extended_owned,
             embedded_invalidated_signatures: self.embedded_invalidated_signatures.clone(),
             package_signatures_invalidated: self.package_signatures_invalidated,
+            diagram_document_id: self.diagram_document_id,
             glossary: {
                 #[cfg(debug_assertions)]
                 note_template_comment_work(TemplateCommentWork {
@@ -48640,6 +49502,7 @@ impl Document {
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated,
+            diagram_document_id: next_diagram_document_id(),
             glossary: glossary.map(Arc::new),
             glossary_part_name,
             glossary_dirty: false,
@@ -50910,6 +51773,7 @@ impl Document {
         reopened.comments_extended_owned = comments_extended_owned;
         reopened.embedded_invalidated_signatures = embedded_invalidated_signatures;
         reopened.package_signatures_invalidated = package_signatures_invalidated;
+        reopened.diagram_document_id = self.diagram_document_id;
         let mut group_copies = self.group_copies;
         group_copies.absorb(reopened.group_copies);
         reopened.group_copies = group_copies;
@@ -71636,6 +72500,18 @@ impl Document {
             width,
             height,
         )?;
+        candidate.insert_story_checked_drawing_run(position, run, drawing_id)?;
+        Ok((Box::new(candidate), drawing_id, relationship_id))
+    }
+
+    fn insert_story_checked_drawing_run(
+        &mut self,
+        position: &StoryRunPosition,
+        run: CT_R,
+        drawing_id: u32,
+    ) -> Result<()> {
+        let candidate = self;
+        let story = &position.location.story;
         let paired = if matches!(story.kind, StoryKind::TextBox | StoryKind::TableCell) {
             let (source, owner, item, _) = candidate
                 .story_range_paragraph_source_with_calculations(
@@ -71663,14 +72539,24 @@ impl Document {
                 let mut branch_run = run.clone();
                 if range != selected {
                     let RunContent::Drawing(drawing) = &mut branch_run.content[0] else {
-                        unreachable!("chart assembly creates one drawing");
+                        unreachable!("checked assembly creates one drawing");
                     };
-                    drawing
+                    let inline = drawing
                         .inline
                         .as_mut()
-                        .expect("chart assembly creates an inline drawing")
-                        .doc_pr_id =
+                        .expect("checked assembly creates an inline drawing");
+                    inline.doc_pr_id =
                         Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+                    if inline.diagram_data_rel_id.is_some()
+                        && let Some(raw) = &mut inline.raw_xml
+                    {
+                        let source = DiagramXml::parse(raw)?;
+                        let doc_pr = &source.nodes[source.unique(0, drawing_ns::WP, b"docPr")?];
+                        let id = doc_pr.attribute("", b"id").ok_or_else(|| {
+                            word_diagram_error("missing diagram drawing ID source")
+                        })?;
+                        raw.splice(id.span.clone(), inline.doc_pr_id.to_string().bytes());
+                    }
                 }
                 paragraph
                     .insert_accepted_run(position.run_index, branch_run)
@@ -71690,7 +72576,7 @@ impl Document {
             for (range, replacement) in updates.into_iter().rev() {
                 source.splice(range, replacement);
             }
-            set_story_source_xml(&mut candidate, &story.part_name, source)?;
+            set_story_source_xml(candidate, &story.part_name, source)?;
         } else {
             let mut paragraph = CT_P::new();
             paragraph.runs.push(run);
@@ -71702,7 +72588,431 @@ impl Document {
                 .register_nested_story_drawing(story, drawing_id);
         }
         candidate.invalidate_layout();
-        Ok((Box::new(candidate), drawing_id, relationship_id))
+        Ok(())
+    }
+
+    /// Insert an editable diagram at a checked accepted-run boundary.
+    pub fn insert_diagram_at(
+        &mut self,
+        position: &StoryRunPosition,
+        spec: &DiagramSpec,
+    ) -> Result<DiagramOccurrence> {
+        let (candidate, drawing_id, data_id) = self.stage_story_diagram(position, spec)?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let occurrence =
+            reopened.reopened_story_diagram(&position.location, drawing_id, &data_id)?;
+        if occurrence.source_stamp.is_none() || occurrence.nodes != spec.nodes {
+            return Err(word_diagram_error(
+                "authored diagram did not reopen with the requested nodes",
+            ));
+        }
+        self.commit_staged_mutation(reopened);
+        Ok(occurrence)
+    }
+
+    fn stage_story_diagram(
+        &self,
+        position: &StoryRunPosition,
+        spec: &DiagramSpec,
+    ) -> Result<(Box<Self>, u32, String)> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(word_diagram_error(
+                "diagrams cannot be inserted in comments",
+            ));
+        }
+        checked_drawing_extent(spec.width, 1)?;
+        checked_drawing_extent(spec.height, 1)?;
+        if spec.nodes.len() != spec.template.node_count() {
+            return Err(word_diagram_error(
+                "diagram nodes must match the template slot count",
+            ));
+        }
+        let mut keys = HashSet::new();
+        for (key, text) in &spec.nodes {
+            if key.is_empty() || !keys.insert(key) {
+                return Err(word_diagram_error(
+                    "diagram node keys must be unique and nonempty",
+                ));
+            }
+            oxml_core::xml::reject_non_xml_characters("diagram node key", key)?;
+            oxml_core::xml::reject_non_xml_characters("diagram node text", text)?;
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
+        if position.run_index > Self::story_paragraph_run_boundary_count(snapshot.xml())? {
+            return Err(word_diagram_error("diagram run boundary is out of range"));
+        }
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+        // Cached shapes use theme references. A new document needs the standard
+        // theme, while a destination with its own theme keeps that theme.
+        candidate.ensure_authored_chart_theme()?;
+        let owner = &position.location.story.part_name;
+        let mut part_names = Vec::with_capacity(WORD_DIAGRAM_ROLES.len());
+        let mut ids = Vec::with_capacity(WORD_DIAGRAM_ROLES.len());
+        for (stem, role, _) in WORD_DIAGRAM_ROLES {
+            let part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/diagrams",
+                stem,
+                "xml",
+            )?;
+            ids.push(candidate.add_relative_internal_relationship_checked(owner, role, &part)?);
+            part_names.push(part);
+        }
+        let edits: Vec<_> = spec
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(index, (key, text))| (index, text.as_str(), Some(key.as_str())))
+            .collect();
+        let (data, drawing) = spec.template.edited_parts(&edits, Some(&ids[4]))?;
+        if rdocx_oxml::drawing::extract_diagram_drawing_rel_id(&data).as_deref()
+            != Some(ids[4].as_str())
+        {
+            return Err(word_diagram_error(
+                "diagram cache relationship remap did not reopen",
+            ));
+        }
+        let parts = [
+            data,
+            spec.template.parts[1].clone(),
+            spec.template.parts[2].clone(),
+            spec.template.parts[3].clone(),
+            drawing,
+        ];
+        for ((part, bytes), (_, _, content_type)) in
+            part_names.into_iter().zip(parts).zip(WORD_DIAGRAM_ROLES)
+        {
+            candidate.package.set_part(&part, bytes);
+            candidate
+                .package
+                .content_types
+                .add_override(&part, content_type);
+            Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&part);
+        }
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+        let xml = format!(
+            concat!(
+                "<w:p xmlns:w=\"{w}\"><w:r><w:drawing>",
+                "<wp:inline xmlns:wp=\"{wp}\" xmlns:a=\"{a}\" xmlns:dgm=\"{dgm}\" xmlns:r=\"{r}\">",
+                "<wp:extent cx=\"{width}\" cy=\"{height}\"/><wp:docPr id=\"{id}\" name=\"Diagram {id}\"/>",
+                "<a:graphic><a:graphicData uri=\"{dgm}\"><dgm:relIds r:dm=\"{dm}\" r:lo=\"{lo}\" r:qs=\"{qs}\" r:cs=\"{cs}\"/>",
+                "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+            ),
+            w = W_NS,
+            wp = drawing_ns::WP,
+            a = drawing_ns::A,
+            dgm = oxml_drawing::diagram::DGM_NS,
+            r = drawing_ns::R,
+            width = spec.width.to_emu(),
+            height = spec.height.to_emu(),
+            id = drawing_id,
+            dm = ids[0],
+            lo = ids[1],
+            qs = ids[2],
+            cs = ids[3]
+        );
+        let mut paragraph = CT_P::from_xml_fragment(xml.as_bytes())?;
+        candidate.insert_story_checked_drawing_run(
+            position,
+            paragraph.runs.remove(0),
+            drawing_id,
+        )?;
+        Ok((Box::new(candidate), drawing_id, ids.swap_remove(0)))
+    }
+
+    /// Inventory accepted diagrams, including unsupported imported graphs.
+    pub fn diagrams(&self) -> Result<Vec<DiagramOccurrence>> {
+        let mut diagrams = Vec::new();
+        let mut seen_pairs = HashSet::new();
+        let mut source_owners = HashMap::new();
+        let inventory = self.story_range_paragraph_sources(None)?;
+        for (source_index, _, span, location, xml) in inventory.paragraphs {
+            let occurrences = self.diagram_occurrences_in_paragraph(&location, &xml)?;
+            if occurrences.is_empty() {
+                continue;
+            }
+            let pair = if matches!(
+                location.story.kind,
+                StoryKind::TextBox | StoryKind::TableCell
+            ) {
+                let source = &inventory.sources[source_index];
+                let owners = match source_owners.entry(source_index) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                        scan_story_owners(&source.xml, source.root_kind, false, None)?,
+                    ),
+                };
+                owners
+                    .iter()
+                    .find(|owner| {
+                        owner.kind == location.story.kind
+                            && owner.owner_index == location.story.owner_index
+                    })
+                    .and_then(|owner| {
+                        paired_scoped_ranges(&source.xml, owner, &span, None, None)
+                            .ok()
+                            .flatten()
+                    })
+                    .and_then(|ranges| ranges.iter().map(|range| range.start).min())
+            } else {
+                None
+            };
+            for (ordinal, occurrence) in occurrences.into_iter().enumerate() {
+                if pair.is_none_or(|start| {
+                    seen_pairs.insert((
+                        source_index,
+                        start,
+                        ordinal,
+                        occurrence.relationship_id.clone(),
+                    ))
+                }) {
+                    diagrams.push(occurrence);
+                }
+            }
+        }
+        Ok(diagrams)
+    }
+
+    fn diagram_occurrences_in_paragraph(
+        &self,
+        location: &ContentLocation,
+        xml: &[u8],
+    ) -> Result<Vec<DiagramOccurrence>> {
+        let mut occurrences = Vec::new();
+        let paragraph = CT_P::from_xml_fragment(xml)?;
+        for path in paragraph.accepted_run_paths() {
+            let Some(run) = paragraph.accepted_run(&path) else {
+                continue;
+            };
+            for drawing in run
+                .content
+                .iter()
+                .filter_map(|child| match child {
+                    RunContent::Drawing(drawing) => Some(drawing),
+                    _ => None,
+                })
+                .chain(run.alt_drawings.iter())
+            {
+                let facts = drawing
+                    .inline
+                    .as_ref()
+                    .map(|d| {
+                        (
+                            d.doc_pr_id,
+                            &d.diagram_data_rel_id,
+                            &d.raw_xml,
+                            (d.extent_cx.0, d.extent_cy.0),
+                        )
+                    })
+                    .or_else(|| {
+                        drawing.anchor.as_ref().map(|d| {
+                            (
+                                d.doc_pr_id,
+                                &d.diagram_data_rel_id,
+                                &d.raw_xml,
+                                (d.extent_cx.0, d.extent_cy.0),
+                            )
+                        })
+                    });
+                let Some((drawing_id, Some(data), Some(raw), extent)) = facts else {
+                    continue;
+                };
+                let mut occurrence = DiagramOccurrence {
+                    location: location.clone(),
+                    drawing_id,
+                    relationship_id: data.clone(),
+                    nodes: Vec::new(),
+                    relationship_ids: diagram_word_role_ids(raw).unwrap_or_default(),
+                    document_id: self.diagram_document_id,
+                    extent,
+                    source_stamp: None,
+                };
+                if let Ok((_, template, stamp)) = self.resolve_word_diagram(&occurrence) {
+                    occurrence.nodes = template.nodes();
+                    occurrence.source_stamp = Some(stamp);
+                }
+                let offset = unique_chart_drawing_offset(xml, raw).unwrap_or(usize::MAX);
+                occurrences.push((offset, occurrence));
+            }
+        }
+        occurrences.sort_by_key(|(offset, _)| *offset);
+        Ok(occurrences
+            .into_iter()
+            .map(|(_, occurrence)| occurrence)
+            .collect())
+    }
+
+    fn resolve_word_diagram(
+        &self,
+        occurrence: &DiagramOccurrence,
+    ) -> Result<([String; 5], DiagramTemplate, u64)> {
+        use std::hash::{Hash, Hasher};
+        let owner = &occurrence.location.story.part_name;
+        let [data_id, lo, qs, cs] = &occurrence.relationship_ids;
+        if data_id.as_deref() != Some(occurrence.relationship_id.as_str()) {
+            return Err(word_diagram_error(
+                "diagram has no uniquely qualified data role",
+            ));
+        }
+        let resolved: Vec<_> = [data_id, lo, qs, cs]
+            .into_iter()
+            .zip(WORD_DIAGRAM_ROLES)
+            .map(|(id, (_, role, mime))| {
+                self.word_chart_related_part(
+                    owner,
+                    id.as_deref()
+                        .ok_or_else(|| word_diagram_error("diagram role is absent"))?,
+                    role,
+                    mime,
+                )
+            })
+            .collect::<Result<_>>()?;
+        let [data, layout, style, colors]: [String; 4] =
+            resolved.try_into().expect("four diagram roles");
+        let data_part = self.package.get_part(&data).expect("resolved diagram data");
+        let drawing_id = rdocx_oxml::drawing::extract_diagram_drawing_rel_id(data_part)
+            .ok_or_else(|| word_diagram_error("diagram cache extension is absent or ambiguous"))?;
+        let drawing = self.word_chart_related_part(
+            owner,
+            &drawing_id,
+            WORD_DIAGRAM_ROLES[4].1,
+            WORD_DIAGRAM_ROLES[4].2,
+        )?;
+        let part_names = [data, layout, style, colors, drawing];
+        let parts = part_names
+            .each_ref()
+            .map(|name| self.package.get_part(name).expect("resolved diagram role"));
+        let template = DiagramTemplate::from_story_parts(parts, occurrence.extent)?;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        (owner, &part_names, parts).hash(&mut hasher);
+        Ok((part_names, template, hasher.finish()))
+    }
+
+    fn reopened_story_diagram(
+        &self,
+        old: &ContentLocation,
+        drawing_id: u32,
+        data_id: &str,
+    ) -> Result<DiagramOccurrence> {
+        for (location, xml) in self.story_range_paragraphs()? {
+            if location.story.kind == old.story.kind
+                && location.story.owner_index == old.story.owner_index
+                && location.story.part_name == old.story.part_name
+                && location.index_path == old.index_path
+            {
+                return self
+                    .diagram_occurrences_in_paragraph(&location, &xml)?
+                    .into_iter()
+                    .find(|diagram| {
+                        diagram.drawing_id == drawing_id && diagram.relationship_id == data_id
+                    })
+                    .ok_or_else(|| word_diagram_error("diagram occurrence is stale or foreign"));
+            }
+        }
+        Err(word_diagram_error("diagram paragraph is stale or foreign"))
+    }
+
+    fn checked_word_diagram(
+        &self,
+        occurrence: &DiagramOccurrence,
+    ) -> Result<([String; 5], DiagramTemplate)> {
+        if occurrence.document_id != self.diagram_document_id {
+            return Err(word_diagram_error(
+                "diagram occurrence belongs to another document",
+            ));
+        }
+        if self.reopened_story_diagram(
+            &occurrence.location,
+            occurrence.drawing_id,
+            &occurrence.relationship_id,
+        )? != *occurrence
+        {
+            return Err(word_diagram_error("diagram occurrence source changed"));
+        }
+        let (names, template, stamp) = self.resolve_word_diagram(occurrence)?;
+        if occurrence.source_stamp != Some(stamp) {
+            return Err(word_diagram_error("diagram occurrence is not editable"));
+        }
+        Ok((names, template))
+    }
+
+    /// Obtain an owned editable template from a checked diagram occurrence.
+    pub fn diagram_template(&self, occurrence: &DiagramOccurrence) -> Result<DiagramTemplate> {
+        self.checked_word_diagram(occurrence)
+            .map(|(_, template)| template)
+    }
+
+    /// Edit one data node and all of its corresponding cached text in one candidate.
+    pub fn set_diagram_node_text(
+        &mut self,
+        occurrence: &DiagramOccurrence,
+        node_id: &str,
+        text: &str,
+    ) -> Result<DiagramOccurrence> {
+        let (part_names, template) = self.checked_word_diagram(occurrence)?;
+        let index = template
+            .slots
+            .iter()
+            .position(|slot| slot.key == node_id)
+            .ok_or_else(|| word_diagram_error("unknown editable diagram node"))?;
+        if occurrence.nodes[index].1 == text {
+            return Ok(occurrence.clone());
+        }
+        // A shared physical data or drawing part must not change a different occurrence.
+        let selected_parts = [part_identity(&part_names[0]), part_identity(&part_names[4])];
+        let mut incoming = [0; 2];
+        let relationship_groups = std::iter::once(("/", &self.package.package_rels)).chain(
+            self.package
+                .part_rels
+                .iter()
+                .map(|(owner, rels)| (owner.as_str(), rels)),
+        );
+        for (owner, rels) in relationship_groups {
+            for edge in rels
+                .items
+                .iter()
+                .filter(|edge| relationship_is_internal(edge))
+            {
+                let physical = part_identity(&OpcPackage::resolve_rel_target(owner, &edge.target));
+                if let Some(index) = selected_parts.iter().position(|part| part == &physical) {
+                    incoming[index] += 1;
+                }
+            }
+        }
+        let owner = part_identity(&occurrence.location.story.part_name);
+        if incoming != [1, 1]
+            || self.diagrams()?.iter().any(|other| {
+                other != occurrence
+                    && other.relationship_id == occurrence.relationship_id
+                    && part_identity(&other.location.story.part_name) == owner
+            })
+        {
+            return Err(word_diagram_error(
+                "diagram data or cache is shared by another occurrence",
+            ));
+        }
+        let (data, drawing) = template.edited_parts(&[(index, text, None)], None)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        candidate.package.set_part(&part_names[0], data);
+        candidate.package.set_part(&part_names[4], drawing);
+        candidate.invalidate_layout();
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        let updated = reopened.reopened_story_diagram(
+            &occurrence.location,
+            occurrence.drawing_id,
+            &occurrence.relationship_id,
+        )?;
+        if updated.source_stamp.is_none()
+            || updated.nodes.get(index).is_none_or(|pair| pair.1 != text)
+        {
+            return Err(word_diagram_error(
+                "edited diagram did not reopen with the requested text",
+            ));
+        }
+        self.commit_staged_mutation(reopened);
+        Ok(updated)
     }
 
     /// List accepted chart occurrences in physical story and source order.
@@ -86026,8 +87336,6 @@ impl Document {
         let mut charts = HashMap::new();
         let mut diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape> =
             HashMap::new();
-        let mut diagram_data_parts: Vec<(String, String)> = Vec::new();
-        let mut diagram_drawing_targets: HashMap<String, String> = HashMap::new();
         let mut hyperlink_urls: HashMap<String, String> = HashMap::new();
         let mut footnotes = None;
         let mut endnotes = None;
@@ -86204,55 +87512,81 @@ impl Document {
                             }
                         }
                     }
-                    t if rel_types::is_same_relationship_type(t, rel_types::DIAGRAM_DATA)
-                        && relationship_is_internal(rel) =>
-                    {
-                        let part_name =
-                            OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
-                        diagram_data_parts.push((rel.id.clone(), part_name));
-                    }
-                    t if (rel_types::is_same_relationship_type(t, rel_types::DIAGRAM_DRAWING)
-                        || t == "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramDrawing")
-                        && relationship_is_internal(rel) =>
-                    {
-                        let part_name =
-                            OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
-                        diagram_drawing_targets.insert(rel.id.clone(), part_name);
-                    }
                     _ => {}
                 }
             }
         }
 
-        for (data_rel_id, data_part_name) in diagram_data_parts {
-            let Some(data_xml) = self.package.get_part(&data_part_name) else {
+        let mut diagram_owners = HashSet::new();
+        for (story, owner) in &story_part_names {
+            let (scope, scope_media) = match story {
+                rdocx_layout::WordStory::Header { relationship_id }
+                | rdocx_layout::WordStory::Footer { relationship_id } => {
+                    (Some(relationship_id.as_str()), true)
+                }
+                rdocx_layout::WordStory::Footnote { .. }
+                | rdocx_layout::WordStory::Endnote { .. } => (Some(owner.as_str()), false),
+                rdocx_layout::WordStory::Document => (None, false),
+                _ => continue,
+            };
+            if !diagram_owners.insert((owner, scope)) {
+                continue;
+            }
+            let Some(relationships) = self.package.get_part_rels(owner) else {
                 continue;
             };
-            let Some(drawing_rel_id) =
-                rdocx_oxml::drawing::extract_diagram_drawing_rel_id(data_xml)
-            else {
-                continue;
-            };
-            let Some(drawing_part_name) = diagram_drawing_targets.get(&drawing_rel_id) else {
-                continue;
-            };
-            if let Some(drawing_xml) = self.package.get_part(drawing_part_name)
-                && let Ok(mut group) = rdocx_oxml::drawing::parse_diagram_drawing(drawing_xml)
-                && !group.children.is_empty()
-            {
-                if let Some(drawing_rels) = self.package.get_part_rels(drawing_part_name) {
-                    for img_rel in drawing_rels.items.iter().filter(|item| {
+            for data in &relationships.items {
+                if !rel_types::is_same_relationship_type(&data.rel_type, rel_types::DIAGRAM_DATA)
+                    || !relationship_is_internal(data)
+                {
+                    continue;
+                }
+                let data_part = OpcPackage::resolve_rel_target(owner, &data.target);
+                let Some(drawing_id) = self
+                    .package
+                    .get_part(&data_part)
+                    .and_then(rdocx_oxml::drawing::extract_diagram_drawing_rel_id)
+                else {
+                    continue;
+                };
+                let mut matching = relationships
+                    .items
+                    .iter()
+                    .filter(|item| item.id == drawing_id);
+                let Some(drawing) = matching.next().filter(|item| {
+                    relationship_is_internal(item) && (
+                        rel_types::is_same_relationship_type(&item.rel_type, rel_types::DIAGRAM_DRAWING)
+                        || item.rel_type == "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramDrawing")
+                }) else {
+                    continue;
+                };
+                if matching.next().is_some() {
+                    continue;
+                }
+                let drawing_part = OpcPackage::resolve_rel_target(owner, &drawing.target);
+                let Some(mut group) = self
+                    .package
+                    .get_part(&drawing_part)
+                    .and_then(|xml| rdocx_oxml::drawing::parse_diagram_drawing(xml).ok())
+                    .filter(|group| !group.children.is_empty())
+                else {
+                    continue;
+                };
+                let key =
+                    scope.map_or_else(|| data.id.clone(), |scope| format!("{scope}\0{}", data.id));
+                if let Some(drawing_rels) = self.package.get_part_rels(&drawing_part) {
+                    for image in drawing_rels.items.iter().filter(|item| {
                         rel_types::is_same_relationship_type(&item.rel_type, rel_types::IMAGE)
                             && relationship_is_internal(item)
                     }) {
                         let image_part =
-                            OpcPackage::resolve_rel_target(drawing_part_name, &img_rel.target);
-                        if let Some(data) = self.package.get_part(&image_part) {
+                            OpcPackage::resolve_rel_target(&drawing_part, &image.target);
+                        if let Some(bytes) = self.package.get_part(&image_part) {
                             images.insert(
-                                format!("{data_rel_id}\0{}", img_rel.id),
+                                format!("{key}\0{}", image.id),
                                 ImageData {
-                                    data: Arc::from(data),
-                                    content_type: oxml_media::resolve(data, &image_part)
+                                    data: Arc::from(bytes),
+                                    content_type: oxml_media::resolve(bytes, &image_part)
                                         .content_type()
                                         .to_owned(),
                                 },
@@ -86260,8 +87594,9 @@ impl Document {
                         }
                     }
                 }
-                group.prefix_image_embed_ids(&data_rel_id);
-                diagram_drawings.insert(data_rel_id, group);
+                // Header/footer media removes its part prefix during layout.
+                group.prefix_image_embed_ids(if scope_media { &data.id } else { &key });
+                diagram_drawings.insert(key, group);
             }
         }
 
@@ -87237,6 +88572,35 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
             _ => {}
         }
     }
+}
+
+fn diagram_word_role_ids(xml: &[u8]) -> Result<[Option<String>; 4]> {
+    let parsed = DiagramXml::parse(xml)?;
+    let graphic = parsed.unique(0, drawing_ns::A, b"graphic")?;
+    let container = parsed.unique(graphic, drawing_ns::A, b"graphicData")?;
+    let data = &parsed.nodes[container];
+    let actual = data
+        .attr("", b"uri")
+        .ok_or_else(|| word_diagram_error("diagram URI is absent"))?;
+    if !oxml_core::xml::is_same_ooxml_namespace_str(actual, oxml_drawing::diagram::DGM_NS) {
+        return Err(word_diagram_error("diagram URI does not own a role graph"));
+    }
+    let node = &parsed.nodes[parsed.unique(container, actual, b"relIds")?];
+    let mut result = [None, None, None, None];
+    for (slot, role) in result.iter_mut().zip([b"dm", b"lo", b"qs", b"cs"]) {
+        let mut matches = node.attributes.iter().filter_map(|attr| {
+            (attr.name == role
+                && oxml_core::xml::is_rel_namespace(attr.uri.as_bytes())
+                && !attr.value.is_empty())
+            .then_some(&attr.value)
+        });
+        let first = matches.next();
+        if matches.next().is_some() {
+            return Err(word_diagram_error("diagram role relationship is ambiguous"));
+        }
+        *slot = first.cloned();
+    }
+    Ok(result)
 }
 
 fn accepted_story_chart_drawings(xml: &[u8]) -> Result<Vec<(u32, String, Vec<u8>)>> {

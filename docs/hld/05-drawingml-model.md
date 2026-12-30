@@ -581,3 +581,15 @@ East Asian and complex-script faces remain independent typed font slots.
 Bullet scheme/start, colour, fractional size and font edit their own choices.
 An imported absolute point bullet size is preserved and is not reported as a
 fractional size or as a follows-text choice.
+
+
+## Shared SmartArt part models
+
+`oxml-drawing::diagram` owns the DrawingML data, layout, quick-style, color
+and cached drawing part types. The PowerPoint schema facade still exports
+those types and owns its graphic-payload relationship parser and remapper.
+Word qualifies an editable Basic Block List from the layout program,
+resource roles, node connections and cache mapping. A presentation point's
+`presAssocID` and the corresponding connection identify the data point.
+Use that mapping to locate cached text shapes without discarding their
+geometry or formatting.
