@@ -6,7 +6,8 @@
 content at valid story insertion points. Verify package ownership, preservation,
 and deterministic rendering against the pinned Word references. Qualify packed
 RGB page output for native previews. Align the public CI badge with pushes
-to main and qualify release CI when a native SemVer job is cancelled.
+to main and qualify release CI when a native SemVer job is cancelled. Ship
+new Word authoring in Rust, Python and WASM in this sprint.
 
 ## Spec references
 
@@ -18,6 +19,7 @@ to main and qualify release CI when a native SemVer job is cancelled.
   diagram projection, and page raster output.
 - `docs/hld/09-charts-spec.md`, for typed chart models and the native shared
   chart rendering contract.
+- `docs/hld/10-bindings-spec.md`, for the Python and WASM authoring contracts.
 - `docs/hld/12-testing-strategy.md`, for pinned Word differential,
   round-trip, and deterministic rendering evidence.
 - `docs/hld/15-build-and-toolchain.md`, for the CI badge and release evidence.
@@ -42,13 +44,15 @@ to main and qualify release CI when a native SemVer job is cancelled.
 
 F-297 establishes anchor and effect authoring for F-298. F-299 then consumes
 the shape and text box model for modern and transitional compatibility
-branches. F-300 through F-302 can proceed independently once their prior-story
-prerequisites hold. F-303 consumes the six authoring stories and gates their
+branches. F-300 through F-302 also consume F-297's checked WASM positions
+and can start after that provider and their other prerequisites complete. F-303 consumes the six authoring stories and gates their
 integrated layout. F-X438 qualifies the additive raster path on existing
 laid-out pages independently of that sequence. It is the S100 story for
 [PR #462](https://github.com/tensorbee/rdocx/pull/462). Review the patch
 against the packed RGB and PNG comparison gates below. F-X593 can proceed
-independently of the Word authoring and raster changes.
+independently of the Word authoring and raster changes. Schedule changes to
+shared Python wrappers and stubs, the WASM export module, and the installed
+package CI checks in separate waves when their files overlap.
 
 ## Definition of done for this sprint
 
@@ -62,3 +66,5 @@ independently of the Word authoring and raster changes.
   and records time and allocations separately from document layout.
 - F-X593 verifies the main-push badge and distinguishes cancelled SemVer
   jobs from completed failures in CI and release qualification.
+- The new Word authoring APIs pass public Python and WASM package tests, with
+  matching reopened object ownership and deterministic render checks.

@@ -3247,7 +3247,7 @@ oracles.
 Insert and edit charts in body, cells, headers, footers, notes, and text boxes
 where WordprocessingML permits them, with part-scoped embedded workbooks and
 deterministic relationships.
-**Depends on**: F-158, F-255, F-253.
+**Depends on**: F-158, F-255, F-253, F-297.
 **Test gate**: differential. Equivalent charts at every valid insertion point
 match Word package ownership and rendering.
 
@@ -3255,7 +3255,7 @@ match Word package ownership and rendering.
 Create and edit Word SmartArt and diagram parts through the shared typed model,
 including data, layout, colors, styles, relationships, and deterministic
 fallback rendering.
-**Depends on**: F-219, F-220, F-255.
+**Depends on**: F-219, F-220, F-255, F-297.
 **Test gate**: differential. A source-built Word diagram reopens, renders, and
 retains unsupported extension data like the pinned Word reference.
 
@@ -3263,7 +3263,7 @@ retains unsupported extension data like the pinned Word reference.
 Attach, replace, extract, and remove embedded packages, object icons, linked
 objects, and bounded alternative-format import parts without executing their
 payloads.
-**Depends on**: F-236, F-255.
+**Depends on**: F-236, F-255, F-297.
 **Test gate**: round-trip. Each safe object retains exact bytes and ownership,
 and removal leaves no orphan relationship or content-type override.
 

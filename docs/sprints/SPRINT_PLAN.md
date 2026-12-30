@@ -4069,7 +4069,8 @@ S100 keeps its separate drawing and native preview scope.
 
 **Goal**: complete the visible and packaged Word object surface across every
 valid insertion point without raw compatibility wrappers or executable payload
-execution. Align the public CI badge and qualify SemVer cancellation handling.
+execution. Ship the new Word authoring in Rust, Python and WASM. Align the
+public CI badge and qualify SemVer cancellation handling.
 
 | F-ID | Title | Size |
 |------|-------|------|

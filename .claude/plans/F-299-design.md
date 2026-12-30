@@ -1,0 +1,207 @@
+# F-299, AlternateContent, VML, and SVG compatibility authoring
+
+**Status**: approved
+**Sprint**: S100
+**Size**: L
+**Depends on**: F-298
+
+## Problem
+
+`add_text_box_to_story` privately builds one modern and VML pair. The checked picture and watermark APIs have separate authoring flows. Callers need a typed compatibility choice for supported shapes, text boxes, watermarks and SVG images.
+
+## Spec reference
+
+- `docs/hld/14-development-backlog.md`, F-299 acceptance and test gate.
+- `docs/hld/05-drawingml-model.md`, Word DrawingML and legacy projections.
+- `docs/hld/04-opc-and-packaging.md`, relationships and unmodelled XML.
+
+## Approach
+
+Retain existing writer defaults. Add a typed `DrawingCompatibility`
+selector on the F-297/F-298 and watermark authoring routes. It chooses
+`ModernOnly` or `ModernWithFallback`. Omission preserves the behavior
+of the existing caller. Use the native schema wrapper even when
+there is no optional legacy representation. The WordprocessingShape and
+WordprocessingGroup extensions use a run-owned AlternateContent choice and
+legacy picture fallback as specified by Microsoft. Never emit a bare
+extension payload by stripping its required wrapper. Reject
+`ModernOnly` for those extension kinds if it would omit a required
+representation. For an explicit supported shape fallback, emit the one
+modeled choice before the modeled legacy fallback. Declare the required
+choice prefix where it actually resolves.
+
+For SVG, Office uses a raster image in the ordinary `a:blip` and a
+separately related SVG image in the `asvg:svgBlip` extension. Write a
+validated PNG preview into the ordinary image slot and retain the SVG
+relationship in the extension. Both modes require that fallback preview
+for this SVG path. Preserve that relationship layout when the author
+opts out of an optional VML fallback. See
+[WordprocessingML extensions](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/6aaf2ba5-6974-4560-9982-3fcd7fead7cb),
+[WordprocessingShape](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/1ba79d37-c640-41dc-ba4e-9180ed31651e),
+[WordprocessingGroup](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/d97ae943-93d6-47ff-a261-6fca341fc5a8),
+and [Office picture extensions](https://learn.microsoft.com/hu-hu/openspecs/office_standards/ms-odrawxml/7e1f1524-1569-4aa2-a6c9-aab2d855bd48).
+
+Use the existing Word text-box DrawingML/VML pair as the first control.
+For shapes and watermarks, the corresponding typed modern and legacy
+producers must agree on the shared placement and paint properties that
+each producer actually supports. For SVG use the authored SVG and a
+caller-provided raster preview when explicitly selecting fallback. Validate
+the inputs and associate both assets with the physical part receiving the
+picture. Reject unsupported pairs before altering any owner or relationship.
+Imported wrappers keep their original unknown branches and order during
+unrelated edits. Generated wrappers use the new typed contract and expose
+no raw wrapper input.
+
+## Consumer map
+
+| Entry points and outputs | Owning contract |
+|--------------------------|-----------------|
+| Story picture and shape insertion, text-box and watermark authoring, `parse_alternate_content`, modern and legacy consumers | Checked story and part context. Compare author, save, reopen and render when applicable. |
+
+## Behavior contracts and evidence
+
+The cited native entry points and HLD define the existing caller behavior.
+Each fixture exercises the actual public route. Native differential evidence
+is due with exact Word producer, source and artifact identities.
+The public signatures and authoring placements are defined below.
+
+## Binding contract
+
+| Surface | Public contract |
+|---------|-----------------------|
+| Python | Expose the compatibility mode as a typed optional setting on the new Python picture, drawing and watermark routes where supported. Omission uses the native default. A caller can explicitly request a modeled fallback with no raw wrapper input. |
+| WASM | Expose the same optional compatibility selector on the corresponding `WasmDocument` methods. Document each supported modern or compatibility value in the npm TypeScript API. Missing fallback data and an unknown mode must produce a JS error before mutation. |
+
+Use F-297's checked story position contract in both bindings. Each
+binding delegates authoring and publication to the same Rust transaction.
+Test positions from a different document or old WASM generation. Verify
+malformed option objects fail without changes to the document. The entry points and selector rules below define the public contract.
+
+### Public selector and scoped edits
+
+Add an optional selector to the new F-297 appearance and F-298 drawing
+values, retaining their call signatures. Existing add-picture, text-box
+and watermark methods keep their defaults. Add
+`Document::insert_svg_picture_at(&mut self, &StoryRunPosition, svg: &[u8],
+preview_png: &[u8], PictureOptions, PictureAppearance) -> Result<PictureOccurrence>`
+and matching `insert_svg_picture_at` in Python and
+`insertSvgPictureAt` in WASM. Data inputs are bytes in Python and
+`Uint8Array` in WASM. Width and height follow the F-297 binding
+convention. The paired route requires both byte inputs and accepts only
+the indicated media identities. An explicit mode never removes the
+PNG image from the ordinary blip.
+
+Add `Document::set_drawing_fallback_at(&mut self, &ContentLocation,
+ordinal: usize, DrawingFallback) -> Result<()>` for a modeled
+replacement of one existing fallback. The Python route takes an owned
+paragraph story item and zero-based drawing ordinal. WASM takes a
+`WasmStoryParagraph` and ordinal. Resolve the accepted occurrence
+before reading its compatibility branch, and reject offsets outside the
+qualified paragraph. Only a supported shape or box fallback with matching
+payload kind can replace that branch. Copy every unsupported choice
+literally in its original order. Do not expose raw wrapper XML.
+
+Expose text and image watermark compatibility on additive
+`set_compatible_text_watermark_for` and
+`set_compatible_image_watermark_for` methods. Use the existing
+`set_drawingml_*_watermark_for` parameter lists plus the selector.
+Bindings take the section index, header variant, and same typed text or
+image options, with EMU sizes. Return an ordinary error for a stale or
+unsupported owner, unrepresentable required fallback, or invalid
+input. Publish both branches and any owner-local relationships together.
+
+### Compatibility matrix to qualify
+
+| Subject | Modern route | Compatibility route | Discriminator |
+|---------|--------------|---------------------|---------------|
+| Shape | Typed Word DrawingML shape | Admitted typed VML shape | Distinct fill and outline colors and matching geometry |
+| Text box | DrawingML with an internal rich Word story | VML text box using the corresponding content | Two paragraphs with distinct run styles |
+| Watermark | Existing section-owned DrawingML authoring | Admitted section-owned legacy projection | Identities for separate first and default headers |
+| SVG image | SVG relationship in the physical owner | Explicit raster preview in the same owner | Different preview bytes and a foreign relationship with the same apparent ID |
+
+Qualify the generated output with the modern native Word reference and
+the pinned compatibility renderer before accepting parity.
+
+## Dependency readiness
+
+F-298 is pending. Use its supported shape kinds and owner transaction after its provider checkpoint.
+
+## Acceptance criteria
+
+| ID | Input | Expected observation | Consumers | Local test | Final evidence |
+|----|-------|----------------------|-----------|------------|----------------|
+| A1 | SVG picture whose SVG and preview bytes are visibly different but the same geometry | Modern and fallback select the intended content under the same owner | Named native paths | `word_alternate_choice_and_fallback_same_owner` | Backlog gate |
+| A2 | Imported AlternateContent with unfamiliar choice edited through a supported typed fallback | Retain the unsupported choice, preserve choice order, and write the modeled payload in its required slot | Named native paths | `word_legacy_projection_preserves_unknown_sibling` | Backlog gate |
+| A3 | Explicit fallback requested for a choice with no supported projection | Refuse atomically or use the approved typed fallback policy | Named native paths | `word_fallback_requires_modeled_payload` | Backlog gate |
+| A-B1 | Equivalent authored input across Rust, Python and WASM | Use the same SVG and fallback bytes from both bindings and native. Inspect modern and fallback targets, verify physical owner scope, and prove that encoding rejects a missing fallback and preserves imported unknown branches. | Native API, installed Python and WASM public exports | Scoped binding contract tests | Integrated wheel, npm and native comparison gates |
+
+## Test matrix
+
+| Case | Acceptance | Expected | Wrong behavior rejected |
+|------|------------|----------|-------------------------|
+| C1 | A1 | Modern and fallback select the intended content under the same owner | Pointing the fallback at SVG or reusing a relationship from another part |
+| C2 | A2 | Retain the unsupported choice, preserve choice order, and write the modeled payload in its required slot | Replacing the imported wrapper or sorting child choices |
+| C3 | A3 | Refuse atomically or use the approved typed fallback policy | Emitting empty or dangling fallback markup |
+
+| C-B1 | A-B1 | Rust, Python and WASM reopen with the same owning story and object content | Serializing all objects to the body or accepting invalid binding inputs |
+
+## Test plan
+
+Scoped RED and GREEN cases
+
+- `word_alternate_choice_and_fallback_same_owner` in the existing `rdocx` `regression_test` suite.
+- `word_legacy_projection_preserves_unknown_sibling` in the existing `rdocx` `regression_test` suite.
+- `word_fallback_requires_modeled_payload` in the existing `rdocx` `regression_test` suite.
+
+Round-trip. Every choice and fallback pair must be schema ordered, relationship complete and accepted by pinned modern and compatibility oracles.
+
+Prepare scoped local evidence before any dependency consumer starts.
+Native oracle results and the full workspace gate remain integrated.
+
+Include public-call regressions in the existing Python and WASM test entry
+points. Validate the installed wheel and stubs, the Node and browser package
+exports, and the same reopened DOCX structure across native and both bindings.
+The integrated gate covers `cargo check -p rdocx-wasm --target wasm32-unknown-unknown`,
+`wasm-pack test --node crates/rdocx-wasm`, and the existing npm package and
+installed wheel validation.
+
+## HLD impact
+
+- `docs/hld/10-bindings-spec.md`
+- `docs/hld/04-opc-and-packaging.md`
+- `docs/hld/05-drawingml-model.md`
+- `docs/hld/08-rendering-spec.md`
+- `docs/hld/12-testing-strategy.md`
+
+## Risk routing
+
+Public API, parser and serializer, compatibility modes, XML ordering and several render consumers. Verify both native choice and compatibility selection, unknown-content preservation, and exact part reachability.
+
+The binding scope earns the WASM and PyO3 rider. Exercise the existing
+full workspace binding exclusions and verify both package surfaces through
+their own installed artifact gates.
+
+The additive public API also earns package dry-run and archive size
+checks on the integrated sprint. The installed artifacts exercise the
+same authored, reopened and projected content as the native checks.
+
+## Hash harness
+
+Existing imported and default writer paths should stay unchanged.
+
+## Implementation checklist
+
+- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
+- [ ] Record native evidence obligations for the integrated gate.
+
+## Decisions
+
+- Q-S100-01, answered by the maintainer. Include new Python and WASM
+  bindings for S100 Word authoring. F-X438 remains a native raster
+  qualification story and F-X593 remains a CI policy story.
+
+## Open questions
+
+No open scope decision. Native and compatibility output comparison
+remains verification evidence.
