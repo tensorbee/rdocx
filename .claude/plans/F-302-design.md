@@ -33,8 +33,9 @@ endnote, footnote, footer, header, table cell and text box content as
 possible parents. Cover each parent reached by the public story model.
 Glossary docPartBody lacks a public story owner on this base. Record that
 provider gap and keep imported markup intact. The ISO remarks list omits
-text box content, so include an exact native text-box reopen control before
-promising interoperability. Set an internal `afChunk` relationship on
+text box content. The native preflight below establishes that pinned
+Word for Mac consumes the qualified HTML chunk in both modeled text-box
+branches. Set an internal `aFChunk` relationship on
 the physical owner. Accept bounded, benign text or HTML bytes up to 4 MiB
 on this new route. Probe a one-byte-over-limit rejection with no mutation.
 See the [SDK parent inventory](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.w.altchunk?view=openxml-3.0.1)
@@ -118,6 +119,23 @@ and extract or byte replacement returns a kind error. An identical
 internal byte replacement keeps the original relationship and target
 and returns the current occurrence. A changed target shared by another
 occurrence is isolated in the candidate.
+
+### Native alternative-format placement preflight
+
+Word for Mac 16.118.1 (16.118.26121929) opened two synthetic controls
+with a benign HTML marker. After saving, the body marker remained a
+body paragraph. The text-box marker appeared in both native
+compatibility branches and remained inside `w:txbxContent`.
+Word consumed the chunk element, relationship, part and content-type
+override in both cases. Before Word consumes the chunk, the library's
+round-trip gate compares the original stored bytes. This preflight
+establishes the native owner and import behavior. It does not exercise
+the new authoring API.
+
+| Local fixture under `target/s100-word-reference/` | Input SHA-256 | Word resave SHA-256 |
+|----------------------------------------------------|---------------|--------------------|
+| `s100-altchunk-body-input.docx` | `72f35d95f2aae9ac7dbb4720cab3138fa8350b585184ec2a36de60d4d10699e6` | `f8b5f398b515940a760a2675297f155456ae7a3c072c087e242fc24530ad7370` |
+| `s100-altchunk-textbox-input.docx` | `31ccc92c737cce449146fd24546f0d783fa4e65805759c3907438d15976b07d0` | `e53f091e90fc3dfe0dd300d71b2c0c9b96c5772b7d89102b7da786e7264945bd` |
 
 ## Dependency readiness
 
@@ -214,5 +232,5 @@ Existing render fixtures are unchanged. New icon cases stay scoped to the story 
 
 ## Open questions
 
-No open scope decision. The native text-box alternative-format probe
-remains pending evidence.
+No open scope decision. Exact-byte and reachability checks remain due
+on library-authored output.
