@@ -13794,6 +13794,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 298,
                 # F-299 delivers modeled compatibility writing for Word drawings.
                 299,
+                # F-300 delivers checked chart and workbook authoring.
+                300,
             }
         } | {"F-X192"}
         self.assertEqual(

@@ -231,6 +231,26 @@ same authored, reopened and projected content as the native checks.
 
 New authored fixtures are scoped. Existing body chart outputs should stay unchanged.
 
+## Local provider checkpoint
+
+Integrated source `7ac04a7f1` preserves the reviewed chart
+implementation. The independent Pass 6 reported zero findings.
+Focused Rust, installed Python and typing, Node WASM, and the installed
+npm API passed. The direct body, related story and paired text-box
+controls verify physical chart and embedded workbook relationships.
+
+Word recognized the distinct editable header and cell charts and
+produced equal print pixels after the owner-local ID substitution.
+The cell edit retained the header chart and workbook bytes. The exact
+wheel reproduced the Word-observed package parts. Word receipt SHA-256
+`09a360252544044a615a0c388512c49daf45b5c931dac26f721d0a01147df5e9`. The installed browser package exercised the checked
+position, chart graph, and combined appearance edits. Browser receipt
+SHA-256 `59ec582ec470b4b7b27279daaf01e5734e571c2ad6d5d3a6380ff41ef86ea58d`.
+
+The chart authoring provider is ready for dependent layout work. Final
+integrated workspace, deterministic output, native rendering, browser
+and package verification remain due.
+
 ## Implementation checklist
 
 - [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
