@@ -171,6 +171,10 @@ fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
     module.add_class::<document::PyPicture>()?;
     module.add_class::<document::PyPictureOptions>()?;
+    module.add_class::<document::PyPictureAppearance>()?;
+    module.add_class::<document::PyPictureFill>()?;
+    module.add_class::<document::PyPictureLine>()?;
+    module.add_class::<document::PyPictureOuterShadow>()?;
     module.add_class::<document::PyHtmlDiagnostic>()?;
     module.add_class::<document::PyOdtDiagnostic>()?;
     module.add_class::<document::PyRtfDiagnostic>()?;

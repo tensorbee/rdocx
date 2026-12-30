@@ -99,6 +99,7 @@ __all__ = [
     "HeaderFooterVariant", "Hyperlink", "FieldEvaluation", "FieldsUpdateReport", "LayoutBackedFieldUpdateReport", "LayoutFragment", "LayoutPage", "ListLevel", "Paragraph", "ParagraphCollection",
     "ParagraphFormat", "Revision", "Row", "RowCollection", "Run", "RunCollection", "RunPosition",
     "RunRange", "Section", "Story", "StoryItem", "StoryRunPosition", "StoryRunRange", "Style",
+    "PictureAppearance", "PictureFill", "PictureLine", "PictureOuterShadow",
     "SvgDiagnostic", "SvgRenderResult", "Table", "TableCollection", "TabStop", "TabStops", "TocRebuildReport",
 ]
 
@@ -108,11 +109,42 @@ class PictureOptions:
     def __new__(cls, *, name: str | None = None, description: str | None = None,
         title: str | None = None, decorative: bool = False,
         crop: tuple[float, float, float, float] | None = None,
-        placement: _Literal["inline", "square", "tight", "top_and_bottom", "behind", "in_front"] = "inline",
+        placement: _Literal["inline", "square", "tight", "through", "top_and_bottom", "behind", "in_front"] = "inline",
         horizontal_relative_from: str = "page", vertical_relative_from: str = "page",
         horizontal_offset: int | None = None, vertical_offset: int | None = None,
         horizontal_alignment: str | None = None, vertical_alignment: str | None = None,
         distances: tuple[int, int, int, int] | None = None, relative_height: int = 0) -> PictureOptions: ...
+
+@_final
+class PictureFill:
+    def __new__(cls, *, _private: _Never) -> PictureFill: ...
+    @staticmethod
+    def no_fill() -> PictureFill: ...
+    @staticmethod
+    def solid(rgb: str) -> PictureFill: ...
+    @staticmethod
+    def gradient(angle: int, stops: list[tuple[int, str]]) -> PictureFill: ...
+    @staticmethod
+    def pattern(preset: str, foreground: str, background: str) -> PictureFill: ...
+
+@_final
+class PictureLine:
+    def __new__(cls, *, width: int | None = None, fill: PictureFill | None = None,
+        cap: str | None = None, dash: str | None = None, join: str | None = None) -> PictureLine: ...
+
+@_final
+class PictureOuterShadow:
+    def __new__(cls, color: str, *, blur_radius: int | None = None, distance: int | None = None,
+        direction: int | None = None, scale_x: int | None = None, scale_y: int | None = None,
+        skew_x: int | None = None, skew_y: int | None = None, alignment: str | None = None,
+        rotate_with_shape: bool | None = None) -> PictureOuterShadow: ...
+
+@_final
+class PictureAppearance:
+    def __new__(cls, *, rotation: int | None = None, flip_horizontal: bool = False,
+        flip_vertical: bool = False, fill: PictureFill | None = None, line: PictureLine | None = None,
+        outer_shadow: PictureOuterShadow | None = None, allow_overlap: bool | None = None,
+        layout_in_cell: bool | None = None) -> PictureAppearance: ...
 
 @_final
 class Picture:
@@ -1613,6 +1645,8 @@ class Document:
     def add_picture(self, data: bytes | _Path | _BinaryIO, filename: str | None = None,
         width: int | None = None, height: int | None = None, *,
         after: StoryItem | Picture | None = None, options: PictureOptions | None = None) -> Picture: ...
+    def insert_picture_at(self, position: StoryRunPosition, data: bytes, filename: str, width: int, height: int,
+        *, options: PictureOptions | None = None, appearance: PictureAppearance | None = None) -> Picture: ...
     def update_all_fields(
         self,
         *,

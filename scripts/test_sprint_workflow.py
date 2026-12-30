@@ -5192,13 +5192,7 @@ class SprintWorkflowTests(unittest.TestCase):
             '"0.19.0" "rdocx_wasm" "v0.19.0"',
             'verify_package "$package_root/rpptx-wasm" "@tensorbee-io/rpptx-wasm" '
             '"0.17.1" "rpptx_wasm" "rpptx-v0.17.1"',
-            'assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" '
-            '"constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,'
-            "addTable,getText,paragraphCount,toDocxBytes,toPdf,toPdfWithOptions,"
-            "compareToDocxBytes,acceptAllRevisions,rejectAllRevisions,toHtml,"
-            'toHtmlFragment,toMarkdown,replacePlaceholder"',
-            'assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" '
-            '"constructor,fromBytes,toBytes,slideCount,addSlide"',
+            'python3 scripts/sprint_workflow.py npm-release-artifacts "$tag" "$stage_tarball_dir"',
             "npm install --prefix \"$consumer_root\" --cache \"$npm_cache\" "
             "--ignore-scripts --no-audit --no-fund --package-lock=false "
             '"$tarball_root/$tarball"',
@@ -9077,6 +9071,30 @@ class SprintWorkflowTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "npm exact tarball=False"):
                         workflow.verify_published_unified_release(f"v{version}", assets)
 
+    @staticmethod
+    def npm_test_declarations(exports: dict[str, tuple[str, ...]]) -> str:
+        declarations = []
+        for name, members in exports.items():
+            signatures = [
+                f"  {member}: string;"
+                if member.startswith("readonly ")
+                else f"  {member}(): void;"
+                for member in members
+            ]
+            declarations.extend([f"export class {name} {{", "  free(): void;", *signatures, "}"])
+        return "\n".join(declarations) + "\n"
+
+    def test_npm_picture_exports_resolve_on_their_own_classes(self) -> None:
+        spec = workflow.NPM_RELEASE_METADATA["rdocx"]
+        expected = spec["exports"]
+        declarations = self.npm_test_declarations(expected)
+        workflow.validate_wasm_declarations(spec["package"], declarations, expected)
+        without_line_fill = {**expected, "WasmPictureLine": ("constructor",)}
+        with self.assertRaisesRegex(ValueError, r"WasmPictureLine missing=\['setFill'\]"):
+            workflow.validate_wasm_declarations(
+                spec["package"], self.npm_test_declarations(without_line_fill), expected
+            )
+
     def test_stage_and_validate_npm_release_artifacts(self) -> None:
         for distribution, version, tag in (
             ("rdocx", "0.19.0", "v0.19.0"),
@@ -9095,9 +9113,9 @@ class SprintWorkflowTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 (pkg / f"{stem}.js").write_text("export function initSync() {}\n", encoding="utf-8")
-                methods = "\n".join(f"  {m}(): void;" for m in spec["exports"])
+                declarations = self.npm_test_declarations(spec["exports"])
                 (pkg / f"{stem}.d.ts").write_text(
-                    f"export class WasmApi {{\n  free(): void;\n{methods}\n}}\n",
+                    declarations,
                     encoding="utf-8",
                 )
                 (pkg / f"{stem}_bg.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
@@ -9142,7 +9160,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "TypeScript exports differ"):
                     workflow.validate_npm_release_artifacts(tag, dist)
                 (pkg / f"{stem}.d.ts").write_text(
-                    f"export class WasmApi {{\n  free(): void;\n{methods}\n}}\n",
+                    declarations,
                     encoding="utf-8",
                 )
 
@@ -9210,14 +9228,14 @@ class SprintWorkflowTests(unittest.TestCase):
 
                 # Additive TypeScript export drift rejected
                 (pkg / f"{stem}.d.ts").write_text(
-                    f"export class WasmApi {{\n  free(): void;\n{methods}\n  extraMethod(): void;\n}}\n",
+                    declarations.replace("  free(): void;", "  free(): void;\n  extraMethod(): void;", 1),
                     encoding="utf-8",
                 )
                 pack_from(pkg, tarball)
                 with self.assertRaisesRegex(ValueError, "TypeScript exports differ"):
                     workflow.validate_npm_release_artifacts(tag, dist)
                 (pkg / f"{stem}.d.ts").write_text(
-                    f"export class WasmApi {{\n  free(): void;\n{methods}\n}}\n",
+                    declarations,
                     encoding="utf-8",
                 )
 

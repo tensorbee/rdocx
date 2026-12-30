@@ -3,12 +3,14 @@
 //! Provides JavaScript-friendly API for creating, opening, and converting
 //! DOCX documents entirely in the browser or Node.js — no server needed.
 
+use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
 /// A Word document (.docx) that can be created, modified, and exported.
 #[wasm_bindgen]
 pub struct WasmDocument {
     inner: rdocx::Document,
+    story_generation: Rc<()>,
 }
 
 impl Default for WasmDocument {
@@ -24,6 +26,7 @@ impl WasmDocument {
     pub fn new() -> Self {
         Self {
             inner: rdocx::Document::new(),
+            story_generation: Rc::new(()),
         }
     }
 
@@ -31,13 +34,17 @@ impl WasmDocument {
     #[wasm_bindgen(js_name = "fromBytes")]
     pub fn from_bytes(data: &[u8]) -> Result<WasmDocument, JsValue> {
         let inner = rdocx::Document::from_bytes(data).map_err(to_js_error)?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner,
+            story_generation: Rc::new(()),
+        })
     }
 
     /// Add a paragraph with the given text.
     #[wasm_bindgen(js_name = "addParagraph")]
     pub fn add_paragraph(&mut self, text: &str) {
         self.inner.add_paragraph(text);
+        self.story_generation = Rc::new(());
     }
 
     /// Add a heading paragraph (level 1-6).
@@ -47,18 +54,67 @@ impl WasmDocument {
         self.inner
             .add_paragraph(text)
             .set_style(&format!("Heading{level}"));
+        self.story_generation = Rc::new(());
     }
 
     /// Add a paragraph with bold text.
     #[wasm_bindgen(js_name = "addBoldParagraph")]
     pub fn add_bold_paragraph(&mut self, text: &str) {
         self.inner.add_paragraph("").add_run(text).set_bold(true);
+        self.story_generation = Rc::new(());
     }
 
     /// Add a simple table with the given number of rows and columns.
     #[wasm_bindgen(js_name = "addTable")]
     pub fn add_table(&mut self, rows: u32, cols: u32) {
         self.inner.add_table(rows as usize, cols as usize);
+        self.story_generation = Rc::new(());
+    }
+
+    /// Enumerate checked paragraph handles in native story order.
+    #[wasm_bindgen(js_name = storyParagraphs)]
+    pub fn story_paragraphs(&self) -> Result<Vec<WasmStoryParagraph>, JsValue> {
+        self.inner
+            .story_range_paragraphs()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|(location, xml)| {
+                Ok(WasmStoryParagraph {
+                    location,
+                    generation: Rc::clone(&self.story_generation),
+                    run_count: rdocx::Document::story_paragraph_run_boundary_count(&xml)
+                        .map_err(to_js_error)?,
+                })
+            })
+            .collect()
+    }
+
+    /// Insert a picture at an accepted-run boundary in this document.
+    #[wasm_bindgen(js_name = insertPictureAt)]
+    pub fn insert_picture_at(
+        &mut self,
+        position: &WasmStoryRunPosition,
+        data: &[u8],
+        filename: &str,
+        options: &WasmPictureOptions,
+        appearance: Option<WasmPictureAppearance>,
+    ) -> Result<(), JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &position.generation) {
+            return Err(JsValue::from_str(
+                "picture position is stale or belongs to another document",
+            ));
+        }
+        self.inner
+            .insert_styled_picture_at(
+                &position.position,
+                data,
+                filename,
+                options.0.clone(),
+                appearance.map_or_else(rdocx::PictureAppearance::default, |value| value.0),
+            )
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
     }
 
     /// Get the text content of the entire document.
@@ -132,6 +188,9 @@ impl WasmDocument {
     #[wasm_bindgen(js_name = "acceptAllRevisions")]
     pub fn accept_all_revisions(&mut self) -> Result<u32, JsValue> {
         let count = self.inner.accept_all().map_err(to_js_error)?;
+        if count != 0 {
+            self.story_generation = Rc::new(());
+        }
         u32::try_from(count).map_err(|_| JsValue::from_str("revision count exceeds u32::MAX"))
     }
 
@@ -139,6 +198,9 @@ impl WasmDocument {
     #[wasm_bindgen(js_name = "rejectAllRevisions")]
     pub fn reject_all_revisions(&mut self) -> Result<u32, JsValue> {
         let count = self.inner.reject_all().map_err(to_js_error)?;
+        if count != 0 {
+            self.story_generation = Rc::new(());
+        }
         u32::try_from(count).map_err(|_| JsValue::from_str("revision count exceeds u32::MAX"))
     }
 
@@ -163,7 +225,553 @@ impl WasmDocument {
     /// Replace all occurrences of a placeholder with a value.
     #[wasm_bindgen(js_name = "replacePlaceholder")]
     pub fn replace_placeholder(&mut self, placeholder: &str, value: &str) -> u32 {
-        self.inner.replace_text(placeholder, value) as u32
+        let count = self.inner.replace_text(placeholder, value);
+        if count != 0 {
+            self.story_generation = Rc::new(());
+        }
+        count as u32
+    }
+}
+
+/// One document-scoped paragraph from the accepted story inventory.
+#[wasm_bindgen]
+pub struct WasmStoryParagraph {
+    location: rdocx::ContentLocation,
+    generation: Rc<()>,
+    run_count: usize,
+}
+
+#[wasm_bindgen]
+impl WasmStoryParagraph {
+    #[wasm_bindgen(getter, js_name = storyKind)]
+    pub fn story_kind(&self) -> String {
+        match self.location.story().kind() {
+            rdocx::StoryKind::Body => "body",
+            rdocx::StoryKind::TableCell => "table_cell",
+            rdocx::StoryKind::Header => "header",
+            rdocx::StoryKind::Footer => "footer",
+            rdocx::StoryKind::Footnote => "footnote",
+            rdocx::StoryKind::Endnote => "endnote",
+            rdocx::StoryKind::TextBox => "text_box",
+            rdocx::StoryKind::Comment => "comment",
+            _ => "unknown",
+        }
+        .to_owned()
+    }
+
+    #[wasm_bindgen(getter, js_name = partName)]
+    pub fn part_name(&self) -> String {
+        self.location.story().part_name().to_owned()
+    }
+
+    #[wasm_bindgen(getter, js_name = ownerIndex)]
+    pub fn owner_index(&self) -> Result<u32, JsValue> {
+        u32::try_from(self.location.story().owner_index())
+            .map_err(|_| JsValue::from_str("story owner index exceeds u32::MAX"))
+    }
+
+    #[wasm_bindgen(getter, js_name = indexPath)]
+    pub fn index_path(&self) -> Result<Vec<u32>, JsValue> {
+        self.location
+            .index_path()
+            .iter()
+            .map(|&index| {
+                u32::try_from(index)
+                    .map_err(|_| JsValue::from_str("story index path exceeds u32::MAX"))
+            })
+            .collect()
+    }
+
+    #[wasm_bindgen(js_name = atRun)]
+    pub fn at_run(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "number")] index: JsValue,
+    ) -> Result<WasmStoryRunPosition, JsValue> {
+        let index = checked_picture_integer(&index, 0, i64::from(u32::MAX), "run index")? as usize;
+        if index > self.run_count {
+            return Err(JsValue::from_str("run index is outside this paragraph"));
+        }
+        Ok(WasmStoryRunPosition {
+            position: rdocx::StoryRunPosition {
+                location: self.location.clone(),
+                run_index: index,
+            },
+            generation: Rc::clone(&self.generation),
+        })
+    }
+}
+
+/// An opaque run boundary in the document that issued it.
+#[wasm_bindgen]
+pub struct WasmStoryRunPosition {
+    position: rdocx::StoryRunPosition,
+    generation: Rc<()>,
+}
+
+fn checked_picture_integer(
+    value: &JsValue,
+    minimum: i64,
+    maximum: i64,
+    name: &str,
+) -> Result<i64, JsValue> {
+    value
+        .as_f64()
+        .filter(|value| {
+            value.is_finite()
+                && value.fract() == 0.0
+                && *value >= minimum as f64
+                && *value <= maximum as f64
+        })
+        .map(|value| value as i64)
+        .ok_or_else(|| {
+            JsValue::from_str(&format!(
+                "{name} must be an integer in {minimum}..={maximum}"
+            ))
+        })
+}
+
+#[wasm_bindgen(typescript_custom_section)]
+const PICTURE_OPTIONS_TYPES: &str = r#"
+export interface WasmPictureAnchor {
+  horizontalFrame: "page" | "margin" | "column" | "character" | "left_margin" | "right_margin" | "inside_margin" | "outside_margin";
+  verticalFrame: "page" | "margin" | "paragraph" | "line" | "top_margin" | "bottom_margin" | "inside_margin" | "outside_margin";
+  horizontalOffset?: number;
+  verticalOffset?: number;
+  horizontalAlignment?: "left" | "center" | "right" | "inside" | "outside";
+  verticalAlignment?: "top" | "center" | "bottom" | "inside" | "outside";
+  wrap: "none" | "square" | "top_and_bottom" | "tight" | "through";
+  distanceTop?: number;
+  distanceRight?: number;
+  distanceBottom?: number;
+  distanceLeft?: number;
+  relativeHeight?: number;
+  behindText?: boolean;
+}
+export interface WasmPictureAppearanceOptions {
+  rotation?: number;
+  flipHorizontal?: boolean;
+  flipVertical?: boolean;
+  allowOverlap?: boolean;
+  layoutInCell?: boolean;
+}
+export interface WasmPictureShadowOptions {
+  blurRadius?: number;
+  distance?: number;
+  direction?: number;
+  scaleX?: number;
+  scaleY?: number;
+  skewX?: number;
+  skewY?: number;
+  alignment?: "tl" | "t" | "tr" | "l" | "ctr" | "r" | "bl" | "b" | "br";
+  rotateWithShape?: boolean;
+}
+"#;
+
+fn picture_member(value: &JsValue, name: &str) -> Result<JsValue, JsValue> {
+    js_sys::Reflect::get(value, &JsValue::from_str(name))
+}
+
+fn picture_integer_member(
+    value: &JsValue,
+    name: &str,
+    min: i64,
+    max: i64,
+) -> Result<Option<i64>, JsValue> {
+    let value = picture_member(value, name)?;
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    checked_picture_integer(&value, min, max, name).map(Some)
+}
+
+fn picture_bool_member(value: &JsValue, name: &str) -> Result<Option<bool>, JsValue> {
+    let value = picture_member(value, name)?;
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    value
+        .as_bool()
+        .map(Some)
+        .ok_or_else(|| JsValue::from_str(&format!("{name} must be boolean")))
+}
+
+fn picture_string_member(value: &JsValue, name: &str) -> Result<Option<String>, JsValue> {
+    let value = picture_member(value, name)?;
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    value
+        .as_string()
+        .map(Some)
+        .ok_or_else(|| JsValue::from_str(&format!("{name} must be a string")))
+}
+
+fn invalid_picture_option(name: &str) -> JsValue {
+    JsValue::from_str(&format!("invalid picture {name}"))
+}
+
+/// Geometry and metadata for inline or anchored picture authoring.
+#[wasm_bindgen]
+pub struct WasmPictureOptions(rdocx::PictureOptions);
+
+#[wasm_bindgen]
+impl WasmPictureOptions {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "number")] width: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] height: JsValue,
+    ) -> Result<Self, JsValue> {
+        let length = |value, name| {
+            checked_picture_integer(value, 1, i64::from(i32::MAX), name).map(rdocx::Length::emu)
+        };
+        Ok(Self(rdocx::PictureOptions {
+            width: length(&width, "width")?,
+            height: length(&height, "height")?,
+            crop: None,
+            anchor: None,
+            name: None,
+            description: None,
+            title: None,
+            decorative: false,
+        }))
+    }
+
+    #[wasm_bindgen(js_name = setCrop)]
+    pub fn set_crop(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "number")] left: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] top: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] right: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] bottom: JsValue,
+    ) -> Result<(), JsValue> {
+        let edge =
+            |value, name| checked_picture_integer(value, 0, 99_999, name).map(|value| value as i32);
+        let crop = rdocx::PictureCrop {
+            left: edge(&left, "left crop")?,
+            top: edge(&top, "top crop")?,
+            right: edge(&right, "right crop")?,
+            bottom: edge(&bottom, "bottom crop")?,
+        };
+        if crop.left + crop.right >= 100_000 || crop.top + crop.bottom >= 100_000 {
+            return Err(invalid_picture_option("opposing crop"));
+        }
+        self.0.crop = Some(crop);
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setMetadata)]
+    pub fn set_metadata(
+        &mut self,
+        name: Option<String>,
+        description: Option<String>,
+        title: Option<String>,
+        decorative: bool,
+    ) {
+        self.0.name = name;
+        self.0.description = description;
+        self.0.title = title;
+        self.0.decorative = decorative;
+    }
+
+    #[wasm_bindgen(js_name = setAnchor)]
+    pub fn set_anchor(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "WasmPictureAnchor")] anchor: JsValue,
+    ) -> Result<(), JsValue> {
+        use rdocx::{
+            DrawingHorizontalAlignment as HA, DrawingHorizontalRelativeFrom as H,
+            DrawingVerticalAlignment as VA, DrawingVerticalRelativeFrom as V, DrawingWrap as W,
+        };
+        let horizontal_relative_from =
+            match picture_string_member(&anchor, "horizontalFrame")?.as_deref() {
+                Some("page") => H::Page,
+                Some("margin") => H::Margin,
+                Some("column") => H::Column,
+                Some("character") => H::Character,
+                Some("left_margin") => H::LeftMargin,
+                Some("right_margin") => H::RightMargin,
+                Some("inside_margin") => H::InsideMargin,
+                Some("outside_margin") => H::OutsideMargin,
+                _ => return Err(invalid_picture_option("horizontal frame")),
+            };
+        let vertical_relative_from =
+            match picture_string_member(&anchor, "verticalFrame")?.as_deref() {
+                Some("page") => V::Page,
+                Some("margin") => V::Margin,
+                Some("paragraph") => V::Paragraph,
+                Some("line") => V::Line,
+                Some("top_margin") => V::TopMargin,
+                Some("bottom_margin") => V::BottomMargin,
+                Some("inside_margin") => V::InsideMargin,
+                Some("outside_margin") => V::OutsideMargin,
+                _ => return Err(invalid_picture_option("vertical frame")),
+            };
+        let horizontal_alignment =
+            match picture_string_member(&anchor, "horizontalAlignment")?.as_deref() {
+                None => None,
+                Some("left") => Some(HA::Left),
+                Some("center") => Some(HA::Center),
+                Some("right") => Some(HA::Right),
+                Some("inside") => Some(HA::Inside),
+                Some("outside") => Some(HA::Outside),
+                _ => return Err(invalid_picture_option("horizontal alignment")),
+            };
+        let vertical_alignment =
+            match picture_string_member(&anchor, "verticalAlignment")?.as_deref() {
+                None => None,
+                Some("top") => Some(VA::Top),
+                Some("center") => Some(VA::Center),
+                Some("bottom") => Some(VA::Bottom),
+                Some("inside") => Some(VA::Inside),
+                Some("outside") => Some(VA::Outside),
+                _ => return Err(invalid_picture_option("vertical alignment")),
+            };
+        let wrap = match picture_string_member(&anchor, "wrap")?.as_deref() {
+            Some("none") => W::None,
+            Some("square") => W::Square,
+            Some("top_and_bottom") => W::TopAndBottom,
+            Some("tight") => W::Tight,
+            Some("through") => W::Through,
+            _ => return Err(invalid_picture_option("wrap policy")),
+        };
+        let offset =
+            |key| picture_integer_member(&anchor, key, i64::from(i32::MIN), i64::from(i32::MAX));
+        let horizontal_offset = offset("horizontalOffset")?;
+        let vertical_offset = offset("verticalOffset")?;
+        if horizontal_offset.is_some() && horizontal_alignment.is_some()
+            || vertical_offset.is_some() && vertical_alignment.is_some()
+        {
+            return Err(invalid_picture_option("conflicting offset and alignment"));
+        }
+        let unsigned = |key| {
+            picture_integer_member(&anchor, key, 0, i64::from(u32::MAX))
+                .map(Option::unwrap_or_default)
+        };
+        self.0.anchor = Some(rdocx::PictureAnchor {
+            horizontal_relative_from,
+            vertical_relative_from,
+            horizontal_alignment,
+            vertical_alignment,
+            wrap,
+            horizontal_offset: rdocx::Length::emu(horizontal_offset.unwrap_or_default()),
+            vertical_offset: rdocx::Length::emu(vertical_offset.unwrap_or_default()),
+            distance_top: rdocx::Length::emu(unsigned("distanceTop")?),
+            distance_bottom: rdocx::Length::emu(unsigned("distanceBottom")?),
+            distance_left: rdocx::Length::emu(unsigned("distanceLeft")?),
+            distance_right: rdocx::Length::emu(unsigned("distanceRight")?),
+            relative_height: unsigned("relativeHeight")? as u32,
+            behind_text: picture_bool_member(&anchor, "behindText")?.unwrap_or_default(),
+        });
+        Ok(())
+    }
+}
+
+/// Color and effects for picture authoring.
+#[wasm_bindgen]
+pub struct WasmPictureAppearance(rdocx::PictureAppearance);
+
+#[wasm_bindgen]
+impl WasmPictureAppearance {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "WasmPictureAppearanceOptions")] options: Option<
+            JsValue,
+        >,
+    ) -> Result<Self, JsValue> {
+        let mut appearance = rdocx::PictureAppearance::default();
+        if let Some(options) = options {
+            appearance.rotation = picture_integer_member(&options, "rotation", 0, 21_599_999)?
+                .map(|value| value as i32);
+            appearance.flip_horizontal =
+                picture_bool_member(&options, "flipHorizontal")?.unwrap_or_default();
+            appearance.flip_vertical =
+                picture_bool_member(&options, "flipVertical")?.unwrap_or_default();
+            appearance.allow_overlap = picture_bool_member(&options, "allowOverlap")?;
+            appearance.layout_in_cell = picture_bool_member(&options, "layoutInCell")?;
+        }
+        Ok(Self(appearance))
+    }
+
+    #[wasm_bindgen(js_name = setFill)]
+    pub fn set_fill(&mut self, fill: &WasmPictureFill) {
+        self.0.fill = Some(fill.0.clone());
+    }
+
+    #[wasm_bindgen(js_name = setLine)]
+    pub fn set_line(&mut self, line: &WasmPictureLine) {
+        self.0.line = Some(line.0.clone());
+    }
+
+    #[wasm_bindgen(js_name = setOuterShadow)]
+    pub fn set_outer_shadow(&mut self, shadow: &WasmPictureOuterShadow) {
+        self.0.outer_shadow = Some(shadow.0.clone());
+    }
+}
+
+fn picture_rgb(color: &str) -> Result<oxml_drawing::color::ColorChoice, JsValue> {
+    oxml_drawing::color::RgbColor::parse(color)
+        .map(oxml_drawing::color::ColorChoice::srgb)
+        .map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+/// A typed picture fill.
+#[wasm_bindgen]
+pub struct WasmPictureFill(oxml_drawing::fill::Fill);
+
+#[wasm_bindgen]
+impl WasmPictureFill {
+    #[wasm_bindgen(js_name = noFill)]
+    pub fn no_fill() -> Self {
+        Self(oxml_drawing::fill::Fill::NoFill(Default::default()))
+    }
+
+    pub fn solid(rgb: &str) -> Result<Self, JsValue> {
+        let mut fill = oxml_drawing::fill::SolidFill::default();
+        fill.color = Some(picture_rgb(rgb)?);
+        Ok(Self(oxml_drawing::fill::Fill::Solid(fill)))
+    }
+
+    pub fn pattern(preset: &str, foreground: &str, background: &str) -> Result<Self, JsValue> {
+        use oxml_drawing::fill::{Fill, PatternFill};
+        if !PatternFill::supports_preset(preset) {
+            return Err(invalid_picture_option("pattern preset"));
+        }
+        let mut fill = PatternFill::default();
+        fill.preset = Some(preset.to_owned());
+        fill.foreground = Some(picture_rgb(foreground)?);
+        fill.background = Some(picture_rgb(background)?);
+        Ok(Self(Fill::Pattern(fill)))
+    }
+
+    pub fn gradient(
+        #[wasm_bindgen(unchecked_param_type = "number")] angle: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Array<[number, string]>")] stops: js_sys::Array,
+    ) -> Result<Self, JsValue> {
+        use oxml_core::units::{Angle, Percent1000};
+        use oxml_drawing::fill::{
+            Fill, GradientFill, GradientGeometry, GradientStop, LinearGradient,
+        };
+        if stops.length() < 2 {
+            return Err(invalid_picture_option("gradient stops"));
+        }
+        let mut fill = GradientFill::default();
+        let mut geometry = LinearGradient::default();
+        geometry.angle =
+            Angle(checked_picture_integer(&angle, 0, 21_599_999, "gradient angle")? as i32);
+        fill.geometry = Some(GradientGeometry::Linear(geometry));
+        for value in stops.iter() {
+            if !js_sys::Array::is_array(&value) {
+                return Err(invalid_picture_option("gradient stop"));
+            }
+            let stop = js_sys::Array::from(&value);
+            if stop.length() != 2 {
+                return Err(invalid_picture_option("gradient stop"));
+            }
+            let position =
+                checked_picture_integer(&stop.get(0), 0, 100_000, "gradient stop position")?;
+            let color = stop
+                .get(1)
+                .as_string()
+                .ok_or_else(|| invalid_picture_option("gradient color"))?;
+            fill.stops.push(
+                GradientStop::new(Percent1000(position as i32), picture_rgb(&color)?)
+                    .map_err(|error| JsValue::from_str(&error.to_string()))?,
+            );
+        }
+        Ok(Self(Fill::Gradient(fill)))
+    }
+}
+
+/// Typed picture line paint and stroke options.
+#[wasm_bindgen]
+pub struct WasmPictureLine(oxml_drawing::line::CT_LineProperties);
+
+#[wasm_bindgen]
+impl WasmPictureLine {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "number")] width: JsValue,
+        cap: Option<String>,
+        dash: Option<String>,
+        join: Option<String>,
+    ) -> Result<Self, JsValue> {
+        use oxml_drawing::line::{
+            CT_LineProperties, LineCap, LineDash, LineJoin, PresetDash, ST_PresetLineDashVal,
+        };
+        let mut line = CT_LineProperties::default();
+        line.width =
+            Some(checked_picture_integer(&width, 0, i64::from(u32::MAX), "line width")? as u32);
+        line.cap = match cap.as_deref() {
+            None => None,
+            Some("rnd") => Some(LineCap::Round),
+            Some("sq") => Some(LineCap::Square),
+            Some("flat") => Some(LineCap::Flat),
+            _ => return Err(invalid_picture_option("line cap")),
+        };
+        line.dash = dash
+            .map(|dash| {
+                ST_PresetLineDashVal::ALL
+                    .into_iter()
+                    .find(|value| value.as_str() == dash)
+                    .map(|value| LineDash::Preset(PresetDash::new(value)))
+                    .ok_or_else(|| invalid_picture_option("line dash"))
+            })
+            .transpose()?;
+        line.join = match join.as_deref() {
+            None => None,
+            Some("round") => Some(LineJoin::round()),
+            Some("bevel") => Some(LineJoin::bevel()),
+            Some("miter") => {
+                Some(LineJoin::miter(None).map_err(|_| invalid_picture_option("line miter"))?)
+            }
+            _ => return Err(invalid_picture_option("line join")),
+        };
+        Ok(Self(line))
+    }
+
+    #[wasm_bindgen(js_name = setFill)]
+    pub fn set_fill(&mut self, fill: &WasmPictureFill) {
+        self.0.fill = Some(fill.0.clone());
+    }
+}
+
+/// Typed shadow parameters in DrawingML units.
+#[wasm_bindgen]
+pub struct WasmPictureOuterShadow(oxml_drawing::effect::CT_OuterShadowEffect);
+
+#[wasm_bindgen]
+impl WasmPictureOuterShadow {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        color: &str,
+        #[wasm_bindgen(unchecked_param_type = "WasmPictureShadowOptions")] options: Option<JsValue>,
+    ) -> Result<Self, JsValue> {
+        use oxml_core::units::{Angle, Percent1000};
+        use oxml_drawing::effect::{CT_OuterShadowEffect, RectAlignment};
+        let mut shadow = CT_OuterShadowEffect::default();
+        shadow.color = Some(picture_rgb(color)?);
+        if let Some(options) = options {
+            let signed = |name| {
+                picture_integer_member(&options, name, i64::from(i32::MIN), i64::from(i32::MAX))
+                    .map(|value| value.map(|value| value as i32))
+            };
+            shadow.blur_radius =
+                picture_integer_member(&options, "blurRadius", 0, i64::from(i32::MAX))?;
+            shadow.distance = picture_integer_member(&options, "distance", 0, i64::from(i32::MAX))?;
+            shadow.direction = signed("direction")?.map(Angle);
+            shadow.scale_x = signed("scaleX")?.map(Percent1000);
+            shadow.scale_y = signed("scaleY")?.map(Percent1000);
+            shadow.skew_x = signed("skewX")?.map(Angle);
+            shadow.skew_y = signed("skewY")?.map(Angle);
+            shadow.alignment = picture_string_member(&options, "alignment")?
+                .map(|value| {
+                    RectAlignment::parse(&value)
+                        .ok_or_else(|| invalid_picture_option("shadow alignment"))
+                })
+                .transpose()?;
+            shadow.rotate_with_shape = picture_bool_member(&options, "rotateWithShape")?;
+        }
+        Ok(Self(shadow))
     }
 }
 
@@ -410,6 +1018,223 @@ mod tests {
             .expect("WASM document should serialize");
 
         assert_complete_package_round_trip(&source, &output);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_picture_binding_checks_position_generation() {
+        use js_sys::{Array, Function, Reflect, Uint8Array};
+        use wasm_bindgen::JsCast;
+
+        // Keep native setup and readback out of the JS-reentrant call frame.
+        // Their large temporary document values would occupy the WASM stack
+        // while the public operation is itself staging and reopening the edit.
+        fn fixture() -> (JsValue, Vec<u8>) {
+            let mut document = WasmDocument::new();
+            document.add_paragraph("");
+            document.add_table(1, 1);
+            let source = document.to_docx_bytes().unwrap();
+            let mut package = OpcPackage::from_reader(std::io::Cursor::new(source)).unwrap();
+            let part = "/word/document.xml";
+            let mut xml = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+            let cell = xml.find("<w:tc>").unwrap();
+            let end = cell + xml[cell..].find("</w:tc>").unwrap();
+            let paragraph = cell + xml[cell..end].find("<w:p").unwrap();
+            let control = concat!(
+                "<w:p><w:sdt><w:sdtContent>",
+                "<w:r><w:t>before picture</w:t></w:r>",
+                "<w:r><w:t>after picture</w:t></w:r>",
+                "</w:sdtContent></w:sdt></w:p>",
+            );
+            xml.replace_range(paragraph..end, control);
+            package.set_part(part, xml.into_bytes());
+            let mut source = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut source).unwrap();
+            let source = source.into_inner();
+            (open_js_document(&source), source)
+        }
+
+        fn open_js_document(source: &[u8]) -> JsValue {
+            JsValue::from(WasmDocument::from_bytes(source).unwrap())
+        }
+
+        fn assert_cell_picture(output: &[u8]) {
+            let reopened = rdocx::Document::from_bytes(output).unwrap();
+            let pictures = reopened.pictures().unwrap();
+            assert_eq!(pictures.len(), 1);
+            assert_eq!((pictures[0].width, pictures[0].height), (812_800, 406_400));
+            assert_eq!(
+                pictures[0].location.story().kind(),
+                rdocx::StoryKind::TableCell
+            );
+        }
+
+        let (document, source) = fixture();
+        let method = |owner: &JsValue, name: &str| {
+            Reflect::get(owner, &JsValue::from_str(name))
+                .unwrap()
+                .dyn_into::<Function>()
+                .unwrap()
+        };
+        let paragraphs = Array::from(
+            &method(&document, "storyParagraphs")
+                .call0(&document)
+                .unwrap(),
+        );
+        let named = |kind| {
+            paragraphs
+                .iter()
+                .find(|paragraph| {
+                    Reflect::get(paragraph, &JsValue::from_str("storyKind"))
+                        .unwrap()
+                        .as_string()
+                        .as_deref()
+                        == Some(kind)
+                })
+                .unwrap()
+        };
+        let empty = named("body");
+        assert!(
+            method(&empty, "atRun")
+                .call1(&empty, &JsValue::from_f64(0.0))
+                .is_ok()
+        );
+        assert!(
+            method(&empty, "atRun")
+                .call1(&empty, &JsValue::from_f64(1.0))
+                .is_err()
+        );
+        let paragraph = named("table_cell");
+        let at_run = method(&paragraph, "atRun");
+        for bad in [
+            JsValue::from_str("0"),
+            JsValue::from_bool(false),
+            JsValue::from_f64(f64::NAN),
+            JsValue::from_f64(-1.0),
+            JsValue::from_f64(0.5),
+            JsValue::from_f64(3.0),
+        ] {
+            assert!(at_run.call1(&paragraph, &bad).is_err());
+        }
+        let position = at_run.call1(&paragraph, &JsValue::from_f64(1.0)).unwrap();
+        assert!(
+            WasmPictureOptions::new(JsValue::from_f64(0.0), JsValue::from_f64(406_400.0)).is_err()
+        );
+        let mut options =
+            WasmPictureOptions::new(JsValue::from_f64(812_800.0), JsValue::from_f64(406_400.0))
+                .unwrap();
+        options.set_anchor(js_sys::JSON::parse(r#"{"horizontalFrame":"page","verticalFrame":"paragraph","horizontalOffset":-800,"verticalOffset":4000,"wrap":"through","distanceTop":200}"#).unwrap()).unwrap();
+        options
+            .set_crop(
+                JsValue::from_f64(4000.0),
+                JsValue::from_f64(0.0),
+                JsValue::from_f64(5000.0),
+                JsValue::from_f64(0.0),
+            )
+            .unwrap();
+        let mut appearance = WasmPictureAppearance::new(Some(
+            js_sys::JSON::parse(r#"{"rotation":5400000,"allowOverlap":false,"layoutInCell":true}"#)
+                .unwrap(),
+        ))
+        .unwrap();
+        let fill = WasmPictureFill::no_fill();
+        let mut line = WasmPictureLine::new(JsValue::from_f64(0.0), None, None, None).unwrap();
+        line.set_fill(&fill);
+        appearance.set_fill(&fill);
+        appearance.set_line(&line);
+        appearance.set_outer_shadow(
+            &WasmPictureOuterShadow::new(
+                "283C50",
+                Some(js_sys::JSON::parse(r#"{"blurRadius":15000,"distance":25400}"#).unwrap()),
+            )
+            .unwrap(),
+        );
+
+        let args = Array::new();
+        args.push(&position);
+        args.push(&Uint8Array::from(PNG_1_BY_1));
+        args.push(&JsValue::from_str("styled.png"));
+        args.push(&JsValue::from(options));
+        let foreign = open_js_document(&source);
+        let foreign_insert = method(&foreign, "insertPictureAt");
+        assert!(foreign_insert.apply(&foreign, &args).is_err());
+        let foreign_bytes =
+            Uint8Array::new(&method(&foreign, "toDocxBytes").call0(&foreign).unwrap()).to_vec();
+        assert_eq!(foreign_bytes, source);
+
+        let insert = method(&document, "insertPictureAt");
+        let output = || {
+            Uint8Array::new(&method(&document, "toDocxBytes").call0(&document).unwrap()).to_vec()
+        };
+        let before = output();
+        let original_options = args.get(3);
+        let inline =
+            WasmPictureOptions::new(JsValue::from_f64(812_800.0), JsValue::from_f64(406_400.0))
+                .unwrap();
+        args.set(3, JsValue::from(inline));
+        let invalid_appearance = WasmPictureAppearance::new(Some(
+            js_sys::JSON::parse(r#"{"allowOverlap":false}"#).unwrap(),
+        ))
+        .unwrap();
+        args.push(&JsValue::from(invalid_appearance));
+        let error = insert.apply(&document, &args).unwrap_err();
+        assert!(error.as_string().is_some_and(|message| {
+            message.contains("inline pictures cannot have anchor layout flags")
+        }));
+        assert_eq!(output(), before);
+        args.pop();
+
+        args.set(3, original_options);
+        args.push(&JsValue::from(appearance));
+        insert.apply(&document, &args).unwrap();
+        args.pop();
+        assert!(
+            method(&document, "insertPictureAt")
+                .apply(&document, &args)
+                .is_err()
+        );
+        let bytes = output();
+        assert_cell_picture(&bytes);
+        let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        for marker in [
+            "rot=\"5400000\"",
+            "allowOverlap=\"0\"",
+            "layoutInCell=\"1\"",
+            "relativeFrom=\"page\"",
+            "relativeFrom=\"paragraph\"",
+            "<wp:posOffset>-800</wp:posOffset>",
+            "<wp:posOffset>4000</wp:posOffset>",
+            "<wp:wrapThrough",
+            "distT=\"200\"",
+            "l=\"4000\"",
+            "r=\"5000\"",
+            "<a:outerShdw",
+        ] {
+            assert!(xml.contains(marker), "{marker}: {xml}");
+        }
+        let start = xml.find("<w:sdtContent>").unwrap();
+        let end = xml.find("</w:sdtContent>").unwrap();
+        let control = &xml[start..end];
+        let before_picture = control.find("before picture").unwrap();
+        let drawing = control.find("<w:drawing>").unwrap();
+        let after_picture = control.find("after picture").unwrap();
+        assert!(
+            before_picture < drawing && drawing < after_picture,
+            "{control}"
+        );
+
+        let fresh = Array::from(
+            &method(&document, "storyParagraphs")
+                .call0(&document)
+                .unwrap(),
+        );
+        let fresh = fresh.get(0);
+        let fresh_position = method(&fresh, "atRun")
+            .call1(&fresh, &JsValue::from_f64(0.0))
+            .unwrap();
+        args.set(0, fresh_position);
+        insert.apply(&document, &args).unwrap();
     }
 
     #[cfg(target_arch = "wasm32")]

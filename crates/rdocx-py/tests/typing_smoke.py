@@ -38,6 +38,10 @@ from rdocx import (
     Paragraph,
     Picture,
     PictureOptions,
+    PictureAppearance,
+    PictureFill,
+    PictureLine,
+    PictureOuterShadow,
     ParagraphCollection,
     ParagraphFormat,
     Revision,
@@ -269,6 +273,15 @@ def exercise_rdocx_types(path: Path) -> None:
     assert_type(document.paragraphs[0].add_internal_hyperlink("jump", "Target", tooltip="tip"), Run)
     assert_type(document.add_heading_hyperlink(document.paragraphs[0], document.paragraphs[1], "jump"), Run)
     story_position = StoryRunPosition(item=story_items[0], run_index=0)
+    assert_type(PictureFill.no_fill(), PictureFill)
+    assert_type(PictureFill.solid("FF0000"), PictureFill)
+    assert_type(PictureFill.gradient(0, [(0, "FF0000"), (100000, "000000")]), PictureFill)
+    assert_type(PictureFill.pattern("pct50", "FF0000", "000000"), PictureFill)
+    line = PictureLine(fill=PictureFill.no_fill())
+    shadow = PictureOuterShadow("000000", distance=12700)
+    appearance = PictureAppearance(fill=PictureFill.no_fill(), line=line, outer_shadow=shadow)
+    assert_type(document.insert_picture_at(story_position, b"", "picture.png", 1000, 1000,
+        options=options, appearance=appearance), Picture)
     handle_position = StoryRunPosition(paragraph=document.paragraphs[0], run_index=0)
     story_range = StoryRunRange(start=story_position, end=handle_position)
     assert_type(document.move_comment(comment_id, story_range), None)

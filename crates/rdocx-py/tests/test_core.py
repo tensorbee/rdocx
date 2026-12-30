@@ -30229,3 +30229,70 @@ def test_s99_comparison_ignores_equal_topology_grid_width_only():
     assert ignored.to_bytes() == before
     ignored.compare(build([1800, 2000]), "F295", date, ignore_formatting=True)
     assert any(item.kind == "insertion" for item in ignored.revisions)
+
+
+def test_word_picture_binding_checks_position_generation():
+    import rdocx
+
+    document = rdocx.Document()
+    cell = document.add_table(1, 1).cell(0, 0)
+    cell.paragraphs[0].text = "Cell owner"
+    item = next(
+        item for item in document.story_items
+        if item.story.kind == "table_cell" and item.kind == "paragraph"
+    )
+    position = rdocx.StoryRunPosition(item=item, run_index=0)
+    with pytest.raises(ValueError):
+        rdocx.StoryRunPosition(paragraph=cell.paragraphs[0], run_index=0)
+
+    options = rdocx.PictureOptions(
+        placement="through", horizontal_relative_from="page",
+        vertical_relative_from="paragraph", horizontal_offset=-800,
+        vertical_offset=4000, crop=(0.04, 0.0, 0.05, 0.0),
+        distances=(200, 0, 0, 0),
+    )
+    no_fill = rdocx.PictureFill.no_fill()
+    appearance = rdocx.PictureAppearance(
+        rotation=5_400_000, fill=no_fill, line=rdocx.PictureLine(fill=no_fill),
+        outer_shadow=rdocx.PictureOuterShadow("283C50", blur_radius=15_000, distance=25_400),
+        allow_overlap=False, layout_in_cell=True,
+    )
+    png = _fx314_png()
+    source = document.to_bytes()
+    other = rdocx.Document.from_bytes(source)
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        other.insert_picture_at(position, png, "foreign.png", 812_800, 406_400)
+    assert other.to_bytes() == source
+    with pytest.raises(ValueError):
+        document.insert_picture_at(position, png, "invalid.png", 0, 406_400)
+    assert document.to_bytes() == source
+
+    for coordinate in ("blur_radius", "distance"):
+        out_of_range = rdocx.PictureAppearance(
+            outer_shadow=rdocx.PictureOuterShadow("283C50", **{coordinate: 2_147_483_648}),
+        )
+        with pytest.raises(ValueError, match="2147483647"):
+            document.insert_picture_at(
+                position, png, "invalid-shadow.png", 812_800, 406_400,
+                options=options, appearance=out_of_range,
+            )
+        assert document.to_bytes() == source
+
+    picture = document.insert_picture_at(
+        position, png, "styled.png", 812_800, 406_400,
+        options=options, appearance=appearance,
+    )
+    assert (picture.width, picture.height) == (812_800, 406_400)
+    result = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(result)) as archive:
+        xml = archive.read("word/document.xml")
+    cell_xml = xml.split(b"<w:tc>", 1)[1].split(b"</w:tc>", 1)[0]
+    for marker in (
+        b'rot="5400000"', b'allowOverlap="0"', b'layoutInCell="1"',
+        b'relativeFrom="page"', b'relativeFrom="paragraph"',
+        b"<wp:posOffset>-800</wp:posOffset>", b"<wp:posOffset>4000</wp:posOffset>",
+        b"<wp:wrapThrough", b'distT="200"',
+        b'l="4000"', b'r="5000"', b"<a:noFill", b"<a:outerShdw",
+    ):
+        assert marker in cell_xml
+    assert len(rdocx.Document.from_bytes(result).pictures()) == 1

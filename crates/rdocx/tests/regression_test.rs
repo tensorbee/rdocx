@@ -442396,3 +442396,626 @@ fn fx485_cropped_word_pictures_render_visible_quadrants_to_pdf_and_png() {
     assert_eq!(bounded_pages.len(), 1);
     assert_eq!(full_png, bounded_pages[0]);
 }
+
+fn f297_picture_input() -> (
+    Document,
+    rdocx::StoryRunPosition,
+    rdocx::PictureOptions,
+    Vec<u8>,
+) {
+    let mut document = Document::new();
+    document.add_paragraph("Picture owner");
+    let location = document.paragraph_story_location(0).unwrap().unwrap();
+    let position = rdocx::StoryRunPosition {
+        location,
+        run_index: 0,
+    };
+    let options = rdocx::PictureOptions {
+        width: Length::emu(812_800),
+        height: Length::emu(406_400),
+        crop: Some(rdocx::PictureCrop {
+            left: 4_000,
+            top: 0,
+            right: 5_000,
+            bottom: 0,
+        }),
+        anchor: Some(rdocx::PictureAnchor {
+            horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Page,
+            horizontal_offset: Length::emu(-800),
+            horizontal_alignment: None,
+            vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+            vertical_offset: Length::emu(4_000),
+            vertical_alignment: None,
+            wrap: rdocx::DrawingWrap::Through,
+            distance_top: Length::emu(200),
+            distance_bottom: Length::emu(0),
+            distance_left: Length::emu(0),
+            distance_right: Length::emu(0),
+            relative_height: 0,
+            behind_text: false,
+        }),
+        name: None,
+        description: None,
+        title: None,
+        decorative: false,
+    };
+    (
+        document,
+        position,
+        options,
+        f_x204_picture_fixture(b"F-297 test image"),
+    )
+}
+
+#[test]
+fn anchor_axis_and_crop_reopen() {
+    let (mut document, position, options, png) = f297_picture_input();
+    let appearance = rdocx::PictureAppearance {
+        rotation: Some(5_400_000),
+        flip_horizontal: true,
+        allow_overlap: Some(false),
+        layout_in_cell: Some(false),
+        ..Default::default()
+    };
+    let occurrence = document
+        .insert_styled_picture_at(&position, &png, "styled.png", options.clone(), appearance)
+        .unwrap();
+    assert_eq!(
+        occurrence.location.index_path(),
+        position.location.index_path()
+    );
+    assert_eq!(
+        occurrence.location.story().kind(),
+        position.location.story().kind()
+    );
+    assert_eq!(
+        occurrence.location.story().part_name(),
+        position.location.story().part_name()
+    );
+    assert_eq!((occurrence.width, occurrence.height), (812_800, 406_400));
+    document.add_paragraph("Other picture owner");
+    let second_location = document.paragraph_story_location(1).unwrap().unwrap();
+    let second_position = rdocx::StoryRunPosition {
+        location: second_location,
+        run_index: 0,
+    };
+    let second = document
+        .insert_styled_picture_at(
+            &second_position,
+            &png,
+            "styled.png",
+            options,
+            rdocx::PictureAppearance {
+                allow_overlap: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_ne!(
+        occurrence.location.index_path(),
+        second.location.index_path()
+    );
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let xml = document_xml(&mut reopened);
+    for needle in [
+        "relativeFrom=\"page\"",
+        "relativeFrom=\"paragraph\"",
+        "l=\"4000\"",
+        "rot=\"5400000\"",
+        "flipH=",
+        "allowOverlap=\"0\"",
+        "allowOverlap=\"1\"",
+        "layoutInCell=\"0\"",
+        "<wp:wrapThrough",
+    ] {
+        assert!(xml.contains(needle), "{needle}: {xml}");
+    }
+    assert_eq!(reopened.pictures().unwrap().len(), 2);
+    let layout = reopened.layout_deterministic().unwrap();
+    let mut rotated_picture = false;
+    for page in &layout.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, transform| {
+            if matches!(element, oxml_layout::PositionedElement::Image { .. }) {
+                rotated_picture |= transform.b.abs() > 0.99 && transform.c.abs() > 0.99;
+            }
+        });
+    }
+    assert!(rotated_picture);
+}
+
+#[test]
+fn invalid_picture_options_leave_owner_unchanged() {
+    let (mut document, position, options, png) = f297_picture_input();
+    let before = document.to_bytes().unwrap();
+    let mut invalid = Vec::new();
+    for width in [0, i64::from(i32::MAX) + 1] {
+        let mut options = options.clone();
+        options.width = Length::emu(width);
+        invalid.push(options);
+    }
+    for (offset, distance) in [
+        (i64::from(i32::MAX) + 1, 0),
+        (0, -1),
+        (0, i64::from(u32::MAX) + 1),
+    ] {
+        let mut options = options.clone();
+        let anchor = options.anchor.as_mut().unwrap();
+        anchor.horizontal_offset = Length::emu(offset);
+        anchor.distance_top = Length::emu(distance);
+        invalid.push(options);
+    }
+    let mut crop = options.clone();
+    crop.crop = Some(rdocx::PictureCrop {
+        left: 40_000,
+        right: 60_000,
+        ..Default::default()
+    });
+    invalid.push(crop);
+    for options in invalid {
+        assert!(
+            document
+                .insert_styled_picture_at(
+                    &position,
+                    &png,
+                    "invalid.png",
+                    options,
+                    Default::default(),
+                )
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    let mut invalid_position = position.clone();
+    invalid_position.run_index = 2;
+    assert!(
+        document
+            .insert_styled_picture_at(
+                &invalid_position,
+                &png,
+                "out-of-range.png",
+                options.clone(),
+                Default::default(),
+            )
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let appearance = rdocx::PictureAppearance {
+        rotation: Some(21_600_000),
+        ..Default::default()
+    };
+    assert!(
+        document
+            .insert_styled_picture_at(&position, &png, "invalid-angle.png", options, appearance,)
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn picture_effects_retain_unmodeled_xml() {
+    use oxml_drawing::{
+        color::{ColorChoice, RgbColor},
+        effect::CT_OuterShadowEffect,
+        fill::Fill,
+        line::CT_LineProperties,
+    };
+
+    let (mut document, position, options, png) = f297_picture_input();
+    document
+        .insert_picture_with_options_at(
+            &position,
+            &png,
+            "imported.png",
+            Some(options.width),
+            Some(options.height),
+            Some(options.clone()),
+        )
+        .unwrap();
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let main = "/word/document.xml";
+    let opaque =
+        r#"<a:effectLst><x:opaque xmlns:x="urn:picture-witness" value='keep'/></a:effectLst>"#;
+    let xml = std::str::from_utf8(package.get_part(main).unwrap())
+        .unwrap()
+        .replacen("</pic:spPr>", &format!("{opaque}</pic:spPr>"), 1);
+    package.set_part(main, xml.into_bytes());
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+    let position = rdocx::StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let mut line = CT_LineProperties::default();
+    line.fill = Some(Fill::NoFill(Default::default()));
+    let mut shadow = CT_OuterShadowEffect::default();
+    shadow.color = Some(ColorChoice::srgb(RgbColor::new(40, 60, 80)));
+    shadow.blur_radius = Some(15_000);
+    shadow.distance = Some(25_400);
+    let appearance = rdocx::PictureAppearance {
+        fill: Some(Fill::NoFill(Default::default())),
+        line: Some(line),
+        outer_shadow: Some(shadow),
+        ..Default::default()
+    };
+    let inserted = document
+        .insert_styled_picture_at(&position, &png, "effects.png", options, appearance)
+        .unwrap();
+    assert_eq!(inserted.ordinal, 1);
+    let xml = document_xml(&mut document);
+    assert!(xml.contains(opaque), "{xml}");
+    let (_, properties) = xml.rsplit_once("<pic:spPr>").unwrap();
+    let (properties, _) = properties.split_once("</pic:spPr>").unwrap();
+    for pair in [
+        "<a:xfrm",
+        "<a:prstGeom",
+        "<a:noFill",
+        "<a:ln",
+        "<a:effectLst",
+        "<a:outerShdw",
+    ]
+    .windows(2)
+    {
+        assert!(
+            properties.find(pair[0]).unwrap() < properties.find(pair[1]).unwrap(),
+            "{properties}"
+        );
+    }
+    assert!(properties.contains("<a:ln><a:noFill"), "{properties}");
+    fn has_picture_shadow(elements: &[oxml_layout::PositionedElement]) -> bool {
+        elements.iter().any(|element| match element {
+            oxml_layout::PositionedElement::Group(group) => {
+                group.effects.iter().any(|effect| {
+                    matches!(effect, oxml_layout::Effect::TransformedOuterShadow { .. })
+                }) || has_picture_shadow(&group.children)
+            }
+            oxml_layout::PositionedElement::MarkedContent { children, .. } => {
+                has_picture_shadow(children)
+            }
+            _ => false,
+        })
+    }
+    let layout = document.layout_deterministic().unwrap();
+    assert!(
+        layout
+            .layout
+            .pages
+            .iter()
+            .any(|page| has_picture_shadow(&page.elements))
+    );
+}
+
+#[test]
+fn styled_cell_picture_matches_the_binding_carriers_and_comment_refuses() {
+    use oxml_drawing::{
+        color::{ColorChoice, RgbColor},
+        effect::CT_OuterShadowEffect,
+        fill::Fill,
+        line::CT_LineProperties,
+    };
+
+    let (mut document, _, options, png) = f297_picture_input();
+    document.add_table(1, 1);
+    let (location, _) = document
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .find(|(location, _)| location.story().kind() == rdocx::StoryKind::TableCell)
+        .unwrap();
+    let position = rdocx::StoryRunPosition {
+        location,
+        run_index: 0,
+    };
+    let mut line = CT_LineProperties::default();
+    line.width = Some(0);
+    line.fill = Some(Fill::NoFill(Default::default()));
+    let mut shadow = CT_OuterShadowEffect::default();
+    shadow.blur_radius = Some(15_000);
+    shadow.distance = Some(25_400);
+    shadow.color = Some(ColorChoice::srgb(RgbColor::new(40, 60, 80)));
+    let appearance = rdocx::PictureAppearance {
+        rotation: Some(5_400_000),
+        allow_overlap: Some(false),
+        layout_in_cell: Some(true),
+        fill: Some(Fill::NoFill(Default::default())),
+        line: Some(line),
+        outer_shadow: Some(shadow),
+        ..Default::default()
+    };
+    let occurrence = document
+        .insert_styled_picture_at(&position, &png, "styled.png", options.clone(), appearance)
+        .unwrap();
+    assert_eq!(
+        occurrence.location.index_path(),
+        position.location.index_path()
+    );
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let pictures = reopened.pictures().unwrap();
+    assert_eq!(pictures.len(), 1);
+    assert_eq!(
+        pictures[0].location.story().kind(),
+        rdocx::StoryKind::TableCell
+    );
+    assert_eq!((pictures[0].width, pictures[0].height), (812_800, 406_400));
+    let xml = document_xml(&mut reopened);
+    for marker in [
+        "rot=\"5400000\"",
+        "allowOverlap=\"0\"",
+        "layoutInCell=\"1\"",
+        "relativeFrom=\"page\"",
+        "relativeFrom=\"paragraph\"",
+        "<wp:posOffset>-800</wp:posOffset>",
+        "<wp:posOffset>4000</wp:posOffset>",
+        "<wp:wrapThrough",
+        "distT=\"200\"",
+        "l=\"4000\"",
+        "r=\"5000\"",
+        "<a:outerShdw",
+    ] {
+        assert!(xml.contains(marker), "{marker}: {xml}");
+    }
+
+    let (mut comment_document, _) =
+        document_with_comment_paragraphs("<w:p><w:r><w:t>seed</w:t></w:r></w:p>");
+    let (location, _) = comment_document
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .find(|(location, _)| location.story().kind() == rdocx::StoryKind::Comment)
+        .unwrap();
+    let position = rdocx::StoryRunPosition {
+        location,
+        run_index: 0,
+    };
+    let before = comment_document.to_bytes().unwrap();
+    let mut inline = options;
+    inline.anchor = None;
+    assert!(
+        comment_document
+            .insert_styled_picture_at(&position, &png, "refused.png", inline, Default::default())
+            .is_err()
+    );
+    assert_eq!(comment_document.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn styled_picture_shadow_admission_requires_color_and_office_bounds() {
+    use oxml_drawing::{
+        color::{ColorChoice, RgbColor},
+        effect::CT_OuterShadowEffect,
+    };
+
+    let (mut document, position, options, png) = f297_picture_input();
+    let before = document.to_bytes().unwrap();
+    let mut shadow = CT_OuterShadowEffect::default();
+    assert!(
+        document
+            .insert_styled_picture_at(
+                &position,
+                &png,
+                "colorless.png",
+                options.clone(),
+                rdocx::PictureAppearance {
+                    outer_shadow: Some(shadow.clone()),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    shadow.color = Some(ColorChoice::srgb(RgbColor::new(40, 60, 80)));
+    let max = i64::from(i32::MAX);
+    for (radius, distance) in [(-1, 0), (0, -1), (max + 1, 0), (0, max + 1)] {
+        shadow.blur_radius = Some(radius);
+        shadow.distance = Some(distance);
+        assert!(
+            document
+                .insert_styled_picture_at(
+                    &position,
+                    &png,
+                    "out-of-bound-shadow.png",
+                    options.clone(),
+                    rdocx::PictureAppearance {
+                        outer_shadow: Some(shadow.clone()),
+                        ..Default::default()
+                    },
+                )
+                .is_err(),
+            "radius {radius}, distance {distance}"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    shadow.blur_radius = Some(max);
+    shadow.distance = Some(max);
+    document
+        .insert_styled_picture_at(
+            &position,
+            &png,
+            "max-shadow.png",
+            options,
+            rdocx::PictureAppearance {
+                outer_shadow: Some(shadow),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn styled_picture_shadow_scale_skew_and_alignment_reach_svg() {
+    use oxml_drawing::{
+        color::{ColorChoice, RgbColor},
+        effect::{CT_OuterShadowEffect, RectAlignment},
+    };
+    use oxml_layout::{Effect, Point, PositionedElement, Transform};
+
+    fn affine_shadow(elements: &[PositionedElement]) -> Option<Transform> {
+        elements.iter().find_map(|element| match element {
+            PositionedElement::Group(group) => group
+                .effects
+                .iter()
+                .find_map(|effect| match effect {
+                    Effect::TransformedOuterShadow { transform, .. } => Some(*transform),
+                    _ => None,
+                })
+                .or_else(|| affine_shadow(&group.children)),
+            PositionedElement::MarkedContent { children, .. } => affine_shadow(children),
+            _ => None,
+        })
+    }
+
+    let (mut document, position, mut options, png) = f297_picture_input();
+    options.anchor = None;
+    let mut shadow = CT_OuterShadowEffect::default();
+    shadow.color = Some(ColorChoice::srgb(RgbColor::new(40, 60, 80)));
+    shadow.distance = Some(25_400);
+    shadow.scale_x = Some(oxml_core::units::Percent1000(150_000));
+    shadow.scale_y = Some(oxml_core::units::Percent1000(50_000));
+    shadow.skew_x = Some(oxml_core::units::Angle(2_700_000));
+    shadow.alignment = Some(RectAlignment::BottomRight);
+    document
+        .insert_styled_picture_at(
+            &position,
+            &png,
+            "affine-shadow.png",
+            options,
+            rdocx::PictureAppearance {
+                outer_shadow: Some(shadow),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let layout = reopened.layout_deterministic().unwrap();
+    let affine = layout
+        .layout
+        .pages
+        .iter()
+        .find_map(|page| affine_shadow(&page.elements))
+        .expect("affine picture shadow");
+    assert_eq!((affine.a, affine.d), (1.5, 0.5));
+    assert!((affine.c - 1.0).abs() < 1e-10);
+    assert_eq!(
+        affine.apply(Point { x: 64.0, y: 32.0 }),
+        Point { x: 64.0, y: 32.0 }
+    );
+    let svg = reopened
+        .render_page_to_svg_deterministic(0)
+        .unwrap()
+        .unwrap()
+        .svg;
+    assert!(svg.contains("<use href=\"#"), "{svg}");
+    assert!(svg.contains("matrix(1.5 0 1 0.5 -62 16)"), "{svg}");
+    assert!(
+        svg.contains("<feComposite in2=\"blurred\" operator=\"in\"/>"),
+        "{svg}"
+    );
+    assert_eq!(svg.matches("<image ").count(), 1);
+}
+
+#[test]
+fn styled_picture_line_paint_and_shadow_transform_survive_layout() {
+    use oxml_drawing::{
+        color::{ColorChoice, RgbColor},
+        effect::CT_OuterShadowEffect,
+        line::CT_LineProperties,
+    };
+    use oxml_layout::{Effect, LineCap, LineJoin, Paint, Point, PositionedElement, Transform};
+
+    fn shadow_offsets(elements: &[PositionedElement], parent: Transform, offsets: &mut Vec<Point>) {
+        for element in elements {
+            match element {
+                PositionedElement::Group(group) => {
+                    let world = group.transform.then(parent);
+                    for effect in &group.effects {
+                        if let Effect::TransformedOuterShadow { dx, dy, .. } = effect {
+                            let origin = world.apply(Point { x: 0.0, y: 0.0 });
+                            let target = world.apply(Point { x: *dx, y: *dy });
+                            offsets.push(Point {
+                                x: target.x - origin.x,
+                                y: target.y - origin.y,
+                            });
+                        }
+                    }
+                    shadow_offsets(&group.children, world, offsets);
+                }
+                PositionedElement::MarkedContent { children, .. } => {
+                    shadow_offsets(children, parent, offsets)
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let (mut document, position, options, png) = f297_picture_input();
+    let line = CT_LineProperties::from_xml(br#"<a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="12700" cap="rnd"><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="AABBCC"/></a:gs><a:gs pos="100000"><a:srgbClr val="CCBBAA"/></a:gs></a:gsLst><a:lin ang="0"/></a:gradFill><a:prstDash val="dash"/><a:bevel/></a:ln>"#).unwrap();
+    let mut shadow = CT_OuterShadowEffect::default();
+    shadow.color = Some(ColorChoice::srgb(RgbColor::new(40, 60, 80)));
+    shadow.distance = Some(25_400);
+    shadow.rotate_with_shape = Some(false);
+    let appearance = rdocx::PictureAppearance {
+        rotation: Some(5_400_000),
+        line: Some(line),
+        outer_shadow: Some(shadow.clone()),
+        ..Default::default()
+    };
+    document
+        .insert_styled_picture_at(
+            &position,
+            &png,
+            "fixed.png",
+            options.clone(),
+            appearance.clone(),
+        )
+        .unwrap();
+    document.add_paragraph("Rotating shadow owner");
+    let position = rdocx::StoryRunPosition {
+        location: document.paragraph_story_location(1).unwrap().unwrap(),
+        run_index: 0,
+    };
+    shadow.rotate_with_shape = Some(true);
+    document
+        .insert_styled_picture_at(
+            &position,
+            &png,
+            "rotating.png",
+            options,
+            rdocx::PictureAppearance {
+                outer_shadow: Some(shadow),
+                ..appearance
+            },
+        )
+        .unwrap();
+
+    let document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let layout = document.layout_deterministic().unwrap();
+    let mut painted_stroke = false;
+    let mut offsets = Vec::new();
+    for page in &layout.layout.pages {
+        shadow_offsets(&page.elements, Transform::IDENTITY, &mut offsets);
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let PositionedElement::Path(path) = element
+                && let Some(stroke) = &path.stroke
+            {
+                painted_stroke |= matches!(stroke.paint, Paint::Linear { .. })
+                    && stroke.cap == LineCap::Round
+                    && stroke.join == LineJoin::Bevel
+                    && stroke.dash.is_some();
+            }
+        });
+    }
+    let has_fixed_shadow = offsets
+        .iter()
+        .any(|p| (p.x - 2.0).abs() < 0.01 && p.y.abs() < 0.01);
+    let has_rotating_shadow = offsets
+        .iter()
+        .any(|p| p.x.abs() < 0.01 && (p.y - 2.0).abs() < 0.01);
+    assert_eq!(
+        (painted_stroke, has_fixed_shadow, has_rotating_shadow),
+        (true, true, true),
+        "{offsets:?}"
+    );
+}

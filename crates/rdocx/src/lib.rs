@@ -81,13 +81,13 @@ pub use document::{
     NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart, NoteSpecialRecord,
     NumberedOutlineNode, NumberingDefinition, NumberingDefinitionLevel, NumberingFormat,
     NumberingInstance, NumberingLevel, NumberingLevelOverride, OutlineNode, PictureAnchor,
-    PictureCrop, PictureOccurrence, PictureOptions, PlainCellCandidate, PlainTableFacts,
-    RenderOptions, ReplacementCountMismatch, Section, SectionRef, SectionStory, StoryError,
-    StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind, StoryPropertyChange,
-    StoryPropertyLocation, StoryText, StoryTextItem, TextBoxDirection, TextBoxOptions,
-    TextDiagnostic, TextReport, TextWatermarkOptions, UnsupportedXmlRef, ValidationFinding,
-    ValidationReport, ValidationSeverity, WordCreationProfile, WordPackageClass, derive_font_key,
-    take_direct_fragment_bytes, validate_document_bytes, validate_document_file,
+    PictureAppearance, PictureCrop, PictureOccurrence, PictureOptions, PlainCellCandidate,
+    PlainTableFacts, RenderOptions, ReplacementCountMismatch, Section, SectionRef, SectionStory,
+    StoryError, StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind,
+    StoryPropertyChange, StoryPropertyLocation, StoryText, StoryTextItem, TextBoxDirection,
+    TextBoxOptions, TextDiagnostic, TextReport, TextWatermarkOptions, UnsupportedXmlRef,
+    ValidationFinding, ValidationReport, ValidationSeverity, WordCreationProfile, WordPackageClass,
+    derive_font_key, take_direct_fragment_bytes, validate_document_bytes, validate_document_file,
 };
 #[cfg(debug_assertions)]
 pub use document::{BodyReferenceOperation, BodyReferenceOutcome};

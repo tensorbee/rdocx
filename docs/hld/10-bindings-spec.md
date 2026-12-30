@@ -1531,6 +1531,27 @@ collaboration operation publishes its affected owner scopes once. Constructor
 or native validation failure publishes no candidate and leaves existing
 handles valid.
 
+Python `Document.insert_picture_at` takes a checked `StoryRunPosition`,
+bytes, filename, and positive integer EMU dimensions, with optional
+`PictureOptions` and `PictureAppearance`. A cell position uses a
+paragraph item returned by `Document.story_items`. The `paragraph=`
+convenience route keeps its existing body-only scope.
+
+WASM `storyParagraphs()` enumerates native story paragraphs with
+read-only story kind, part name, owner index and index path. Its
+`atRun(index)` accepts a finite integer from zero through the final
+accepted-run boundary. A position belongs to one document generation.
+Successful structural edits invalidate saved positions and failed or
+zero-change operations keep them valid. `insertPictureAt` stages the
+picture through the same native owner transaction.
+
+The bindings expose typed picture options, fill, line and outer-shadow
+constructors. Position and length units are EMUs. Angles use 1/60,000
+degrees and crop values in WASM use 1/100,000ths. Python keeps its
+existing crop fraction inputs. Omitted anchor options create an inline
+picture. Present anchored controls select an offset or alignment per axis.
+Explicit no-fill and no-line remain distinct from omission.
+
 ### Checked presentation surfaces
 
 `Row.cells` returns a tuple of checked live cell views.
@@ -5064,11 +5085,11 @@ Presentation wheel adds `html-import` to its existing full recipe. The
 Presentation CLI and WASM recipes are unchanged. No Python method, stub or
 command disappears.
 
-`rdocx-wasm` gains a default-on `render` feature forwarding to `rdocx/render`
-and `dep:js-sys`. Ordinary Word WASM therefore exports exactly its 18 methods,
-including `toPdf`, `toPdfWithOptions`, `compareToDocxBytes`,
-`acceptAllRevisions` and `rejectAllRevisions`, and it no longer compiles the
-unused HTML importer. `toPdfWithOptions` accepts optional `revisionView`
+`rdocx-wasm` uses `js-sys` for checked story positions and picture options
+in both feature configurations. Its default-on `render` feature forwards to
+`rdocx/render` and enables `toPdf` and `toPdfWithOptions`. The package
+also exports `compareToDocxBytes`, `acceptAllRevisions` and `rejectAllRevisions`
+without compiling the unused HTML importer. `toPdfWithOptions` accepts optional `revisionView`
 (`"accepted"` or `"tracked"`), `revisionStyle` (`"plain"`, `"legal"`, or
 `"word"`), and caller-supplied `[familyName, Uint8Array]` font pairs routed
 through `Document::to_pdf_with_fonts_deterministic_and_options`, keeping host
@@ -5082,8 +5103,9 @@ declarations, with no stub that returns an error. It lives in a distinct
 package identity. Ordinary Presentation WASM keeps its 5 methods, and its
 optional `render` still adds `toPdf`.
 The CI WASM package step compares the class methods in each ordinary package's
-generated declarations with these exact 18 and 5 method lists, so a default
-feature edit that drops an export fails before any package is installed.
+generated declarations with the respective method inventories, including
+Word's picture and story authoring methods. A default feature edit that
+drops an export fails before any package is installed.
 The crate-local sRGB2014 profile is compiled into `oxml-pdf` and introduces no
 host API or runtime dependency. The native PDF/A methods are not exported by
 either WASM wrapper.

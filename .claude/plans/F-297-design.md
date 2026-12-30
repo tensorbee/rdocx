@@ -41,7 +41,9 @@ noncanonical crop states remain preserved by unrelated edits.
 New rotation values are integers from 0 through 21,599,999 inclusive.
 At 90 degrees store 5,400,000. Validate both flip flags as booleans and use
 positive effective extents. Signed position offsets do not alter the
-effect dimensions. Reject a negative shadow radius or distance. Anchored
+effect dimensions. Require one concrete shadow color and admit radius and
+distance from zero through 2,147,483,647 EMUs at the checked authoring
+boundary. Anchored
 overlap and in-cell controls are independent booleans and omit to the
 current builder values. `anchor: None` is inline. See the
 [Open XML anchor schema projection](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.wordprocessing.anchor?view=openxml-3.0.1).
@@ -51,6 +53,9 @@ current builder values. `anchor: None` is inline. See the
 | Entry points and outputs | Owning contract |
 |--------------------------|-----------------|
 | `Document::add_picture_with_options`, `Document::insert_picture_with_options_at`, `CT_Anchor`, and `rdocx-layout` anchored drawings | Checked story and part context. Compare author, save, reopen and render when applicable. |
+| `rdocx-oxml` picture properties and `rdocx-layout` positioned pictures | Project qualified line paint, caps and joins. Project rotation, alignment, scale, and skew for picture shadow alpha while leaving an omitted effect on the existing path. |
+| `oxml-layout` affine alpha effect, `oxml-pdf` PDF and raster, and Word SVG | Draw the transformed shadow behind the clipped picture. Check fixed and rotating offsets, the affine pivot, preserved transparent gaps, and SVG foreground reuse. |
+| npm artifact validator, used by the CI package smoke gate | Compare exact generated classes and their public methods and read-only properties. Exercise a missing line-class method that shares its name with an appearance-class method. |
 
 ## Behavior contracts and evidence
 
@@ -154,7 +159,10 @@ A styled line carries supported width, cap, fill, dash and join. Reuse
 the DrawingML line-end options where the underlying shape supports
 them. An outer shadow carries blur and distance in EMUs, direction and
 skew in 1/60,000 degree units, scale in thousandths of a percent,
-alignment, rotate-with-shape and color. Fill and line definitions must
+alignment, rotate-with-shape and color. Omitted alignment uses bottom
+center and omitted rotate-with-shape follows the picture. The effect
+aligns before scale, skew and offset are applied.
+[DrawingML outer shadow](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.outershadow?view=openxml-3.0.1). Fill and line definitions must
 reject image relationship input in this API. Both bindings use typed
 constructors for supported fills, line and shadow and share the core
 checker. Install-time tests exercise omission, explicit no-fill, a line
@@ -260,6 +268,7 @@ installed wheel validation.
 - `docs/hld/05-drawingml-model.md`
 - `docs/hld/08-rendering-spec.md`
 - `docs/hld/12-testing-strategy.md`
+- `docs/hld/15-build-and-toolchain.md`, Word WASM feature table.
 
 ## Risk routing
 
@@ -287,9 +296,12 @@ Hold existing baselines unless an independently reviewed raster regression demon
 
 ## Implementation checklist
 
-- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
-- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
-- [ ] Record native evidence obligations for the integrated gate.
+- [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [x] Add named scoped regressions for successful cases and refusal without partial writes.
+- [x] Record native evidence obligations for the integrated gate.
+- [ ] Qualify the pinned Word anchor, overlap, crop, transform and raster matrix.
+- [ ] Run the integrated installed wheel and typing checks, Node and browser npm checks, package dry runs and archive size checks.
+- [ ] Verify the integrated deterministic hash harness and final sprint gate.
 
 ## Decisions
 

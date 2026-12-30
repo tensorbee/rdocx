@@ -36,6 +36,13 @@ The document facade also authors pictures through `PictureOptions`.
 `CT_Inline` and `CT_Anchor` own a typed `SourceRect`, and anchored pictures emit
 schema-ordered relative positioning plus none, square, tight, through, top and
 bottom wrapping. Tight and through output includes the required wrap polygon.
+Styled picture insertion adds `PictureAppearance` at a checked
+`StoryRunPosition`. The facade stages the drawing, media and owner
+relationship together. The writer uses the shared DrawingML property
+sequence under `pic:spPr` for the transform, rectangle geometry, fill,
+line, and outer shadow. Independent anchor flags control overlap and
+layout in a cell. Omission keeps the existing picture defaults. Unrelated
+producer picture properties retain their original bytes.
 Text boxes use a WPS DrawingML primary branch with exact rotation and vertical
 direction, plus a self-contained VML fallback whose shape type, text spacing,
 and vertical flow agree with the selected option. A Word text box in a

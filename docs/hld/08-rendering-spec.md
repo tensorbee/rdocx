@@ -3230,6 +3230,11 @@ unresolved or non-image references produce no inline picture.
 
 ### Word DrawingML picture cropping
 
+The picture painter works in local coordinates. It paints an authored
+shape fill behind the image, applies the local crop clip, and transforms
+the composed picture and clip together. A modeled line paints above the
+image and a supported outer shadow applies to the resulting picture group.
+An explicit no-fill or no-line does not add paint for that property.
 Inline and anchored Word DrawingML pictures honor `pic:blipFill/a:srcRect`
 (`l`, `t`, `r`, `b` in 1/100,000ths) whenever at least one edge is non-zero
 and both visible fractions (`1 - l - r` and `1 - t - b`) are strictly

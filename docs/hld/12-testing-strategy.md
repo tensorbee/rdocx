@@ -6308,6 +6308,27 @@ schema, Word, binding, hash, performance or integrated acceptance gates.
 
 Physical picture controls distinguish two occurrences sharing one relationship, preserve actual bytes and content type, and prove owner-local import and extent changes in body, cells, headers and text boxes. Options, aliases, foreign namespace lookalikes, source fingerprints, crop and anchors have positive and refusal controls. Internal links inspect actual anchors, tooltips, bookmark uniqueness, related source parts and absence of external link relationships. Current installed wheels require strict typing and stubtest with unchanged PowerPoint provenance. Native Word and pinned unattended LibreOffice captures remain independent evidence.
 
+F-297 exercises native checked insertion in the body and a table cell, rejects
+comment insertion and invalid extents or shadow coordinates atomically, and
+checks the reopened anchor, crop, and ordered picture properties. A rotated
+picture distinguishes fixed-axis and rotating shadows. Affine shadow controls
+check the fixed pivot after reopen, alpha gaps in raster and PDF output, and
+SVG reuse of the clipped foreground. Page-edge controls place the offset after
+an affine projection that crosses the viewport, recover an originally off-page
+source, and check that a declared blur wider than the page can contribute to an
+on-page pixel. A reduced sampling control checks the workspace bound and
+physical support. The line control checks gradient paint,
+dashes, round caps, and bevel joins. The original anchor and crop path and
+byte retention of opaque imported effects have separate controls.
+
+The Python and WASM fixtures use the same authored cell placement. WASM
+checks an empty paragraph and an insertion between two runs inside a content
+control, retains the position after a failed edit and checks that a committed
+edit requires a fresh position. The npm validator compares each generated
+class and its public members, including the position getters. The final
+integrated gates are installed wheel and Node and browser package checks plus
+the pinned Word geometry and deterministic raster comparison.
+
 Paired text-box controls inspect every physical counterpart, unequal typed run formatting, descendant cells, unselected owners and comment closure. Genuine logical counts, zero matches, asymmetric mapping, foreign MC and late failure determine atomicity. Passing a substring assertion or one selected branch never substitutes for complete physical-copy evidence.
 
 Selected slide-import regression controls cover caller order, duplicate and

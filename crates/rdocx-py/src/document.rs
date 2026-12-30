@@ -543,10 +543,216 @@ fn checked_chart_inputs(
     ))
 }
 
+fn checked_picture_integer(value: &Bound<'_, PyAny>, name: &str) -> PyResult<i64> {
+    if !value.is_instance_of::<PyInt>() || value.is_instance_of::<PyBool>() {
+        return Err(PyValueError::new_err(format!("{name} must be an integer")));
+    }
+    value
+        .extract::<i64>()
+        .map_err(|_| PyValueError::new_err(format!("{name} exceeds the integer range")))
+}
+
+fn picture_rgb(rgb: &str) -> PyResult<oxml_drawing::color::ColorChoice> {
+    oxml_drawing::color::RgbColor::parse(rgb)
+        .map(oxml_drawing::color::ColorChoice::srgb)
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+}
+
+#[pyclass(name = "PictureFill", frozen, skip_from_py_object)]
+pub struct PyPictureFill(oxml_drawing::fill::Fill);
+
+#[pymethods]
+impl PyPictureFill {
+    #[staticmethod]
+    fn no_fill() -> Self {
+        Self(oxml_drawing::fill::Fill::NoFill(Default::default()))
+    }
+
+    #[staticmethod]
+    fn solid(rgb: &str) -> PyResult<Self> {
+        let mut fill = oxml_drawing::fill::SolidFill::default();
+        fill.color = Some(picture_rgb(rgb)?);
+        Ok(Self(oxml_drawing::fill::Fill::Solid(fill)))
+    }
+
+    #[staticmethod]
+    fn gradient(angle: i32, stops: Vec<(i32, String)>) -> PyResult<Self> {
+        use oxml_drawing::fill::{
+            Fill, GradientFill, GradientGeometry, GradientStop, LinearGradient,
+        };
+        if !(0..21_600_000).contains(&angle) || stops.len() < 2 {
+            return Err(PyValueError::new_err(
+                "a gradient needs a valid angle and at least two stops",
+            ));
+        }
+        let mut fill = GradientFill::default();
+        let mut geometry = LinearGradient::default();
+        geometry.angle = oxml_core::units::Angle(angle);
+        fill.geometry = Some(GradientGeometry::Linear(geometry));
+        for (position, color) in stops {
+            fill.stops.push(
+                GradientStop::new(
+                    oxml_core::units::Percent1000(position),
+                    picture_rgb(&color)?,
+                )
+                .map_err(|error| PyValueError::new_err(error.to_string()))?,
+            );
+        }
+        Ok(Self(Fill::Gradient(fill)))
+    }
+
+    #[staticmethod]
+    fn pattern(preset: &str, foreground: &str, background: &str) -> PyResult<Self> {
+        use oxml_drawing::fill::{Fill, PatternFill};
+        if !PatternFill::supports_preset(preset) {
+            return Err(PyValueError::new_err("unknown picture fill pattern"));
+        }
+        let mut fill = PatternFill::default();
+        fill.preset = Some(preset.to_owned());
+        fill.foreground = Some(picture_rgb(foreground)?);
+        fill.background = Some(picture_rgb(background)?);
+        Ok(Self(Fill::Pattern(fill)))
+    }
+}
+
+#[pyclass(name = "PictureLine", frozen, skip_from_py_object)]
+pub struct PyPictureLine(oxml_drawing::line::CT_LineProperties);
+
+#[pymethods]
+impl PyPictureLine {
+    #[new]
+    #[pyo3(signature = (*, width=None, fill=None, cap=None, dash=None, join=None))]
+    fn new(
+        width: Option<u32>,
+        fill: Option<PyRef<'_, PyPictureFill>>,
+        cap: Option<&str>,
+        dash: Option<&str>,
+        join: Option<&str>,
+    ) -> PyResult<Self> {
+        use oxml_drawing::line::{
+            CT_LineProperties, LineCap, LineDash, LineJoin, PresetDash, ST_PresetLineDashVal,
+        };
+        let mut line = CT_LineProperties::default();
+        line.width = width;
+        line.fill = fill.map(|fill| fill.0.clone());
+        line.cap = match cap {
+            None => None,
+            Some("rnd") => Some(LineCap::Round),
+            Some("sq") => Some(LineCap::Square),
+            Some("flat") => Some(LineCap::Flat),
+            _ => return Err(PyValueError::new_err("unknown picture line cap")),
+        };
+        line.dash = dash
+            .map(|dash| {
+                ST_PresetLineDashVal::ALL
+                    .into_iter()
+                    .find(|value| value.as_str() == dash)
+                    .map(|value| LineDash::Preset(PresetDash::new(value)))
+                    .ok_or_else(|| PyValueError::new_err("unknown picture line dash"))
+            })
+            .transpose()?;
+        line.join = match join {
+            None => None,
+            Some("round") => Some(LineJoin::round()),
+            Some("bevel") => Some(LineJoin::bevel()),
+            Some("miter") => Some(
+                LineJoin::miter(None).map_err(|error| PyValueError::new_err(error.to_string()))?,
+            ),
+            _ => return Err(PyValueError::new_err("unknown picture line join")),
+        };
+        Ok(Self(line))
+    }
+}
+
+#[pyclass(name = "PictureOuterShadow", frozen, skip_from_py_object)]
+pub struct PyPictureOuterShadow(oxml_drawing::effect::CT_OuterShadowEffect);
+
+#[pymethods]
+impl PyPictureOuterShadow {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (color, *, blur_radius=None, distance=None, direction=None, scale_x=None, scale_y=None, skew_x=None, skew_y=None, alignment=None, rotate_with_shape=None))]
+    fn new(
+        color: &str,
+        blur_radius: Option<i64>,
+        distance: Option<i64>,
+        direction: Option<i32>,
+        scale_x: Option<i32>,
+        scale_y: Option<i32>,
+        skew_x: Option<i32>,
+        skew_y: Option<i32>,
+        alignment: Option<&str>,
+        rotate_with_shape: Option<bool>,
+    ) -> PyResult<Self> {
+        use oxml_core::units::{Angle, Percent1000};
+        use oxml_drawing::effect::{CT_OuterShadowEffect, RectAlignment};
+        let mut shadow = CT_OuterShadowEffect::default();
+        shadow.color = Some(picture_rgb(color)?);
+        shadow.blur_radius = blur_radius;
+        shadow.distance = distance;
+        shadow.direction = direction.map(Angle);
+        shadow.scale_x = scale_x.map(Percent1000);
+        shadow.scale_y = scale_y.map(Percent1000);
+        shadow.skew_x = skew_x.map(Angle);
+        shadow.skew_y = skew_y.map(Angle);
+        shadow.alignment = alignment
+            .map(|value| {
+                RectAlignment::parse(value)
+                    .ok_or_else(|| PyValueError::new_err("unknown picture shadow alignment"))
+            })
+            .transpose()?;
+        shadow.rotate_with_shape = rotate_with_shape;
+        Ok(Self(shadow))
+    }
+}
+
+#[pyclass(name = "PictureAppearance", frozen, skip_from_py_object)]
+pub struct PyPictureAppearance {
+    inner: rdocx::PictureAppearance,
+}
+
+#[pymethods]
+impl PyPictureAppearance {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (*, rotation=None, flip_horizontal=false, flip_vertical=false, fill=None, line=None, outer_shadow=None, allow_overlap=None, layout_in_cell=None))]
+    fn new(
+        rotation: Option<&Bound<'_, PyAny>>,
+        flip_horizontal: bool,
+        flip_vertical: bool,
+        fill: Option<PyRef<'_, PyPictureFill>>,
+        line: Option<PyRef<'_, PyPictureLine>>,
+        outer_shadow: Option<PyRef<'_, PyPictureOuterShadow>>,
+        allow_overlap: Option<bool>,
+        layout_in_cell: Option<bool>,
+    ) -> PyResult<Self> {
+        let rotation = rotation
+            .map(|value| {
+                let value = checked_picture_integer(value, "picture rotation")?;
+                i32::try_from(value)
+                    .map_err(|_| PyValueError::new_err("picture rotation is out of range"))
+            })
+            .transpose()?;
+        Ok(Self {
+            inner: rdocx::PictureAppearance {
+                rotation,
+                flip_horizontal,
+                flip_vertical,
+                fill: fill.map(|fill| fill.0.clone()),
+                line: line.map(|line| line.0.clone()),
+                outer_shadow: outer_shadow.map(|shadow| shadow.0.clone()),
+                allow_overlap,
+                layout_in_cell,
+            },
+        })
+    }
+}
+
 #[pyclass(name = "PictureOptions", frozen, skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyPictureOptions {
     pub(crate) inner: rdocx::PictureOptions,
+    authored_axis_conflict: bool,
 }
 
 #[pymethods]
@@ -704,6 +910,7 @@ impl PyPictureOptions {
             let wrap = match placement {
                 "square" => rdocx::DrawingWrap::Square,
                 "tight" => rdocx::DrawingWrap::Tight,
+                "through" => rdocx::DrawingWrap::Through,
                 "top_and_bottom" => rdocx::DrawingWrap::TopAndBottom,
                 "behind" | "in_front" => rdocx::DrawingWrap::None,
                 _ => return Err(PyValueError::new_err("unsupported picture placement")),
@@ -725,6 +932,8 @@ impl PyPictureOptions {
             })
         };
         Ok(Self {
+            authored_axis_conflict: (horizontal_offset.is_some() && ha.is_some())
+                || (vertical_offset.is_some() && va.is_some()),
             inner: rdocx::PictureOptions {
                 width: rdocx::Length::emu(1),
                 height: rdocx::Length::emu(1),
@@ -20306,6 +20515,74 @@ impl PyDocument {
             &candidate,
             "Document.add_picture",
             crate::document::WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyPicture {
+                inner: picture,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
+    /// Insert a styled picture at a checked accepted-run boundary.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (position, data, filename, width, height, *, options=None, appearance=None))]
+    fn insert_picture_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        data: &[u8],
+        filename: &str,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        options: Option<PyRef<'_, PyPictureOptions>>,
+        appearance: Option<PyRef<'_, PyPictureAppearance>>,
+    ) -> PyResult<Py<PyPicture>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let width = checked_picture_integer(width, "picture width")?;
+        let height = checked_picture_integer(height, "picture height")?;
+        if options
+            .as_ref()
+            .is_some_and(|options| options.authored_axis_conflict)
+        {
+            return Err(PyValueError::new_err(
+                "picture alignment and offset conflict",
+            ));
+        }
+        let mut options =
+            options
+                .map(|options| options.inner.clone())
+                .unwrap_or(rdocx::PictureOptions {
+                    width: rdocx::Length::emu(width),
+                    height: rdocx::Length::emu(height),
+                    crop: None,
+                    anchor: None,
+                    name: None,
+                    description: None,
+                    title: None,
+                    decorative: false,
+                });
+        options.width = rdocx::Length::emu(width);
+        options.height = rdocx::Length::emu(height);
+        let appearance = appearance
+            .map(|appearance| appearance.inner.clone())
+            .unwrap_or_default();
+        let mut candidate = self.inner.clone_for_staging();
+        let picture = candidate
+            .insert_styled_picture_at(&position, data, filename, options, appearance)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.insert_picture_at",
+            WordPublication::Conservative,
         )?;
         let result = Py::new(
             py,

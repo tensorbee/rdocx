@@ -208,6 +208,7 @@ fn validate_elements(elements: &[PositionedElement]) -> Result<(), PdfError> {
                 for effect in &group.effects {
                     match effect {
                         oxml_layout::Effect::OuterShadow { color, .. }
+                        | oxml_layout::Effect::TransformedOuterShadow { color, .. }
                         | oxml_layout::Effect::GaussianRectShadow { color, .. } => {
                             validate_color(*color)?
                         }

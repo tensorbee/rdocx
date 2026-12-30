@@ -832,9 +832,11 @@ fn render_elements_at_depth<'a>(
                         render_group_effects(
                             &mut composited,
                             &layer,
+                            group,
                             &group.effects,
                             child_transform,
                             effect_mask,
+                            (images, depth + 1, layer_depth + 1),
                         );
                         composited.draw_pixmap(
                             0,
@@ -944,12 +946,14 @@ fn apply_linear_opacity_masks(pixmap: &mut Pixmap, effects: &[Effect], transform
     }
 }
 
-fn render_group_effects(
+fn render_group_effects<'a>(
     pixmap: &mut Pixmap,
     layer: &Pixmap,
+    group: &'a oxml_layout::GroupElement,
     effects: &[Effect],
     transform: Transform,
     mask: Option<&Mask>,
+    context: (&mut RasterImageMemo<'a>, usize, usize),
 ) {
     for effect in effects {
         if let Effect::GaussianRectShadow {
@@ -970,6 +974,30 @@ fn render_group_effects(
                 *rotate_with_shape,
                 transform,
             );
+        } else if let Effect::TransformedOuterShadow {
+            transform: affine,
+            dx,
+            dy,
+            blur,
+            color,
+        } = effect
+        {
+            let affine = layout_transform(*affine).post_translate(*dx as f32, *dy as f32);
+            let (scale_x, scale_y) = transform.get_scale();
+            let radius = blur.max(0.0) * (f64::from(scale_x) + f64::from(scale_y)) * 0.5;
+            if let Some(grid) =
+                ShadowSampleGrid::new(pixmap.width(), pixmap.height(), radius, MAX_RGB_PAGE_PIXELS)
+            {
+                render_projected_group_shadow(
+                    pixmap,
+                    group,
+                    transform.pre_concat(affine),
+                    grid,
+                    *color,
+                    mask,
+                    (&mut *context.0, context.1, context.2),
+                );
+            }
         } else if let Effect::OuterShadow {
             dx,
             dy,
@@ -980,10 +1008,8 @@ fn render_group_effects(
             let Some((left, top, right, bottom)) = alpha_bounds(layer) else {
                 continue;
             };
-            let (scale_x, scale_y) = transform.get_scale();
-            let scale = ((scale_x + scale_y) * 0.5).max(0.0);
-            let blur_radius = ((*blur as f32 * scale).max(0.0).ceil() as usize)
-                .min(layer.width().max(layer.height()) as usize);
+            let blur_radius =
+                shadow_blur_pixels(*blur, transform, layer.width().max(layer.height()));
             let source_width = right - left + 1;
             let source_height = bottom - top + 1;
             let width = source_width.saturating_add(blur_radius.saturating_mul(2));
@@ -1013,14 +1039,7 @@ fn render_group_effects(
             let Some(mut shadow) = Pixmap::new(shadow_width, shadow_height) else {
                 continue;
             };
-            let color_alpha = color.a.clamp(0.0, 1.0);
-            for (pixel, source_alpha) in shadow.data_mut().chunks_exact_mut(4).zip(alpha) {
-                let alpha = (f64::from(source_alpha) * color_alpha).round() as u8;
-                pixel[0] = (color.r.clamp(0.0, 1.0) * f64::from(alpha)).round() as u8;
-                pixel[1] = (color.g.clamp(0.0, 1.0) * f64::from(alpha)).round() as u8;
-                pixel[2] = (color.b.clamp(0.0, 1.0) * f64::from(alpha)).round() as u8;
-                pixel[3] = alpha;
-            }
+            color_shadow(&mut shadow, &alpha, *color);
 
             let mut origin = tiny_skia::Point::from_xy(0.0, 0.0);
             let mut offset = tiny_skia::Point::from_xy(*dx as f32, *dy as f32);
@@ -1036,6 +1055,140 @@ fn render_group_effects(
             );
         }
     }
+}
+
+fn shadow_blur_pixels(blur: f64, transform: Transform, max_dimension: u32) -> usize {
+    let (scale_x, scale_y) = transform.get_scale();
+    let scale = ((scale_x + scale_y) * 0.5).max(0.0);
+    ((blur as f32 * scale).max(0.0).ceil() as usize).min(max_dimension as usize)
+}
+
+fn color_shadow(pixmap: &mut Pixmap, alpha: &[u8], color: oxml_layout::Color) {
+    let color_alpha = color.a.clamp(0.0, 1.0);
+    for (pixel, &source_alpha) in pixmap.data_mut().chunks_exact_mut(4).zip(alpha) {
+        let alpha = (f64::from(source_alpha) * color_alpha).round() as u8;
+        pixel[0] = (color.r.clamp(0.0, 1.0) * f64::from(alpha)).round() as u8;
+        pixel[1] = (color.g.clamp(0.0, 1.0) * f64::from(alpha)).round() as u8;
+        pixel[2] = (color.b.clamp(0.0, 1.0) * f64::from(alpha)).round() as u8;
+        pixel[3] = alpha;
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ShadowSampleGrid {
+    width: u32,
+    height: u32,
+    inset: u32,
+    scale: f64,
+    half_width: f64,
+}
+
+impl ShadowSampleGrid {
+    fn new(width: u32, height: u32, radius: f64, sample_budget: usize) -> Option<Self> {
+        // The box spans this many physical pixels on either side of each output
+        // sample. Expanding the viewport captures source alpha beyond its edge.
+        let support = radius + 0.5;
+        let width = f64::from(width);
+        let height = f64::from(height);
+        let area_width = width + 2.0 * support;
+        let area_height = height + 2.0 * support;
+        let (sampled_w, sampled_h, inset, scale) =
+            if (area_width + 2.0) * (area_height + 2.0) <= sample_budget as f64 {
+                (
+                    (width + support).ceil() + support.ceil(),
+                    (height + support).ceil() + support.ceil(),
+                    support.ceil(),
+                    1.0,
+                )
+            } else {
+                // Each axis may grow by two samples when we round both edges
+                // outward. Solve (w*s+2)*(h*s+2) <= budget for the sample scale.
+                let room = sample_budget.checked_sub(4)? as f64;
+                let linear = 2.0 * (area_width + area_height);
+                let scale = 2.0 * room
+                    / (linear + (linear * linear + 4.0 * area_width * area_height * room).sqrt());
+                let inset = (support * scale).ceil();
+                (
+                    ((width + support) * scale).ceil() + inset,
+                    ((height + support) * scale).ceil() + inset,
+                    inset,
+                    scale,
+                )
+            };
+        if !scale.is_finite() || scale <= 0.0 {
+            return None;
+        }
+        let width = sampled_w as u32;
+        let height = sampled_h as u32;
+        let samples = (width as usize).checked_mul(height as usize)?;
+        (samples != 0 && samples <= sample_budget).then_some(Self {
+            width,
+            height,
+            inset: inset as u32,
+            scale,
+            half_width: support * scale,
+        })
+    }
+}
+
+fn render_projected_group_shadow<'a>(
+    pixmap: &mut Pixmap,
+    group: &'a oxml_layout::GroupElement,
+    projection: Transform,
+    grid: ShadowSampleGrid,
+    color: oxml_layout::Color,
+    mask: Option<&Mask>,
+    (images, depth, layer_depth): (&mut RasterImageMemo<'a>, usize, usize),
+) {
+    let Some(mut projected) = Pixmap::new(grid.width, grid.height) else {
+        return;
+    };
+    let scale = grid.scale as f32;
+    let inset = grid.inset as f32;
+    let capture = projection
+        .post_scale(scale, scale)
+        .post_translate(inset, inset);
+    let clip = if let Some(clip) = &group.clip {
+        let Some(path) = build_path(clip) else {
+            return;
+        };
+        let Some(mut mask) = Mask::new(grid.width, grid.height) else {
+            return;
+        };
+        mask.fill_path(&path, fill_rule(clip.fill_rule), true, capture);
+        Some(mask)
+    } else {
+        None
+    };
+    render_elements_at_depth(
+        &mut projected,
+        images.fonts,
+        &group.children,
+        capture,
+        clip.as_ref(),
+        images,
+        depth,
+        layer_depth,
+    );
+    let mut alpha: Vec<_> = projected
+        .data()
+        .chunks_exact(4)
+        .map(|pixel| pixel[3])
+        .collect();
+    blur_projected_alpha(&mut alpha, grid);
+    color_shadow(&mut projected, &alpha, color);
+    let inverse_scale = scale.recip();
+    pixmap.draw_pixmap(
+        0,
+        0,
+        projected.as_ref(),
+        &PixmapPaint {
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..PixmapPaint::default()
+        },
+        Transform::from_translate(-inset, -inset).post_scale(inverse_scale, inverse_scale),
+        mask,
+    );
 }
 
 fn alpha_bounds(layer: &Pixmap) -> Option<(usize, usize, usize, usize)> {
@@ -1063,7 +1216,7 @@ fn alpha_bounds(layer: &Pixmap) -> Option<(usize, usize, usize, usize)> {
 const MAX_PDF_SHADOW_DIM: f64 = 1024.0;
 const PDF_SHADOW_TARGET_SCALE: f64 = 2.0;
 
-/// Rasterize any `OuterShadow` or `GaussianRectShadow` effects on `group` into
+/// Rasterize shadow effects on `group` into
 /// a tight group-local `(Rect, DecodedImage)` soft-masked RGBA image for PDF
 /// embedding. `group_world_transform` is the accumulated transform active inside
 /// `group` (`group.transform.then(parent_transform)`), used so
@@ -1081,7 +1234,9 @@ pub(crate) fn render_group_shadow_for_pdf(
     let mut shadow_effects: Vec<Effect> = Vec::new();
     for effect in &group.effects {
         match *effect {
-            Effect::OuterShadow { .. } => shadow_effects.push(effect.clone()),
+            Effect::OuterShadow { .. } | Effect::TransformedOuterShadow { .. } => {
+                shadow_effects.push(effect.clone());
+            }
             Effect::GaussianRectShadow {
                 bounds,
                 dx,
@@ -1146,6 +1301,21 @@ pub(crate) fn render_group_shadow_for_pdf(
         }
     }
     let (mut min_x, mut min_y, mut max_x, mut max_y) = bounds?;
+    let source = oxml_layout::Rect {
+        x: min_x,
+        y: min_y,
+        width: max_x - min_x,
+        height: max_y - min_y,
+    };
+    for effect in &shadow_effects {
+        if let Effect::TransformedOuterShadow { transform, .. } = effect {
+            let projected = transform.transform_rect_bbox(source);
+            min_x = min_x.min(projected.x);
+            min_y = min_y.min(projected.y);
+            max_x = max_x.max(projected.x + projected.width);
+            max_y = max_y.max(projected.y + projected.height);
+        }
+    }
     let mut pad_left = 2.0_f64;
     let mut pad_top = 2.0_f64;
     let mut pad_right = 2.0_f64;
@@ -1153,6 +1323,7 @@ pub(crate) fn render_group_shadow_for_pdf(
     for effect in &shadow_effects {
         let (dx, dy, blur) = match *effect {
             Effect::OuterShadow { dx, dy, blur, .. }
+            | Effect::TransformedOuterShadow { dx, dy, blur, .. }
             | Effect::GaussianRectShadow { dx, dy, blur, .. } => (dx, dy, blur.max(0.0)),
             _ => continue,
         };
@@ -1185,6 +1356,7 @@ pub(crate) fn render_group_shadow_for_pdf(
         .post_scale(scale as f32, scale as f32);
 
     let mut layer = Pixmap::new(pm_w, pm_h)?;
+    let mut images = RasterImageMemo::new(fonts);
     if shadow_effects
         .iter()
         .any(|e| matches!(e, Effect::OuterShadow { .. }))
@@ -1198,7 +1370,6 @@ pub(crate) fn render_group_shadow_for_pdf(
                 mask.fill_path(&path, fill_rule(rule), true, local_transform);
                 Some(mask)
             });
-        let mut images = RasterImageMemo::new(fonts);
         render_elements_at_depth(
             &mut layer,
             fonts,
@@ -1215,9 +1386,11 @@ pub(crate) fn render_group_shadow_for_pdf(
     render_group_effects(
         &mut shadow_pm,
         &layer,
+        group,
         &shadow_effects,
         local_transform,
         None,
+        (&mut images, 0, 0),
     );
     let (left, top, right, bottom) = alpha_bounds(&shadow_pm)?;
     let tight_w = right - left + 1;
@@ -1572,6 +1745,60 @@ fn box_blur_alpha(alpha: &mut [u8], width: usize, height: usize, radius: usize) 
             let top = y.saturating_sub(radius);
             let bottom = (y + radius + 1).min(height);
             alpha[y * width + x] = ((prefix[bottom] - prefix[top]) / diameter) as u8;
+        }
+    }
+}
+
+fn blur_projected_alpha(alpha: &mut [u8], grid: ShadowSampleGrid) {
+    let inner = grid.half_width - 0.5;
+    if inner <= 0.0 {
+        return;
+    }
+    let width = grid.width as usize;
+    let height = grid.height as usize;
+    let radius = inner.floor() as usize;
+    let edge_weight = inner.fract();
+    if edge_weight == 0.0 {
+        box_blur_alpha(alpha, width, height, radius);
+        return;
+    }
+
+    // Samples are piecewise constant on the reduced grid. Integrate the partial
+    // cells at both ends of the box and use the full declared width even when
+    // part of the box is outside the captured source.
+    let diameter = 2.0 * grid.half_width;
+    let box_value = |prefix: &[u64], index: usize| {
+        let len = prefix.len() - 1;
+        let first = index.saturating_sub(radius);
+        let end = (index + radius + 1).min(len);
+        let mut sum = (prefix[end] - prefix[first]) as f64;
+        if index > radius {
+            sum += (prefix[first] - prefix[first - 1]) as f64 * edge_weight;
+        }
+        if end < len {
+            sum += (prefix[end + 1] - prefix[end]) as f64 * edge_weight;
+        }
+        (sum / diameter) as u8
+    };
+    let mut horizontal = vec![0_u8; alpha.len()];
+    let mut prefix = vec![0_u64; width.max(height) + 1];
+    for (row, target) in alpha
+        .chunks_exact(width)
+        .zip(horizontal.chunks_exact_mut(width))
+    {
+        for (x, value) in row.iter().enumerate() {
+            prefix[x + 1] = prefix[x] + u64::from(*value);
+        }
+        for (x, pixel) in target.iter_mut().enumerate() {
+            *pixel = box_value(&prefix[..=width], x);
+        }
+    }
+    for x in 0..width {
+        for y in 0..height {
+            prefix[y + 1] = prefix[y] + u64::from(horizontal[y * width + x]);
+        }
+        for y in 0..height {
+            alpha[y * width + x] = box_value(&prefix[..=height], y);
         }
     }
 }
@@ -3764,6 +3991,240 @@ mod tests {
         assert_eq!(rgb(pixmap.pixel(6, 6).unwrap()), (0, 0, 0));
         assert_eq!(rgb(pixmap.pixel(14, 6).unwrap()), (255, 0, 0));
         assert_eq!(rgb(pixmap.pixel(2, 6).unwrap()), (255, 255, 255));
+    }
+
+    #[test]
+    fn transformed_outer_shadow_preserves_alpha_in_raster_and_pdf() {
+        let group = GroupElement {
+            transform: Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![Effect::TransformedOuterShadow {
+                transform: Transform {
+                    a: 2.0,
+                    c: 0.5,
+                    ..Transform::IDENTITY
+                },
+                dx: 8.0,
+                dy: 0.0,
+                blur: 0.0,
+                color: Color::from_hex("FF0000"),
+            }],
+            children: [3.0, 9.0]
+                .into_iter()
+                .map(|x| {
+                    solid_path(
+                        Path::rect(Rect {
+                            x,
+                            y: 6.0,
+                            width: 2.0,
+                            height: 4.0,
+                        }),
+                        Color::BLACK,
+                    )
+                })
+                .collect(),
+        };
+        let raster = render_page_to_pixmap(
+            &PageFrame::new(1, 48.0, 32.0, vec![PositionedElement::Group(group.clone())]),
+            &[],
+            72.0,
+        )
+        .unwrap();
+        assert_eq!(rgb(raster.pixel(20, 8).unwrap()), (255, 0, 0));
+        assert_eq!(rgb(raster.pixel(26, 8).unwrap()), (255, 255, 255));
+        assert_eq!(rgb(raster.pixel(32, 8).unwrap()), (255, 0, 0));
+
+        let (bounds, pdf) =
+            super::render_group_shadow_for_pdf(&group, &[], Transform::IDENTITY).unwrap();
+        let alpha = pdf.alpha.unwrap();
+        let pdf_alpha_at = |x: f64, y: f64| {
+            let row = ((y - bounds.y) * f64::from(pdf.height) / bounds.height) as usize;
+            let column = ((x - bounds.x) * f64::from(pdf.width) / bounds.width) as usize;
+            alpha[row * pdf.width as usize + column]
+        };
+        assert_eq!(pdf_alpha_at(20.5, 8.5), 255);
+        assert_eq!(pdf_alpha_at(26.5, 8.5), 0);
+        assert_eq!(pdf_alpha_at(32.5, 8.5), 255);
+    }
+
+    #[test]
+    fn transformed_outer_shadow_keeps_projected_and_original_off_page_alpha() {
+        let [projected_off_page, original_off_page] =
+            [(5.0, -1.0, 10.0, 22.0, 18), (-12.0, 1.0, 2.0, 20.0, 12)].map(
+                |(x, a, e, dx, sample)| {
+                    let group = GroupElement {
+                        transform: Transform::IDENTITY,
+                        clip: None,
+                        opacity: 1.0,
+                        effects: vec![Effect::TransformedOuterShadow {
+                            transform: Transform {
+                                a,
+                                e,
+                                ..Transform::IDENTITY
+                            },
+                            dx,
+                            dy: 0.0,
+                            blur: 0.0,
+                            color: Color::from_hex("FF0000"),
+                        }],
+                        children: vec![PositionedElement::FilledRect {
+                            rect: Rect {
+                                x,
+                                y: 6.0,
+                                width: 10.0,
+                                height: 8.0,
+                            },
+                            color: Color::BLACK,
+                        }],
+                    };
+                    let raster = render_page_to_pixmap(
+                        &page(vec![PositionedElement::Group(group.clone())]),
+                        &[],
+                        72.0,
+                    )
+                    .unwrap();
+                    let (bounds, pdf) =
+                        super::render_group_shadow_for_pdf(&group, &[], Transform::IDENTITY)
+                            .unwrap();
+                    let alpha = pdf.alpha.unwrap();
+                    let row = ((8.5 - bounds.y) * f64::from(pdf.height) / bounds.height) as usize;
+                    let column = ((f64::from(sample) + 0.5 - bounds.x) * f64::from(pdf.width)
+                        / bounds.width) as usize;
+                    (
+                        rgb(raster.pixel(sample, 8).unwrap()),
+                        alpha[row * pdf.width as usize + column],
+                    )
+                },
+            );
+        let red = ((255, 0, 0), 255);
+        assert_eq!([projected_off_page, original_off_page], [red, red]);
+    }
+
+    #[test]
+    fn transformed_outer_shadow_keeps_declared_blur_wider_than_the_page() {
+        let group = GroupElement {
+            transform: Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![Effect::TransformedOuterShadow {
+                transform: Transform::IDENTITY,
+                dx: -50.0,
+                dy: 0.0,
+                blur: 48.0,
+                color: Color::from_hex("FF0000"),
+            }],
+            children: vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 2.0,
+                    y: 6.0,
+                    width: 15.0,
+                    height: 20.0,
+                },
+                color: Color::BLACK,
+            }],
+        };
+        let raster = render_page_to_pixmap(
+            &page(vec![PositionedElement::Group(group.clone())]),
+            &[],
+            72.0,
+        )
+        .unwrap();
+        let (r, g, b) = rgb(raster.pixel(0, 16).unwrap());
+        assert_eq!(r, 255);
+        assert!(
+            g < 255 && g == b,
+            "declared blur should reach the page edge: {g}, {b}"
+        );
+        assert_eq!(rgb(raster.pixel(16, 1).unwrap()), (255, 255, 255));
+
+        let (bounds, pdf) =
+            super::render_group_shadow_for_pdf(&group, &[], Transform::IDENTITY).unwrap();
+        assert!(bounds.x < 0.0 && (0.0..16.0).contains(&(bounds.x + bounds.width)));
+        let alpha = pdf.alpha.unwrap();
+        let row = ((16.5 - bounds.y) * f64::from(pdf.height) / bounds.height) as usize;
+        let column = ((0.5 - bounds.x) * f64::from(pdf.width) / bounds.width) as usize;
+        assert!(alpha[row * pdf.width as usize + column] > 0);
+    }
+
+    #[test]
+    fn downsampled_shadow_grid_keeps_physical_support_and_pixel_budget() {
+        let budget = 12_000;
+        let grid = super::ShadowSampleGrid::new(32, 32, 96.0, budget).unwrap();
+        assert!(grid.scale < 1.0);
+        assert!(grid.width as usize * grid.height as usize <= budget);
+        assert!(f64::from(grid.inset) / grid.scale >= 96.5);
+        assert!(f64::from(grid.width - grid.inset) / grid.scale >= 128.5);
+        let mut pixmap = tiny_skia::Pixmap::new(32, 32).unwrap();
+        pixmap.fill(tiny_skia::Color::WHITE);
+        let group = GroupElement {
+            transform: Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: Vec::new(),
+            children: vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: -96.0,
+                    y: -100.0,
+                    width: 14.0,
+                    height: 220.0,
+                },
+                color: Color::BLACK,
+            }],
+        };
+        let mut images = super::RasterImageMemo::new(&[]);
+        super::render_projected_group_shadow(
+            &mut pixmap,
+            &group,
+            tiny_skia::Transform::identity(),
+            grid,
+            Color::from_hex("FF0000"),
+            None,
+            (&mut images, 0, 0),
+        );
+        let (r, g, b) = rgb(pixmap.pixel(0, 16).unwrap());
+        assert_eq!(r, 255);
+        assert!(
+            g < 255 && g == b,
+            "downsampled blur should reach the edge: {g}, {b}"
+        );
+        assert_eq!(rgb(pixmap.pixel(22, 16).unwrap()), (255, 255, 255));
+    }
+
+    #[test]
+    fn transformed_outer_shadow_keeps_blur_support_outside_page() {
+        let group = PositionedElement::Group(GroupElement {
+            transform: Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![Effect::TransformedOuterShadow {
+                transform: Transform {
+                    e: 1.0,
+                    ..Transform::IDENTITY
+                },
+                dx: 2.0,
+                dy: 0.0,
+                blur: 4.0,
+                color: Color::from_hex("FF0000"),
+            }],
+            children: vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: -6.0,
+                    y: 6.0,
+                    width: 2.0,
+                    height: 8.0,
+                },
+                color: Color::BLACK,
+            }],
+        });
+        let raster = render_page_to_pixmap(&page(vec![group]), &[], 72.0).unwrap();
+        let (r, g, b) = rgb(raster.pixel(0, 8).unwrap());
+        assert_eq!(r, 255);
+        assert!(
+            g < 255 && g == b,
+            "blur should reach the page edge: {g}, {b}"
+        );
+        assert_eq!(rgb(raster.pixel(4, 8).unwrap()), (255, 255, 255));
     }
 
     #[test]

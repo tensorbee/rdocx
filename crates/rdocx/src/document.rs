@@ -719,6 +719,27 @@ pub struct PictureOptions {
     pub decorative: bool,
 }
 
+/// Visual properties and layout flags for one newly authored picture.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PictureAppearance {
+    /// Clockwise rotation in 1/60,000 degree units.
+    pub rotation: Option<i32>,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
+    pub fill: Option<oxml_drawing::fill::Fill>,
+    pub line: Option<oxml_drawing::line::CT_LineProperties>,
+    pub outer_shadow: Option<oxml_drawing::effect::CT_OuterShadowEffect>,
+    pub allow_overlap: Option<bool>,
+    pub layout_in_cell: Option<bool>,
+}
+
+struct StagedPictureInsertion {
+    candidate: Box<Document>,
+    relationship: String,
+    drawing_id: u32,
+    legacy_ordinal: Option<usize>,
+}
+
 /// Text flow direction inside an authored Word text box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextBoxDirection {
@@ -955,6 +976,144 @@ fn picture_drawing(relationship_id: &str, drawing_id: u32, options: &PictureOpti
             CT_Drawing::inline(inline)
         }
     }
+}
+
+fn styled_picture_properties(
+    options: &PictureOptions,
+    appearance: PictureAppearance,
+) -> Result<Option<oxml_drawing::shape_props::CT_ShapeProperties>> {
+    use oxml_drawing::xfrm::{CT_Point2D, CT_PositiveSize2D, CT_Transform2D};
+    use oxml_drawing::{effect::CT_EffectList, fill::Fill, geometry::CT_PresetGeometry2D};
+
+    if [options.width, options.height]
+        .into_iter()
+        .any(|length| !(1..=i64::from(i32::MAX)).contains(&length.to_emu()))
+    {
+        return Err(Error::Other(
+            "picture extents must be in 1..=2147483647 EMUs".into(),
+        ));
+    }
+    if appearance
+        .rotation
+        .is_some_and(|angle| !(0..21_600_000).contains(&angle))
+    {
+        return Err(Error::Other(
+            "picture rotation must be in 0..=21599999".into(),
+        ));
+    }
+    if let Some(anchor) = options.anchor {
+        let horizontal = anchor.horizontal_offset.to_emu();
+        let vertical = anchor.vertical_offset.to_emu();
+        if i32::try_from(horizontal).is_err() || i32::try_from(vertical).is_err() {
+            return Err(Error::Other(
+                "picture offsets must fit in a signed 32-bit EMU".into(),
+            ));
+        }
+        if (anchor.horizontal_alignment.is_some() && horizontal != 0)
+            || (anchor.vertical_alignment.is_some() && vertical != 0)
+        {
+            return Err(Error::Other("picture alignment and offset conflict".into()));
+        }
+        if [
+            anchor.distance_top,
+            anchor.distance_bottom,
+            anchor.distance_left,
+            anchor.distance_right,
+        ]
+        .into_iter()
+        .any(|distance| u32::try_from(distance.to_emu()).is_err())
+        {
+            return Err(Error::Other(
+                "picture wrap distances must fit in an unsigned 32-bit EMU".into(),
+            ));
+        }
+    } else if appearance.allow_overlap.is_some() || appearance.layout_in_cell.is_some() {
+        return Err(Error::Other(
+            "inline pictures cannot have anchor layout flags".into(),
+        ));
+    }
+
+    for fill in [
+        appearance.fill.as_ref(),
+        appearance.line.as_ref().and_then(|line| line.fill.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        match fill {
+            Fill::Blip(_) => {
+                return Err(Error::Other(
+                    "picture fill and line cannot reference another image".into(),
+                ));
+            }
+            Fill::Pattern(pattern)
+                if pattern.preset.as_deref().is_some_and(|name| {
+                    !oxml_drawing::fill::PatternFill::supports_preset(name)
+                }) =>
+            {
+                return Err(Error::Other("unknown picture fill pattern".into()));
+            }
+            _ => {}
+        }
+    }
+    if let Some(shadow) = &appearance.outer_shadow {
+        if shadow.color.is_none() {
+            return Err(Error::Other("picture outer shadow requires a color".into()));
+        }
+        if [shadow.blur_radius, shadow.distance]
+            .into_iter()
+            .flatten()
+            .any(|value| !(0..=i64::from(i32::MAX)).contains(&value))
+        {
+            return Err(Error::Other(
+                "picture shadow radius and distance must be in 0..=2147483647 EMUs".into(),
+            ));
+        }
+    }
+    if appearance.rotation.is_none()
+        && !appearance.flip_horizontal
+        && !appearance.flip_vertical
+        && appearance.fill.is_none()
+        && appearance.line.is_none()
+        && appearance.outer_shadow.is_none()
+    {
+        return Ok(None);
+    }
+    let mut transform = CT_Transform2D::default();
+    transform.offset = Some(CT_Point2D::default());
+    transform.extent = Some(CT_PositiveSize2D {
+        cx: oxml_core::units::Emu(options.width.to_emu()),
+        cy: oxml_core::units::Emu(options.height.to_emu()),
+    });
+    transform.rotation = oxml_core::units::Angle(appearance.rotation.unwrap_or_default());
+    transform.flip_horizontal = appearance.flip_horizontal;
+    transform.flip_vertical = appearance.flip_vertical;
+
+    let mut properties = oxml_drawing::shape_props::CT_ShapeProperties::default();
+    properties.transform = Some(transform);
+    properties.preset_geometry =
+        Some(CT_PresetGeometry2D::new("rect").map_err(|error| Error::Other(error.to_string()))?);
+    properties.fill = appearance.fill;
+    properties.line = appearance.line;
+    if let Some(shadow) = appearance.outer_shadow {
+        let mut effects = CT_EffectList::default();
+        effects.outer_shadow = Some(shadow);
+        properties.effects = Some(effects);
+    }
+    let serialized = properties
+        .to_xml()
+        .map_err(|error| Error::Other(error.to_string()))?;
+    if !xml_relationship_ids_in_order_with_bindings(
+        &serialized,
+        &[("r".to_owned(), drawing_ns::R.to_owned())],
+    )?
+    .is_empty()
+    {
+        return Err(Error::Other(
+            "picture appearance cannot reference another relationship".into(),
+        ));
+    }
+    Ok(Some(properties))
 }
 
 fn validate_picture_options(options: &PictureOptions) -> Result<()> {
@@ -48774,9 +48933,11 @@ impl Document {
         self,
         body_calculations: Option<&mut BodyItemCalculationFacts>,
     ) -> Result<Self> {
-        let reopened = self.prepare_and_reopen_staged_in(None, body_calculations, None, None)?;
-        reopened.document.finish_namespace_read()?;
-        Ok(reopened)
+        let reopened = self.prepare_and_reopen_staged_in(None, body_calculations, None, None);
+        if let Ok(document) = &reopened {
+            document.document.finish_namespace_read()?;
+        }
+        reopened
     }
 
     fn prepare_and_reopen_staged_in(
@@ -48849,15 +49010,19 @@ impl Document {
     ) -> Result<Self> {
         let in_memory = limits == PackageReadLimits::UNBOUNDED && self.read_package().is_some();
         #[cfg(debug_assertions)]
-        let through_zip = in_memory.then(|| self.clone_for_debug_reference());
+        let through_zip = in_memory.then(|| Box::new(self.clone_for_debug_reference()));
         let reopened = self.reopen_staged(in_memory, limits, capture, table);
         #[cfg(debug_assertions)]
         if let Some(copy) = through_zip {
             let primary_status = capture.map_or(Ok(()), |capture| {
                 capture.check_refusal().map_err(Error::from)
             });
+            // Keep the reference document and result out of the nested observer
+            // frames while the ZIP route parses its complete document body.
             let expected = without_reopen_work(|| {
-                without_staging_work(|| copy.reopen_staged(false, limits, capture, None))
+                without_staging_work(|| {
+                    Box::new((*copy).reopen_staged(false, limits, capture, None))
+                })
             });
             let reference_status = capture.map_or(Ok(()), |capture| {
                 capture.check_refusal().map_err(Error::from)
@@ -56872,6 +57037,12 @@ impl Document {
             .collect())
     }
 
+    /// Count accepted run boundaries for a namespace-closed story paragraph.
+    #[doc(hidden)]
+    pub fn story_paragraph_run_boundary_count(xml: &[u8]) -> Result<usize> {
+        Ok(CT_P::from_xml_fragment(xml)?.accepted_run_paths().len())
+    }
+
     /// Owned paragraph projection from one source inventory.
     ///
     /// The private source list stays inside this module. Callers receive the
@@ -57506,6 +57677,110 @@ impl Document {
         height: Option<Length>,
         options: Option<PictureOptions>,
     ) -> Result<PictureOccurrence> {
+        self.insert_picture_at_with_appearance(
+            position,
+            image_data,
+            image_filename,
+            width,
+            height,
+            options,
+            None,
+        )
+    }
+
+    /// Atomically insert a picture with explicit dimensions at a checked story boundary.
+    pub fn insert_styled_picture_at(
+        &mut self,
+        position: &StoryRunPosition,
+        image_data: &[u8],
+        image_filename: &str,
+        options: PictureOptions,
+        appearance: PictureAppearance,
+    ) -> Result<PictureOccurrence> {
+        if position.location.story.kind == StoryKind::Comment
+            || self.comments_part_name.as_deref() == Some(position.location.story.part_name())
+        {
+            return Err(Error::Other(
+                "styled pictures cannot be inserted in comments".into(),
+            ));
+        }
+        self.insert_picture_at_with_appearance(
+            position,
+            image_data,
+            image_filename,
+            Some(options.width),
+            Some(options.height),
+            Some(options),
+            Some(appearance),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_picture_at_with_appearance(
+        &mut self,
+        position: &StoryRunPosition,
+        image_data: &[u8],
+        image_filename: &str,
+        width: Option<Length>,
+        height: Option<Length>,
+        options: Option<PictureOptions>,
+        appearance: Option<PictureAppearance>,
+    ) -> Result<PictureOccurrence> {
+        let StagedPictureInsertion {
+            candidate,
+            relationship,
+            drawing_id,
+            legacy_ordinal,
+        } = self.stage_picture_insertion(
+            position,
+            image_data,
+            image_filename,
+            width,
+            height,
+            options,
+            appearance,
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let mut inserted = None;
+        for picture in reopened.pictures()? {
+            if picture.location.story.kind != position.location.story.kind
+                || picture.location.story.part_name != position.location.story.part_name
+                || picture.location.story.owner_index != position.location.story.owner_index
+                || picture.location.index_path != position.location.index_path
+            {
+                continue;
+            }
+            let matches = match legacy_ordinal {
+                Some(ordinal) => picture.ordinal == ordinal,
+                None => {
+                    picture.relationship_id == relationship
+                        && drawing_ids_in_xml(&picture.source)?.contains(&drawing_id)
+                }
+            };
+            if matches {
+                inserted = Some(picture);
+                break;
+            }
+        }
+        let picture = inserted
+            .ok_or_else(|| Error::Other("inserted picture occurrence was not projected".into()))?;
+        self.commit_staged_mutation(reopened);
+        Ok(picture)
+    }
+
+    // Finish the paragraph parse and let its intermediates leave the stack
+    // before the staged package runs the complete typed and debug ZIP reopens.
+    #[allow(clippy::too_many_arguments)]
+    fn stage_picture_insertion(
+        &self,
+        position: &StoryRunPosition,
+        image_data: &[u8],
+        image_filename: &str,
+        width: Option<Length>,
+        height: Option<Length>,
+        options: Option<PictureOptions>,
+        appearance: Option<PictureAppearance>,
+    ) -> Result<StagedPictureInsertion> {
         let format = oxml_media::ImageFormat::sniff(image_data)
             .ok_or_else(|| Error::Other("picture image bytes are unsupported".to_owned()))?;
         if matches!(
@@ -57552,48 +57827,69 @@ impl Document {
         options.width = width;
         options.height = height;
         validate_picture_options(&options)?;
+        let styled_insertion = appearance.is_some();
+        let allow_overlap = appearance.as_ref().and_then(|value| value.allow_overlap);
+        let layout_in_cell = appearance.as_ref().and_then(|value| value.layout_in_cell);
+        let properties = appearance
+            .map(|value| styled_picture_properties(&options, value))
+            .transpose()?
+            .flatten();
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
         let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
         let original_paragraph = CT_P::from_xml_fragment(snapshot.xml())?;
-        let original = original_paragraph.accepted_view();
-        if position.run_index > original.runs.len() {
-            return Err(Error::Other("picture run boundary is out of range".into()));
-        }
-        let ordinal = original
-            .runs
-            .iter()
-            .take(position.run_index)
-            .flat_map(|run| {
-                run.content
+        let legacy_ordinal = if styled_insertion {
+            if position.run_index > original_paragraph.accepted_run_paths().len() {
+                return Err(Error::Other("picture run boundary is out of range".into()));
+            }
+            None
+        } else {
+            let original = original_paragraph.accepted_view();
+            if position.run_index > original.runs.len() {
+                return Err(Error::Other("picture run boundary is out of range".into()));
+            }
+            Some(
+                original
+                    .runs
                     .iter()
-                    .filter_map(|content| match content {
-                        RunContent::Drawing(drawing) => Some(drawing),
-                        _ => None,
+                    .take(position.run_index)
+                    .flat_map(|run| {
+                        run.content
+                            .iter()
+                            .filter_map(|content| match content {
+                                RunContent::Drawing(drawing) => Some(drawing),
+                                _ => None,
+                            })
+                            .chain(run.alt_drawings.iter())
                     })
-                    .chain(run.alt_drawings.iter())
-            })
-            .filter(|drawing| {
-                drawing
-                    .inline
-                    .as_ref()
-                    .is_some_and(|i| !i.embed_id.is_empty())
-                    || drawing
-                        .anchor
-                        .as_ref()
-                        .is_some_and(|a| !a.embed_id.is_empty())
-            })
-            .count();
+                    .filter(|drawing| {
+                        drawing
+                            .inline
+                            .as_ref()
+                            .is_some_and(|i| !i.embed_id.is_empty())
+                            || drawing
+                                .anchor
+                                .as_ref()
+                                .is_some_and(|a| !a.embed_id.is_empty())
+                    })
+                    .count(),
+            )
+        };
         let relationship = candidate.add_image_relationship_checked(
             position.location.story.part_name(),
             image_data,
             image_filename,
         )?;
-        let drawing = picture_drawing(
-            &relationship,
-            Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
-            &options,
-        );
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+        let mut drawing = picture_drawing(&relationship, drawing_id, &options);
+        if let Some(value) = layout_in_cell
+            && let Some(anchor) = &mut drawing.anchor
+        {
+            anchor.layout_in_cell = value;
+        }
+        if properties.is_some() || allow_overlap.is_some() {
+            drawing.apply_authored_picture_style(properties.as_ref(), allow_overlap)?;
+        }
         let mut paragraph = CT_P::new();
         paragraph.runs.push(CT_R {
             alt_drawings: Vec::new(),
@@ -57604,20 +57900,12 @@ impl Document {
         });
         close_typed_story_drawing_namespaces(&mut paragraph, None)?;
         candidate.insert_story_run_staged(position, paragraph.runs.remove(0))?;
-        let reopened = candidate.prepare_and_reopen_staged()?;
-        let picture = reopened
-            .pictures()?
-            .into_iter()
-            .find(|picture| {
-                picture.location.story.kind == position.location.story.kind
-                    && picture.location.story.part_name == position.location.story.part_name
-                    && picture.location.story.owner_index == position.location.story.owner_index
-                    && picture.location.index_path == position.location.index_path
-                    && picture.ordinal == ordinal
-            })
-            .ok_or_else(|| Error::Other("inserted picture occurrence was not projected".into()))?;
-        self.commit_staged_mutation(reopened);
-        Ok(picture)
+        Ok(StagedPictureInsertion {
+            candidate: Box::new(candidate),
+            relationship,
+            drawing_id,
+            legacy_ordinal,
+        })
     }
 
     /// Insert an inline picture paragraph after checked story content.

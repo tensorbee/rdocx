@@ -23158,6 +23158,7 @@ fn build_styled_picture_group(
     theme: Option<&rdocx_oxml::theme::Theme>,
     transform: Transform,
     opacity: f64,
+    picture_style: Option<&rdocx_oxml::drawing::CT_Shape>,
 ) -> (GroupElement, bool) {
     let local_rect = Rect {
         x: 0.0,
@@ -23172,18 +23173,41 @@ fn build_styled_picture_group(
     let custom_paths =
         block::evaluate_shape_paths(preset, adjust_values, custom_geom_xml, width, height);
     let preset_clip = block::shape_clip_path(shape_preset, &custom_paths, local_rect);
+    let picture_line = picture_style.and_then(|shape| shape.picture_line.as_deref());
     let stroke_els = if explicit_no_stroke {
         Vec::new()
     } else {
         resolve_shape_color(stroke_color, stroke_color_spec, theme)
-            .map(|color| {
+            .map(oxml_layout::Paint::Solid)
+            .or_else(|| {
+                let line = picture_line?;
+                line.gradient
+                    .as_ref()
+                    .and_then(|gradient| resolve_shape_gradient_paint(gradient, local_rect, theme))
+                    .or_else(|| {
+                        resolve_shape_pattern_fill(line.pattern.as_ref(), theme)
+                            .map(oxml_layout::Paint::Solid)
+                    })
+            })
+            .map(|paint| {
                 let stroke_width = stroke_width_emu
                     .map(|emu| emu as f64 / 12_700.0)
                     .unwrap_or(0.75)
                     .max(0.25);
-                let mut stroke =
-                    oxml_layout::Stroke::new(oxml_layout::Paint::Solid(color), stroke_width);
+                let mut stroke = oxml_layout::Stroke::new(paint, stroke_width);
                 stroke.dash = block::shape_stroke_dash(stroke_dash, stroke_width);
+                if let Some(line) = picture_line {
+                    stroke.cap = match line.cap.as_deref() {
+                        Some("rnd") => oxml_layout::LineCap::Round,
+                        Some("sq") => oxml_layout::LineCap::Square,
+                        _ => oxml_layout::LineCap::Butt,
+                    };
+                    stroke.join = match line.join.as_deref() {
+                        Some("round") => oxml_layout::LineJoin::Round,
+                        Some("bevel") => oxml_layout::LineJoin::Bevel,
+                        _ => oxml_layout::LineJoin::Miter,
+                    };
+                }
                 if !custom_paths.is_empty() {
                     custom_paths
                         .iter()
@@ -23211,41 +23235,92 @@ fn build_styled_picture_group(
             })
             .unwrap_or_default()
     };
-    let has_clip_or_stroke = preset_clip.is_some() || !stroke_els.is_empty();
-    let clip = preset_clip.or_else(|| crop_rect.map(|_| oxml_layout::Path::rect(local_rect)));
-    let img_el = picture_image_element(media, media_id, crop_rect.unwrap_or(local_rect));
-    let group = if !stroke_els.is_empty() {
-        let img_node = if clip.is_some() {
-            PositionedElement::Group(GroupElement {
-                transform: Transform::IDENTITY,
-                clip,
-                opacity: 1.0,
-                effects: Vec::new(),
-                children: vec![img_el],
+    let fill = picture_style
+        .filter(|shape| !shape.explicit_no_fill)
+        .and_then(|shape| {
+            resolve_shape_color(
+                shape.solid_fill.as_deref(),
+                shape.fill_color.as_ref(),
+                theme,
+            )
+            .map(oxml_layout::Paint::Solid)
+            .or_else(|| {
+                shape
+                    .gradient_fill
+                    .as_ref()
+                    .and_then(|gradient| resolve_shape_gradient_paint(gradient, local_rect, theme))
             })
-        } else {
-            img_el
-        };
-        let mut children = Vec::with_capacity(1 + stroke_els.len());
-        children.push(img_node);
-        children.extend(stroke_els);
-        GroupElement {
-            transform,
-            clip: None,
-            opacity,
-            effects: Vec::new(),
-            children,
-        }
+            .or_else(|| {
+                resolve_shape_pattern_fill(shape.pattern_fill.as_ref(), theme)
+                    .map(oxml_layout::Paint::Solid)
+            })
+        });
+    let shadow = picture_style.and_then(|shape| shape.outer_shadow.as_ref());
+    let fixed_shadow = shadow.is_some_and(|shadow| !shadow.rotate_with_shape);
+    let shadow_bounds = if fixed_shadow {
+        transform.transform_rect_bbox(local_rect)
     } else {
-        GroupElement {
-            transform,
-            clip,
-            opacity,
-            effects: Vec::new(),
-            children: vec![img_el],
-        }
+        local_rect
     };
-    (group, has_clip_or_stroke)
+    let effects: Vec<_> = resolve_picture_outer_shadow(shadow, shadow_bounds, theme)
+        .into_iter()
+        .collect();
+    let needs_group =
+        preset_clip.is_some() || !stroke_els.is_empty() || fill.is_some() || !effects.is_empty();
+    let clip = preset_clip.or_else(|| crop_rect.map(|_| oxml_layout::Path::rect(local_rect)));
+    let mut image_children = Vec::new();
+    if let Some(fill) = fill {
+        image_children.push(PositionedElement::Path(oxml_layout::PathElement {
+            path: oxml_layout::Path::rect(local_rect),
+            fill: Some(fill),
+            stroke: None,
+        }));
+    }
+    image_children.push(picture_image_element(
+        media,
+        media_id,
+        crop_rect.unwrap_or(local_rect),
+    ));
+    let (children, clip) = if !stroke_els.is_empty() && clip.is_some() {
+        let mut children = vec![PositionedElement::Group(GroupElement {
+            transform: Transform::IDENTITY,
+            clip,
+            opacity: 1.0,
+            effects: Vec::new(),
+            children: image_children,
+        })];
+        children.extend(stroke_els);
+        (children, None)
+    } else {
+        image_children.extend(stroke_els);
+        (image_children, clip)
+    };
+    if fixed_shadow && !effects.is_empty() && !transform.is_identity() {
+        return (
+            GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity,
+                effects,
+                children: vec![PositionedElement::Group(GroupElement {
+                    transform,
+                    clip,
+                    opacity: 1.0,
+                    effects: Vec::new(),
+                    children,
+                })],
+            },
+            needs_group,
+        );
+    }
+    let group = GroupElement {
+        transform,
+        clip,
+        opacity,
+        effects,
+        children,
+    };
+    (group, needs_group)
 }
 
 fn rotated_inline_box_and_transform(
@@ -23351,6 +23426,7 @@ fn layout_inline_drawing(
             input.theme.as_ref(),
             transform,
             1.0,
+            pic_shape,
         );
         let item = if has_clip_or_stroke || rotation != 0.0 || flip_h || flip_v {
             InlineItem::Group {
@@ -24561,6 +24637,7 @@ fn render_word_group_shape(
                     input.theme.as_ref(),
                     transform,
                     1.0,
+                    None,
                 );
                 produced.push_non_field(PositionedElement::Group(group))?;
             }
@@ -25492,6 +25569,7 @@ fn collect_anchored_drawings_with_break_group(
                         input.theme.as_ref(),
                         transform,
                         opacity,
+                        pic_shape,
                     );
                     if effects.is_some()
                         || crop_rect.is_some()
@@ -29360,6 +29438,58 @@ fn resolve_shape_outer_shadow(
         return None;
     }
     Some(oxml_layout::Effect::OuterShadow {
+        dx,
+        dy,
+        blur,
+        color,
+    })
+}
+
+fn resolve_picture_outer_shadow(
+    shadow: Option<&rdocx_oxml::drawing::CT_OuterShadow>,
+    bounds: Rect,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+) -> Option<oxml_layout::Effect> {
+    use oxml_drawing::effect::RectAlignment;
+    use oxml_layout::Effect;
+
+    let shadow = shadow?;
+    let basic = resolve_shape_outer_shadow(Some(shadow), theme)?;
+    let Effect::OuterShadow {
+        dx,
+        dy,
+        blur,
+        color,
+    } = basic
+    else {
+        return None;
+    };
+    let (px, py) = match shadow.alignment {
+        RectAlignment::TopLeft => (0.0, 0.0),
+        RectAlignment::Top => (0.5, 0.0),
+        RectAlignment::TopRight => (1.0, 0.0),
+        RectAlignment::Left => (0.0, 0.5),
+        RectAlignment::Center => (0.5, 0.5),
+        RectAlignment::Right => (1.0, 0.5),
+        RectAlignment::BottomLeft => (0.0, 1.0),
+        RectAlignment::Bottom => (0.5, 1.0),
+        RectAlignment::BottomRight => (1.0, 1.0),
+    };
+    let x = bounds.x + px * bounds.width;
+    let y = bounds.y + py * bounds.height;
+    let a = shadow.scale_x as f64 / 100_000.0;
+    let d = shadow.scale_y as f64 / 100_000.0;
+    let c = (shadow.skew_x_60k as f64 / 60_000.0).to_radians().tan();
+    let b = (shadow.skew_y_60k as f64 / 60_000.0).to_radians().tan();
+    Some(Effect::TransformedOuterShadow {
+        transform: Transform {
+            a,
+            b,
+            c,
+            d,
+            e: x - a * x - c * y,
+            f: y - b * x - d * y,
+        },
         dx,
         dy,
         blur,

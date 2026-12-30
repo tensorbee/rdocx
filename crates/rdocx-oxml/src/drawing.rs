@@ -739,6 +739,16 @@ pub struct CT_OuterShadow {
     pub dir_60k: i64,
     /// Shadow color and optional alpha opacity.
     pub color: CT_ShapeColor,
+    /// Signed horizontal and vertical scale in thousandths of a percent.
+    pub scale_x: i64,
+    pub scale_y: i64,
+    /// Horizontal and vertical skew in 1/60,000 degrees.
+    pub skew_x_60k: i64,
+    pub skew_y_60k: i64,
+    /// Pivot for scaling and skewing the source alpha.
+    pub alignment: oxml_drawing::effect::RectAlignment,
+    /// Whether the effect follows the shape's rotation and flips.
+    pub rotate_with_shape: bool,
 }
 
 impl CT_ShapeColor {
@@ -775,6 +785,15 @@ pub struct CT_ShapePatternFill {
     pub preset: String,
     pub fg_color: Option<CT_ShapeColor>,
     pub bg_color: Option<CT_ShapeColor>,
+}
+
+/// Additional picture outline properties projected from `pic:spPr/a:ln`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PictureLineStyle {
+    pub gradient: Option<CT_ShapeGradient>,
+    pub pattern: Option<CT_ShapePatternFill>,
+    pub cap: Option<String>,
+    pub join: Option<String>,
 }
 
 /// A `wps:wsp` shape: preset geometry, an optional fill, and optional text.
@@ -816,6 +835,8 @@ pub struct CT_Shape {
     /// Rich DrawingML outline colour (scheme colour or colour with transforms,
     /// from `wps:spPr/a:ln/a:solidFill` or `wps:style/a:lnRef`).
     pub stroke_color_spec: Option<CT_ShapeColor>,
+    /// Additional paint and segment properties for a direct picture outline.
+    pub picture_line: Option<Box<PictureLineStyle>>,
     /// Whether `wps:spPr/a:ln` explicitly declared `<a:noFill/>`.
     pub explicit_no_stroke: bool,
     /// Outline stroke width in EMUs from `a:ln/@w` (default 9525 = 0.75 pt when
@@ -2519,6 +2540,7 @@ struct ParsedShapeProps {
     image_fill_source_rect: Option<SourceRect>,
     stroke_color: Option<String>,
     stroke_color_spec: Option<CT_ShapeColor>,
+    picture_line: Option<Box<PictureLineStyle>>,
     explicit_no_stroke: bool,
     stroke_width_emu: Option<i64>,
     stroke_dash: Option<String>,
@@ -2608,7 +2630,7 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
     let mut shadow: Option<CT_OuterShadow> = None;
     let mut buf = Vec::new();
     let mut depth = 0usize;
-    let mut pending_attrs: Option<(i64, i64, i64)> = None;
+    let mut pending_shadow: Option<CT_OuterShadow> = None;
     loop {
         let (ns, event) = reader.read_resolved_event_into(&mut buf)?;
         match event {
@@ -2620,24 +2642,65 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                     && namespace_matches(&ns, drawing_ns::A, b"a")
                     && local.as_ref() == b"outerShdw"
                 {
-                    let blur_rad_emu = parse_i64_attr(e, b"blurRad").unwrap_or(0).max(0);
-                    let dist_emu = parse_i64_attr(e, b"dist").unwrap_or(0).max(0);
-                    let dir_60k = parse_i64_attr(e, b"dir").unwrap_or(0);
+                    let mut parsed = CT_OuterShadow {
+                        blur_rad_emu: parse_i64_attr(e, b"blurRad").unwrap_or(0).max(0),
+                        dist_emu: parse_i64_attr(e, b"dist").unwrap_or(0).max(0),
+                        dir_60k: parse_i64_attr(e, b"dir").unwrap_or(0),
+                        color: CT_ShapeColor {
+                            srgb: Some("000000".to_owned()),
+                            ..CT_ShapeColor::default()
+                        },
+                        scale_x: 100_000,
+                        scale_y: 100_000,
+                        skew_x_60k: parse_i64_attr(e, b"kx").unwrap_or(0),
+                        skew_y_60k: parse_i64_attr(e, b"ky").unwrap_or(0),
+                        alignment: oxml_drawing::effect::RectAlignment::Bottom,
+                        rotate_with_shape: true,
+                    };
+                    for attr in e.attributes().flatten() {
+                        let Ok(value) = std::str::from_utf8(&attr.value) else {
+                            continue;
+                        };
+                        let value = value.trim();
+                        match attr.key.as_ref() {
+                            b"sx" | b"sy" => {
+                                let scale = if let Some(percent) = value.strip_suffix('%') {
+                                    percent.parse::<f64>().ok().and_then(|v| {
+                                        let v = (v * 1000.0).round();
+                                        (v >= f64::from(i32::MIN) && v <= f64::from(i32::MAX))
+                                            .then_some(v as i64)
+                                    })
+                                } else {
+                                    value.parse::<i32>().ok().map(i64::from)
+                                };
+                                if let Some(scale) = scale {
+                                    if attr.key.as_ref() == b"sx" {
+                                        parsed.scale_x = scale;
+                                    } else {
+                                        parsed.scale_y = scale;
+                                    }
+                                }
+                            }
+                            b"algn" => {
+                                if let Some(alignment) =
+                                    oxml_drawing::effect::RectAlignment::parse(value)
+                                {
+                                    parsed.alignment = alignment;
+                                }
+                            }
+                            b"rotWithShape" => {
+                                parsed.rotate_with_shape = !matches!(value, "0" | "false")
+                            }
+                            _ => {}
+                        }
+                    }
                     if is_start {
-                        pending_attrs = Some((blur_rad_emu, dist_emu, dir_60k));
+                        pending_shadow = Some(parsed);
                     } else {
-                        shadow = Some(CT_OuterShadow {
-                            blur_rad_emu,
-                            dist_emu,
-                            dir_60k,
-                            color: CT_ShapeColor {
-                                srgb: Some("000000".to_owned()),
-                                ..CT_ShapeColor::default()
-                            },
-                        });
+                        shadow = Some(parsed);
                     }
                 } else if depth == 1
-                    && pending_attrs.is_some()
+                    && pending_shadow.is_some()
                     && shadow.is_none()
                     && namespace_matches(&ns, drawing_ns::A, b"a")
                     && matches!(
@@ -2646,14 +2709,10 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                     )
                 {
                     if let Some(color) = parse_drawingml_color(reader, e, is_start)?
-                        && let Some((blur_rad_emu, dist_emu, dir_60k)) = pending_attrs
+                        && let Some(mut parsed) = pending_shadow.take()
                     {
-                        shadow = Some(CT_OuterShadow {
-                            blur_rad_emu,
-                            dist_emu,
-                            dir_60k,
-                            color,
-                        });
+                        parsed.color = color;
+                        shadow = Some(parsed);
                     }
                     buf.clear();
                     continue;
@@ -2668,20 +2727,7 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                 }
                 depth -= 1;
                 if depth == 0 {
-                    if shadow.is_none()
-                        && let Some((blur_rad_emu, dist_emu, dir_60k)) = pending_attrs
-                    {
-                        shadow = Some(CT_OuterShadow {
-                            blur_rad_emu,
-                            dist_emu,
-                            dir_60k,
-                            color: CT_ShapeColor {
-                                srgb: Some("000000".to_owned()),
-                                ..CT_ShapeColor::default()
-                            },
-                        });
-                    }
-                    pending_attrs = None;
+                    shadow = shadow.or_else(|| pending_shadow.take());
                 }
             }
             Event::Eof => break,
@@ -3367,10 +3413,19 @@ fn parse_shape_props_ns(
                         ln_depth = 1;
                     }
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"w" {
-                            props.stroke_width_emu = std::str::from_utf8(&attr.value)
-                                .ok()
-                                .and_then(|s| s.parse::<i64>().ok());
+                        match attr.key.as_ref() {
+                            b"w" => {
+                                props.stroke_width_emu = std::str::from_utf8(&attr.value)
+                                    .ok()
+                                    .and_then(|s| s.parse::<i64>().ok());
+                            }
+                            b"cap" => {
+                                if let Ok(cap) = std::str::from_utf8(&attr.value) {
+                                    props.picture_line.get_or_insert_with(Box::default).cap =
+                                        Some(cap.to_owned());
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 } else if is_start
@@ -3410,15 +3465,17 @@ fn parse_shape_props_ns(
                 {
                     props.image_fill_source_rect = parse_shape_source_rect(e);
                 } else if is_start
-                    && depth == 0
-                    && ln_depth == 0
+                    && ((depth == 0 && ln_depth == 0) || (depth == 1 && ln_depth == 1))
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(local, b"gradFill")
                 {
-                    if let Some(grad) = parse_grad_fill_ns(reader)?
-                        && props.gradient_fill.is_none()
-                    {
-                        props.gradient_fill = Some(grad);
+                    if let Some(gradient) = parse_grad_fill_ns(reader)? {
+                        let target = if ln_depth == 1 {
+                            &mut props.picture_line.get_or_insert_with(Box::default).gradient
+                        } else {
+                            &mut props.gradient_fill
+                        };
+                        target.get_or_insert(gradient);
                     }
                     buf.clear();
                     continue;
@@ -3487,14 +3544,18 @@ fn parse_shape_props_ns(
                     buf.clear();
                     continue;
                 } else if is_start
-                    && depth == 0
-                    && ln_depth == 0
+                    && ((depth == 0 && ln_depth == 0) || (depth == 1 && ln_depth == 1))
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(local, b"pattFill")
                 {
-                    if let Some(patt) = parse_pattern_fill(reader, e)? {
-                        props.pattern_fill = Some(patt);
-                        props.explicit_no_fill = false;
+                    if let Some(pattern) = parse_pattern_fill(reader, e)? {
+                        if ln_depth == 1 {
+                            props.picture_line.get_or_insert_with(Box::default).pattern =
+                                Some(pattern);
+                        } else {
+                            props.pattern_fill = Some(pattern);
+                            props.explicit_no_fill = false;
+                        }
                     }
                     buf.clear();
                     continue;
@@ -3511,6 +3572,15 @@ fn parse_shape_props_ns(
                     }
                     buf.clear();
                     continue;
+                } else if depth == 1
+                    && ln_depth == 1
+                    && namespace_matches(&namespace, drawing_ns::A, b"a")
+                    && matches!(e.local_name().as_ref(), b"round" | b"bevel" | b"miter")
+                {
+                    if let Ok(join) = std::str::from_utf8(e.local_name().as_ref()) {
+                        props.picture_line.get_or_insert_with(Box::default).join =
+                            Some(join.to_owned());
+                    }
                 } else if depth == 1
                     && ln_depth == 1
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
@@ -3609,6 +3679,7 @@ fn parse_shape_props_ns(
     if stroke_no_fill {
         props.stroke_color = None;
         props.stroke_color_spec = None;
+        props.picture_line = None;
         props.stroke_width_emu = None;
         props.stroke_dash = None;
         props.head_end = None;
@@ -4389,6 +4460,7 @@ impl CT_Anchor {
                         s.image_fill_source_rect = props.image_fill_source_rect;
                         s.stroke_color = props.stroke_color;
                         s.stroke_color_spec = props.stroke_color_spec;
+                        s.picture_line = props.picture_line;
                         s.explicit_no_stroke = props.explicit_no_stroke;
                         s.stroke_width_emu = props.stroke_width_emu;
                         s.stroke_dash = props.stroke_dash;
@@ -4540,7 +4612,7 @@ impl CT_Anchor {
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.to_xml_in(writer, None, None)
+        self.to_xml_in(writer, None, None, None)
     }
 
     #[doc(hidden)]
@@ -4549,7 +4621,7 @@ impl CT_Anchor {
         writer: &mut Writer<W>,
         capture: &crate::document::ParseCaptureWork<'_>,
     ) -> Result<()> {
-        self.to_xml_in(writer, None, Some(capture))
+        self.to_xml_in(writer, None, Some(capture), None)
     }
 
     fn to_xml_in<W: std::io::Write>(
@@ -4557,6 +4629,7 @@ impl CT_Anchor {
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
         capture: Option<&crate::document::ParseCaptureWork<'_>>,
+        style: Option<PictureWriteStyle<'_>>,
     ) -> Result<()> {
         crate::document::admit_word_model(crate::document::WordOwner::Anchor(self))?;
         // If we have raw XML from parsing, use it for perfect round-trip
@@ -4596,8 +4669,17 @@ impl CT_Anchor {
         }
         anchor.push("locked", "0")?;
         anchor.push("layoutInCell", if self.layout_in_cell { "1" } else { "0" })?;
-        anchor.push("allowOverlap", "1")?;
-        if emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings) {
+        anchor.push(
+            "allowOverlap",
+            if style.and_then(|style| style.allow_overlap).unwrap_or(true) {
+                "1"
+            } else {
+                "0"
+            },
+        )?;
+        if style.is_some()
+            || emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings)
+        {
             anchor.push("xmlns:r", drawing_ns::R)?;
             anchor.push("xmlns:wp", drawing_ns::WP)?;
         }
@@ -4684,6 +4766,7 @@ impl CT_Anchor {
             self.name.as_deref(),
             self.source_rect,
             emission,
+            style.and_then(|style| style.properties),
         )?;
 
         writer.write_event(Event::End(BytesEnd::new("wp:anchor")))?;
@@ -4927,6 +5010,7 @@ impl CT_Inline {
                         s.image_fill_source_rect = props.image_fill_source_rect;
                         s.stroke_color = props.stroke_color;
                         s.stroke_color_spec = props.stroke_color_spec;
+                        s.picture_line = props.picture_line;
                         s.explicit_no_stroke = props.explicit_no_stroke;
                         s.stroke_width_emu = props.stroke_width_emu;
                         s.stroke_dash = props.stroke_dash;
@@ -5047,7 +5131,7 @@ impl CT_Inline {
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.to_xml_in(writer, None, None)
+        self.to_xml_in(writer, None, None, None)
     }
 
     #[doc(hidden)]
@@ -5056,7 +5140,7 @@ impl CT_Inline {
         writer: &mut Writer<W>,
         capture: &crate::document::ParseCaptureWork<'_>,
     ) -> Result<()> {
-        self.to_xml_in(writer, None, Some(capture))
+        self.to_xml_in(writer, None, Some(capture), None)
     }
 
     fn to_xml_in<W: std::io::Write>(
@@ -5064,6 +5148,7 @@ impl CT_Inline {
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
         capture: Option<&crate::document::ParseCaptureWork<'_>>,
+        style: Option<PictureWriteStyle<'_>>,
     ) -> Result<()> {
         // If we have raw XML from parsing, use it for perfect round-trip
         if let Some(ref raw) = self.raw_xml {
@@ -5087,7 +5172,9 @@ impl CT_Inline {
         inline.push("distB", "0")?;
         inline.push("distL", "0")?;
         inline.push("distR", "0")?;
-        if emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings) {
+        if style.is_some()
+            || emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings)
+        {
             inline.push("xmlns:r", drawing_ns::R)?;
             inline.push("xmlns:wp", drawing_ns::WP)?;
         }
@@ -5119,6 +5206,7 @@ impl CT_Inline {
             self.name.as_deref(),
             self.source_rect,
             emission,
+            style.and_then(|style| style.properties),
         )?;
 
         writer.write_event(Event::End(BytesEnd::new("wp:inline")))?;
@@ -5595,7 +5683,14 @@ fn capture_ns_element(reader: &mut NsReader<&[u8]>, start: &BytesStart<'_>) -> R
     Ok(writer.into_inner())
 }
 
+#[derive(Clone, Copy)]
+struct PictureWriteStyle<'a> {
+    properties: Option<&'a oxml_drawing::shape_props::CT_ShapeProperties>,
+    allow_overlap: Option<bool>,
+}
+
 /// Write the `a:graphic` payload shared by inline and anchored drawings.
+#[allow(clippy::too_many_arguments)]
 fn write_graphic_element<W: std::io::Write>(
     writer: &mut Writer<W>,
     payload: DrawingPayload<'_>,
@@ -5604,6 +5699,7 @@ fn write_graphic_element<W: std::io::Write>(
     name: Option<&str>,
     source_rect: Option<SourceRect>,
     emission: Option<&crate::text::FieldXmlEmission>,
+    properties: Option<&oxml_drawing::shape_props::CT_ShapeProperties>,
 ) -> Result<()> {
     let mut buf = itoa::Buffer::new();
     let mut graphic = crate::text::FieldXmlStart::new("a:graphic", emission)?;
@@ -5666,24 +5762,30 @@ fn write_graphic_element<W: std::io::Write>(
     writer.write_event(Event::End(BytesEnd::new("a:stretch")))?;
     writer.write_event(Event::End(BytesEnd::new("pic:blipFill")))?;
 
-    // pic:spPr
-    crate::text::FieldXmlStart::new("pic:spPr", emission)?.write(writer, false)?;
-    crate::text::FieldXmlStart::new("a:xfrm", emission)?.write(writer, false)?;
-    let mut off = crate::text::FieldXmlStart::new("a:off", emission)?;
-    off.push("x", "0")?;
-    off.push("y", "0")?;
-    off.write(writer, true)?;
-    let mut ext = crate::text::FieldXmlStart::new("a:ext", emission)?;
-    ext.push("cx", buf.format(cx.0))?;
-    ext.push("cy", buf.format(cy.0))?;
-    ext.write(writer, true)?;
-    writer.write_event(Event::End(BytesEnd::new("a:xfrm")))?;
-    let mut prst = crate::text::FieldXmlStart::new("a:prstGeom", emission)?;
-    prst.push("prst", "rect")?;
-    prst.write(writer, false)?;
-    crate::text::FieldXmlStart::new("a:avLst", emission)?.write(writer, true)?;
-    writer.write_event(Event::End(BytesEnd::new("a:prstGeom")))?;
-    writer.write_event(Event::End(BytesEnd::new("pic:spPr")))?;
+    if let Some(properties) = properties {
+        properties
+            .write_xml_as(writer, "pic:spPr")
+            .map_err(|error| crate::OxmlError::InvalidValue(error.to_string()))?;
+    } else {
+        // pic:spPr
+        crate::text::FieldXmlStart::new("pic:spPr", emission)?.write(writer, false)?;
+        crate::text::FieldXmlStart::new("a:xfrm", emission)?.write(writer, false)?;
+        let mut off = crate::text::FieldXmlStart::new("a:off", emission)?;
+        off.push("x", "0")?;
+        off.push("y", "0")?;
+        off.write(writer, true)?;
+        let mut ext = crate::text::FieldXmlStart::new("a:ext", emission)?;
+        ext.push("cx", buf.format(cx.0))?;
+        ext.push("cy", buf.format(cy.0))?;
+        ext.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:xfrm")))?;
+        let mut prst = crate::text::FieldXmlStart::new("a:prstGeom", emission)?;
+        prst.push("prst", "rect")?;
+        prst.write(writer, false)?;
+        crate::text::FieldXmlStart::new("a:avLst", emission)?.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:prstGeom")))?;
+        writer.write_event(Event::End(BytesEnd::new("pic:spPr")))?;
+    }
 
     writer.write_event(Event::End(BytesEnd::new("pic:pic")))?;
     writer.write_event(Event::End(BytesEnd::new("a:graphicData")))?;
@@ -5977,6 +6079,28 @@ pub(crate) struct DrawingSourceMaps {
 }
 
 impl CT_Drawing {
+    /// Stages an authored picture fragment through the qualified drawing writer.
+    #[doc(hidden)]
+    pub fn apply_authored_picture_style(
+        &mut self,
+        properties: Option<&oxml_drawing::shape_props::CT_ShapeProperties>,
+        allow_overlap: Option<bool>,
+    ) -> Result<()> {
+        let style = Some(PictureWriteStyle {
+            properties,
+            allow_overlap,
+        });
+        let mut writer = Writer::new(Vec::new());
+        if let Some(anchor) = &mut self.anchor {
+            anchor.to_xml_in(&mut writer, None, None, style)?;
+            anchor.raw_xml = Some(writer.into_inner());
+        } else if let Some(inline) = &mut self.inline {
+            inline.to_xml_in(&mut writer, None, None, style)?;
+            inline.raw_xml = Some(writer.into_inner());
+        }
+        Ok(())
+    }
+
     pub fn inline(inline: CT_Inline) -> Self {
         CT_Drawing {
             inline: Some(inline),
@@ -6310,10 +6434,10 @@ impl CT_Drawing {
         // Raw payloads keep their original consumer. Fresh payloads retain
         // their existing concrete local binding declarations.
         if let Some(inline) = &self.inline {
-            inline.to_xml_in(writer, emission, capture)?;
+            inline.to_xml_in(writer, emission, capture, None)?;
         }
         if let Some(anchor) = &self.anchor {
-            anchor.to_xml_in(writer, emission, capture)?;
+            anchor.to_xml_in(writer, emission, capture, None)?;
         }
         if let Some(emission) = emission {
             emission.write_word_end(writer, &prefix, "drawing")?;
