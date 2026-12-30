@@ -218,6 +218,28 @@ projection gave 96 × 76 px. Check the corrected raster, the unchanged
 placement controls, and the integrated deterministic manifest. Review any
 observed manifest delta against this scope before recording a baseline.
 
+## Local provider checkpoint
+
+Integrated source `95861993d` preserves the reviewed worker tree for
+the drawing implementation. The focused Rust tests qualify group child
+order, nested and anchored placement, siblings and attached paint,
+straight connector spans, rich header text, and atomic refusal before
+allocating drawing IDs. Exact installed Python and npm checks, typed
+Python calls, Node WASM, and scoped strict Clippy passed. The independent
+third microscope pass reported zero findings.
+
+The local Word control compares the package-authored anchored group
+and attached connector against Word 16.118.1. The exact reviewed wheel
+reproduced the prior rdocx-authored DOCX and rdocx raster byte for byte.
+Word and rdocx matched the three painted color bounds. The successor
+receipt SHA-256 is
+`868290f0a4be4f234e255770e8ee1731f7fc139b32d75305ccc62623fbed03c6`.
+
+F-299 may use the checked drawing insertion and the WordprocessingShape
+or WordprocessingGroup choice. Final integrated Word comparison, wheel
+and npm package gates, browser qualification, workspace verification,
+and deterministic hashes remain pending.
+
 ## Implementation checklist
 
 - [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.

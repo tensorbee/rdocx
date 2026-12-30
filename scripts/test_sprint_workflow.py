@@ -13790,6 +13790,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 # F-297 delivers the styled picture authoring provider.
                 # Final Word and package evidence remains in its approved plan.
                 297,
+                # F-298 delivers checked insertion and projection for Word drawings.
+                298,
             }
         } | {"F-X192"}
         self.assertEqual(
