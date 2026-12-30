@@ -462,6 +462,10 @@ fn checked_chart_inputs(
         .iter()
         .find_map(|(v, k)| (*v == value).then_some(*k))
         .ok_or_else(|| PyValueError::new_err(format!("unsupported XL_CHART_TYPE value {value}")))?;
+    Ok((kind, checked_chart_data(data)?))
+}
+
+fn checked_chart_data(data: &Bound<'_, PyAny>) -> PyResult<rdocx::ChartData> {
     let (categories, raw_series, number_format) =
         data.call_method0("_data")?
             .extract::<(Vec<String>, Vec<(String, Vec<f64>)>, Option<String>)>()?;
@@ -524,23 +528,20 @@ fn checked_chart_inputs(
         }
         _ => None,
     };
-    Ok((
-        kind,
-        rdocx::ChartData {
-            categories,
-            series,
-            number_format,
-            x_log_base,
-            y_log_base,
-            crosses_x_axis,
-            rounded_corners,
-            axis_title_font,
-            tick_label_font,
-            legend_font,
-            legend_position,
-            ..Default::default()
-        },
-    ))
+    Ok(rdocx::ChartData {
+        categories,
+        series,
+        number_format,
+        x_log_base,
+        y_log_base,
+        crosses_x_axis,
+        rounded_corners,
+        axis_title_font,
+        tick_label_font,
+        legend_font,
+        legend_position,
+        ..Default::default()
+    })
 }
 
 fn checked_picture_integer(value: &Bound<'_, PyAny>, name: &str) -> PyResult<i64> {
@@ -3789,6 +3790,43 @@ impl PyStyle {
             locked,
             is_default,
         }
+    }
+}
+
+/// Checked snapshot of one physical story chart.
+#[pyclass(name = "ChartOccurrence", frozen, skip_from_py_object)]
+pub struct PyChartOccurrence {
+    inner: rdocx::ChartOccurrence,
+    binding: oxml_py_support::ContentPath,
+}
+
+#[pymethods]
+impl PyChartOccurrence {
+    #[getter]
+    fn story(&self) -> PyStory {
+        let mut story = story_snapshot(self.inner.location.story());
+        story.binding = Some(self.binding.clone());
+        story
+    }
+
+    #[getter]
+    fn drawing_id(&self) -> u32 {
+        self.inner.drawing_id
+    }
+
+    #[getter]
+    fn relationship_id(&self) -> &str {
+        &self.inner.relationship_id
+    }
+
+    #[getter]
+    fn chart_part_name(&self) -> &str {
+        &self.inner.chart_part_name
+    }
+
+    #[getter]
+    fn chart_type(&self) -> Option<i64> {
+        self.inner.chart_type
     }
 }
 
@@ -20291,6 +20329,129 @@ impl PyDocument {
             "Document.set_chart_legend",
             WordPublication::ElementXml(WordOwnerLocation::Paragraph(location)),
         )
+    }
+
+    fn insert_chart_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        chart_type: &Bound<'_, PyAny>,
+        chart_data: &Bound<'_, PyAny>,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyChartOccurrence>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let (kind, data) = checked_chart_inputs(chart_type, chart_data)?;
+        let width =
+            rdocx::Length::emu(checked_section_length(Some(width), "chart width")?.unwrap());
+        let height =
+            rdocx::Length::emu(checked_section_length(Some(height), "chart height")?.unwrap());
+        let mut candidate = self.inner.clone_for_staging();
+        let occurrence = candidate
+            .insert_chart_at(&position, kind, width, height, &data)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.insert_chart_at",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyChartOccurrence {
+                inner: occurrence,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
+    fn story_charts<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.ensure_word_authority(py)?;
+        let charts = self
+            .inner
+            .story_charts()
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let binding = self.capture_snapshot(smallvec![])?;
+        let occurrences = charts
+            .into_iter()
+            .map(|inner| {
+                Py::new(
+                    py,
+                    PyChartOccurrence {
+                        inner,
+                        binding: binding.clone(),
+                    },
+                )
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, occurrences)
+    }
+
+    fn set_story_chart_data(
+        &mut self,
+        py: Python<'_>,
+        occurrence: PyRef<'_, PyChartOccurrence>,
+        chart_data: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyChartOccurrence>> {
+        self.ensure_word_authority(py)?;
+        occurrence
+            .binding
+            .validate_scopes(
+                &self.revisions,
+                "chart",
+                "Re-fetch it with document.story_charts().",
+            )
+            .map_err(|error| crate::stale_to_pyerr(py, error))?;
+        if occurrence.binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "chart".into(),
+                    captured_revision: occurrence.binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.story_charts().".into(),
+                },
+            ));
+        }
+        let data = checked_chart_data(chart_data)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let current = candidate
+            .set_chart_data(&occurrence.inner, &data)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        if current == occurrence.inner {
+            return Py::new(
+                py,
+                PyChartOccurrence {
+                    inner: current,
+                    binding: occurrence.binding.clone(),
+                },
+            );
+        }
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.set_story_chart_data",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyChartOccurrence {
+                inner: current,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
     }
 
     #[pyo3(signature = (chart_type, chart_data, width, height, *, after=None))]

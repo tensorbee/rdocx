@@ -1006,9 +1006,13 @@ pub fn chart_workbook_relationship_id(chart_xml: &[u8]) -> Result<Option<String>
 struct ChartSourceNode {
     local: Vec<u8>,
     qualified: bool,
+    strict_chart: bool,
+    drawing: bool,
+    strict_drawing: bool,
     parent: Option<usize>,
     start: usize,
     end: usize,
+    close_start: Option<usize>,
 }
 
 fn chart_source_nodes(xml: &[u8]) -> Result<Vec<ChartSourceNode>> {
@@ -1029,6 +1033,9 @@ fn chart_source_nodes(xml: &[u8]) -> Result<Vec<ChartSourceNode>> {
             Event::Start(element) | Event::Empty(element) => {
                 let (namespace, local) = reader.resolver().resolve_element(element.name());
                 let qualified = matches!(namespace, ResolveResult::Bound(value) if oxml_core::xml::is_same_ooxml_namespace(value.as_ref(), C_NS));
+                let strict_chart = matches!(namespace, ResolveResult::Bound(value) if value.as_ref() == STRICT_CHART_NS.as_bytes());
+                let strict_drawing = matches!(namespace, ResolveResult::Bound(value) if value.as_ref() == STRICT_DRAWING_NS.as_bytes());
+                let drawing = matches!(namespace, ResolveResult::Bound(value) if oxml_core::xml::is_same_ooxml_namespace(value.as_ref(), A_NS));
                 let local = local.as_ref().to_vec();
                 let index = nodes.len();
                 if index >= 1_000_000 {
@@ -1037,9 +1044,13 @@ fn chart_source_nodes(xml: &[u8]) -> Result<Vec<ChartSourceNode>> {
                 nodes.push(ChartSourceNode {
                     local,
                     qualified,
+                    strict_chart,
+                    drawing,
+                    strict_drawing,
                     parent: stack.last().copied(),
                     start,
                     end,
+                    close_start: None,
                 });
                 if !empty {
                     stack.push(index);
@@ -1050,6 +1061,7 @@ fn chart_source_nodes(xml: &[u8]) -> Result<Vec<ChartSourceNode>> {
                     .pop()
                     .ok_or_else(|| invalid_authoring_value("unbalanced chart source"))?;
                 nodes[index].end = end;
+                nodes[index].close_start = Some(start);
             }
             Event::Text(text) if stack.is_empty() && !text.iter().all(u8::is_ascii_whitespace) => {
                 return Err(invalid_authoring_value("text outside chart XML root"));
@@ -1148,6 +1160,16 @@ pub fn replace_chart_data(
     workbook: &[u8],
     data: &ChartData,
 ) -> Result<(Vec<u8>, Vec<u8>)> {
+    replace_chart_data_in_dialect(chart_xml, workbook, data, false)
+}
+
+fn replace_chart_data_in_dialect(
+    chart_xml: &[u8],
+    workbook: &[u8],
+    data: &ChartData,
+    strict: bool,
+) -> Result<(Vec<u8>, Vec<u8>)> {
+    let chart_namespace = if strict { STRICT_CHART_NS } else { C_NS };
     let (kind, current) = read_chart_data(chart_xml)?;
     validate_chart_data(kind, data)?;
     if data.category_axis_title.is_some()
@@ -1233,16 +1255,17 @@ pub fn replace_chart_data(
     let nodes = chart_source_nodes(chart_xml)?;
     let chart = chart_child_node(&nodes, 0, b"chart")?;
     let plot_area = chart_child_node(&nodes, chart, b"plotArea")?;
-    let plot_local = match kind {
-        ChartKind::Bar => b"barChart".as_slice(),
-        ChartKind::Line => b"lineChart",
-        ChartKind::Pie => b"pieChart",
-        ChartKind::Doughnut => b"doughnutChart",
-        ChartKind::Area => b"areaChart",
-        ChartKind::Scatter => b"scatterChart",
-        ChartKind::Radar => b"radarChart",
+    let plot = chart_child_node(&nodes, plot_area, chart_kind_element(kind))?;
+    let verify_dialect = |index: usize| {
+        let node = &nodes[index];
+        if strict && !node.strict_chart {
+            return Err(invalid_authoring_value(
+                "chart data target uses a different OOXML dialect",
+            ));
+        }
+        Ok(())
     };
-    let plot = chart_child_node(&nodes, plot_area, plot_local)?;
+    verify_dialect(plot)?;
     let series_nodes = nodes
         .iter()
         .enumerate()
@@ -1340,6 +1363,7 @@ pub fn replace_chart_data(
         });
         let tx = chart_child_node(&nodes, source_index, b"tx")?;
         let name_ref = chart_child_node(&nodes, tx, b"strRef")?;
+        verify_dialect(name_ref)?;
         let name_reference = replaced_string_reference(
             old_name,
             old_name_range.formula().map_err(invalid_authoring_value)?,
@@ -1348,7 +1372,7 @@ pub fn replace_chart_data(
         patches.push((
             nodes[name_ref].start,
             nodes[name_ref].end,
-            name_reference.to_xml()?,
+            name_reference.to_xml_in_namespace(chart_namespace)?,
         ));
         let value_wrapper = chart_child_node(
             &nodes,
@@ -1360,6 +1384,7 @@ pub fn replace_chart_data(
             },
         )?;
         let value_ref = chart_child_node(&nodes, value_wrapper, b"numRef")?;
+        verify_dialect(value_ref)?;
         let value_reference = replaced_numeric_reference(
             &old.values,
             new_value_range.formula().map_err(invalid_authoring_value)?,
@@ -1369,7 +1394,7 @@ pub fn replace_chart_data(
         patches.push((
             nodes[value_ref].start,
             nodes[value_ref].end,
-            value_reference.to_xml()?,
+            value_reference.to_xml_in_namespace(chart_namespace)?,
         ));
         let category_wrapper = chart_child_node(
             &nodes,
@@ -1390,7 +1415,7 @@ pub fn replace_chart_data(
                         .map_err(invalid_authoring_value)?,
                     data.categories.clone(),
                 )
-                .to_xml()?,
+                .to_xml_in_namespace(chart_namespace)?,
             ),
             AxisData::Numeric(reference) => (
                 b"numRef".as_slice(),
@@ -1405,10 +1430,11 @@ pub fn replace_chart_data(
                         .collect::<Result<Vec<_>>>()?,
                     None,
                 )
-                .to_xml()?,
+                .to_xml_in_namespace(chart_namespace)?,
             ),
         };
         let category_ref = chart_child_node(&nodes, category_wrapper, local)?;
+        verify_dialect(category_ref)?;
         patches.push((nodes[category_ref].start, nodes[category_ref].end, bytes));
     }
     let added = data.series.len().saturating_sub(old_series.len());
@@ -1481,7 +1507,7 @@ pub fn replace_chart_data(
                 target: Some(numbers),
                 values: values.iter().copied().map(ChartCellValue::Number).collect(),
             });
-            bytes.extend(series.to_xml_for_plot(kind == ChartKind::Scatter)?);
+            bytes.extend(series.to_xml_for_plot_in_dialect(kind == ChartKind::Scatter, strict)?);
         }
         let position = nodes[*series_nodes.last().unwrap()].end;
         patches.push((position, position, bytes));
@@ -1509,6 +1535,1326 @@ pub fn replace_chart_data(
         ));
     }
     Ok((updated_chart, updated_workbook))
+}
+
+/// Replace an editable Word chart's data and explicitly supplied appearance.
+/// The legacy replacement path remains data-only for existing callers.
+pub fn replace_word_chart_data(
+    chart_xml: &[u8],
+    workbook: &[u8],
+    data: &ChartData,
+) -> Result<(Vec<u8>, Vec<u8>)> {
+    let mut reader = quick_xml::reader::NsReader::from_reader(chart_xml);
+    let strict = loop {
+        let (namespace, event) = reader.read_resolved_event().map_err(OxmlError::from)?;
+        if matches!(event, Event::Start(_) | Event::Empty(_) | Event::Eof) {
+            break matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == STRICT_CHART_NS.as_bytes());
+        }
+    };
+    let mut values = data.clone();
+    values.category_axis_title = None;
+    values.value_axis_title = None;
+    values.palette.clear();
+    let (chart, workbook) = replace_chart_data_in_dialect(chart_xml, workbook, &values, strict)?;
+    let appearance_requested = data.number_format.is_some()
+        || data.category_axis_title.is_some()
+        || data.value_axis_title.is_some()
+        || !data.palette.is_empty()
+        || data.x_log_base.is_some()
+        || data.y_log_base.is_some()
+        || data.crosses_x_axis.is_some()
+        || data.rounded_corners.is_some()
+        || requested_chart_font(data.axis_title_font.as_ref()).is_some()
+        || requested_chart_font(data.tick_label_font.as_ref()).is_some()
+        || requested_chart_font(data.legend_font.as_ref()).is_some()
+        || data.legend_position.is_some()
+        || data
+            .series
+            .iter()
+            .any(|series| series.style.is_some() || series.trendline.is_some());
+    if !appearance_requested {
+        return Ok((chart, workbook));
+    }
+    let (kind, _) = read_chart_data(&chart)?;
+    validate_chart_data(kind, data)?;
+    let mut source = ChartAppearance::open(&chart)?;
+    let chart_node = chart_child_node(&source.nodes, 0, b"chart")?;
+    let area = chart_child_node(&source.nodes, chart_node, b"plotArea")?;
+    let plot = chart_child_node(&source.nodes, area, chart_kind_element(kind))?;
+    source.series(plot, kind, data)?;
+    source.axes(area, kind, data)?;
+    source.legend(chart_node, data)?;
+    if let Some(rounded) = data.rounded_corners {
+        source.scalar(0, "roundedCorners", if rounded { "1" } else { "0" })?;
+    }
+    let chart = source.finish()?;
+    for (projected, requested) in chart_source_series(&chart)?.iter().zip(&data.series) {
+        if let Some(marker) = requested
+            .style
+            .as_ref()
+            .and_then(|style| style.marker.as_ref())
+        {
+            let matches = projected.marker.as_ref().is_some_and(|current| {
+                current.symbol == marker.symbol
+                    && marker
+                        .size_pt
+                        .is_none_or(|size| current.size_pt == Some(size))
+                    && marker
+                        .color
+                        .is_none_or(|color| current.color == Some(color))
+            });
+            if !matches {
+                return Err(invalid_authoring_value(
+                    "edited marker has no supported projection",
+                ));
+            }
+        }
+        if requested.trendline.is_some() && requested.trendline != projected.trendline {
+            return Err(invalid_authoring_value(
+                "edited trendline has no supported projection",
+            ));
+        }
+    }
+    Ok((chart, workbook))
+}
+
+fn chart_kind_element(kind: ChartKind) -> &'static [u8] {
+    match kind {
+        ChartKind::Bar => b"barChart",
+        ChartKind::Line => b"lineChart",
+        ChartKind::Pie => b"pieChart",
+        ChartKind::Doughnut => b"doughnutChart",
+        ChartKind::Area => b"areaChart",
+        ChartKind::Scatter => b"scatterChart",
+        ChartKind::Radar => b"radarChart",
+    }
+}
+
+const STRICT_CHART_NS: &str = "http://purl.oclc.org/ooxml/drawingml/chart";
+const STRICT_DRAWING_NS: &str = "http://purl.oclc.org/ooxml/drawingml/main";
+
+/// Direct children in ChartML sequence order for the edited parent types.
+fn chart_appearance_sequence(parent: &[u8]) -> &'static [&'static [u8]] {
+    match parent {
+        b"chartSpace" => &[
+            b"date1904",
+            b"lang",
+            b"roundedCorners",
+            b"style",
+            b"clrMapOvr",
+            b"pivotSource",
+            b"protection",
+            b"chart",
+            b"spPr",
+            b"txPr",
+            b"externalData",
+            b"printSettings",
+            b"userShapes",
+            b"extLst",
+        ],
+        b"chart" => &[
+            b"title",
+            b"autoTitleDeleted",
+            b"pivotFmts",
+            b"view3D",
+            b"floor",
+            b"sideWall",
+            b"backWall",
+            b"plotArea",
+            b"legend",
+            b"plotVisOnly",
+            b"dispBlanksAs",
+            b"showDLblsOverMax",
+            b"extLst",
+        ],
+        b"ser" => &[
+            b"idx",
+            b"order",
+            b"tx",
+            b"spPr",
+            b"invertIfNegative",
+            b"pictureOptions",
+            b"marker",
+            b"explosion",
+            b"dPt",
+            b"dLbls",
+            b"trendline",
+            b"errBars",
+            b"cat",
+            b"xVal",
+            b"val",
+            b"yVal",
+            b"bubbleSize",
+            b"bubble3D",
+            b"smooth",
+            b"shape",
+            b"extLst",
+        ],
+        b"marker" => &[b"symbol", b"size", b"spPr", b"extLst"],
+        b"dPt" => &[
+            b"idx",
+            b"invertIfNegative",
+            b"marker",
+            b"bubble3D",
+            b"explosion",
+            b"spPr",
+            b"pictureOptions",
+            b"extLst",
+        ],
+        b"catAx" | b"dateAx" | b"serAx" | b"valAx" => &[
+            b"axId",
+            b"scaling",
+            b"delete",
+            b"axPos",
+            b"majorGridlines",
+            b"minorGridlines",
+            b"title",
+            b"numFmt",
+            b"majorTickMark",
+            b"minorTickMark",
+            b"tickLblPos",
+            b"spPr",
+            b"txPr",
+            b"crossAx",
+            b"crosses",
+            b"crossesAt",
+            b"crossBetween",
+            b"auto",
+            b"lblAlgn",
+            b"lblOffset",
+            b"tickLblSkip",
+            b"tickMarkSkip",
+            b"noMultiLvlLbl",
+            b"baseTimeUnit",
+            b"majorUnit",
+            b"majorTimeUnit",
+            b"minorUnit",
+            b"minorTimeUnit",
+            b"dispUnits",
+            b"extLst",
+        ],
+        b"scaling" => &[b"logBase", b"orientation", b"max", b"min", b"extLst"],
+        b"legend" => &[
+            b"legendPos",
+            b"legendEntry",
+            b"layout",
+            b"overlay",
+            b"spPr",
+            b"txPr",
+            b"extLst",
+        ],
+        b"p" => &[b"pPr", b"r", b"br", b"fld", b"endParaRPr", b"extLst"],
+        b"pPr" => &[
+            b"lnSpc",
+            b"spcBef",
+            b"spcAft",
+            b"buClrTx",
+            b"buClr",
+            b"buSzTx",
+            b"buSzPct",
+            b"buSzPts",
+            b"buFontTx",
+            b"buFont",
+            b"buNone",
+            b"buAutoNum",
+            b"buChar",
+            b"buBlip",
+            b"tabLst",
+            b"defRPr",
+            b"extLst",
+        ],
+        b"defRPr" | b"rPr" | b"endParaRPr" => &[
+            b"ln",
+            b"noFill",
+            b"solidFill",
+            b"gradFill",
+            b"blipFill",
+            b"pattFill",
+            b"grpFill",
+            b"effectLst",
+            b"effectDag",
+            b"highlight",
+            b"uLnTx",
+            b"uLn",
+            b"uFillTx",
+            b"uFill",
+            b"latin",
+            b"ea",
+            b"cs",
+            b"sym",
+            b"hlinkClick",
+            b"hlinkMouseOver",
+            b"extLst",
+        ],
+        _ => &[],
+    }
+}
+
+struct ChartAppearanceChange {
+    start: usize,
+    end: usize,
+    rank: usize,
+    bytes: Vec<u8>,
+}
+
+/// Splices only the explicitly edited property's source slot.
+struct ChartAppearance<'a> {
+    xml: &'a [u8],
+    strict: bool,
+    nodes: Vec<ChartSourceNode>,
+    direct_children: Vec<Vec<usize>>,
+    changes: Vec<ChartAppearanceChange>,
+    empty_parents: BTreeMap<usize, Vec<(usize, Vec<u8>)>>,
+}
+
+impl<'a> ChartAppearance<'a> {
+    fn open(xml: &'a [u8]) -> Result<Self> {
+        oxml_core::xml::validate_strict_xml_1_0(xml)
+            .map_err(|error| invalid_authoring_value(format!("invalid chart XML: {error:?}")))?;
+        let nodes = chart_source_nodes(xml)?;
+        let root = nodes
+            .first()
+            .filter(|node| node.qualified && node.local == b"chartSpace")
+            .ok_or_else(|| invalid_authoring_value("owned chart appearance root is absent"))?;
+        let strict = root.strict_chart;
+        let mut direct_children = vec![Vec::new(); nodes.len()];
+        for (index, node) in nodes.iter().enumerate() {
+            if let Some(parent) = node.parent.filter(|_| node.qualified || node.drawing) {
+                direct_children[parent].push(index);
+            }
+        }
+        Ok(Self {
+            xml,
+            strict,
+            nodes,
+            direct_children,
+            changes: Vec::new(),
+            empty_parents: BTreeMap::new(),
+        })
+    }
+
+    fn raw(&self, node: usize) -> &'a [u8] {
+        let node = &self.nodes[node];
+        &self.xml[node.start..node.end]
+    }
+
+    fn children(&self, parent: usize, local: &[u8]) -> Vec<usize> {
+        self.direct_children[parent]
+            .iter()
+            .copied()
+            .filter(|&index| self.nodes[index].qualified && self.nodes[index].local == local)
+            .collect()
+    }
+
+    fn child(&self, parent: usize, local: &[u8]) -> Result<Option<usize>> {
+        match self.children(parent, local).as_slice() {
+            [] => Ok(None),
+            [index] => Ok(Some(*index)),
+            _ => Err(invalid_authoring_value(format!(
+                "ambiguous chart appearance element {}",
+                String::from_utf8_lossy(local)
+            ))),
+        }
+    }
+
+    fn inherited(&self, node: usize) -> Result<NamespaceBindings> {
+        let mut ancestors = Vec::new();
+        let mut cursor = self.nodes[node].parent;
+        while let Some(index) = cursor {
+            ancestors.push(index);
+            cursor = self.nodes[index].parent;
+        }
+        let mut scope = Vec::new();
+        for index in ancestors.into_iter().rev() {
+            let mut reader = Reader::from_reader(self.raw(index));
+            if let Event::Start(element) = reader.read_event().map_err(OxmlError::from)? {
+                scope = bindings_with_local(&scope, &element)?;
+            }
+        }
+        Ok(scope)
+    }
+
+    fn verify_chart_dialect(&self, index: usize) -> Result<()> {
+        let node = &self.nodes[index];
+        if node.qualified && node.strict_chart == self.strict {
+            return Ok(());
+        }
+        Err(invalid_authoring_value(
+            "chart appearance target uses a different OOXML dialect",
+        ))
+    }
+
+    fn close_fragment(
+        &self,
+        bytes: &mut Vec<u8>,
+        scope: &NamespaceBindings,
+        generated: bool,
+    ) -> Result<()> {
+        let targets = if self.strict {
+            [
+                (b"c".as_slice(), STRICT_CHART_NS),
+                (b"a".as_slice(), STRICT_DRAWING_NS),
+            ]
+        } else {
+            [(b"c".as_slice(), C_NS), (b"a".as_slice(), A_NS)]
+        };
+        let mut reader = Reader::from_reader(bytes.as_slice());
+        let (name_len, local) = match reader.read_event().map_err(OxmlError::from)? {
+            Event::Start(element) | Event::Empty(element) => {
+                (element.name().as_ref().len(), namespace_bindings(&element)?)
+            }
+            _ => return Err(invalid_authoring_value("missing chart appearance element")),
+        };
+        let mut used = [!generated; 2];
+        let mut replacements = Vec::new();
+        if generated || self.strict {
+            let mut reader = Reader::from_reader(bytes.as_slice());
+            loop {
+                match reader.read_event().map_err(OxmlError::from)? {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let mut record = |name: &[u8]| {
+                            used[0] |= name.starts_with(b"c:");
+                            used[1] |= name.starts_with(b"a:");
+                        };
+                        record(element.name().as_ref());
+                        for attribute in element.attributes() {
+                            let attribute = attribute.map_err(OxmlError::from)?;
+                            let name = attribute.key.as_ref();
+                            record(name);
+                            let target = match name {
+                                b"xmlns:c" => targets[0].1,
+                                b"xmlns:a" => targets[1].1,
+                                _ => continue,
+                            };
+                            let uri = attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    element.decoder(),
+                                )
+                                .map_err(OxmlError::from)?;
+                            if !oxml_core::xml::is_same_ooxml_namespace_str(&uri, target) {
+                                return Err(invalid_authoring_value(
+                                    "chart appearance namespace is shadowed",
+                                ));
+                            }
+                            if uri != target {
+                                if !generated {
+                                    return Err(invalid_authoring_value(
+                                        "retained chart appearance has a conflicting OOXML dialect",
+                                    ));
+                                }
+                                let span =
+                                    chart_appearance_value_span(bytes, attribute.value.as_ref())?;
+                                replacements.push((span, target.as_bytes()));
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+        }
+        let mut declarations = String::new();
+        for ((prefix, uri), used) in targets.into_iter().zip(used) {
+            if !used {
+                continue;
+            }
+            if let Some((_, declared)) = local.iter().find(|(name, _)| name == prefix) {
+                if !oxml_core::xml::is_same_ooxml_namespace_str(declared, uri) {
+                    return Err(invalid_authoring_value(
+                        "chart appearance namespace is shadowed",
+                    ));
+                }
+                continue;
+            }
+            let inherited = scope.iter().find(|(name, _)| name == prefix);
+            if inherited.is_some_and(|(_, value)| {
+                if generated || self.strict {
+                    value == uri
+                } else {
+                    oxml_core::xml::is_same_ooxml_namespace_str(value, uri)
+                }
+            }) {
+                continue;
+            }
+            if !generated && inherited.is_some() {
+                return Err(invalid_authoring_value(
+                    "chart appearance namespace is shadowed",
+                ));
+            }
+            declarations.push_str(&format!(
+                " xmlns:{}=\"{uri}\"",
+                String::from_utf8_lossy(prefix)
+            ));
+        }
+        for (span, uri) in replacements.into_iter().rev() {
+            bytes.splice(span, uri.iter().copied());
+        }
+        // New fragments own their local bindings in the physical chart's
+        // dialect. Existing markup keeps its original namespace scopes.
+        bytes.splice(1 + name_len..1 + name_len, declarations.bytes());
+        Ok(())
+    }
+
+    fn set(&mut self, parent: usize, local: &[u8], mut bytes: Vec<u8>) -> Result<()> {
+        self.verify_chart_dialect(parent)?;
+        if let Some(index) = self.child(parent, local)? {
+            self.verify_chart_dialect(index)?;
+            let scope = self.inherited(index)?;
+            self.close_fragment(&mut bytes, &scope, false)?;
+            self.changes.push(ChartAppearanceChange {
+                start: self.nodes[index].start,
+                end: self.nodes[index].end,
+                rank: 0,
+                bytes,
+            });
+        } else {
+            self.insert(parent, local, bytes)?;
+        }
+        Ok(())
+    }
+
+    fn insert(&mut self, parent: usize, local: &[u8], mut bytes: Vec<u8>) -> Result<()> {
+        if !self.nodes[parent].strict_drawing {
+            self.verify_chart_dialect(parent)?;
+        }
+        let node = &self.nodes[parent];
+        let sequence = chart_appearance_sequence(&node.local);
+        let rank = sequence
+            .iter()
+            .position(|name| *name == local)
+            .ok_or_else(|| invalid_authoring_value("missing chart appearance schema slot"))?;
+        let mut reader = Reader::from_reader(self.raw(parent));
+        let opening = match reader.read_event().map_err(OxmlError::from)? {
+            Event::Start(element) | Event::Empty(element) => element,
+            _ => return Err(invalid_authoring_value("missing chart appearance parent")),
+        };
+        let scope = bindings_with_local(&self.inherited(parent)?, &opening)?;
+        self.close_fragment(&mut bytes, &scope, true)?;
+        if let Some(close) = node.close_start {
+            let offset = self.direct_children[parent]
+                .iter()
+                .map(|&index| &self.nodes[index])
+                .find(|child| {
+                    child.qualified == node.qualified
+                        && child.strict_drawing == node.strict_drawing
+                        && sequence[rank + 1..].contains(&child.local.as_slice())
+                })
+                .map_or(close, |node| node.start);
+            self.changes.push(ChartAppearanceChange {
+                start: offset,
+                end: offset,
+                rank,
+                bytes,
+            });
+        } else if matches!(node.local.as_slice(), b"scaling" | b"legend")
+            || node.strict_drawing
+                && matches!(
+                    node.local.as_slice(),
+                    b"p" | b"pPr" | b"defRPr" | b"rPr" | b"endParaRPr"
+                )
+        {
+            self.empty_parents
+                .entry(parent)
+                .or_default()
+                .push((rank, bytes));
+        } else {
+            return Err(invalid_authoring_value(
+                "appearance parent has no editable children",
+            ));
+        }
+        Ok(())
+    }
+
+    fn scalar(&mut self, parent: usize, local: &str, value: &str) -> Result<()> {
+        let Some(index) = self.child(parent, local.as_bytes())? else {
+            let mut writer = Writer::new(Vec::new());
+            write_scalar(&mut writer, &format!("c:{local}"), value, None)?;
+            return self.insert(parent, local.as_bytes(), writer.into_inner());
+        };
+        self.verify_chart_dialect(parent)?;
+        self.verify_chart_dialect(index)?;
+        self.set_existing_attribute(index, b"val", value)
+    }
+
+    fn set_existing_attribute(
+        &mut self,
+        index: usize,
+        attribute_name: &[u8],
+        value: &str,
+    ) -> Result<()> {
+        let node = &self.nodes[index];
+        let raw = self.raw(index);
+        let mut reader = Reader::from_reader(raw);
+        let event = reader.read_event().map_err(OxmlError::from)?;
+        let empty = matches!(event, Event::Empty(_));
+        let (Event::Start(element) | Event::Empty(element)) = event else {
+            return Err(invalid_authoring_value("missing chart appearance scalar"));
+        };
+        let lexical = quick_xml::escape::escape(value);
+        for attribute in element.attributes() {
+            let attribute = attribute.map_err(OxmlError::from)?;
+            if attribute.key.as_ref() != attribute_name {
+                continue;
+            }
+            if attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .map_err(OxmlError::from)?
+                == value
+            {
+                return Ok(());
+            }
+            let span = chart_appearance_value_span(raw, attribute.value.as_ref())?;
+            self.changes.push(ChartAppearanceChange {
+                start: node.start + span.start,
+                end: node.start + span.end,
+                rank: 0,
+                bytes: lexical.as_bytes().to_vec(),
+            });
+            return Ok(());
+        }
+        let offset = node.start + reader.buffer_position() as usize - if empty { 2 } else { 1 };
+        self.changes.push(ChartAppearanceChange {
+            start: offset,
+            end: offset,
+            rank: 0,
+            bytes: format!(
+                r#" {}="{lexical}""#,
+                String::from_utf8_lossy(attribute_name)
+            )
+            .into_bytes(),
+        });
+        Ok(())
+    }
+
+    fn shape(
+        &mut self,
+        parent: usize,
+        previous: Option<CT_ShapeProperties>,
+        selected: CT_ShapeProperties,
+    ) -> Result<()> {
+        let mut merged = previous.unwrap_or_default();
+        if let Some(fill) = selected.fill {
+            merge_chart_appearance_fill(&mut merged.fill, fill)?;
+        }
+        if let Some(line) = selected.line {
+            let current = merged.line.get_or_insert_with(CT_LineProperties::default);
+            if let Some(fill) = line.fill {
+                merge_chart_appearance_fill(&mut current.fill, fill)?;
+            }
+            if line.width.is_some() {
+                current.width = line.width;
+            }
+            if let Some(DrawingLineDash::Preset(dash)) = line.dash {
+                match &mut current.dash {
+                    Some(DrawingLineDash::Preset(existing)) => existing.value = dash.value,
+                    Some(DrawingLineDash::Custom(_)) => {
+                        return Err(invalid_authoring_value(
+                            "cannot replace an imported custom dash while retaining its markup",
+                        ));
+                    }
+                    None => current.dash = Some(DrawingLineDash::Preset(dash)),
+                }
+            }
+        }
+        let mut writer = Writer::new(Vec::new());
+        merged.write_xml_as(&mut writer, "c:spPr")?;
+        self.set(parent, b"spPr", writer.into_inner())
+    }
+
+    fn series(&mut self, plot: usize, kind: ChartKind, data: &ChartData) -> Result<()> {
+        let actual = chart_source_series(self.xml)?;
+        let series = self.children(plot, b"ser");
+        let point_palette = !data.palette.is_empty()
+            && matches!(kind, ChartKind::Bar | ChartKind::Pie | ChartKind::Doughnut)
+            && series.len() == 1
+            && data.series[0]
+                .style
+                .as_ref()
+                .and_then(|style| style.color)
+                .is_none();
+        for (ordinal, ((node, actual), entry)) in
+            series.into_iter().zip(actual).zip(&data.series).enumerate()
+        {
+            let fallback =
+                (!data.palette.is_empty()).then(|| data.palette[ordinal % data.palette.len()]);
+            if let Some(shape) = series_shape_with_style(kind, fallback, entry.style.as_ref()) {
+                self.shape(node, actual.sp_pr, shape)?;
+            }
+            if let Some(marker) = entry.style.as_ref().and_then(|style| style.marker.as_ref()) {
+                if !matches!(
+                    kind,
+                    ChartKind::Line | ChartKind::Scatter | ChartKind::Radar
+                ) {
+                    return Err(invalid_authoring_value(
+                        "series marker requires a line, scatter, or radar chart",
+                    ));
+                }
+                if actual.opaque_marker {
+                    return Err(invalid_authoring_value(
+                        "imported marker cannot be edited without discarding source",
+                    ));
+                }
+                self.marker(node, marker)?;
+            }
+            if let Some(trendline) = entry.trendline {
+                if actual.opaque_trendline {
+                    return Err(invalid_authoring_value(
+                        "imported trendline cannot be edited without discarding source",
+                    ));
+                }
+                let mut writer = Writer::new(Vec::new());
+                write_trendline_xml(&mut writer, trendline)?;
+                self.set(node, b"trendline", writer.into_inner())?;
+            }
+            if point_palette {
+                self.palette_points(node, kind, data)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn marker(&mut self, series: usize, marker: &MarkerStyle) -> Result<()> {
+        let Some(node) = self.child(series, b"marker")? else {
+            let mut writer = Writer::new(Vec::new());
+            write_marker_xml(&mut writer, marker)?;
+            return self.insert(series, b"marker", writer.into_inner());
+        };
+        self.scalar(node, "symbol", marker.symbol.as_str())?;
+        if let Some(size) = marker.size_pt {
+            self.scalar(node, "size", &size.to_string())?;
+        }
+        if let Some(color) = marker.color {
+            if let Some(shape) = self.child(node, b"spPr")? {
+                self.verify_chart_dialect(shape)?;
+                let fill = self.marker_color_child(shape, b"solidFill")?;
+                let rgb = self.marker_color_child(fill, b"srgbClr")?;
+                self.set_existing_attribute(rgb, b"val", &color.to_string())?;
+            } else {
+                // Marker color is an area fill even when the series uses a stroke.
+                self.shape(node, None, series_shape(ChartKind::Bar, color))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn marker_color_child(&self, parent: usize, local: &[u8]) -> Result<usize> {
+        let mut matches = self.direct_children[parent]
+            .iter()
+            .copied()
+            .filter(|&index| {
+                let node = &self.nodes[index];
+                node.drawing && node.strict_drawing == self.strict && node.local == local
+            });
+        matches
+            .next()
+            .filter(|_| matches.next().is_none())
+            .ok_or_else(|| {
+                invalid_authoring_value("imported marker has no unambiguous editable sRGB color")
+            })
+    }
+
+    fn palette_points(&mut self, series: usize, kind: ChartKind, data: &ChartData) -> Result<()> {
+        let mut existing = BTreeMap::new();
+        for point in self.children(series, b"dPt") {
+            let index = chart_child_node(&self.nodes, point, b"idx")?;
+            let (value, _) = scalar_value(self.raw(index), "idx")?;
+            let value = value
+                .ok_or_else(|| invalid_authoring_value("data point index is absent"))?
+                .parse::<usize>()
+                .map_err(invalid_authoring_value)?;
+            if existing.insert(value, point).is_some() {
+                return Err(invalid_authoring_value("data point index is ambiguous"));
+            }
+        }
+        for index in 0..data.categories.len() {
+            let selected = series_shape(kind, data.palette[index % data.palette.len()]);
+            if let Some(point) = existing.get(&index).copied() {
+                let previous = self
+                    .child(point, b"spPr")?
+                    .map(|node| self.shape_at(node))
+                    .transpose()?;
+                self.shape(point, previous, selected)?;
+            } else {
+                let mut writer = Writer::new(Vec::new());
+                DataPoint {
+                    index: index as u32,
+                    sp_pr: selected,
+                }
+                .write_xml(&mut writer)?;
+                self.insert(series, b"dPt", writer.into_inner())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn shape_at(&self, node: usize) -> Result<CT_ShapeProperties> {
+        let scope = self.text_scope(node)?;
+        CT_ShapeProperties::from_xml_with_inherited_namespaces(self.raw(node), &scope)
+            .map_err(ChartError::from)
+    }
+
+    fn text_scope(&self, node: usize) -> Result<Vec<(String, String)>> {
+        self.inherited(node)?
+            .into_iter()
+            .map(|(name, uri)| {
+                String::from_utf8(name)
+                    .map(|name| (name, uri))
+                    .map_err(invalid_authoring_value)
+            })
+            .collect()
+    }
+
+    fn axes(&mut self, area: usize, kind: ChartKind, data: &ChartData) -> Result<()> {
+        let title_font = requested_chart_font(data.axis_title_font.as_ref());
+        let tick_font = requested_chart_font(data.tick_label_font.as_ref());
+        let controls = data.category_axis_title.is_some()
+            || data.value_axis_title.is_some()
+            || title_font.is_some()
+            || tick_font.is_some()
+            || data.x_log_base.is_some()
+            || data.y_log_base.is_some()
+            || data.crosses_x_axis.is_some();
+        if matches!(kind, ChartKind::Pie | ChartKind::Doughnut) {
+            return if controls {
+                Err(invalid_authoring_value(
+                    "axis appearance requires a chart with axes",
+                ))
+            } else {
+                Ok(())
+            };
+        }
+        if !controls && data.number_format.is_none() {
+            return Ok(());
+        }
+        let space = CT_ChartSpace::from_xml(self.xml)?;
+        let axes = space.chart.plot_area.axes()?;
+        let [plot] = space.chart.plot_area.plots()? else {
+            return Err(invalid_authoring_value(
+                "axis appearance needs one chart plot",
+            ));
+        };
+        let expected = plot
+            .axis_ids()
+            .ok_or_else(|| invalid_authoring_value("chart has no editable axes"))?;
+        let mut paired = Vec::new();
+        for (index, node) in self.nodes.iter().enumerate() {
+            if node.parent == Some(area) && node.qualified && AxisKind::parse(&node.local).is_some()
+            {
+                let id = chart_child_node(&self.nodes, index, b"axId")?;
+                let (id, _) = parse_axis_id_scalar(self.raw(id), "axId")?;
+                if expected.contains(&id) {
+                    let axis = axes.iter().find(|axis| axis.id == id).ok_or_else(|| {
+                        invalid_authoring_value("chart axis source identity disagrees")
+                    })?;
+                    paired.push((index, axis));
+                }
+            }
+        }
+        if paired.len() != 2 {
+            return Err(invalid_authoring_value(
+                "chart appearance requires two owned axes",
+            ));
+        }
+        let x_axis = |axis: &Axis| {
+            if kind == ChartKind::Scatter {
+                matches!(axis.position, AxisPosition::Top | AxisPosition::Bottom)
+            } else {
+                axis.kind != AxisKind::Value
+            }
+        };
+        if x_axis(paired[0].1) == x_axis(paired[1].1) {
+            return Err(invalid_authoring_value(
+                "chart axes cannot be disambiguated",
+            ));
+        }
+        let mut title_font_applied = false;
+        for (node, axis) in paired {
+            let is_x = x_axis(axis);
+            let title = if is_x {
+                data.category_axis_title.as_deref()
+            } else {
+                data.value_axis_title.as_deref()
+            };
+            if title.is_some() || title_font.is_some() && self.child(node, b"title")?.is_some() {
+                self.axis_title(node, title, title_font)?;
+                title_font_applied = true;
+            }
+            if let Some(font) = tick_font {
+                self.text_font(node, b"txPr", font)?;
+            }
+            if let Some(base) = if is_x {
+                data.x_log_base
+            } else {
+                data.y_log_base
+            } {
+                let scaling = chart_child_node(&self.nodes, node, b"scaling")?;
+                self.scalar(scaling, "logBase", &base.to_string())?;
+            }
+            if is_x {
+                continue;
+            }
+            if let Some(crosses) = data.crosses_x_axis {
+                if self.child(node, b"crossesAt")?.is_some() {
+                    return Err(invalid_authoring_value(
+                        "explicit crossing conflicts with an imported crossesAt",
+                    ));
+                }
+                self.scalar(node, "crosses", crosses.as_str())?;
+            }
+            if let Some(format) = &data.number_format {
+                let mut number = axis
+                    .number_format
+                    .clone()
+                    .unwrap_or(NumberFormat::new(format.clone(), false)?);
+                number.format_code.clone_from(format);
+                number.source_linked = false;
+                let mut writer = Writer::new(Vec::new());
+                number.write_xml(&mut writer)?;
+                self.set(node, b"numFmt", writer.into_inner())?;
+            }
+        }
+        if title_font.is_some() && !title_font_applied {
+            return Err(invalid_authoring_value(
+                "axis title font requires a supplied or existing axis title",
+            ));
+        }
+        Ok(())
+    }
+
+    fn axis_title(
+        &mut self,
+        axis: usize,
+        title: Option<&str>,
+        font: Option<&ChartFont>,
+    ) -> Result<()> {
+        let Some(node) = self.child(axis, b"title")? else {
+            let title = title.ok_or_else(|| invalid_authoring_value("axis title is absent"))?;
+            let mut writer = Writer::new(Vec::new());
+            CT_Title::plain_text_with_font(title, font)?.write_xml(&mut writer)?;
+            return self.insert(axis, b"title", writer.into_inner());
+        };
+        let tx = chart_child_node(&self.nodes, node, b"tx")?;
+        let rich = self.child(tx, b"rich")?.ok_or_else(|| {
+            invalid_authoring_value("formula-backed or opaque title has no editable rich text")
+        })?;
+        if self.strict {
+            if let Some(title) = title {
+                self.strict_title_text(rich, title)?;
+            }
+            if let Some(font) = font {
+                self.strict_text_font(rich, font)?;
+            }
+            return Ok(());
+        }
+        let scope = self.text_scope(rich)?;
+        let mut body = CT_TextBody::from_xml_as_with_namespaces(self.raw(rich), b"rich", &scope)?;
+        if let Some(text) = title {
+            let paragraph = body
+                .paragraph_mut(0)
+                .ok_or_else(|| invalid_authoring_value("axis title has no editable paragraph"))?;
+            let [oxml_drawing::text::TextRun::Run(run)] = paragraph.runs.as_mut_slice() else {
+                return Err(invalid_authoring_value(
+                    "multiple title runs cannot be replaced without dropping imported markup",
+                ));
+            };
+            run.set_text(text);
+            if body.paragraph_count() != 1 {
+                return Err(invalid_authoring_value(
+                    "multiple title paragraphs cannot be replaced without dropping imported markup",
+                ));
+            }
+        }
+        if let Some(font) = font {
+            apply_chart_text_font(&mut body, font)?;
+        }
+        let mut writer = Writer::new(Vec::new());
+        body.write_xml_as(&mut writer, "c:rich")?;
+        self.set(tx, b"rich", writer.into_inner())
+    }
+
+    fn text_font(&mut self, parent: usize, local: &[u8], font: &ChartFont) -> Result<()> {
+        let body = if let Some(node) = self.child(parent, local)? {
+            if self.strict {
+                return self.strict_text_font(node, font);
+            }
+            let scope = self.text_scope(node)?;
+            let mut body = CT_TextBody::from_xml_as_with_namespaces(self.raw(node), local, &scope)?;
+            apply_chart_text_font(&mut body, font)?;
+            body
+        } else {
+            chart_font_tx_pr_body(font)?
+        };
+        let mut writer = Writer::new(Vec::new());
+        body.write_xml_as(&mut writer, "c:txPr")?;
+        self.set(parent, local, writer.into_inner())
+    }
+
+    fn legend(&mut self, chart: usize, data: &ChartData) -> Result<()> {
+        let font = requested_chart_font(data.legend_font.as_ref());
+        if font.is_none() && data.legend_position.is_none() {
+            return Ok(());
+        }
+        let Some(legend) = self.child(chart, b"legend")? else {
+            let mut writer = Writer::new(Vec::new());
+            authored_legend(data.legend_position.unwrap_or(LegendPosition::Right), font)?
+                .write_xml(&mut writer)?;
+            return self.insert(chart, b"legend", writer.into_inner());
+        };
+        if let Some(position) = data.legend_position {
+            self.scalar(legend, "legendPos", position.as_str())?;
+        }
+        if let Some(font) = font {
+            self.text_font(legend, b"txPr", font)?;
+        }
+        Ok(())
+    }
+
+    fn strict_text_children<'b>(
+        &'b self,
+        parent: usize,
+        local: &'b [u8],
+    ) -> impl Iterator<Item = usize> + 'b {
+        self.direct_children[parent]
+            .iter()
+            .copied()
+            .filter(move |&index| {
+                self.nodes[index].strict_drawing && self.nodes[index].local == local
+            })
+    }
+
+    fn strict_text_child(&self, parent: usize, local: &[u8]) -> Result<Option<usize>> {
+        let mut children = self.strict_text_children(parent, local);
+        let first = children.next();
+        if children.next().is_some() {
+            return Err(invalid_authoring_value("ambiguous Strict chart text child"));
+        }
+        Ok(first)
+    }
+
+    fn strict_text_body(&self, node: usize, local: &[u8]) -> Result<CT_TextBody> {
+        self.verify_chart_dialect(node)?;
+        let scope = self.text_scope(node)?;
+        let text = CT_TextBody::from_xml_as_with_namespaces(self.raw(node), local, &scope)?;
+        if text.paragraph_count() == 0
+            || text.paragraph_count() != self.strict_text_children(node, b"p").count()
+        {
+            return Err(invalid_authoring_value(
+                "Strict chart text has no unambiguous typed paragraphs",
+            ));
+        }
+        Ok(text)
+    }
+
+    fn strict_text_font(&mut self, body: usize, font: &ChartFont) -> Result<()> {
+        use oxml_drawing::text::TextRun;
+        let text = self.strict_text_body(body, self.nodes[body].local.as_slice())?;
+        let paragraphs = self.strict_text_children(body, b"p").collect::<Vec<_>>();
+        for (node, paragraph) in paragraphs.into_iter().zip(text.paragraphs()) {
+            if !paragraph
+                .runs
+                .iter()
+                .all(|run| matches!(run, TextRun::Run(_)))
+            {
+                return Err(invalid_authoring_value(
+                    "chart font editing requires ordinary text runs",
+                ));
+            }
+            if let Some(properties) = self.strict_text_child(node, b"pPr")? {
+                if let Some(default) = self.strict_text_child(properties, b"defRPr")? {
+                    self.strict_font_properties(default, font)?;
+                } else {
+                    self.insert(
+                        properties,
+                        b"defRPr",
+                        chart_font_def_rpr_xml(font).into_bytes(),
+                    )?;
+                }
+            } else {
+                let properties = format!("<a:pPr>{}</a:pPr>", chart_font_def_rpr_xml(font));
+                self.insert(node, b"pPr", properties.into_bytes())?;
+            }
+            let runs = self.strict_text_children(node, b"r").collect::<Vec<_>>();
+            for run in runs {
+                if let Some(properties) = self.strict_text_child(run, b"rPr")? {
+                    self.strict_font_properties(properties, font)?;
+                }
+            }
+            if let Some(properties) = self.strict_text_child(node, b"endParaRPr")? {
+                self.strict_font_properties(properties, font)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn strict_font_properties(&mut self, node: usize, font: &ChartFont) -> Result<()> {
+        if let Some(size) = font.size_pt {
+            self.set_existing_attribute(node, b"sz", &((size * 100.0).round() as i32).to_string())?;
+        }
+        if let Some(name) = &font.name {
+            if let Some(latin) = self.strict_text_child(node, b"latin")? {
+                self.set_existing_attribute(latin, b"typeface", name)?;
+            } else {
+                let name = quick_xml::escape::escape(name);
+                self.insert(
+                    node,
+                    b"latin",
+                    format!(r#"<a:latin typeface="{name}"/>"#).into_bytes(),
+                )?;
+            }
+        }
+        if let Some(color) = font.color {
+            let color = color.to_string();
+            if let Some(fill) = self.strict_text_child(node, b"solidFill")? {
+                let rgb = self.strict_text_child(fill, b"srgbClr")?.ok_or_else(|| {
+                    invalid_authoring_value("Strict chart text color has no editable sRGB value")
+                })?;
+                self.set_existing_attribute(rgb, b"val", &color)?;
+            } else {
+                for choice in [
+                    b"noFill".as_slice(),
+                    b"gradFill",
+                    b"blipFill",
+                    b"pattFill",
+                    b"grpFill",
+                ] {
+                    if self.strict_text_child(node, choice)?.is_some() {
+                        return Err(invalid_authoring_value(
+                            "cannot replace imported non-solid Strict chart text fill while retaining its markup",
+                        ));
+                    }
+                }
+                self.insert(
+                    node,
+                    b"solidFill",
+                    format!(r#"<a:solidFill><a:srgbClr val="{color}"/></a:solidFill>"#)
+                        .into_bytes(),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn strict_title_text(&mut self, body: usize, title: &str) -> Result<()> {
+        let text = self.strict_text_body(body, b"rich")?;
+        let [paragraph] = text.paragraphs() else {
+            return Err(invalid_authoring_value(
+                "multiple Strict title paragraphs cannot be replaced while retaining imported markup",
+            ));
+        };
+        if !matches!(
+            paragraph.runs.as_slice(),
+            [oxml_drawing::text::TextRun::Run(_)]
+        ) {
+            return Err(invalid_authoring_value(
+                "multiple Strict title runs cannot be replaced while retaining imported markup",
+            ));
+        }
+        let paragraph = self
+            .strict_text_child(body, b"p")?
+            .ok_or_else(|| invalid_authoring_value("missing Strict title paragraph"))?;
+        let run = self
+            .strict_text_child(paragraph, b"r")?
+            .ok_or_else(|| invalid_authoring_value("missing Strict title run"))?;
+        let text = self
+            .strict_text_child(run, b"t")?
+            .ok_or_else(|| invalid_authoring_value("missing Strict title text"))?;
+        let node = &self.nodes[text];
+        let raw = self.raw(text);
+        let mut reader = Reader::from_reader(raw);
+        if !matches!(
+            reader.read_event().map_err(OxmlError::from)?,
+            Event::Start(_)
+        ) {
+            return Err(invalid_authoring_value(
+                "Strict title requires a complete text element",
+            ));
+        }
+        let start = node.start + reader.buffer_position() as usize;
+        loop {
+            match reader.read_event().map_err(OxmlError::from)? {
+                Event::Text(_) | Event::CData(_) | Event::GeneralRef(_) => {}
+                Event::End(_) => break,
+                _ => {
+                    return Err(invalid_authoring_value(
+                        "cannot replace Strict title text containing opaque markup",
+                    ));
+                }
+            }
+        }
+        self.changes.push(ChartAppearanceChange {
+            start,
+            end: node.close_start.expect("complete title text element"),
+            rank: 0,
+            bytes: quick_xml::escape::escape(title).into_owned().into_bytes(),
+        });
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<Vec<u8>> {
+        for (parent, mut children) in std::mem::take(&mut self.empty_parents) {
+            children.sort_by_key(|(rank, _)| *rank);
+            let raw = self.raw(parent);
+            let opening = raw.strip_suffix(b"/>").ok_or_else(|| {
+                invalid_authoring_value("expected an empty chart appearance parent")
+            })?;
+            let mut reader = Reader::from_reader(raw);
+            let Event::Empty(tag) = reader.read_event().map_err(OxmlError::from)? else {
+                return Err(invalid_authoring_value(
+                    "expected an empty chart appearance parent",
+                ));
+            };
+            let node = &self.nodes[parent];
+            let mut opening_changes = Vec::new();
+            self.changes.retain_mut(|change| {
+                if node.start < change.start && change.end <= node.start + opening.len() {
+                    opening_changes.push((
+                        change.start - node.start,
+                        change.end - node.start,
+                        std::mem::take(&mut change.bytes),
+                    ));
+                    false
+                } else {
+                    true
+                }
+            });
+            opening_changes.sort_by_key(|(start, end, _)| (*start, *end));
+            let mut bytes = opening.to_vec();
+            for (start, end, value) in opening_changes.into_iter().rev() {
+                bytes.splice(start..end, value);
+            }
+            bytes.push(b'>');
+            for (_, child) in children {
+                bytes.extend(child);
+            }
+            bytes.extend_from_slice(b"</");
+            bytes.extend_from_slice(tag.name().as_ref());
+            bytes.push(b'>');
+            let node = &self.nodes[parent];
+            self.changes.push(ChartAppearanceChange {
+                start: node.start,
+                end: node.end,
+                rank: 0,
+                bytes,
+            });
+        }
+        self.changes
+            .sort_by_key(|change| (change.start, change.end, change.rank));
+        if self
+            .changes
+            .windows(2)
+            .any(|pair| pair[0].end > pair[1].start)
+        {
+            return Err(invalid_authoring_value(
+                "overlapping chart appearance edits",
+            ));
+        }
+        let mut chart = Vec::with_capacity(self.xml.len());
+        let mut cursor = 0;
+        for change in self.changes {
+            chart.extend_from_slice(&self.xml[cursor..change.start]);
+            chart.extend(change.bytes);
+            cursor = change.end;
+        }
+        chart.extend_from_slice(&self.xml[cursor..]);
+        oxml_core::xml::validate_strict_xml_1_0(&chart).map_err(|error| {
+            invalid_authoring_value(format!("invalid edited chart XML: {error:?}"))
+        })?;
+        Ok(chart)
+    }
+}
+
+fn chart_appearance_value_span(source: &[u8], value: &[u8]) -> Result<std::ops::Range<usize>> {
+    let offset = (value.as_ptr() as usize)
+        .checked_sub(source.as_ptr() as usize)
+        .filter(|offset| *offset <= source.len() && value.len() <= source.len() - offset)
+        .ok_or_else(|| invalid_authoring_value("chart attribute has no source span"))?;
+    Ok(offset..offset + value.len())
+}
+
+fn requested_chart_font(font: Option<&ChartFont>) -> Option<&ChartFont> {
+    font.filter(|font| font.name.is_some() || font.size_pt.is_some() || font.color.is_some())
+}
+
+fn merge_chart_appearance_fill(existing: &mut Option<Fill>, selected: Fill) -> Result<()> {
+    match existing {
+        Some(Fill::Solid(current)) => {
+            let Fill::Solid(selected) = selected else {
+                return Err(invalid_authoring_value(
+                    "explicit chart color must be solid",
+                ));
+            };
+            if let Some(ColorChoice::Srgb { value, .. }) = selected.color {
+                current.color = Some(ColorChoice::Srgb {
+                    value,
+                    transforms: current
+                        .color
+                        .as_ref()
+                        .map_or_else(Vec::new, |color| color.transforms().to_vec()),
+                    raw_children: current
+                        .color
+                        .as_ref()
+                        .map_or_else(OrderedRawChildren::default, |color| {
+                            color.raw_children().clone()
+                        }),
+                });
+            }
+        }
+        Some(Fill::NoFill(fill)) if fill.raw_children().is_empty() => *existing = Some(selected),
+        Some(_) => {
+            return Err(invalid_authoring_value(
+                "cannot replace imported non-solid chart fill while retaining its markup",
+            ));
+        }
+        None => *existing = Some(selected),
+    }
+    Ok(())
+}
+
+fn apply_chart_text_font(body: &mut CT_TextBody, font: &ChartFont) -> Result<()> {
+    use oxml_drawing::text::{CT_TextCharacterProperties, TextFont, TextRun};
+    let apply = |props: &mut CT_TextCharacterProperties| -> Result<()> {
+        if let Some(size) = font.size_pt {
+            props.font_size = Some((size * 100.0).round() as i32);
+        }
+        if let Some(name) = &font.name {
+            if let Some(existing) = &mut props.latin {
+                existing.typeface.clone_from(name);
+            } else {
+                props.latin = Some(TextFont::new(name)?);
+            }
+        }
+        if let Some(color) = font.color {
+            let mut fill = SolidFill::default();
+            fill.color = Some(ColorChoice::srgb(color));
+            merge_chart_appearance_fill(&mut props.fill, Fill::Solid(fill))?;
+        }
+        Ok(())
+    };
+    for index in 0..body.paragraph_count() {
+        let paragraph = body.paragraph_mut(index).expect("known paragraph index");
+        apply(
+            paragraph
+                .properties_mut()
+                .default_run_properties
+                .get_or_insert_with(Default::default),
+        )?;
+        for run in &mut paragraph.runs {
+            if let TextRun::Run(run) = run {
+                if let Some(properties) = &mut run.properties {
+                    apply(properties)?;
+                }
+            } else {
+                return Err(invalid_authoring_value(
+                    "chart font editing requires ordinary text runs",
+                ));
+            }
+        }
+        if let Some(properties) = &mut paragraph.end_properties {
+            apply(properties)?;
+        }
+    }
+    Ok(())
 }
 
 fn validate_chart_data(kind: ChartKind, data: &ChartData) -> Result<()> {
@@ -6404,9 +7750,12 @@ impl StringRef {
     }
 
     pub fn to_xml(&self) -> Result<Vec<u8>> {
-        self.validate()?;
+        self.to_xml_in_namespace(C_NS)
+    }
+
+    fn to_xml_in_namespace(&self, namespace: &str) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_xml(&mut writer, true)?;
+        self.write_xml(&mut writer, Some(namespace))?;
         Ok(writer.into_inner())
     }
 
@@ -6418,11 +7767,11 @@ impl StringRef {
         validate_point_count(self.values.len(), "c:strCache")
     }
 
-    fn write_xml(&self, writer: &mut Writer<Vec<u8>>, standalone: bool) -> Result<()> {
+    fn write_xml(&self, writer: &mut Writer<Vec<u8>>, namespace: Option<&str>) -> Result<()> {
         self.validate()?;
         let mut start = BytesStart::new("c:strRef");
-        if standalone {
-            start.push_attribute(("xmlns:c", C_NS));
+        if let Some(namespace) = namespace {
+            start.push_attribute(("xmlns:c", namespace));
         }
         push_attributes(&mut start, &self.markup.raw_attributes);
         writer
@@ -6495,9 +7844,12 @@ impl NumericData {
     }
 
     pub fn to_xml(&self) -> Result<Vec<u8>> {
-        self.validate()?;
+        self.to_xml_in_namespace(C_NS)
+    }
+
+    fn to_xml_in_namespace(&self, namespace: &str) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_xml(&mut writer, true)?;
+        self.write_xml(&mut writer, Some(namespace))?;
         Ok(writer.into_inner())
     }
 
@@ -6508,11 +7860,11 @@ impl NumericData {
         validate_point_count(self.values.len(), "c:numCache")
     }
 
-    fn write_xml(&self, writer: &mut Writer<Vec<u8>>, standalone: bool) -> Result<()> {
+    fn write_xml(&self, writer: &mut Writer<Vec<u8>>, namespace: Option<&str>) -> Result<()> {
         self.validate()?;
         let mut start = BytesStart::new("c:numRef");
-        if standalone {
-            start.push_attribute(("xmlns:c", C_NS));
+        if let Some(namespace) = namespace {
+            start.push_attribute(("xmlns:c", namespace));
         }
         push_attributes(&mut start, &self.markup.raw_attributes);
         writer
@@ -6704,6 +8056,10 @@ impl Series {
     }
 
     fn to_xml_for_plot(&self, scatter: bool) -> Result<Vec<u8>> {
+        self.to_xml_for_plot_in_dialect(scatter, false)
+    }
+
+    fn to_xml_for_plot_in_dialect(&self, scatter: bool, strict: bool) -> Result<Vec<u8>> {
         if self.opaque_name && self.name.is_some() {
             return Err(ChartError::DuplicateElement("c:tx".to_owned()));
         }
@@ -6746,9 +8102,18 @@ impl Series {
         }
         let mut writer = Writer::new(Vec::new());
         let mut start = BytesStart::new("c:ser");
-        start.push_attribute(("xmlns:c", C_NS));
-        start.push_attribute(("xmlns:a", A_NS));
-        start.push_attribute(("xmlns:r", R_NS));
+        let (chart, drawing, relationships) = if strict {
+            (
+                STRICT_CHART_NS,
+                STRICT_DRAWING_NS,
+                oxml_core::xml::STRICT_R_NS,
+            )
+        } else {
+            (C_NS, A_NS, R_NS)
+        };
+        start.push_attribute(("xmlns:c", chart));
+        start.push_attribute(("xmlns:a", drawing));
+        start.push_attribute(("xmlns:r", relationships));
         push_attributes(&mut start, &self.namespace_declarations);
         push_attributes(&mut start, &self.raw_attributes);
         writer
@@ -6777,7 +8142,7 @@ impl Series {
                     .as_ref()
                     .unwrap_or(&WrapperMarkup::default()),
             )?;
-            name.write_xml(&mut writer, false)?;
+            name.write_xml(&mut writer, None)?;
             write_wrapper_end(
                 &mut writer,
                 "c:tx",
@@ -6813,8 +8178,8 @@ impl Series {
                 markup,
             )?;
             match categories {
-                AxisData::String(reference) => reference.write_xml(&mut writer, false)?,
-                AxisData::Numeric(reference) => reference.write_xml(&mut writer, false)?,
+                AxisData::String(reference) => reference.write_xml(&mut writer, None)?,
+                AxisData::Numeric(reference) => reference.write_xml(&mut writer, None)?,
             }
             write_wrapper_end(
                 &mut writer,
@@ -6828,7 +8193,7 @@ impl Series {
             if scatter { "c:yVal" } else { "c:val" },
             &self.values_markup,
         )?;
-        self.values.write_xml(&mut writer, false)?;
+        self.values.write_xml(&mut writer, None)?;
         write_wrapper_end(
             &mut writer,
             if scatter { "c:yVal" } else { "c:val" },
@@ -6839,7 +8204,7 @@ impl Series {
             let default_markup = WrapperMarkup::default();
             let markup = self.bubble_size_markup.as_ref().unwrap_or(&default_markup);
             write_wrapper_start(&mut writer, "c:bubbleSize", markup)?;
-            size.write_xml(&mut writer, false)?;
+            size.write_xml(&mut writer, None)?;
             write_wrapper_end(&mut writer, "c:bubbleSize", markup)?;
         }
         emit_raw(&mut writer, self.raw_children.at(8))?;
@@ -6933,7 +8298,7 @@ impl SeriesParseState {
             b"trendline" => {
                 if self.trendline.is_none()
                     && !self.opaque_trendline
-                    && let Some(parsed) = try_parse_typed_trendline(&raw)?
+                    && let Some(parsed) = try_parse_typed_trendline(&raw, namespaces)?
                 {
                     self.trendline = Some(parsed);
                 } else {
@@ -7185,11 +8550,39 @@ fn write_trendline_xml<W: Write>(writer: &mut Writer<W>, trendline: Trendline) -
     Ok(())
 }
 
+/// Accept the original plain authored style element, plus exact Strict bindings
+/// used by scoped fragments. Other attached attributes keep the style opaque.
+fn typed_series_style_scope(
+    start: &BytesStart<'_>,
+    inherited: &NamespaceBindings,
+) -> Result<Option<NamespaceBindings>> {
+    let scope = bindings_with_local(inherited, start)?;
+    for attribute in start.attributes() {
+        let attribute = attribute.map_err(OxmlError::from)?;
+        let expected = match attribute.key.as_ref() {
+            b"xmlns:c" => STRICT_CHART_NS,
+            b"xmlns:a" => STRICT_DRAWING_NS,
+            _ => return Ok(None),
+        };
+        if !scope
+            .iter()
+            .any(|(prefix, uri)| prefix == b"c" && uri == STRICT_CHART_NS)
+            || attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                .map_err(OxmlError::from)?
+                != expected
+        {
+            return Ok(None);
+        }
+    }
+    Ok(Some(scope))
+}
+
 fn try_parse_typed_marker(
     raw: &[u8],
     namespaces: &NamespaceBindings,
 ) -> Result<Option<MarkerStyle>> {
-    if !raw.starts_with(b"<c:marker>") || !raw.ends_with(b"</c:marker>") {
+    if !raw.starts_with(b"<c:marker") || !raw.ends_with(b"</c:marker>") {
         return Ok(None);
     }
     let mut reader = Reader::from_reader(raw);
@@ -7197,16 +8590,19 @@ fn try_parse_typed_marker(
     let mut symbol: Option<MarkerSymbol> = None;
     let mut size_pt: Option<u8> = None;
     let mut color: Option<RgbColor> = None;
-    let mut entered = false;
+    let mut marker_scope = None;
     loop {
         match reader.read_event_into(&mut buf).map_err(OxmlError::from)? {
-            Event::Start(e) if !entered && e.name().as_ref() == b"c:marker" => {
-                if e.attributes().next().is_some() {
+            Event::Start(e) if marker_scope.is_none() && e.name().as_ref() == b"c:marker" => {
+                if !raw.starts_with(b"<c:marker>") && e.attributes().next().is_none() {
                     return Ok(None);
                 }
-                entered = true;
+                let Some(scope) = typed_series_style_scope(&e, namespaces)? else {
+                    return Ok(None);
+                };
+                marker_scope = Some(scope);
             }
-            Event::Empty(e) if entered && e.name().as_ref() == b"c:symbol" => {
+            Event::Empty(e) if marker_scope.is_some() && e.name().as_ref() == b"c:symbol" => {
                 let mut val = None;
                 for attr in e.attributes() {
                     let attr = attr.map_err(OxmlError::from)?;
@@ -7227,7 +8623,7 @@ fn try_parse_typed_marker(
                     return Ok(None);
                 }
             }
-            Event::Empty(e) if entered && e.name().as_ref() == b"c:size" => {
+            Event::Empty(e) if marker_scope.is_some() && e.name().as_ref() == b"c:size" => {
                 let mut val = None;
                 for attr in e.attributes() {
                     let attr = attr.map_err(OxmlError::from)?;
@@ -7248,9 +8644,11 @@ fn try_parse_typed_marker(
                     return Ok(None);
                 }
             }
-            Event::Start(e) if entered && e.name().as_ref() == b"c:spPr" => {
+            Event::Start(e) if marker_scope.is_some() && e.name().as_ref() == b"c:spPr" => {
                 let sp_raw = capture_element(&mut reader, &e)?;
-                let inherited: Vec<(String, String)> = namespaces
+                let inherited: Vec<(String, String)> = marker_scope
+                    .as_ref()
+                    .expect("matched marker root")
                     .iter()
                     .map(|(k, v)| (String::from_utf8_lossy(k).into_owned(), v.clone()))
                     .collect();
@@ -7280,7 +8678,7 @@ fn try_parse_typed_marker(
                     return Ok(None);
                 }
             }
-            Event::End(e) if entered && e.name().as_ref() == b"c:marker" => break,
+            Event::End(e) if marker_scope.is_some() && e.name().as_ref() == b"c:marker" => break,
             Event::Eof => return Ok(None),
             _ => return Ok(None),
         }
@@ -7296,8 +8694,11 @@ fn try_parse_typed_marker(
     }))
 }
 
-fn try_parse_typed_trendline(raw: &[u8]) -> Result<Option<Trendline>> {
-    if !raw.starts_with(b"<c:trendline>") || !raw.ends_with(b"</c:trendline>") {
+fn try_parse_typed_trendline(
+    raw: &[u8],
+    namespaces: &NamespaceBindings,
+) -> Result<Option<Trendline>> {
+    if !raw.starts_with(b"<c:trendline") || !raw.ends_with(b"</c:trendline>") {
         return Ok(None);
     }
     let mut reader = Reader::from_reader(raw);
@@ -7308,7 +8709,9 @@ fn try_parse_typed_trendline(raw: &[u8]) -> Result<Option<Trendline>> {
     loop {
         match reader.read_event_into(&mut buf).map_err(OxmlError::from)? {
             Event::Start(e) if !entered && e.name().as_ref() == b"c:trendline" => {
-                if e.attributes().next().is_some() {
+                if !raw.starts_with(b"<c:trendline>") && e.attributes().next().is_none()
+                    || typed_series_style_scope(&e, namespaces)?.is_none()
+                {
                     return Ok(None);
                 }
                 entered = true;
@@ -14556,6 +15959,28 @@ mod tests {
     const PDFTOTEXT_VERSION: &str = "pdftotext version 26.01.0";
     const PDFTOPPM_VERSION: &str = "pdftoppm version 26.01.0";
     const PLOT_RENDER_NORMALIZED_MAE_THRESHOLD: f64 = 0.0;
+
+    #[test]
+    fn strictly_scoped_series_marker_projects_only_owned_appearance() {
+        use super::{STRICT_CHART_NS, STRICT_DRAWING_NS};
+
+        let raw = format!(
+            r#"<c:marker xmlns:c="{STRICT_CHART_NS}" xmlns:a="{STRICT_DRAWING_NS}"><c:symbol val="square"/><c:size val="9"/><c:spPr><a:solidFill><a:srgbClr val="142850"/></a:solidFill></c:spPr></c:marker>"#,
+        );
+        let scope = super::chart_namespace_defaults();
+        let marker = super::try_parse_typed_marker(raw.as_bytes(), &scope)
+            .unwrap()
+            .unwrap();
+        assert_eq!(marker.symbol, MarkerSymbol::Square);
+        assert_eq!(marker.size_pt, Some(9));
+        assert_eq!(marker.color, Some(RgbColor::new(20, 40, 80)));
+        let opaque = raw.replace(STRICT_DRAWING_NS, "urn:producer");
+        assert!(
+            super::try_parse_typed_marker(opaque.as_bytes(), &scope)
+                .unwrap()
+                .is_none()
+        );
+    }
 
     #[test]
     fn authored_charts_emit_portable_viewer_defaults() {

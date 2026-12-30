@@ -186,18 +186,14 @@ impl WasmDocument {
         #[wasm_bindgen(unchecked_param_type = "WasmTextWatermarkOptions")] options: JsValue,
         #[wasm_bindgen(unchecked_param_type = "WasmDrawingCompatibility")] compatibility: &str,
     ) -> Result<(), JsValue> {
-        let width = drawing_emu(&picture_member(&options, "width")?, 1, "watermark width")?;
-        let height = drawing_emu(&picture_member(&options, "height")?, 1, "watermark height")?;
-        let font_size = drawing_emu(
-            &picture_member(&options, "fontSize")?,
-            1,
-            "watermark font size",
-        )?;
+        let width = drawing_emu(&js_member(&options, "width")?, 1, "watermark width")?;
+        let height = drawing_emu(&js_member(&options, "height")?, 1, "watermark height")?;
+        let font_size = drawing_emu(&js_member(&options, "fontSize")?, 1, "watermark font size")?;
         let options = rdocx::TextWatermarkOptions {
             width,
             height,
-            color: picture_string_member(&options, "color")?.unwrap_or_else(|| "D9D9D9".into()),
-            font_family: picture_string_member(&options, "fontFamily")?,
+            color: js_string_member(&options, "color")?.unwrap_or_else(|| "D9D9D9".into()),
+            font_family: js_string_member(&options, "fontFamily")?,
             rotation_degrees: watermark_number(&options, "rotation", 315.0)?,
             opacity: watermark_number(&options, "opacity", 0.5)?,
         };
@@ -228,8 +224,8 @@ impl WasmDocument {
         #[wasm_bindgen(unchecked_param_type = "WasmDrawingCompatibility")] compatibility: &str,
     ) -> Result<(), JsValue> {
         let options = rdocx::ImageWatermarkOptions {
-            width: drawing_emu(&picture_member(&options, "width")?, 1, "watermark width")?,
-            height: drawing_emu(&picture_member(&options, "height")?, 1, "watermark height")?,
+            width: drawing_emu(&js_member(&options, "width")?, 1, "watermark width")?,
+            height: drawing_emu(&js_member(&options, "height")?, 1, "watermark height")?,
             rotation_degrees: watermark_number(&options, "rotation", 0.0)?,
             opacity: watermark_number(&options, "opacity", 0.5)?,
         };
@@ -266,6 +262,72 @@ impl WasmDocument {
             .map_err(to_js_error)?;
         self.story_generation = Rc::new(());
         Ok(())
+    }
+
+    #[wasm_bindgen(js_name = insertChartAt)]
+    pub fn insert_chart_at(
+        &mut self,
+        position: &WasmStoryRunPosition,
+        chart: &WasmChartOptions,
+    ) -> Result<WasmChartOccurrence, JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &position.generation) {
+            return Err(JsValue::from_str(
+                "chart position is stale or belongs to another document",
+            ));
+        }
+        let inner = self
+            .inner
+            .insert_chart_at(
+                &position.position,
+                chart.kind,
+                chart.width,
+                chart.height,
+                &chart.data,
+            )
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(WasmChartOccurrence {
+            inner,
+            generation: Rc::clone(&self.story_generation),
+        })
+    }
+
+    #[wasm_bindgen(js_name = storyCharts)]
+    pub fn story_charts(&self) -> Result<Vec<WasmChartOccurrence>, JsValue> {
+        Ok(self
+            .inner
+            .story_charts()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|inner| WasmChartOccurrence {
+                inner,
+                generation: Rc::clone(&self.story_generation),
+            })
+            .collect())
+    }
+
+    #[wasm_bindgen(js_name = setStoryChartData)]
+    pub fn set_story_chart_data(
+        &mut self,
+        occurrence: &WasmChartOccurrence,
+        data: &WasmChartData,
+    ) -> Result<WasmChartOccurrence, JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &occurrence.generation) {
+            return Err(JsValue::from_str(
+                "chart occurrence is stale or belongs to another document",
+            ));
+        }
+        let inner = self
+            .inner
+            .set_chart_data(&occurrence.inner, &data.0)
+            .map_err(to_js_error)?;
+        if inner != occurrence.inner {
+            self.story_generation = Rc::new(());
+        }
+        Ok(WasmChartOccurrence {
+            inner,
+            generation: Rc::clone(&self.story_generation),
+        })
     }
 
     /// Get the text content of the entire document.
@@ -384,6 +446,21 @@ impl WasmDocument {
     }
 }
 
+fn wasm_story_kind(kind: rdocx::StoryKind) -> String {
+    match kind {
+        rdocx::StoryKind::Body => "body",
+        rdocx::StoryKind::TableCell => "table_cell",
+        rdocx::StoryKind::Header => "header",
+        rdocx::StoryKind::Footer => "footer",
+        rdocx::StoryKind::Footnote => "footnote",
+        rdocx::StoryKind::Endnote => "endnote",
+        rdocx::StoryKind::TextBox => "text_box",
+        rdocx::StoryKind::Comment => "comment",
+        _ => "unknown",
+    }
+    .to_owned()
+}
+
 /// One document-scoped paragraph from the accepted story inventory.
 #[wasm_bindgen]
 pub struct WasmStoryParagraph {
@@ -396,18 +473,7 @@ pub struct WasmStoryParagraph {
 impl WasmStoryParagraph {
     #[wasm_bindgen(getter, js_name = storyKind)]
     pub fn story_kind(&self) -> String {
-        match self.location.story().kind() {
-            rdocx::StoryKind::Body => "body",
-            rdocx::StoryKind::TableCell => "table_cell",
-            rdocx::StoryKind::Header => "header",
-            rdocx::StoryKind::Footer => "footer",
-            rdocx::StoryKind::Footnote => "footnote",
-            rdocx::StoryKind::Endnote => "endnote",
-            rdocx::StoryKind::TextBox => "text_box",
-            rdocx::StoryKind::Comment => "comment",
-            _ => "unknown",
-        }
-        .to_owned()
+        wasm_story_kind(self.location.story().kind())
     }
 
     #[wasm_bindgen(getter, js_name = partName)]
@@ -552,7 +618,7 @@ fn watermark_variant(value: &str) -> Result<rdocx::HdrFtrType, JsValue> {
 }
 
 fn watermark_number(options: &JsValue, name: &str, default: f64) -> Result<f64, JsValue> {
-    let value = picture_member(options, name)?;
+    let value = js_member(options, name)?;
     if value.is_undefined() {
         return Ok(default);
     }
@@ -562,7 +628,7 @@ fn watermark_number(options: &JsValue, name: &str, default: f64) -> Result<f64, 
         .ok_or_else(|| invalid_picture_option(name))
 }
 
-fn picture_member(value: &JsValue, name: &str) -> Result<JsValue, JsValue> {
+fn js_member(value: &JsValue, name: &str) -> Result<JsValue, JsValue> {
     js_sys::Reflect::get(value, &JsValue::from_str(name))
 }
 
@@ -572,15 +638,15 @@ fn picture_integer_member(
     min: i64,
     max: i64,
 ) -> Result<Option<i64>, JsValue> {
-    let value = picture_member(value, name)?;
+    let value = js_member(value, name)?;
     if value.is_undefined() {
         return Ok(None);
     }
     checked_picture_integer(&value, min, max, name).map(Some)
 }
 
-fn picture_bool_member(value: &JsValue, name: &str) -> Result<Option<bool>, JsValue> {
-    let value = picture_member(value, name)?;
+fn js_bool_member(value: &JsValue, name: &str) -> Result<Option<bool>, JsValue> {
+    let value = js_member(value, name)?;
     if value.is_undefined() {
         return Ok(None);
     }
@@ -590,8 +656,8 @@ fn picture_bool_member(value: &JsValue, name: &str) -> Result<Option<bool>, JsVa
         .ok_or_else(|| JsValue::from_str(&format!("{name} must be boolean")))
 }
 
-fn picture_string_member(value: &JsValue, name: &str) -> Result<Option<String>, JsValue> {
-    let value = picture_member(value, name)?;
+fn js_string_member(value: &JsValue, name: &str) -> Result<Option<String>, JsValue> {
+    let value = js_member(value, name)?;
     if value.is_undefined() {
         return Ok(None);
     }
@@ -603,6 +669,318 @@ fn picture_string_member(value: &JsValue, name: &str) -> Result<Option<String>, 
 
 fn invalid_picture_option(name: &str) -> JsValue {
     JsValue::from_str(&format!("invalid picture {name}"))
+}
+
+#[wasm_bindgen(typescript_custom_section)]
+const CHART_TYPES: &str = r#"
+export type WasmChartKind = "bar" | "line" | "pie" | "doughnut" | "area" | "scatter" | "radar";
+export type WasmChartRgb = [number, number, number];
+export interface WasmChartFont {
+    name?: string;
+    sizePt?: number;
+    color?: WasmChartRgb;
+}
+export interface WasmChartSeries {
+    name: string;
+    values: number[];
+    color?: WasmChartRgb;
+    lineWidthPt?: number;
+    dash?: "solid" | "dash" | "dot" | "dashDot" | "lgDash" | "sysDash" | "sysDot";
+    marker?: {
+        symbol: "none" | "circle" | "square" | "diamond" | "triangle" | "plus" | "star" | "x" | "dash" | "dot" | "auto";
+        sizePt?: number;
+        color?: WasmChartRgb;
+    };
+    trendline?: "linear" | { order: number };
+}
+export interface WasmChartDataOptions {
+    numberFormat?: string;
+    categoryAxisTitle?: string;
+    valueAxisTitle?: string;
+    palette?: WasmChartRgb[];
+    xLogBase?: number;
+    yLogBase?: number;
+    crossesXAxis?: "autoZero" | "min" | "max";
+    roundedCorners?: boolean;
+    axisTitleFont?: WasmChartFont;
+    tickLabelFont?: WasmChartFont;
+    legendFont?: WasmChartFont;
+    legendPosition?: "r" | "l" | "t" | "b" | "tr";
+}
+"#;
+
+/// Checked geometry and data for inserting one inline chart.
+#[wasm_bindgen]
+pub struct WasmChartOptions {
+    kind: rdocx::ChartKind,
+    width: rdocx::Length,
+    height: rdocx::Length,
+    data: rdocx::ChartData,
+}
+
+#[wasm_bindgen]
+impl WasmChartOptions {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "WasmChartKind")] kind: &str,
+        #[wasm_bindgen(unchecked_param_type = "number")] width: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] height: JsValue,
+        data: &WasmChartData,
+    ) -> Result<Self, JsValue> {
+        use rdocx::ChartKind;
+        let kind = match kind {
+            "bar" => ChartKind::Bar,
+            "line" => ChartKind::Line,
+            "pie" => ChartKind::Pie,
+            "doughnut" => ChartKind::Doughnut,
+            "area" => ChartKind::Area,
+            "scatter" => ChartKind::Scatter,
+            "radar" => ChartKind::Radar,
+            _ => return Err(JsValue::from_str("unknown chart kind")),
+        };
+        let dimension = |value: &JsValue| {
+            let number = finite_chart_number(value)?;
+            if number.fract() == 0.0 && (1.0..=9_007_199_254_740_991.0).contains(&number) {
+                Ok(rdocx::Length::emu(number as i64))
+            } else {
+                Err(JsValue::from_str(
+                    "chart dimension must be a positive EMU integer",
+                ))
+            }
+        };
+        Ok(Self {
+            kind,
+            width: dimension(&width)?,
+            height: dimension(&height)?,
+            data: data.0.clone(),
+        })
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmChartData(rdocx::ChartData);
+
+#[wasm_bindgen]
+impl WasmChartData {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "string[]")] categories: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmChartSeries[]")] series: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmChartDataOptions")] options: Option<JsValue>,
+    ) -> Result<Self, JsValue> {
+        let categories = chart_array(&categories)?
+            .iter()
+            .map(|category| {
+                category
+                    .as_string()
+                    .ok_or_else(|| JsValue::from_str("chart category must be a string"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let series = chart_array(&series)?
+            .iter()
+            .map(read_wasm_chart_series)
+            .collect::<Result<Vec<_>, _>>()?;
+        let Some(options) = options else {
+            return Ok(Self(rdocx::ChartData {
+                categories,
+                series,
+                ..Default::default()
+            }));
+        };
+        let palette = js_member(&options, "palette")?;
+        let palette = if palette.is_undefined() {
+            Vec::new()
+        } else {
+            chart_array(&palette)?
+                .iter()
+                .map(|color| read_wasm_chart_rgb(&color))
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        Ok(Self(rdocx::ChartData {
+            categories,
+            series,
+            palette,
+            number_format: js_string_member(&options, "numberFormat")?,
+            category_axis_title: js_string_member(&options, "categoryAxisTitle")?,
+            value_axis_title: js_string_member(&options, "valueAxisTitle")?,
+            x_log_base: chart_number_member(&options, "xLogBase")?,
+            y_log_base: chart_number_member(&options, "yLogBase")?,
+            crosses_x_axis: js_string_member(&options, "crossesXAxis")?
+                .map(|text| {
+                    rdocx::Crosses::parse(&text)
+                        .ok_or_else(|| JsValue::from_str("unknown chart crossing"))
+                })
+                .transpose()?,
+            rounded_corners: js_bool_member(&options, "roundedCorners")?,
+            axis_title_font: chart_font_member(&options, "axisTitleFont")?,
+            tick_label_font: chart_font_member(&options, "tickLabelFont")?,
+            legend_font: chart_font_member(&options, "legendFont")?,
+            legend_position: js_string_member(&options, "legendPosition")?
+                .map(|text| {
+                    rdocx::LegendPosition::parse(&text)
+                        .map_err(|error| JsValue::from_str(&error.to_string()))
+                })
+                .transpose()?,
+        }))
+    }
+}
+
+fn chart_array(value: &JsValue) -> Result<js_sys::Array, JsValue> {
+    if js_sys::Array::is_array(value) {
+        Ok(js_sys::Array::from(value))
+    } else {
+        Err(JsValue::from_str("chart data requires an array"))
+    }
+}
+
+fn finite_chart_number(value: &JsValue) -> Result<f64, JsValue> {
+    value
+        .as_f64()
+        .filter(|number| number.is_finite())
+        .ok_or_else(|| JsValue::from_str("chart value must be a finite number"))
+}
+
+fn chart_byte(value: &JsValue) -> Result<u8, JsValue> {
+    let number = finite_chart_number(value)?;
+    if number.fract() == 0.0 && (0.0..=255.0).contains(&number) {
+        Ok(number as u8)
+    } else {
+        Err(JsValue::from_str("chart component must be an integer byte"))
+    }
+}
+
+fn read_wasm_chart_rgb(value: &JsValue) -> Result<rdocx::RgbColor, JsValue> {
+    let components = chart_array(value)?;
+    if components.length() != 3 {
+        return Err(JsValue::from_str(
+            "chart color requires exactly three bytes",
+        ));
+    }
+    Ok(rdocx::RgbColor::new(
+        chart_byte(&components.get(0))?,
+        chart_byte(&components.get(1))?,
+        chart_byte(&components.get(2))?,
+    ))
+}
+
+fn chart_number_member(value: &JsValue, name: &str) -> Result<Option<f64>, JsValue> {
+    let number = js_member(value, name)?;
+    (!number.is_undefined())
+        .then(|| finite_chart_number(&number))
+        .transpose()
+}
+
+fn chart_color_member(value: &JsValue, name: &str) -> Result<Option<rdocx::RgbColor>, JsValue> {
+    let color = js_member(value, name)?;
+    (!color.is_undefined())
+        .then(|| read_wasm_chart_rgb(&color))
+        .transpose()
+}
+
+fn chart_font_member(value: &JsValue, name: &str) -> Result<Option<rdocx::ChartFont>, JsValue> {
+    let font = js_member(value, name)?;
+    if font.is_undefined() {
+        return Ok(None);
+    }
+    Ok(Some(rdocx::ChartFont {
+        name: js_string_member(&font, "name")?,
+        size_pt: chart_number_member(&font, "sizePt")?,
+        color: chart_color_member(&font, "color")?,
+    }))
+}
+
+fn read_wasm_chart_series(item: JsValue) -> Result<rdocx::ChartSeries, JsValue> {
+    let name = js_string_member(&item, "name")?
+        .ok_or_else(|| JsValue::from_str("chart series requires a name"))?;
+    let values = chart_array(&js_member(&item, "values")?)?
+        .iter()
+        .map(|value| finite_chart_number(&value))
+        .collect::<Result<Vec<_>, _>>()?;
+    let marker = js_member(&item, "marker")?;
+    let marker = if marker.is_undefined() {
+        None
+    } else {
+        let symbol = js_string_member(&marker, "symbol")?
+            .and_then(|name| rdocx::MarkerSymbol::parse(&name))
+            .ok_or_else(|| JsValue::from_str("unknown chart marker symbol"))?;
+        let size = js_member(&marker, "sizePt")?;
+        let size_pt = (!size.is_undefined())
+            .then(|| chart_byte(&size))
+            .transpose()?;
+        Some(rdocx::MarkerStyle {
+            symbol,
+            size_pt,
+            color: chart_color_member(&marker, "color")?,
+        })
+    };
+    let style = rdocx::SeriesStyle {
+        color: chart_color_member(&item, "color")?,
+        line_width_pt: chart_number_member(&item, "lineWidthPt")?,
+        line_dash: js_string_member(&item, "dash")?
+            .map(|value| {
+                rdocx::LineDash::parse(&value)
+                    .ok_or_else(|| JsValue::from_str("unknown chart dash"))
+            })
+            .transpose()?,
+        marker,
+    };
+    let trendline = js_member(&item, "trendline")?;
+    let trendline = if trendline.is_undefined() {
+        None
+    } else if trendline.as_string().as_deref() == Some("linear") {
+        Some(rdocx::Trendline::Linear)
+    } else {
+        Some(rdocx::Trendline::Polynomial(chart_byte(&js_member(
+            &trendline, "order",
+        )?)?))
+    };
+    Ok(rdocx::ChartSeries {
+        name,
+        values,
+        style: (style != rdocx::SeriesStyle::default()).then_some(style),
+        trendline,
+    })
+}
+
+#[wasm_bindgen]
+pub struct WasmChartOccurrence {
+    inner: rdocx::ChartOccurrence,
+    generation: Rc<()>,
+}
+
+#[wasm_bindgen]
+impl WasmChartOccurrence {
+    #[wasm_bindgen(getter, js_name = storyKind)]
+    pub fn story_kind(&self) -> String {
+        wasm_story_kind(self.inner.location.story().kind())
+    }
+
+    #[wasm_bindgen(getter, js_name = partName)]
+    pub fn part_name(&self) -> String {
+        self.inner.location.story().part_name().to_owned()
+    }
+
+    #[wasm_bindgen(getter, js_name = drawingId)]
+    pub fn drawing_id(&self) -> u32 {
+        self.inner.drawing_id
+    }
+
+    #[wasm_bindgen(getter, js_name = relationshipId)]
+    pub fn relationship_id(&self) -> String {
+        self.inner.relationship_id.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = chartPartName)]
+    pub fn chart_part_name(&self) -> String {
+        self.inner.chart_part_name.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = chartType)]
+    pub fn chart_type(&self) -> Option<i32> {
+        self.inner
+            .chart_type
+            .and_then(|value| i32::try_from(value).ok())
+    }
 }
 
 /// Geometry and metadata for inline or anchored picture authoring.
@@ -678,7 +1056,7 @@ impl WasmPictureOptions {
             DrawingVerticalAlignment as VA, DrawingVerticalRelativeFrom as V, DrawingWrap as W,
         };
         let horizontal_relative_from =
-            match picture_string_member(&anchor, "horizontalFrame")?.as_deref() {
+            match js_string_member(&anchor, "horizontalFrame")?.as_deref() {
                 Some("page") => H::Page,
                 Some("margin") => H::Margin,
                 Some("column") => H::Column,
@@ -689,20 +1067,19 @@ impl WasmPictureOptions {
                 Some("outside_margin") => H::OutsideMargin,
                 _ => return Err(invalid_picture_option("horizontal frame")),
             };
-        let vertical_relative_from =
-            match picture_string_member(&anchor, "verticalFrame")?.as_deref() {
-                Some("page") => V::Page,
-                Some("margin") => V::Margin,
-                Some("paragraph") => V::Paragraph,
-                Some("line") => V::Line,
-                Some("top_margin") => V::TopMargin,
-                Some("bottom_margin") => V::BottomMargin,
-                Some("inside_margin") => V::InsideMargin,
-                Some("outside_margin") => V::OutsideMargin,
-                _ => return Err(invalid_picture_option("vertical frame")),
-            };
+        let vertical_relative_from = match js_string_member(&anchor, "verticalFrame")?.as_deref() {
+            Some("page") => V::Page,
+            Some("margin") => V::Margin,
+            Some("paragraph") => V::Paragraph,
+            Some("line") => V::Line,
+            Some("top_margin") => V::TopMargin,
+            Some("bottom_margin") => V::BottomMargin,
+            Some("inside_margin") => V::InsideMargin,
+            Some("outside_margin") => V::OutsideMargin,
+            _ => return Err(invalid_picture_option("vertical frame")),
+        };
         let horizontal_alignment =
-            match picture_string_member(&anchor, "horizontalAlignment")?.as_deref() {
+            match js_string_member(&anchor, "horizontalAlignment")?.as_deref() {
                 None => None,
                 Some("left") => Some(HA::Left),
                 Some("center") => Some(HA::Center),
@@ -711,17 +1088,16 @@ impl WasmPictureOptions {
                 Some("outside") => Some(HA::Outside),
                 _ => return Err(invalid_picture_option("horizontal alignment")),
             };
-        let vertical_alignment =
-            match picture_string_member(&anchor, "verticalAlignment")?.as_deref() {
-                None => None,
-                Some("top") => Some(VA::Top),
-                Some("center") => Some(VA::Center),
-                Some("bottom") => Some(VA::Bottom),
-                Some("inside") => Some(VA::Inside),
-                Some("outside") => Some(VA::Outside),
-                _ => return Err(invalid_picture_option("vertical alignment")),
-            };
-        let wrap = match picture_string_member(&anchor, "wrap")?.as_deref() {
+        let vertical_alignment = match js_string_member(&anchor, "verticalAlignment")?.as_deref() {
+            None => None,
+            Some("top") => Some(VA::Top),
+            Some("center") => Some(VA::Center),
+            Some("bottom") => Some(VA::Bottom),
+            Some("inside") => Some(VA::Inside),
+            Some("outside") => Some(VA::Outside),
+            _ => return Err(invalid_picture_option("vertical alignment")),
+        };
+        let wrap = match js_string_member(&anchor, "wrap")?.as_deref() {
             Some("none") => W::None,
             Some("square") => W::Square,
             Some("top_and_bottom") => W::TopAndBottom,
@@ -755,7 +1131,7 @@ impl WasmPictureOptions {
             distance_left: rdocx::Length::emu(unsigned("distanceLeft")?),
             distance_right: rdocx::Length::emu(unsigned("distanceRight")?),
             relative_height: unsigned("relativeHeight")? as u32,
-            behind_text: picture_bool_member(&anchor, "behindText")?.unwrap_or_default(),
+            behind_text: js_bool_member(&anchor, "behindText")?.unwrap_or_default(),
         });
         Ok(())
     }
@@ -807,9 +1183,8 @@ impl WasmDrawingTransform {
             transform.rotation = picture_integer_member(&options, "rotation", 0, 21_599_999)?
                 .unwrap_or_default() as i32;
             transform.flip_horizontal =
-                picture_bool_member(&options, "flipHorizontal")?.unwrap_or_default();
-            transform.flip_vertical =
-                picture_bool_member(&options, "flipVertical")?.unwrap_or_default();
+                js_bool_member(&options, "flipHorizontal")?.unwrap_or_default();
+            transform.flip_vertical = js_bool_member(&options, "flipVertical")?.unwrap_or_default();
         }
         Ok(Self(transform))
     }
@@ -849,13 +1224,13 @@ impl WasmDrawingTextRun {
     ) -> Result<Self, JsValue> {
         let mut run = rdocx::DrawingTextRun::new(content);
         if let Some(options) = options {
-            run.bold = picture_bool_member(&options, "bold")?;
-            run.italic = picture_bool_member(&options, "italic")?;
-            run.underline = picture_bool_member(&options, "underline")?;
-            run.font = picture_string_member(&options, "font")?;
+            run.bold = js_bool_member(&options, "bold")?;
+            run.italic = js_bool_member(&options, "italic")?;
+            run.underline = js_bool_member(&options, "underline")?;
+            run.font = js_string_member(&options, "font")?;
             run.size = picture_integer_member(&options, "size", 1, i64::from(i32::MAX))?
                 .map(rdocx::Length::emu);
-            run.color = picture_string_member(&options, "color")?;
+            run.color = js_string_member(&options, "color")?;
         }
         Ok(Self(run))
     }
@@ -1060,12 +1435,12 @@ impl WasmPictureAppearance {
             appearance.rotation = picture_integer_member(&options, "rotation", 0, 21_599_999)?
                 .map(|value| value as i32);
             appearance.flip_horizontal =
-                picture_bool_member(&options, "flipHorizontal")?.unwrap_or_default();
+                js_bool_member(&options, "flipHorizontal")?.unwrap_or_default();
             appearance.flip_vertical =
-                picture_bool_member(&options, "flipVertical")?.unwrap_or_default();
-            appearance.allow_overlap = picture_bool_member(&options, "allowOverlap")?;
-            appearance.layout_in_cell = picture_bool_member(&options, "layoutInCell")?;
-            appearance.compatibility = picture_string_member(&options, "compatibility")?
+                js_bool_member(&options, "flipVertical")?.unwrap_or_default();
+            appearance.allow_overlap = js_bool_member(&options, "allowOverlap")?;
+            appearance.layout_in_cell = js_bool_member(&options, "layoutInCell")?;
+            appearance.compatibility = js_string_member(&options, "compatibility")?
                 .as_deref()
                 .map(drawing_compatibility)
                 .transpose()?;
@@ -1244,13 +1619,13 @@ impl WasmPictureOuterShadow {
             shadow.scale_y = signed("scaleY")?.map(Percent1000);
             shadow.skew_x = signed("skewX")?.map(Angle);
             shadow.skew_y = signed("skewY")?.map(Angle);
-            shadow.alignment = picture_string_member(&options, "alignment")?
+            shadow.alignment = js_string_member(&options, "alignment")?
                 .map(|value| {
                     RectAlignment::parse(&value)
                         .ok_or_else(|| invalid_picture_option("shadow alignment"))
                 })
                 .transpose()?;
-            shadow.rotate_with_shape = picture_bool_member(&options, "rotateWithShape")?;
+            shadow.rotate_with_shape = js_bool_member(&options, "rotateWithShape")?;
         }
         Ok(Self(shadow))
     }
@@ -1789,6 +2164,157 @@ mod tests {
         let (modern, legacy) = xml.split_once("<mc:Fallback").unwrap();
         assert!(modern.contains("modern branch") && !modern.contains("legacy branch"));
         assert!(legacy.contains("legacy branch"));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_story_chart_checks_owner_and_updates_workbook() {
+        use js_sys::JSON;
+
+        fn fixture() -> (Box<WasmDocument>, Box<WasmDocument>) {
+            let mut native = rdocx::Document::new();
+            native.try_set_header("Chart header").unwrap();
+            native.add_table(1, 1);
+            let bytes = native.to_bytes().unwrap();
+            (
+                Box::new(WasmDocument::from_bytes(&bytes).unwrap()),
+                Box::new(WasmDocument::from_bytes(&bytes).unwrap()),
+            )
+        }
+
+        fn at(document: &WasmDocument, kind: &str) -> WasmStoryRunPosition {
+            document
+                .story_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|paragraph| paragraph.story_kind() == kind)
+                .unwrap()
+                .at_run(JsValue::from_f64(0.0))
+                .unwrap()
+        }
+
+        fn data(values: &str) -> WasmChartData {
+            WasmChartData::new(
+                JSON::parse(r#"["A","B"]"#).unwrap(),
+                JSON::parse(&format!(
+                    r#"[{{"name":"Market","values":{values},"color":[20,80,130]}}]"#
+                ))
+                .unwrap(),
+                None,
+            )
+            .unwrap()
+        }
+
+        let options = |values| {
+            WasmChartOptions::new(
+                "bar",
+                JsValue::from_f64(1_841_500.0),
+                JsValue::from_f64(927_100.0),
+                &data(values),
+            )
+            .unwrap()
+        };
+        let (mut document, mut foreign) = fixture();
+        let position = at(&document, "table_cell");
+        let options_cell = options("[13,16]");
+        let before = document.to_docx_bytes().unwrap();
+        assert!(foreign.insert_chart_at(&position, &options_cell).is_err());
+        assert_eq!(foreign.to_docx_bytes().unwrap(), before);
+        assert!(
+            document
+                .insert_chart_at(&position, &options("[13]"))
+                .is_err()
+        );
+        assert_eq!(document.to_docx_bytes().unwrap(), before);
+        let cell = document.insert_chart_at(&position, &options_cell).unwrap();
+        assert_eq!(cell.story_kind(), "table_cell");
+        assert!(document.insert_chart_at(&position, &options_cell).is_err());
+        let position = at(&document, "header");
+        let header = document
+            .insert_chart_at(&position, &options("[29,32]"))
+            .unwrap();
+        assert_eq!(header.story_kind(), "header");
+        assert!(
+            document
+                .set_story_chart_data(&cell, &data("[37,40]"))
+                .is_err()
+        );
+        let cell = document
+            .story_charts()
+            .unwrap()
+            .into_iter()
+            .find(|chart| chart.story_kind() == "table_cell")
+            .unwrap();
+        let before = document.to_docx_bytes().unwrap();
+        assert!(document.set_story_chart_data(&cell, &data("[37]")).is_err());
+        assert_eq!(document.to_docx_bytes().unwrap(), before);
+        let updated = document
+            .set_story_chart_data(&cell, &data("[37,40]"))
+            .unwrap();
+        assert_eq!(updated.drawing_id(), cell.drawing_id());
+        assert!(
+            document
+                .set_story_chart_data(&cell, &data("[41,44]"))
+                .is_err()
+        );
+
+        let output = document.to_docx_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(output)).unwrap();
+        for (chart, seed) in [(&updated, 37), (&header, 29)] {
+            let chart_part = chart.chart_part_name();
+            let xml = std::str::from_utf8(package.get_part(&chart_part).unwrap()).unwrap();
+            assert!(xml.contains(&format!("<c:v>{seed}</c:v>")));
+            let relationship = package
+                .get_part_rels(&chart_part)
+                .unwrap()
+                .get_by_type(oxml_opc::relationship::rel_types::PACKAGE)
+                .unwrap();
+            let path = OpcPackage::resolve_rel_target(&chart_part, &relationship.target);
+            let workbook =
+                OpcPackage::from_reader(std::io::Cursor::new(package.get_part(&path).unwrap()))
+                    .unwrap();
+            let sheet =
+                std::str::from_utf8(workbook.get_part("/xl/worksheets/sheet1.xml").unwrap())
+                    .unwrap();
+            assert!(sheet.contains(&format!("<v>{seed}</v>")));
+        }
+        let header_part = header.chart_part_name();
+        let workbook_link = package
+            .get_part_rels(&header_part)
+            .unwrap()
+            .get_by_type(oxml_opc::relationship::rel_types::PACKAGE)
+            .unwrap();
+        let workbook_part = OpcPackage::resolve_rel_target(&header_part, &workbook_link.target);
+        let expected_chart = package.get_part(&header_part).unwrap().to_vec();
+        let expected_workbook = package.get_part(&workbook_part).unwrap().to_vec();
+        let story_relationship = package
+            .get_or_create_part_rels(&updated.part_name())
+            .items
+            .iter_mut()
+            .find(|item| item.id == updated.relationship_id())
+            .unwrap();
+        story_relationship.target = header_part.trim_start_matches("/word/").to_owned();
+        let mut bytes = Vec::new();
+        package.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+        let mut shared = Box::new(WasmDocument::from_bytes(&bytes).unwrap());
+        let cell = shared
+            .story_charts()
+            .unwrap()
+            .into_iter()
+            .find(|chart| chart.story_kind() == "table_cell")
+            .unwrap();
+        assert_eq!(cell.chart_part_name(), header_part);
+        let isolated = shared
+            .set_story_chart_data(&cell, &data("[43,46]"))
+            .unwrap();
+        assert_ne!(isolated.chart_part_name(), header_part);
+        let result =
+            OpcPackage::from_reader(std::io::Cursor::new(shared.to_docx_bytes().unwrap())).unwrap();
+        assert_eq!(result.get_part(&header_part).unwrap(), expected_chart);
+        assert_eq!(result.get_part(&workbook_part).unwrap(), expected_workbook);
+        let xml =
+            std::str::from_utf8(result.get_part(&isolated.chart_part_name()).unwrap()).unwrap();
+        assert!(xml.contains("<c:v>43</c:v>"));
     }
 
     #[cfg(target_arch = "wasm32")]

@@ -227,6 +227,11 @@ impl NoteRegistry {
                             NoteStream::Footnote => WordStory::Footnote { id: note.id },
                             NoteStream::Endnote => WordStory::Endnote { id: note.id },
                         };
+                        let scoped_media = input
+                            .story_part_names
+                            .get(&story)
+                            .map(|part| media.scoped_to_note_charts(part));
+                        let media = scoped_media.as_ref().unwrap_or(media);
                         let items = input
                             .story_bodies
                             .get(&story)

@@ -160,6 +160,7 @@ pub struct MediaRegistry {
     pub(crate) base: Arc<MediaRegistryBase>,
     scoped_relationship_ids: Option<HashMap<String, MediaId>>,
     scope: Option<String>,
+    note_chart_scope: Option<String>,
     picture_draw_owners: Arc<std::sync::Mutex<PictureDrawOwners>>,
 }
 
@@ -188,6 +189,7 @@ impl MediaRegistry {
             base,
             scoped_relationship_ids: None,
             scope: None,
+            note_chart_scope: None,
             picture_draw_owners: Arc::default(),
         }
     }
@@ -244,12 +246,23 @@ impl MediaRegistry {
                     .collect(),
             ),
             scope: Some(part_relationship_id.to_owned()),
+            note_chart_scope: None,
             picture_draw_owners: Arc::clone(&self.picture_draw_owners),
         }
     }
 
     pub(crate) fn scope(&self) -> Option<&str> {
         self.scope.as_deref()
+    }
+
+    pub(crate) fn scoped_to_note_charts(&self, part_name: &str) -> Self {
+        let mut media = self.clone();
+        media.note_chart_scope = Some(part_name.to_owned());
+        media
+    }
+
+    pub(crate) fn chart_scope(&self) -> Option<&str> {
+        self.note_chart_scope.as_deref().or(self.scope())
     }
 
     pub(crate) fn record_picture_draw_owner(&self, relationship_id: &str) {
@@ -428,7 +441,8 @@ pub struct LayoutInput {
     pub footers: HashMap<String, CT_HdrFtr>,
     /// Images keyed by embed ID.
     pub images: HashMap<String, ImageData>,
-    /// Parsed chart parts, or contextual relationship failures, keyed by ID.
+    /// Parsed chart parts, or relationship failures, keyed by owner-local ID.
+    /// Related stories prefix the ID with their part scope and a NUL separator.
     pub charts: HashMap<String, std::result::Result<Box<CT_ChartSpace>, String>>,
     /// Pre-rendered SmartArt diagram drawings (`word/diagrams/drawing*.xml`)
     /// keyed by the `<dgm:relIds r:dm="..."/>` data relationship ID.

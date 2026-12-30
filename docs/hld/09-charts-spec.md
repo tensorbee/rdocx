@@ -27,8 +27,9 @@ A chart in a `.pptx` or `.docx` is not one thing:
 ```
 
 Word uses the same ChartML and embedded SpreadsheetML pair under `/word`.
-The main document carries an inline or anchored `w:drawing`, whose ChartML
-`a:graphicData` contains `c:chart r:id`. That relationship reaches
+An admitted Word story part carries an inline or anchored `w:drawing`,
+whose ChartML `a:graphicData` contains `c:chart r:id`. The relationship is
+resolved from the containing part and reaches
 `/word/charts/chartN.xml`, whose package relationship reaches
 `/word/embeddings/WorkbookN.xlsx`.
 
@@ -808,6 +809,26 @@ Roughly six to eight weeks, which is why this is its own milestone and why
 self-contained: nothing else in the plan depends on it, so it can move without
 reshaping the rest.
 
+
+## Checked Word chart authoring
+
+`Document::insert_chart_at` publishes a chart and matching workbook at a
+checked accepted-run boundary. Its occurrence records the paragraph owner,
+drawing ID, chart relationship, and local target. `Document::story_charts`
+enumerates the accepted projection after reopening. Two corresponding
+text-box branches keep independent physical drawing IDs and share the chart.
+New comments cannot own charts through this API.
+
+`Document::set_chart_data` updates supported formula-owned ChartML caches
+and worksheet cells atomically. A shared chart or workbook is isolated
+where needed. Explicit appearance fields update the corresponding selected
+series, axes, corners or legend. Omitted appearance, plot and axis structure,
+and unrelated data retain their source. Editing an ambiguous imported
+property refuses atomically. The checked Word editor writes new and replaced
+chart children in the imported part's Strict or Transitional dialect. It
+edits retained Strict text through its qualified properties. The established
+PowerPoint replacement remains data-only. Types and XML beyond this editable subset continue through
+ordinary read and preservation paths.
 
 ## Python authoring and owned replacement
 

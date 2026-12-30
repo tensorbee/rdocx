@@ -30458,3 +30458,105 @@ def test_word_drawing_compatibility_uses_checked_public_publishers():
         headers = [archive.read(name) for name in archive.namelist() if re.fullmatch(r"word/header[0-9]+[.]xml", name)]
     assert any(b"first mark" in xml and b"<v:textpath" in xml for xml in headers)
     assert any(b"<v:imagedata" in xml and b"rdocx-watermark-image" in xml and b"first mark" not in xml for xml in headers)
+
+def test_word_story_chart_checks_owner_and_updates_workbook():
+    import posixpath
+    from xml.etree import ElementTree
+    import rdocx
+
+    with pytest.raises(TypeError):
+        rdocx.ChartOccurrence()
+    with pytest.raises(TypeError):
+        type("ChartSubclass", (rdocx.Chart,), {})
+    with pytest.raises(TypeError):
+        type("ChartOccurrenceSubclass", (rdocx.ChartOccurrence,), {})
+
+    def data(seed):
+        values = rdocx.CategoryChartData()
+        values.categories = ["A", "B"]
+        values.add_series("Market", (seed, seed + 3))
+        return values
+
+    document = rdocx.Document()
+    document.set_header("Chart header")
+    document.add_table(1, 1)
+
+    def position(owner):
+        paragraph = next(item for item in document.story_items
+                         if item.story.kind == owner and item.kind == "paragraph")
+        return rdocx.StoryRunPosition(item=paragraph, run_index=0)
+
+    cell = position("table_cell")
+    before = document.to_bytes()
+    other = rdocx.Document.from_bytes(before)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        other.insert_chart_at(cell, 51, data(13), 1841500, 927100)
+    assert other.to_bytes() == before
+    invalid = data(float("nan"))
+    with pytest.raises(ValueError):
+        document.insert_chart_at(cell, 51, invalid, 1841500, 927100)
+    assert document.to_bytes() == before
+
+    cell_chart = document.insert_chart_at(cell, 51, data(13), 1841500, 927100)
+    assert cell_chart.story.kind == "table_cell"
+    header = document.insert_chart_at(position("header"), 51, data(29), 1841500, 927100)
+    assert header.story.kind == "header"
+    cell_chart = next(chart for chart in document.story_charts() if chart.story.kind == "table_cell")
+    before = document.to_bytes()
+    with pytest.raises(ValueError):
+        document.set_story_chart_data(cell_chart, invalid)
+    assert document.to_bytes() == before
+    updated = document.set_story_chart_data(cell_chart, data(37))
+    assert updated.drawing_id == cell_chart.drawing_id
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        document.set_story_chart_data(cell_chart, data(41))
+
+    result = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(result)
+    with zipfile.ZipFile(io.BytesIO(result)) as package:
+        for chart in reopened.story_charts():
+            seed = 37 if chart.story.kind == "table_cell" else 29
+            owner = chart.story.part_name.lstrip("/")
+            owner_rels = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+            relationship = next(rel for rel in ElementTree.fromstring(package.read(owner_rels))
+                                if rel.get("Id") == chart.relationship_id)
+            part = posixpath.normpath(posixpath.join(posixpath.dirname(owner), relationship.get("Target"))).lstrip("/")
+            assert part == chart.chart_part_name.lstrip("/")
+            xml = ElementTree.fromstring(package.read(part))
+            cache_values = [value.text for value in xml.findall(".//{*}numCache/{*}pt/{*}v")]
+            assert cache_values == [str(seed), str(seed + 3)]
+            chart_rels = posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+            relationship = next(iter(ElementTree.fromstring(package.read(chart_rels))))
+            workbook_part = posixpath.normpath(posixpath.join(posixpath.dirname(part), relationship.get("Target"))).lstrip("/")
+            with zipfile.ZipFile(io.BytesIO(package.read(workbook_part))) as workbook:
+                sheet = ElementTree.fromstring(workbook.read("xl/worksheets/sheet1.xml"))
+                cells = {cell.get("r"): cell.find("{*}v").text for cell in sheet.findall(".//{*}c")
+                         if cell.find("{*}v") is not None}
+                assert (cells["B2"], cells["B3"]) == (str(seed), str(seed + 3))
+
+
+    cell = next(chart for chart in reopened.story_charts() if chart.story.kind == "table_cell")
+    header = next(chart for chart in reopened.story_charts() if chart.story.kind == "header")
+    cell_rels = "word/_rels/document.xml.rels"
+    shared_docx = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(result)) as package, zipfile.ZipFile(shared_docx, "w") as shared:
+        relationships = ElementTree.fromstring(package.read(cell_rels))
+        relationship = next(rel for rel in relationships if rel.get("Id") == cell.relationship_id)
+        relationship.set("Target", posixpath.relpath(header.chart_part_name.lstrip("/"), "word"))
+        for name in package.namelist():
+            shared.writestr(name, ElementTree.tostring(relationships) if name == cell_rels else package.read(name))
+
+    shared = rdocx.Document.from_bytes(shared_docx.getvalue())
+    cell = next(chart for chart in shared.story_charts() if chart.story.kind == "table_cell")
+    assert cell.chart_part_name == header.chart_part_name
+    updated = shared.set_story_chart_data(cell, data(43))
+    assert updated.chart_part_name != header.chart_part_name
+    part = header.chart_part_name.lstrip("/")
+    chart_rels = posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+    with zipfile.ZipFile(shared_docx) as before, zipfile.ZipFile(io.BytesIO(shared.to_bytes())) as after:
+        relationship = next(iter(ElementTree.fromstring(before.read(chart_rels))))
+        workbook = posixpath.normpath(posixpath.join(posixpath.dirname(part), relationship.get("Target"))).lstrip("/")
+        for name in (part, chart_rels, workbook):
+            assert before.read(name) == after.read(name)
+        xml = ElementTree.fromstring(after.read(updated.chart_part_name.lstrip("/")))
+        assert [node.text for node in xml.findall(".//{*}numCache/{*}pt/{*}v")] == ["43", "46"]

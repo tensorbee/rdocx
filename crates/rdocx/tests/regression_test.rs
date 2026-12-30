@@ -444686,3 +444686,1098 @@ fn word_paired_watermark_resize_guard_uses_physical_header_owner() {
             && (picture.width, picture.height) == (width.to_emu(), height.to_emu())
     }));
 }
+
+fn f300_chart(seed: i32) -> rdocx::ChartData {
+    let mut series = rdocx::ChartSeries::new(
+        format!("Series {seed}"),
+        vec![f64::from(seed), f64::from(seed + 3)],
+    );
+    series.style = Some(rdocx::SeriesStyle {
+        color: Some(if seed == 13 {
+            rdocx::RgbColor::new(28, 120, 40)
+        } else {
+            rdocx::RgbColor::new(118, 44, 145)
+        }),
+        ..Default::default()
+    });
+    rdocx::ChartData {
+        categories: vec![format!("Group {seed}"), "Other".into()],
+        series: vec![series],
+        ..Default::default()
+    }
+}
+
+fn f300_story_position(document: &Document, kind: rdocx::StoryKind) -> rdocx::StoryRunPosition {
+    let (location, _) = document
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .find(|(location, _)| location.story().kind() == kind)
+        .unwrap();
+    rdocx::StoryRunPosition {
+        location,
+        run_index: 0,
+    }
+}
+
+fn f300_insert(
+    document: &mut Document,
+    owner: rdocx::StoryKind,
+    seed: i32,
+) -> rdocx::ChartOccurrence {
+    let position = f300_story_position(document, owner);
+    document
+        .insert_chart_at(
+            &position,
+            rdocx::ChartKind::Bar,
+            Length::pt(145.0),
+            Length::pt(73.0),
+            &f300_chart(seed),
+        )
+        .unwrap()
+}
+
+fn f300_parts<'a>(
+    package: &'a oxml_opc::OpcPackage,
+    chart: &rdocx::ChartOccurrence,
+) -> (&'a [u8], &'a [u8]) {
+    let part = chart.location.story().part_name();
+    let relationship = package
+        .get_part_rels(part)
+        .unwrap()
+        .get_by_id(&chart.relationship_id)
+        .unwrap();
+    assert_eq!(
+        relationship.rel_type,
+        oxml_opc::relationship::rel_types::CHART
+    );
+    let target = oxml_opc::OpcPackage::resolve_rel_target(part, &relationship.target);
+    assert_eq!(target, chart.chart_part_name);
+    let xml = package.get_part(&target).unwrap();
+    let id = oxml_chart::chart_workbook_relationship_id(xml)
+        .unwrap()
+        .unwrap();
+    let relationship = package
+        .get_part_rels(&target)
+        .unwrap()
+        .get_by_id(&id)
+        .unwrap();
+    assert_eq!(
+        relationship.rel_type,
+        oxml_opc::relationship::rel_types::PACKAGE
+    );
+    let workbook = oxml_opc::OpcPackage::resolve_rel_target(&target, &relationship.target);
+    (xml, package.get_part(&workbook).unwrap())
+}
+
+fn f300_assert_chart(package: &oxml_opc::OpcPackage, chart: &rdocx::ChartOccurrence, seed: i32) {
+    let (xml, workbook) = f300_parts(package, chart);
+    let (kind, data) = oxml_chart::read_chart_data(xml).unwrap();
+    let expected = f300_chart(seed);
+    assert_eq!(kind, rdocx::ChartKind::Bar);
+    assert_eq!(data.categories, expected.categories);
+    assert_eq!(data.series.len(), 1);
+    assert_eq!(data.series[0].name, expected.series[0].name);
+    assert_eq!(data.series[0].values, expected.series[0].values);
+    let workbook = f249_package(workbook);
+    let sheet =
+        std::str::from_utf8(workbook.get_part("/xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    for value in [seed, seed + 3] {
+        assert!(sheet.contains(&format!("<v>{value}</v>")), "{sheet}");
+    }
+}
+
+#[test]
+fn word_chart_uses_physical_story_owner() {
+    let mut document = Document::new();
+    document.try_set_header("header chart").unwrap();
+    document.add_table(1, 1);
+    let body = f300_insert(&mut document, rdocx::StoryKind::TableCell, 13);
+    let header = f300_insert(&mut document, rdocx::StoryKind::Header, 29);
+    assert_ne!(
+        body.location.story().part_name(),
+        header.location.story().part_name()
+    );
+    let original = document.to_bytes().unwrap();
+    let mut collision = f249_package(&original);
+    let main = body.location.story().part_name();
+    let shared = &header.relationship_id;
+    if shared != &body.relationship_id {
+        let mut xml = String::from_utf8(collision.get_part(main).unwrap().to_vec()).unwrap();
+        let rels = collision.get_or_create_part_rels(main);
+        if let Some(incumbent) = rels.items.iter_mut().find(|rel| &rel.id == shared) {
+            incumbent.id = "rId900".into();
+            xml = xml.replace(&format!("r:id=\"{shared}\""), "r:id=\"rId900\"");
+        }
+        rels.items
+            .iter_mut()
+            .find(|rel| rel.id == body.relationship_id)
+            .unwrap()
+            .id = shared.clone();
+        xml = xml.replace(
+            &format!("r:id=\"{}\"", body.relationship_id),
+            &format!("r:id=\"{shared}\""),
+        );
+        collision.set_part(main, xml.into_bytes());
+    }
+    let reopened = Document::from_bytes(&f236_package_bytes(collision.clone())).unwrap();
+    let charts = reopened.story_charts().unwrap();
+    assert_eq!(charts.len(), 2);
+    assert_eq!(charts[0].relationship_id, charts[1].relationship_id);
+    let cell = charts
+        .iter()
+        .find(|chart| chart.location.story().kind() == rdocx::StoryKind::TableCell)
+        .unwrap();
+    let heading = charts
+        .iter()
+        .find(|chart| chart.location.story().kind() == rdocx::StoryKind::Header)
+        .unwrap();
+    f300_assert_chart(&collision, cell, 13);
+    f300_assert_chart(&collision, heading, 29);
+    let colors = [
+        oxml_layout::Color::from_hex("1C7828"),
+        oxml_layout::Color::from_hex("762C91"),
+    ];
+    let mut bars = [0; 2];
+    let layout = reopened.layout_deterministic().unwrap();
+    for page in &layout.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            let fill = match element {
+                oxml_layout::PositionedElement::Path(path) => match path.fill {
+                    Some(oxml_layout::Paint::Solid(color)) => Some(color),
+                    _ => None,
+                },
+                oxml_layout::PositionedElement::FilledRect { color, .. } => Some(*color),
+                _ => None,
+            };
+            if let Some(index) = colors.iter().position(|color| Some(*color) == fill) {
+                bars[index] += 1;
+            }
+        });
+    }
+    assert!(bars.into_iter().all(|count| count >= 2), "{bars:?}");
+    assert_eq!(
+        reopened.render_page_to_png_deterministic(0, 72.0).unwrap(),
+        Document::from_bytes(&original)
+            .unwrap()
+            .render_page_to_png_deterministic(0, 72.0)
+            .unwrap(),
+    );
+    assert!(
+        reopened.charts().unwrap().is_empty(),
+        "direct body inventory must stay scoped"
+    );
+}
+
+#[test]
+fn word_chart_reopens_supported_insertion_points() {
+    use rdocx::StoryKind;
+    let mut document = document_with_comparison_stories("chart owner");
+    document.add_table(1, 1);
+    let kinds = [
+        StoryKind::Body,
+        StoryKind::TableCell,
+        StoryKind::Header,
+        StoryKind::Footer,
+        StoryKind::Footnote,
+        StoryKind::Endnote,
+    ];
+    for (index, kind) in kinds.into_iter().enumerate() {
+        f300_insert(&mut document, kind, 11 + index as i32);
+    }
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let package = f249_package(&bytes);
+    let charts = reopened.story_charts().unwrap();
+    assert_eq!(charts.len(), kinds.len());
+    for (index, kind) in kinds.into_iter().enumerate() {
+        let chart = charts
+            .iter()
+            .find(|item| item.location.story().kind() == kind)
+            .unwrap();
+        f300_assert_chart(&package, chart, 11 + index as i32);
+    }
+    let position = f300_story_position(&reopened, StoryKind::Comment);
+    let before = reopened.to_bytes().unwrap();
+    assert!(
+        reopened
+            .insert_chart_at(
+                &position,
+                rdocx::ChartKind::Bar,
+                Length::pt(145.0),
+                Length::pt(73.0),
+                &f300_chart(12),
+            )
+            .is_err()
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), before);
+
+    let mut paired = fx202_pair_branches(&["chart box"], &["chart box"]);
+    let occurrence = f300_insert(&mut paired, StoryKind::TextBox, 18);
+    let xml = document_xml(&mut paired);
+    let (choice, fallback) = xml.split_once("<mc:Fallback").unwrap();
+    for branch in [choice, fallback] {
+        assert!(branch.contains("chart box"));
+        let reference = branch
+            .split_once("<c:chart")
+            .unwrap()
+            .1
+            .split_once('>')
+            .unwrap()
+            .0;
+        assert!(
+            reference.contains(&format!("r:id=\"{}\"", occurrence.relationship_id)),
+            "{branch}"
+        );
+    }
+    let mut reopened = Document::from_bytes(&paired.to_bytes().unwrap()).unwrap();
+    let occurrences = reopened.story_charts().unwrap();
+    assert_eq!(occurrences.len(), 1);
+    let updated = reopened
+        .set_chart_data(&occurrences[0], &f300_chart(33))
+        .unwrap();
+    let output = reopened.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&output).unwrap();
+    assert_eq!(reopened.story_charts().unwrap(), vec![updated.clone()]);
+    f300_assert_chart(&f249_package(&output), &updated, 33);
+}
+
+#[test]
+fn word_chart_measurement_resolves_footnote_and_endnote_owners() {
+    use oxml_opc::relationship::rel_types;
+    use rdocx::{RenderOptions, StoryKind};
+
+    let mut document = document_with_comparison_stories("checked note charts");
+    let mut body_data = f300_chart(29);
+    body_data.number_format = Some("yyyy-mm-dd".into());
+    let body = document
+        .insert_chart_at(
+            &f300_story_position(&document, StoryKind::Body),
+            rdocx::ChartKind::Bar,
+            Length::pt(145.0),
+            Length::pt(73.0),
+            &body_data,
+        )
+        .unwrap();
+    let footnote = f300_insert(&mut document, StoryKind::Footnote, 13);
+    let endnote = f300_insert(&mut document, StoryKind::Endnote, 17);
+    assert_eq!(endnote.relationship_id, footnote.relationship_id);
+    let shared = &footnote.relationship_id;
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    let body_part = body.location.story().part_name();
+    let body_chart = package
+        .get_part_rels(body_part)
+        .unwrap()
+        .get_by_id(&body.relationship_id)
+        .unwrap()
+        .target
+        .clone();
+    for collision in [false, true] {
+        let paragraphs = if collision {
+            let mut main =
+                String::from_utf8(package.get_part(body_part).unwrap().to_vec()).unwrap();
+            let relationships = package.get_or_create_part_rels(body_part);
+            if let Some(incumbent) = relationships.items.iter_mut().find(|rel| &rel.id == shared) {
+                incumbent.id = "rId900".into();
+                main = main.replace(&format!("r:id=\"{shared}\""), "r:id=\"rId900\"");
+            }
+            relationships.add_with_id(shared, rel_types::CHART, &body_chart);
+            package.set_part(
+                body_part,
+                main.replace(
+                    &format!("r:id=\"{}\"", body.relationship_id),
+                    &format!("r:id=\"{shared}\""),
+                )
+                .into_bytes(),
+            );
+            Document::from_bytes(&f236_package_bytes(package.clone())).unwrap()
+        } else {
+            Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+        };
+        for chart in paragraphs.story_charts().unwrap() {
+            let measure = paragraphs
+                .measure_content(&chart.location, Length::pt(450.0), RenderOptions::default())
+                .unwrap();
+            let diagnostics: Vec<_> = measure
+                .diagnostics
+                .iter()
+                .filter(|diagnostic| diagnostic.message.contains("Word chart relationship"))
+                .map(|diagnostic| diagnostic.message.as_str())
+                .collect();
+            match chart.location.story().kind() {
+                StoryKind::Body => {
+                    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+                    assert!(diagnostics[0].contains("yyyy-mm-dd"));
+                }
+                StoryKind::Footnote | StoryKind::Endnote => {
+                    assert!(measure.height_points >= 73.0);
+                    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+}
+
+#[test]
+fn word_chart_invalid_data_is_atomic() {
+    let mut document = Document::new();
+    document.add_paragraph("checked");
+    let position = f300_story_position(&document, rdocx::StoryKind::Body);
+    let before = document.to_bytes().unwrap();
+    let mut data = f300_chart(21);
+    data.series[0].values.push(f64::NAN);
+    assert!(
+        document
+            .insert_chart_at(
+                &position,
+                rdocx::ChartKind::Bar,
+                Length::pt(145.0),
+                Length::pt(73.0),
+                &data,
+            )
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let mut invalid = position.clone();
+    invalid.run_index = usize::MAX;
+    assert!(
+        document
+            .insert_chart_at(
+                &invalid,
+                rdocx::ChartKind::Bar,
+                Length::pt(145.0),
+                Length::pt(73.0),
+                &f300_chart(21),
+            )
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let occurrence = f300_insert(&mut document, rdocx::StoryKind::Body, 21);
+    let previous = document.to_bytes().unwrap();
+    assert!(document.set_chart_data(&occurrence, &data).is_err());
+    assert_eq!(document.to_bytes().unwrap(), previous);
+    let updated = document
+        .set_chart_data(&occurrence, &f300_chart(23))
+        .unwrap();
+    let bytes = document.to_bytes().unwrap();
+    assert!(
+        document
+            .set_chart_data(&occurrence, &f300_chart(24))
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), bytes);
+    f300_assert_chart(&f249_package(&bytes), &updated, 23);
+}
+
+#[test]
+fn word_chart_edit_isolates_shared_part_and_workbook() {
+    let mut document = Document::new();
+    for seed in [14, 25] {
+        document
+            .add_chart(
+                rdocx::ChartKind::Bar,
+                Length::pt(145.0),
+                Length::pt(73.0),
+                &f300_chart(seed),
+            )
+            .unwrap();
+    }
+    let charts = document.story_charts().unwrap();
+    for same_chart in [true, false] {
+        let mut package = f249_package(&document.to_bytes().unwrap());
+        let first = &charts[0];
+        let second = &charts[1];
+        if same_chart {
+            let main = first.location.story().part_name();
+            let xml = String::from_utf8(package.get_part(main).unwrap().to_vec()).unwrap();
+            package.set_part(
+                main,
+                xml.replace(
+                    &format!("r:id=\"{}\"", second.relationship_id),
+                    &format!("r:id=\"{}\"", first.relationship_id),
+                )
+                .into_bytes(),
+            );
+        } else {
+            use oxml_opc::relationship::rel_types::PACKAGE;
+            let first_workbook = package
+                .get_part_rels(&first.chart_part_name)
+                .unwrap()
+                .get_by_type(PACKAGE)
+                .unwrap()
+                .target
+                .clone();
+            let relationships = package.get_or_create_part_rels(&second.chart_part_name);
+            relationships
+                .items
+                .iter_mut()
+                .find(|relationship| relationship.rel_type == PACKAGE)
+                .unwrap()
+                .target = first_workbook;
+        }
+        let mut document = Document::from_bytes(&f236_package_bytes(package.clone())).unwrap();
+        let charts = document.story_charts().unwrap();
+        assert_eq!(
+            charts[0].chart_part_name == charts[1].chart_part_name,
+            same_chart
+        );
+        let old_neighbor = f300_parts(&package, &charts[1]);
+        let updated = document
+            .set_chart_data(&charts[0], &f300_chart(37))
+            .unwrap();
+        let reopened_bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&reopened_bytes).unwrap();
+        let new_charts = reopened.story_charts().unwrap();
+        let result = f249_package(&reopened_bytes);
+        assert_eq!(new_charts[0].drawing_id, updated.drawing_id);
+        assert_ne!(new_charts[0].chart_part_name, new_charts[1].chart_part_name);
+        f300_assert_chart(&result, &new_charts[0], 37);
+        assert_eq!(f300_parts(&result, &new_charts[1]), old_neighbor);
+    }
+}
+
+#[test]
+fn word_chart_edits_explicit_appearance_and_preserves_omitted_source() {
+    use rdocx::{ChartFont, ChartSeries, LegendPosition, SeriesStyle};
+    use rdocx::{Crosses, LineDash, MarkerStyle, MarkerSymbol, RgbColor, StoryKind, Trendline};
+
+    let mut document = Document::new();
+    document.add_paragraph("appearance");
+    let position = f300_story_position(&document, StoryKind::Body);
+    let mut data = f300_chart(21);
+    data.series[0].style = Some(SeriesStyle {
+        line_width_pt: Some(2.0),
+        line_dash: Some(LineDash::Dash),
+        ..Default::default()
+    });
+    data.value_axis_title = Some("Imported value axis".into());
+    let chart = document
+        .insert_chart_at(
+            &position,
+            rdocx::ChartKind::Line,
+            Length::pt(145.0),
+            Length::pt(73.0),
+            &data,
+        )
+        .unwrap();
+    let original = document.to_bytes().unwrap();
+    let mut package = f249_package(&original);
+    let producer = r#"<p:retain xmlns:p="urn:producer" p:id="untouched"/>"#;
+    let xml = std::str::from_utf8(f300_parts(&package, &chart).0)
+        .unwrap()
+        .replace("</c:chartSpace>", &format!("{producer}</c:chartSpace>"));
+    package.set_part(&chart.chart_part_name, xml.into_bytes());
+    let mut imported = Document::from_bytes(&f236_package_bytes(package.clone())).unwrap();
+    let chart = imported.story_charts().unwrap().remove(0);
+    let (original_chart, original_workbook) = f300_parts(&package, &chart);
+    let mut appearance = rdocx::ChartData {
+        categories: data.categories.clone(),
+        series: vec![ChartSeries::new(
+            data.series[0].name.clone(),
+            data.series[0].values.clone(),
+        )],
+        category_axis_title: Some("Edited categories".into()),
+        rounded_corners: Some(true),
+        legend_position: Some(LegendPosition::Bottom),
+        legend_font: Some(ChartFont {
+            size_pt: Some(13.0),
+            ..Default::default()
+        }),
+        axis_title_font: Some(ChartFont {
+            name: Some("Aptos".into()),
+            ..Default::default()
+        }),
+        tick_label_font: Some(ChartFont {
+            color: Some(RgbColor::new(15, 32, 64)),
+            ..Default::default()
+        }),
+        y_log_base: Some(10.0),
+        crosses_x_axis: Some(Crosses::Min),
+        ..Default::default()
+    };
+    appearance.series[0].style = Some(SeriesStyle {
+        color: Some(RgbColor::new(12, 94, 170)),
+        marker: Some(MarkerStyle {
+            symbol: MarkerSymbol::Square,
+            size_pt: Some(9),
+            color: None,
+        }),
+        ..Default::default()
+    });
+    appearance.series[0].trendline = Some(Trendline::Linear);
+    assert!(
+        oxml_chart::replace_chart_data(original_chart, original_workbook, &appearance).is_err()
+    );
+    let updated = imported.set_chart_data(&chart, &appearance).unwrap();
+    let after = f249_package(&imported.to_bytes().unwrap());
+    let (xml, workbook) = f300_parts(&after, &updated);
+    assert_eq!(workbook, original_workbook);
+    let xml = std::str::from_utf8(xml).unwrap();
+    for expected in [
+        "Edited categories",
+        "Imported value axis",
+        "0C5EAA",
+        "0F2040",
+        "Aptos",
+        r#"c:legendPos val="b""#,
+        r#"c:roundedCorners val="1""#,
+        r#"c:logBase val="10""#,
+        r#"c:crosses val="min""#,
+        r#"a:ln w="25400""#,
+        r#"a:prstDash val="dash""#,
+        r#"c:symbol val="square""#,
+        r#"c:trendlineType val="linear""#,
+        producer,
+    ] {
+        assert!(xml.contains(expected), "{expected}: {xml}");
+    }
+
+    let mut data_only = rdocx::ChartData {
+        categories: appearance.categories.clone(),
+        series: vec![ChartSeries::new("Data only", vec![39.0, 41.0])],
+        ..Default::default()
+    };
+    let updated = imported.set_chart_data(&updated, &data_only).unwrap();
+    let after = f249_package(&imported.to_bytes().unwrap());
+    let (xml, _) = f300_parts(&after, &updated);
+    let xml = std::str::from_utf8(xml).unwrap();
+    for retained in [
+        "Edited categories",
+        "Imported value axis",
+        "0C5EAA",
+        producer,
+    ] {
+        assert!(xml.contains(retained), "{retained}: {xml}");
+    }
+    let mut opaque = after.clone();
+    let xml = xml.replace(r#"<c:crosses val="min"/>"#, r#"<c:crossesAt val="4"/>"#);
+    assert!(xml.contains("crossesAt"));
+    opaque.set_part(&updated.chart_part_name, xml.into_bytes());
+    let mut imported = Document::from_bytes(&f236_package_bytes(opaque)).unwrap();
+    let chart = imported.story_charts().unwrap().remove(0);
+    let before = imported.to_bytes().unwrap();
+    data_only.crosses_x_axis = Some(Crosses::Max);
+    assert!(imported.set_chart_data(&chart, &data_only).is_err());
+    assert_eq!(imported.to_bytes().unwrap(), before);
+    assert_eq!(updated.location.story().kind(), StoryKind::Body);
+}
+
+#[test]
+fn word_chart_edits_palette_without_discarding_point_metadata() {
+    use rdocx::{ChartFont, RgbColor, StoryKind, Trendline};
+    let mut document = Document::new();
+    document.add_paragraph("palette");
+    let chart = f300_insert(&mut document, StoryKind::Body, 21);
+    let mut edit = f300_chart(21);
+    edit.series[0].style = None;
+    edit.series[0].trendline = Some(Trendline::Linear);
+    edit.number_format = Some("0.00".into());
+    edit.tick_label_font = Some(ChartFont {
+        size_pt: Some(12.0),
+        ..Default::default()
+    });
+    edit.palette = vec![RgbColor::new(12, 94, 170), RgbColor::new(23, 95, 175)];
+    let first = document.set_chart_data(&chart, &edit).unwrap();
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    let (xml, worksheet) = f300_parts(&package, &first);
+    let worksheet = worksheet.to_owned();
+    let xml = std::str::from_utf8(xml).unwrap();
+    assert_eq!(xml.matches("<c:dPt>").count(), 2);
+    assert!(xml.contains("0C5EAA") && xml.contains("175FAF"));
+    let series = xml
+        .split_once("<c:ser")
+        .unwrap()
+        .1
+        .split_once("</c:ser>")
+        .unwrap()
+        .0;
+    assert!(series.find("<c:spPr").unwrap() < series.find("<c:dPt").unwrap());
+    assert!(series.rfind("<c:dPt").unwrap() < series.find("<c:trendline").unwrap());
+    assert!(series.find("<c:trendline").unwrap() < series.find("<c:cat").unwrap());
+    let axis = xml
+        .split_once("<c:valAx")
+        .unwrap()
+        .1
+        .split_once("</c:valAx>")
+        .unwrap()
+        .0;
+    assert!(axis.find("<c:numFmt").unwrap() < axis.find("<c:txPr").unwrap());
+    assert!(axis.find("<c:txPr").unwrap() < axis.find("<c:crossAx").unwrap());
+    let retained = r#"<c:extLst><c:ext uri="producer-point"><p:marker xmlns:p="urn:producer"/></c:ext></c:extLst>"#;
+    let xml = xml.replacen("</c:dPt>", &format!("{retained}</c:dPt>"), 1);
+    package.set_part(&first.chart_part_name, xml.into_bytes());
+    let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let selected = reopened.story_charts().unwrap().remove(0);
+    edit.palette = vec![RgbColor::new(24, 36, 48), RgbColor::new(60, 72, 84)];
+    let updated = reopened.set_chart_data(&selected, &edit).unwrap();
+    let package = f249_package(&reopened.to_bytes().unwrap());
+    let (xml, workbook) = f300_parts(&package, &updated);
+    let xml = std::str::from_utf8(xml).unwrap();
+    assert_eq!(xml.matches("<c:dPt>").count(), 2);
+    assert!(xml.contains(retained) && xml.contains("182430") && xml.contains("3C4854"));
+    assert_eq!(workbook, worksheet);
+}
+
+#[test]
+fn word_chart_edits_empty_scaling_and_legend_and_ignores_empty_fonts() {
+    use rdocx::{ChartFont, LegendPosition, StoryKind};
+    let mut document = Document::new();
+    document.add_paragraph("empty style owners");
+    let occurrence = f300_insert(&mut document, StoryKind::Body, 21);
+    let before = document.to_bytes().unwrap();
+    let mut empty_fonts = f300_chart(21);
+    empty_fonts.series[0].style = None;
+    empty_fonts.axis_title_font = Some(ChartFont::default());
+    empty_fonts.tick_label_font = Some(ChartFont::default());
+    empty_fonts.legend_font = Some(ChartFont::default());
+    assert_eq!(
+        document.set_chart_data(&occurrence, &empty_fonts).unwrap(),
+        occurrence
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    let package = f249_package(&before);
+    let xml = std::str::from_utf8(f300_parts(&package, &occurrence).0).unwrap();
+    let axis = xml.find("<c:valAx").unwrap();
+    let start = axis + xml[axis..].find("<c:scaling").unwrap();
+    let end = start + xml[start..].find("</c:scaling>").unwrap() + "</c:scaling>".len();
+    let root = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+    let mut output = Vec::new();
+    for empty in [true, false] {
+        let element = |name: &str| {
+            let start =
+                format!(r#"<q:{name} xmlns:q="{root}" xmlns:p="urn:producer" p:keep="yes""#);
+            if empty {
+                format!("{start}/>")
+            } else {
+                format!("{start}></q:{name}>")
+            }
+        };
+        let mut xml = xml.to_owned();
+        xml.replace_range(start..end, &element("scaling"));
+        xml = xml.replace(
+            "</c:plotArea>",
+            &format!("</c:plotArea>{}", element("legend")),
+        );
+        let mut staged = package.clone();
+        staged.set_part(&occurrence.chart_part_name, xml.into_bytes());
+        let mut reopened = Document::from_bytes(&f236_package_bytes(staged)).unwrap();
+        let selected = reopened.story_charts().unwrap().remove(0);
+        let old = reopened.to_bytes().unwrap();
+        assert_eq!(
+            reopened.set_chart_data(&selected, &empty_fonts).unwrap(),
+            selected
+        );
+        assert_eq!(reopened.to_bytes().unwrap(), old);
+
+        let mut edit = empty_fonts.clone();
+        edit.y_log_base = Some(10.0);
+        edit.legend_position = Some(LegendPosition::Bottom);
+        edit.legend_font = Some(ChartFont {
+            size_pt: Some(14.0),
+            ..Default::default()
+        });
+        edit.tick_label_font = Some(ChartFont {
+            size_pt: Some(12.0),
+            ..Default::default()
+        });
+        let updated = reopened.set_chart_data(&selected, &edit).unwrap();
+        let bytes = reopened.to_bytes().unwrap();
+        assert_eq!(
+            reopened.set_chart_data(&updated, &empty_fonts).unwrap(),
+            updated
+        );
+        assert_eq!(reopened.to_bytes().unwrap(), bytes);
+        let published = f249_package(&bytes);
+        let xml = std::str::from_utf8(f300_parts(&published, &updated).0).unwrap();
+        for (parent, children) in [
+            ("scaling", vec!["<c:logBase"]),
+            ("legend", vec!["<c:legendPos", "<c:txPr"]),
+        ] {
+            let start = format!("<q:{parent}");
+            let end = format!("</q:{parent}>");
+            let scope = xml
+                .split_once(&start)
+                .unwrap()
+                .1
+                .split_once(&end)
+                .unwrap()
+                .0;
+            assert!(scope.contains(r#"p:keep="yes""#));
+            let offsets: Vec<_> = children
+                .iter()
+                .map(|child| scope.find(child).unwrap())
+                .collect();
+            assert!(offsets.windows(2).all(|pair| pair[0] < pair[1]));
+        }
+        output.push(xml.to_owned());
+    }
+    assert_eq!(output[0], output[1]);
+}
+
+#[test]
+fn word_chart_edits_scalars_in_producer_namespace_scopes() {
+    use rdocx::{ChartFont, LegendPosition, StoryKind};
+    let mut document = Document::new();
+    document.add_paragraph("chart namespace");
+    let chart = f300_insert(&mut document, StoryKind::Body, 21);
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    let xml = std::str::from_utf8(f300_parts(&package, &chart).0).unwrap();
+    let axis = xml.find("<c:valAx").unwrap();
+    let start = axis + xml[axis..].find("<c:scaling").unwrap();
+    let end = start + xml[start..].find("</c:scaling>").unwrap() + "</c:scaling>".len();
+    let scope = r#"xmlns:q="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="urn:producer:a" a:keep="yes""#;
+    let producer_c = r#"xmlns:c="urn:producer:c" c:keep="yes""#;
+    let scaling = format!("<q:scaling {scope}");
+    let legend = format!("<q:legend {scope} {producer_c}");
+    let mut xml = xml.to_owned();
+    xml.replace_range(start..end, &format!("{scaling}/>"));
+    xml = xml.replace("</c:plotArea>", &format!("</c:plotArea>{legend}/>"));
+    package.set_part(&chart.chart_part_name, xml.into_bytes());
+    let mut imported = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let selected = imported.story_charts().unwrap().remove(0);
+    let mut edit = f300_chart(21);
+    edit.series[0].style = None;
+    edit.y_log_base = Some(10.0);
+    edit.legend_position = Some(LegendPosition::Bottom);
+    edit.legend_font = Some(ChartFont {
+        size_pt: Some(14.0),
+        ..Default::default()
+    });
+
+    let inserted = imported.set_chart_data(&selected, &edit).unwrap();
+    let mut after = f249_package(&imported.to_bytes().unwrap());
+    let (xml, workbook) = f300_parts(&after, &inserted);
+    let workbook = workbook.to_owned();
+    let chart_xml = std::str::from_utf8(xml).unwrap();
+    assert!(chart_xml.contains(&format!(r#"{scaling}><c:logBase val="10"/></q:scaling>"#)));
+    assert!(chart_xml.contains(&format!(
+        r#"{legend}><c:legendPos xmlns:c="{}" val="b"/>"#,
+        oxml_chart::C_NS
+    )));
+    assert!(chart_xml.contains(r#"sz="1400""#));
+
+    let expanded = chart_xml
+        .replace(
+            r#"<c:logBase val="10"/>"#,
+            r#"<q:logBase a:retained='from source' val = '10'/>"#,
+        )
+        .replace(
+            &format!(r#"<c:legendPos xmlns:c="{}" val="b"/>"#, oxml_chart::C_NS),
+            r#"<q:legendPos c:retained='from source' val = 'b'/>"#,
+        );
+    assert!(expanded.contains("q:legendPos c:retained"));
+    after.set_part(&inserted.chart_part_name, expanded.into_bytes());
+    let mut imported = Document::from_bytes(&f236_package_bytes(after)).unwrap();
+    let selected = imported.story_charts().unwrap().remove(0);
+    edit.legend_font = None;
+    edit.y_log_base = Some(12.0);
+    edit.legend_position = Some(LegendPosition::Top);
+    let updated = imported.set_chart_data(&selected, &edit).unwrap();
+    let bytes = imported.to_bytes().unwrap();
+    let published = f249_package(&bytes);
+    let (xml, output_workbook) = f300_parts(&published, &updated);
+    let xml = std::str::from_utf8(xml).unwrap();
+    assert!(xml.contains("<q:logBase a:retained='from source' val = '12'/>"));
+    assert!(xml.contains("<q:legendPos c:retained='from source' val = 't'/>"));
+    assert!(xml.contains(r#"sz="1400""#));
+    assert_eq!(output_workbook, workbook);
+}
+
+#[test]
+fn word_chart_edits_strict_text_in_the_original_chart_dialect() {
+    use rdocx::{ChartFont, ChartSeries, LegendPosition, RgbColor, SeriesStyle, StoryKind};
+    let strict_chart = "http://purl.oclc.org/ooxml/drawingml/chart";
+    let strict_drawing = "http://purl.oclc.org/ooxml/drawingml/main";
+    let mut document = Document::new();
+    document.add_paragraph("Strict chart");
+    let original = f300_insert(&mut document, StoryKind::Body, 21);
+    let package = f249_package(&document.to_bytes().unwrap());
+    let (xml, workbook) = f300_parts(&package, &original);
+    let workbook = workbook.to_owned();
+    let source = std::str::from_utf8(xml)
+        .unwrap()
+        .replace("<c:", "<q:")
+        .replace("</c:", "</q:")
+        .replace(
+            &format!(r#"xmlns:c="{}""#, oxml_chart::C_NS),
+            &format!(r#"xmlns:q="{strict_chart}""#),
+        )
+        .replace(oxml_chart::A_NS, strict_drawing);
+    let conflict = source.replacen(
+        "<q:spPr>",
+        r#"<q:spPr xmlns:c="urn:producer" c:keep="shape">"#,
+        1,
+    );
+    assert!(conflict.contains(r#"c:keep="shape""#));
+    let mut conflicted_package = package.clone();
+    conflicted_package.set_part(&original.chart_part_name, conflict.into_bytes());
+    let mut conflicted = Document::from_bytes(&f236_package_bytes(conflicted_package)).unwrap();
+    let occurrence = conflicted.story_charts().unwrap().remove(0);
+    let before = conflicted.to_bytes().unwrap();
+    let mut style = f300_chart(21);
+    style.series[0].style = Some(SeriesStyle {
+        color: Some(RgbColor::new(12, 94, 170)),
+        ..Default::default()
+    });
+    let error = conflicted.set_chart_data(&occurrence, &style).unwrap_err();
+    assert!(
+        error.to_string().contains("namespace is shadowed"),
+        "{error}"
+    );
+    assert_eq!(conflicted.to_bytes().unwrap(), before);
+
+    for shadowed in [false, true] {
+        let scope = if shadowed {
+            r#"xmlns:c="urn:producer:c" xmlns:a="urn:producer:a" c:keep="chart" a:keep="drawing""#
+                .to_owned()
+        } else {
+            format!(r#"xmlns:c="{strict_chart}""#)
+        };
+        let xml = source.replace(
+            "</q:plotArea>",
+            &format!("</q:plotArea><q:legend {scope}/>"),
+        );
+        let mut case = package.clone();
+        case.set_part(&original.chart_part_name, xml.into_bytes());
+        let mut imported = Document::from_bytes(&f236_package_bytes(case)).unwrap();
+        let occurrence = imported.story_charts().unwrap().remove(0);
+        let mut data = f300_chart(21);
+        data.series[0].style = None;
+        data.y_log_base = Some(10.0);
+        data.legend_position = Some(LegendPosition::Bottom);
+        data.legend_font = Some(ChartFont {
+            size_pt: Some(14.0),
+            ..Default::default()
+        });
+        data.tick_label_font = Some(ChartFont {
+            size_pt: Some(12.0),
+            ..Default::default()
+        });
+
+        let first = imported.set_chart_data(&occurrence, &data).unwrap();
+        let mut result = imported.to_bytes().unwrap();
+        let first_package = f249_package(&result);
+        let (first_xml, first_workbook) = f300_parts(&first_package, &first);
+        assert_eq!(first_workbook, workbook);
+        let first_xml = std::str::from_utf8(first_xml).unwrap();
+        assert!(first_xml.contains(r#"sz="1400""#) && first_xml.contains(r#"sz="1200""#));
+        let reopened = Document::from_bytes(&result).unwrap();
+        assert_eq!(reopened.story_charts().unwrap().len(), 1);
+
+        data.legend_position = Some(LegendPosition::Top);
+        data.y_log_base = Some(12.0);
+        data.number_format = Some("0.00".into());
+        data.series[0].values = vec![31.0, 37.0];
+        data.series[0].trendline = Some(rdocx::Trendline::Linear);
+        data.series
+            .push(ChartSeries::new("New Strict series", vec![43.0, 47.0]));
+        data.legend_font = Some(ChartFont {
+            name: Some("Aptos".into()),
+            color: Some(RgbColor::new(11, 25, 125)),
+            size_pt: Some(16.0),
+        });
+        data.series[0].style = Some(SeriesStyle {
+            color: Some(RgbColor::new(12, 94, 170)),
+            ..Default::default()
+        });
+        data.tick_label_font = Some(ChartFont {
+            size_pt: Some(13.0),
+            ..Default::default()
+        });
+        let second = imported.set_chart_data(&first, &data).unwrap();
+        result = imported.to_bytes().unwrap();
+        let mut output = f249_package(&result);
+        let (xml, current_workbook) = f300_parts(&output, &second);
+        let (_, cache) = oxml_chart::read_chart_data(xml).unwrap();
+        assert_eq!(cache.series[0].values, [31.0, 37.0]);
+        assert_eq!(cache.series[1].name, "New Strict series");
+        assert_eq!(cache.series[1].values, [43.0, 47.0]);
+        let workbook = f249_package(current_workbook);
+        let sheet =
+            std::str::from_utf8(workbook.get_part("/xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        for (cell, value) in [("B2", 31), ("B3", 37), ("C2", 43), ("C3", 47)] {
+            let cell = sheet
+                .split_once(&format!(r#"<c r="{cell}""#))
+                .unwrap()
+                .1
+                .split_once("</c>")
+                .unwrap()
+                .0;
+            assert!(cell.contains(&format!("<v>{value}</v>")));
+        }
+        let xml = std::str::from_utf8(xml).unwrap();
+        assert!(xml.contains(&format!("<q:legend {scope}>")));
+        assert!(!xml.contains(oxml_chart::C_NS) && !xml.contains(oxml_chart::A_NS));
+        assert!(xml.contains(r#"sz="1300""#) && xml.contains(r#"val="12""#));
+        assert!(xml.contains("0C5EAA"));
+        assert!(xml.contains(r#"c:trendlineType val="linear""#));
+        let legend = xml
+            .split_once(&format!("<q:legend {scope}>"))
+            .unwrap()
+            .1
+            .split_once("</q:legend>")
+            .unwrap()
+            .0;
+        assert!(legend.contains(r#"val="t""#) && legend.contains("0B197D"));
+        let text = format!("<c:txPr{}", legend.split_once("<c:txPr").unwrap().1);
+        let typed = oxml_drawing::text::CT_TextBody::from_xml_as_with_namespaces(
+            text.as_bytes(),
+            b"txPr",
+            &[
+                ("c".into(), strict_chart.into()),
+                ("a".into(), strict_drawing.into()),
+            ],
+        )
+        .unwrap();
+        let properties = typed.paragraphs()[0]
+            .properties
+            .as_ref()
+            .unwrap()
+            .default_run_properties
+            .as_ref()
+            .unwrap();
+        assert_eq!(properties.font_size, Some(1600));
+        assert_eq!(properties.latin.as_ref().unwrap().typeface, "Aptos");
+        assert!(matches!(
+            properties.fill.as_ref(),
+            Some(oxml_drawing::fill::Fill::Solid(fill))
+                if matches!(&fill.color,
+                    Some(oxml_drawing::color::ColorChoice::Srgb { value, .. })
+                        if *value == RgbColor::new(11, 25, 125))
+        ));
+
+        let opaque = xml.replace(
+            r#"<a:srgbClr val="0B197D"/>"#,
+            r#"<a:schemeClr val="accent1"/>"#,
+        );
+        assert!(opaque.contains(r#"<a:schemeClr val="accent1"/>"#));
+        output.set_part(&second.chart_part_name, opaque.into_bytes());
+        let mut imported = Document::from_bytes(&f236_package_bytes(output)).unwrap();
+        let selected = imported.story_charts().unwrap().remove(0);
+        let before = imported.to_bytes().unwrap();
+        assert!(imported.set_chart_data(&selected, &data).is_err());
+        assert_eq!(imported.to_bytes().unwrap(), before);
+    }
+}
+
+#[test]
+fn word_chart_edits_marker_fields_without_replacing_the_retained_shape() {
+    use rdocx::{MarkerStyle, MarkerSymbol, RgbColor, SeriesStyle, StoryKind, Trendline};
+
+    let mut document = Document::new();
+    document.add_paragraph("marker source");
+    let mut data = f300_chart(21);
+    data.series[0].style = None;
+    let chart = document
+        .insert_chart_at(
+            &f300_story_position(&document, StoryKind::Body),
+            rdocx::ChartKind::Line,
+            Length::pt(145.0),
+            Length::pt(73.0),
+            &data,
+        )
+        .unwrap();
+    let package = f249_package(&document.to_bytes().unwrap());
+    let (xml, worksheet) = f300_parts(&package, &chart);
+    let worksheet = worksheet.to_owned();
+    let xml = std::str::from_utf8(xml).unwrap();
+    let producer = r#"<a:extLst><a:ext uri="marker-producer"><p:keep xmlns:p="urn:producer"/></a:ext></a:extLst>"#;
+    for strict in [false, true] {
+        let (source, category, declarations) = if strict {
+            let chart_ns = "http://purl.oclc.org/ooxml/drawingml/chart";
+            let drawing_ns = "http://purl.oclc.org/ooxml/drawingml/main";
+            (
+                xml.replace("<c:", "<q:")
+                    .replace("</c:", "</q:")
+                    .replace(
+                        &format!(r#"xmlns:c="{}""#, oxml_chart::C_NS),
+                        &format!(r#"xmlns:q="{chart_ns}""#),
+                    )
+                    .replace(oxml_chart::A_NS, drawing_ns),
+                "<q:cat",
+                format!(r#" xmlns:c="{chart_ns}" xmlns:a="{drawing_ns}""#),
+            )
+        } else {
+            (xml.to_owned(), "<c:cat", String::new())
+        };
+        let retained_shape = format!(
+            r#"<c:spPr bwMode="gray"><a:solidFill><a:srgbClr val="234567"/></a:solidFill>{producer}</c:spPr>"#
+        );
+        let marker = format!(
+            r#"<c:marker{declarations}><c:symbol val = 'circle'/><c:size val="7"/>{retained_shape}</c:marker>"#
+        );
+        let mut imported = package.clone();
+        imported.set_part(
+            &chart.chart_part_name,
+            source
+                .replacen(category, &format!("{marker}{category}"), 1)
+                .into_bytes(),
+        );
+        let mut imported = Document::from_bytes(&f236_package_bytes(imported)).unwrap();
+        let original = imported.story_charts().unwrap().remove(0);
+        let mut edited = data.clone();
+        edited.series[0].style = Some(SeriesStyle {
+            marker: Some(MarkerStyle {
+                symbol: MarkerSymbol::Square,
+                size_pt: None,
+                color: None,
+            }),
+            ..Default::default()
+        });
+        let updated = imported.set_chart_data(&original, &edited).unwrap();
+        let published = f249_package(&imported.to_bytes().unwrap());
+        let (xml, workbook) = f300_parts(&published, &updated);
+        let xml = std::str::from_utf8(xml).unwrap();
+        assert!(
+            xml.contains(&marker.replace("'circle'", "'square'")),
+            "{xml}"
+        );
+        assert_eq!(workbook, worksheet);
+
+        let style = edited.series[0].style.as_mut().unwrap();
+        let marker_style = style.marker.as_mut().unwrap();
+        marker_style.size_pt = Some(11);
+        marker_style.color = Some(RgbColor::new(12, 94, 170));
+        let updated = imported.set_chart_data(&updated, &edited).unwrap();
+        let mut published = f249_package(&imported.to_bytes().unwrap());
+        let (xml, workbook) = f300_parts(&published, &updated);
+        let xml = std::str::from_utf8(xml).unwrap();
+        let exact = marker
+            .replace("'circle'", "'square'")
+            .replace(r#"val="7""#, r#"val="11""#)
+            .replace("234567", "0C5EAA");
+        assert!(xml.contains(&exact), "{xml}");
+        assert_eq!(workbook, worksheet);
+
+        let opaque_color = xml.replace(
+            r#"<a:srgbClr val="0C5EAA"/>"#,
+            r#"<a:schemeClr val="accent1"/>"#,
+        );
+        assert_ne!(opaque_color, xml);
+        let mut opaque_package = published.clone();
+        opaque_package.set_part(&updated.chart_part_name, opaque_color.into_bytes());
+        let mut opaque = Document::from_bytes(&f236_package_bytes(opaque_package)).unwrap();
+        let selected = opaque.story_charts().unwrap().remove(0);
+        let before = opaque.to_bytes().unwrap();
+        assert!(opaque.set_chart_data(&selected, &edited).is_err());
+        assert_eq!(opaque.to_bytes().unwrap(), before);
+
+        let prefix = if strict { "q" } else { "c" };
+        let unknown = format!(
+            r#"<{prefix}:trendline><{prefix}:name>Imported regression</{prefix}:name><{prefix}:trendlineType val="linear"/></{prefix}:trendline>"#,
+        );
+        published.set_part(
+            &updated.chart_part_name,
+            xml.replacen(category, &format!("{unknown}{category}"), 1)
+                .into_bytes(),
+        );
+        let mut opaque = Document::from_bytes(&f236_package_bytes(published)).unwrap();
+        let selected = opaque.story_charts().unwrap().remove(0);
+        let before = opaque.to_bytes().unwrap();
+        edited.series[0].trendline = Some(Trendline::Polynomial(2));
+        assert!(opaque.set_chart_data(&selected, &edited).is_err());
+        assert_eq!(opaque.to_bytes().unwrap(), before);
+    }
+}

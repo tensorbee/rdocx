@@ -720,6 +720,17 @@ into a space. Reading keeps that normalization, so a reference reads as its
 character and a literal one reads as a space. An external target holding them
 therefore round-trips exactly in OPC and Flat OPC packages.
 
+### Word chart ownership
+
+The inline or anchored chart relationship starts in the physical story part
+that contains the drawing. Table cells and text boxes use their containing
+part. The chart part owns the separate internal embedded-workbook relationship
+identified by its `c:externalData` value. A checked data edit isolates a
+shared chart and a separately shared workbook as required. Internal sidecar
+targets remain resolved when a new chart part is allocated. Two qualified
+branches of one compatibility text box can refer to one logical chart
+through the same containing part.
+
 ## Relationship types
 
 `rel_types` stays one flat module, grouped by comment. The existing thirteen
@@ -754,7 +765,7 @@ present, resolves in that same scope through the Microsoft 2007
 transfer require every present role to be internal and to have its exact
 relationship type before staging package changes.
 
-Relationship lookups (`Relationships::get_by_type`, `get_all_by_type`, and Word main-part validation) match Transitional `http://schemas.openxmlformats.org/officeDocument/2006/relationships/*` URIs against their ISO/IEC 29500-1 Strict `http://purl.oclc.org/ooxml/officeDocument/relationships/*` counterparts (including `extended-properties` with `extendedProperties` and `custom-properties` with `customProperties`) through `rel_types::is_same_relationship_type`, while retaining the imported `Relationship::rel_type` value verbatim. Ambiguous duplicate main relationships across Transitional and Strict URIs are refused. Read-side XML namespace checks across `oxml-core`, `oxml-drawing`, `oxml-chart`, `rdocx-oxml` and `rdocx` accept both Transitional and Strict OOXML namespace URIs (and Strict `ST_UniversalMeasure` length units such as `pt`, `in`, `cm`, `mm`, `pc` and `pi`), while serializers continue to emit canonical Transitional namespaces on write.
+Relationship lookups (`Relationships::get_by_type`, `get_all_by_type`, and Word main-part validation) match Transitional `http://schemas.openxmlformats.org/officeDocument/2006/relationships/*` URIs against their ISO/IEC 29500-1 Strict `http://purl.oclc.org/ooxml/officeDocument/relationships/*` counterparts (including `extended-properties` with `extendedProperties` and `custom-properties` with `customProperties`) through `rel_types::is_same_relationship_type`, while retaining the imported `Relationship::rel_type` value verbatim. Ambiguous duplicate main relationships across Transitional and Strict URIs are refused. Read-side XML namespace checks across `oxml-core`, `oxml-drawing`, `oxml-chart`, `rdocx-oxml` and `rdocx` accept both Transitional and Strict OOXML namespace URIs (and Strict `ST_UniversalMeasure` length units such as `pt`, `in`, `cm`, `mm`, `pc` and `pi`), and whole-part serializers continue to emit canonical Transitional namespaces. The Word checked chart editor writes replacement caches, series and formatting in the retained ChartML part's dialect.
 
 A `content_types` constants module is added alongside, so neither format crate
 hand-types the long MIME strings. It includes the modern PowerPoint comments

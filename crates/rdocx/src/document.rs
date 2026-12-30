@@ -3302,6 +3302,19 @@ pub enum StoryPropertyChange {
     Section(CT_SectPr),
 }
 
+/// Frozen facts for one accepted chart drawing in a checked paragraph.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChartOccurrence {
+    pub location: ContentLocation,
+    pub drawing_id: u32,
+    pub relationship_id: String,
+    pub chart_part_name: String,
+    /// XL_CHART_TYPE value, when the imported plot is supported.
+    pub chart_type: Option<i64>,
+    pub kind: Option<ChartKind>,
+    source_stamp: u64,
+}
+
 /// Frozen facts for one admitted physical picture in a checked paragraph.
 /// Relationship IDs identify media, not drawing occurrences.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55073,46 +55086,62 @@ impl Document {
         width: Length,
         height: Length,
     ) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        let owner = candidate.doc_part_name.clone();
+        let (run, _, _) = candidate.stage_chart_package(&owner, source, width, height)?;
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(run);
+        candidate
+            .document
+            .body
+            .content
+            .push(Arc::new(BodyContent::Paragraph(Box::new(paragraph))));
+        candidate.document.to_xml()?;
+        candidate.invalidate_layout();
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
+
+    fn stage_chart_package(
+        &mut self,
+        owner: &str,
+        source: ChartPackageSource<'_>,
+        width: Length,
+        height: Length,
+    ) -> Result<(CT_R, u32, String)> {
         if width.to_emu() <= 0 || height.to_emu() <= 0 {
             return Err(Error::Other(
                 "chart width and height must be positive".to_owned(),
             ));
         }
 
-        let mut candidate = self.clone_for_staging();
-        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         if matches!(&source, ChartPackageSource::Authored { .. }) {
-            candidate.ensure_authored_chart_theme()?;
+            self.ensure_authored_chart_theme()?;
         }
-        let chart_part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+        let chart_part = Arc::make_mut(&mut self.identifiers).reserve_part_name(
             "/word/charts",
             "chart",
             "xml",
         )?;
-        let workbook_part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+        let workbook_part = Arc::make_mut(&mut self.identifiers).reserve_part_name(
             "/word/embeddings",
             "Workbook",
             "xlsx",
         )?;
-        let document_part = candidate.doc_part_name.clone();
-        let document_relationship_id = candidate
-            .add_relative_internal_relationship_checked(
-                &document_part,
-                rel_types::CHART,
-                &chart_part,
-            )
+        let relationship_id = self
+            .add_relative_internal_relationship_checked(owner, rel_types::CHART, &chart_part)
             .map_err(|error| {
                 Error::Other(format!("chart relationship allocation failed: {error}"))
             })?;
-        let workbook_relationship_id = Arc::make_mut(&mut candidate.identifiers)
+        let workbook_relationship_id = Arc::make_mut(&mut self.identifiers)
             .reserve_relationship_id_checked(&chart_part)
             .map_err(|error| {
                 Error::Other(format!(
                     "chart workbook relationship allocation failed: {error}"
                 ))
             })?;
-        candidate
-            .package
+        self.package
             .get_or_create_part_rels(&chart_part)
             .add_with_id(
                 &workbook_relationship_id,
@@ -55132,9 +55161,20 @@ impl Document {
             }
         };
 
-        let mut inline =
-            CT_Inline::new_chart(&document_relationship_id, width.to_emu(), height.to_emu());
-        inline.doc_pr_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+        self.package.set_part(&chart_part, chart_xml);
+        self.package.set_part(&workbook_part, workbook_bytes);
+        self.package
+            .content_types
+            .add_override(&chart_part, content_types::CHART);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&chart_part);
+        self.package
+            .content_types
+            .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&workbook_part);
+
+        let mut inline = CT_Inline::new_chart(&relationship_id, width.to_emu(), height.to_emu());
+        let drawing_id = Arc::make_mut(&mut self.identifiers).reserve_drawing_id()?;
+        inline.doc_pr_id = drawing_id;
         let drawing = CT_Drawing::inline(inline);
         let run = CT_R {
             alt_drawings: Vec::new(),
@@ -55143,33 +55183,7 @@ impl Document {
             extra_xml: Vec::new(),
             extra_xml_positions: Vec::new(),
         };
-        let mut paragraph = CT_P::new();
-        paragraph.runs.push(run);
-        candidate
-            .document
-            .body
-            .content
-            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
-                paragraph,
-            ))));
-        candidate.document.to_xml()?;
-
-        candidate.package.set_part(&chart_part, chart_xml);
-        candidate.package.set_part(&workbook_part, workbook_bytes);
-        candidate
-            .package
-            .content_types
-            .add_override(&chart_part, content_types::CHART);
-        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&chart_part);
-        candidate
-            .package
-            .content_types
-            .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
-        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&workbook_part);
-
-        candidate.invalidate_layout();
-        self.commit_staged_mutation(candidate);
-        Ok(())
+        Ok((run, drawing_id, relationship_id))
     }
 
     fn ensure_authored_chart_theme(&mut self) -> Result<()> {
@@ -71580,6 +71594,513 @@ impl Document {
         Ok((location, xml, reference.clone(), part))
     }
 
+    /// Insert an editable chart at a checked accepted-run boundary.
+    pub fn insert_chart_at(
+        &mut self,
+        position: &StoryRunPosition,
+        kind: ChartKind,
+        width: Length,
+        height: Length,
+        data: &ChartData,
+    ) -> Result<ChartOccurrence> {
+        let (candidate, drawing_id, relationship_id) =
+            self.stage_story_chart(position, kind, width, height, data)?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let occurrence =
+            reopened.reopened_story_chart(&position.location, drawing_id, &relationship_id)?;
+        self.commit_staged_mutation(reopened);
+        Ok(occurrence)
+    }
+
+    fn stage_story_chart(
+        &self,
+        position: &StoryRunPosition,
+        kind: ChartKind,
+        width: Length,
+        height: Length,
+        data: &ChartData,
+    ) -> Result<(Box<Self>, u32, String)> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other("charts cannot be inserted in comments".into()));
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
+        if position.run_index > Self::story_paragraph_run_boundary_count(snapshot.xml())? {
+            return Err(Error::Other("chart run boundary is out of range".into()));
+        }
+        let story = &position.location.story;
+        let (run, drawing_id, relationship_id) = candidate.stage_chart_package(
+            &story.part_name,
+            ChartPackageSource::Authored { kind, data },
+            width,
+            height,
+        )?;
+        let paired = if matches!(story.kind, StoryKind::TextBox | StoryKind::TableCell) {
+            let (source, owner, item, _) = candidate
+                .story_range_paragraph_source_with_calculations(
+                    &position.location,
+                    false,
+                    None,
+                    None,
+                    None,
+                )?;
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+                .map(|ranges| (source.xml.into_owned(), item.full, ranges))
+        } else {
+            None
+        };
+        if let Some((mut source, selected, ranges)) = paired {
+            let mut updates = Vec::with_capacity(ranges.len());
+            for range in ranges {
+                let (inherited, changed) = story_namespace_frames_at(&source, range.start)?;
+                let closed = close_content_fragment_namespaces(
+                    &source[range.clone()],
+                    changed.as_ref().unwrap_or(&inherited),
+                )?;
+                let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+                let mut branch_run = run.clone();
+                if range != selected {
+                    let RunContent::Drawing(drawing) = &mut branch_run.content[0] else {
+                        unreachable!("chart assembly creates one drawing");
+                    };
+                    drawing
+                        .inline
+                        .as_mut()
+                        .expect("chart assembly creates an inline drawing")
+                        .doc_pr_id =
+                        Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+                }
+                paragraph
+                    .insert_accepted_run(position.run_index, branch_run)
+                    .map_err(|error| Error::Other(format!("chart run boundary: {error}")))?;
+                close_typed_story_drawing_namespaces(&mut paragraph, None)?;
+                let fragment =
+                    serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
+                let replacement = place_content_fragment_in_frames(
+                    &source,
+                    &fragment,
+                    inherited,
+                    changed.as_ref(),
+                )?;
+                updates.push((range, replacement));
+            }
+            updates.sort_by_key(|(range, _)| range.start);
+            for (range, replacement) in updates.into_iter().rev() {
+                source.splice(range, replacement);
+            }
+            set_story_source_xml(&mut candidate, &story.part_name, source)?;
+        } else {
+            let mut paragraph = CT_P::new();
+            paragraph.runs.push(run);
+            close_typed_story_drawing_namespaces(&mut paragraph, None)?;
+            candidate.insert_story_run_staged(position, paragraph.runs.remove(0))?;
+        }
+        if story.part_name == candidate.doc_part_name && story.kind != StoryKind::Body {
+            Arc::make_mut(&mut candidate.identifiers)
+                .register_nested_story_drawing(story, drawing_id);
+        }
+        candidate.invalidate_layout();
+        Ok((Box::new(candidate), drawing_id, relationship_id))
+    }
+
+    /// List accepted chart occurrences in physical story and source order.
+    pub fn story_charts(&self) -> Result<Vec<ChartOccurrence>> {
+        let mut charts = Vec::new();
+        let mut seen_pairs = HashSet::new();
+        let mut source_owners = HashMap::new();
+        let inventory = self.story_range_paragraph_sources(None)?;
+        for (source_index, _, span, location, xml) in inventory.paragraphs {
+            let occurrences = self.chart_occurrences_in_paragraph(&location, &xml)?;
+            if occurrences.is_empty() {
+                continue;
+            }
+            let pair = if matches!(
+                location.story.kind,
+                StoryKind::TextBox | StoryKind::TableCell
+            ) {
+                let source = &inventory.sources[source_index];
+                let owners = match source_owners.entry(source_index) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                        scan_story_owners(&source.xml, source.root_kind, false, None)?,
+                    ),
+                };
+                owners
+                    .iter()
+                    .find(|owner| {
+                        owner.kind == location.story.kind
+                            && owner.owner_index == location.story.owner_index
+                    })
+                    .and_then(|owner| {
+                        paired_scoped_ranges(&source.xml, owner, &span, None, None)
+                            .ok()
+                            .flatten()
+                    })
+                    .and_then(|ranges| ranges.iter().map(|range| range.start).min())
+            } else {
+                None
+            };
+            for (index, occurrence) in occurrences.into_iter().enumerate() {
+                if pair.is_none_or(|start| {
+                    seen_pairs.insert((
+                        source_index,
+                        start,
+                        index,
+                        occurrence.relationship_id.clone(),
+                    ))
+                }) {
+                    charts.push(occurrence);
+                }
+            }
+        }
+        Ok(charts)
+    }
+
+    fn chart_occurrences_in_paragraph(
+        &self,
+        location: &ContentLocation,
+        xml: &[u8],
+    ) -> Result<Vec<ChartOccurrence>> {
+        let mut charts = Vec::new();
+        for (drawing_id, relationship_id, _) in accepted_story_chart_drawings(xml)? {
+            let chart_part_name = self.word_chart_related_part(
+                &location.story.part_name,
+                &relationship_id,
+                rel_types::CHART,
+                content_types::CHART,
+            )?;
+            let chart = self
+                .package
+                .get_part(&chart_part_name)
+                .expect("resolved chart");
+            let chart_type = oxml_chart::read_chart_type(chart)
+                .map_err(|error| Error::Other(format!("invalid Word chart: {error}")))?;
+            let kind = oxml_chart::read_chart_data(chart)
+                .ok()
+                .map(|(kind, _)| kind);
+            let workbook = oxml_chart::chart_workbook_relationship_id(chart)
+                .ok()
+                .flatten()
+                .and_then(|id| {
+                    self.word_chart_related_part(
+                        &chart_part_name,
+                        &id,
+                        rel_types::PACKAGE,
+                        content_types::EMBEDDED_WORKBOOK,
+                    )
+                    .ok()
+                })
+                .and_then(|part| self.package.get_part(&part));
+            use std::hash::{Hash, Hasher};
+            let mut stamp = std::collections::hash_map::DefaultHasher::new();
+            (chart, workbook).hash(&mut stamp);
+            charts.push(ChartOccurrence {
+                location: location.clone(),
+                drawing_id,
+                relationship_id,
+                chart_part_name,
+                chart_type,
+                kind,
+                source_stamp: stamp.finish(),
+            });
+        }
+        Ok(charts)
+    }
+
+    fn word_chart_related_part(
+        &self,
+        owner: &str,
+        id: &str,
+        relationship_type: &str,
+        content_type: &str,
+    ) -> Result<String> {
+        let mut matches = self
+            .package
+            .get_part_rels(owner)
+            .into_iter()
+            .flat_map(|rels| &rels.items)
+            .filter(|rel| rel.id == id);
+        let relationship = matches
+            .next()
+            .filter(|rel| {
+                rel_types::is_same_relationship_type(&rel.rel_type, relationship_type)
+                    && relationship_is_internal(rel)
+            })
+            .ok_or_else(|| {
+                Error::Other("chart relationship is missing, external or invalid".into())
+            })?;
+        if matches.next().is_some() {
+            return Err(Error::Other("chart relationship is ambiguous".into()));
+        }
+        let target = OpcPackage::resolve_rel_target(owner, &relationship.target);
+        if self.package.content_types.content_type_for(&target) != Some(content_type)
+            || self.package.get_part(&target).is_none()
+        {
+            return Err(Error::Other(
+                "chart relationship target is missing or has the wrong type".into(),
+            ));
+        }
+        Ok(target)
+    }
+
+    fn reopened_story_chart(
+        &self,
+        old: &ContentLocation,
+        drawing_id: u32,
+        relationship_id: &str,
+    ) -> Result<ChartOccurrence> {
+        for (location, xml) in self.story_range_paragraphs()? {
+            if location.story.kind == old.story.kind
+                && location.story.owner_index == old.story.owner_index
+                && location.story.part_name == old.story.part_name
+                && location.index_path == old.index_path
+            {
+                return self
+                    .chart_occurrences_in_paragraph(&location, &xml)?
+                    .into_iter()
+                    .find(|chart| {
+                        chart.drawing_id == drawing_id && chart.relationship_id == relationship_id
+                    })
+                    .ok_or_else(|| Error::Other("reopened chart occurrence was not found".into()));
+            }
+        }
+        Err(Error::Other(
+            "reopened chart paragraph was not found".into(),
+        ))
+    }
+
+    /// Edit only the selected chart and its embedded worksheet, publishing atomically.
+    pub fn set_chart_data(
+        &mut self,
+        occurrence: &ChartOccurrence,
+        data: &ChartData,
+    ) -> Result<ChartOccurrence> {
+        let Some((candidate, relationship_id)) = self.stage_story_chart_data(occurrence, data)?
+        else {
+            return Ok(occurrence.clone());
+        };
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let current = reopened.reopened_story_chart(
+            &occurrence.location,
+            occurrence.drawing_id,
+            &relationship_id,
+        )?;
+        self.commit_staged_mutation(reopened);
+        Ok(current)
+    }
+
+    fn stage_story_chart_data(
+        &self,
+        occurrence: &ChartOccurrence,
+        data: &ChartData,
+    ) -> Result<Option<(Box<Self>, String)>> {
+        let location = &occurrence.location;
+        let owner_part = &location.story.part_name;
+        if location.story.kind == StoryKind::Comment
+            || self.comments_part_name.as_deref() == Some(owner_part)
+        {
+            return Err(Error::Other("charts cannot be edited in comments".into()));
+        }
+        let snapshot = self.story_range_paragraph_snapshot(location)?;
+        let found = self.chart_occurrences_in_paragraph(location, snapshot.xml())?;
+        if found
+            .iter()
+            .filter(|chart| chart.drawing_id == occurrence.drawing_id)
+            .count()
+            != 1
+            || !found.contains(occurrence)
+        {
+            return Err(Error::Other(
+                "chart occurrence is stale or ambiguous".into(),
+            ));
+        }
+        let chart_part = &occurrence.chart_part_name;
+        let chart = self.package.get_part(chart_part).expect("resolved chart");
+        let workbook_id = oxml_chart::chart_workbook_relationship_id(chart)
+            .map_err(|error| Error::Other(format!("invalid chart workbook reference: {error}")))?
+            .ok_or_else(|| Error::Other("chart has no editable workbook".into()))?;
+        let workbook_part = self.word_chart_related_part(
+            chart_part,
+            &workbook_id,
+            rel_types::PACKAGE,
+            content_types::EMBEDDED_WORKBOOK,
+        )?;
+        let workbook = self
+            .package
+            .get_part(&workbook_part)
+            .expect("resolved workbook");
+        let (new_chart, new_workbook) = oxml_chart::replace_word_chart_data(chart, workbook, data)
+            .map_err(|error| Error::Other(format!("invalid chart data edit: {error}")))?;
+        if new_chart == chart && new_workbook == workbook {
+            return Ok(None);
+        }
+
+        let (source, owner, item, _) =
+            self.story_range_paragraph_source_with_calculations(location, false, None, None, None)?;
+        let ranges = if matches!(
+            location.story.kind,
+            StoryKind::TextBox | StoryKind::TableCell
+        ) {
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+        } else {
+            None
+        }
+        .unwrap_or_else(|| vec![item.full]);
+        let selected_drawings = accepted_story_chart_drawings(snapshot.xml())?;
+        let selected_index = selected_drawings
+            .iter()
+            .position(|(id, _, _)| *id == occurrence.drawing_id)
+            .ok_or_else(|| Error::Other("selected chart drawing disappeared".into()))?;
+        let mut spans = Vec::new();
+        for range in ranges {
+            let scope = story_namespace_scope_at(&source.xml, range.start)?;
+            let closed = close_content_fragment_namespaces(&source.xml[range.clone()], &scope)?;
+            let counterparts = accepted_story_chart_drawings(&closed)?;
+            if counterparts.len() != selected_drawings.len()
+                || counterparts
+                    .iter()
+                    .zip(&selected_drawings)
+                    .any(|((_, relationship, _), (_, expected, _))| relationship != expected)
+            {
+                return Err(Error::Other(
+                    "paired chart relationship order is asymmetric".into(),
+                ));
+            }
+            let (_, _, drawing) = &counterparts[selected_index];
+            let closed_offset = unique_chart_drawing_offset(&closed, drawing)?;
+            let source_offset =
+                range.start + unique_chart_drawing_offset(&source.xml[range], drawing)?;
+            let mut relationship =
+                word_chart_references(&closed)?
+                    .into_iter()
+                    .filter(|reference| {
+                        reference.in_chart_drawing
+                            && reference.relationship_id == occurrence.relationship_id
+                            && reference.value_span.start >= closed_offset
+                            && reference.value_span.end <= closed_offset + drawing.len()
+                    });
+            let span = relationship
+                .next()
+                .filter(|_| relationship.next().is_none())
+                .ok_or_else(|| Error::Other("chart relationship source span is ambiguous".into()))?
+                .value_span;
+            spans.push(
+                source_offset + span.start - closed_offset
+                    ..source_offset + span.end - closed_offset,
+            );
+        }
+        let uses = word_chart_references(&source.xml)?
+            .into_iter()
+            .filter(|reference| reference.relationship_id == occurrence.relationship_id)
+            .count();
+        let shared_id = uses > spans.len();
+        let graph_users = |part: &str| {
+            self.package
+                .part_rels
+                .iter()
+                .flat_map(|(owner, relationships)| {
+                    relationships.items.iter().map(move |rel| (owner, rel))
+                })
+                .filter(|(owner, rel)| {
+                    relationship_is_internal(rel)
+                        && OpcPackage::resolve_rel_target(owner, &rel.target)
+                            .eq_ignore_ascii_case(part)
+                })
+                .count()
+        };
+        let isolate_chart = shared_id || graph_users(chart_part) > 1;
+        let isolate_workbook = isolate_chart || graph_users(&workbook_part) > 1;
+
+        let mut candidate = self.clone_for_staging();
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+        let new_chart_part = if isolate_chart {
+            Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/charts",
+                "chart",
+                "xml",
+            )?
+        } else {
+            chart_part.clone()
+        };
+        let new_workbook_part = if isolate_workbook {
+            Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/embeddings",
+                "Workbook",
+                "xlsx",
+            )?
+        } else {
+            workbook_part
+        };
+        let mut relationships = candidate
+            .package
+            .get_part_rels(chart_part)
+            .cloned()
+            .ok_or_else(|| Error::Other("chart has no workbook relationship graph".into()))?;
+        for relationship in &mut relationships.items {
+            if relationship_is_internal(relationship) {
+                let target = if relationship.id == workbook_id {
+                    new_workbook_part.clone()
+                } else {
+                    let target = OpcPackage::resolve_rel_target(chart_part, &relationship.target);
+                    if !candidate.package.contains_part(&target) {
+                        return Err(Error::Other("chart related part is missing".into()));
+                    }
+                    target
+                };
+                if isolate_chart || relationship.id == workbook_id && isolate_workbook {
+                    relationship.target = relative_target(&new_chart_part, &target);
+                }
+            }
+        }
+        candidate
+            .package
+            .set_part_rels(&new_chart_part, relationships);
+        candidate.package.set_part(&new_chart_part, new_chart);
+        candidate.package.set_part(&new_workbook_part, new_workbook);
+        for (part, kind) in [
+            (&new_chart_part, content_types::CHART),
+            (&new_workbook_part, content_types::EMBEDDED_WORKBOOK),
+        ] {
+            if candidate.package.content_types.content_type_for(part) != Some(kind) {
+                candidate.package.content_types.add_override(part, kind);
+                Arc::make_mut(&mut candidate.identifiers).register_content_type_override(part);
+            }
+        }
+        let relationship_id = if shared_id {
+            let id = candidate.add_relative_internal_relationship_checked(
+                owner_part,
+                rel_types::CHART,
+                &new_chart_part,
+            )?;
+            let mut bytes = source.xml.into_owned();
+            spans.sort_by_key(|span| span.start);
+            for span in spans.into_iter().rev() {
+                bytes.splice(span, id.bytes());
+            }
+            set_story_source_xml(&mut candidate, owner_part, bytes)?;
+            id
+        } else {
+            if isolate_chart {
+                let relationship = candidate
+                    .package
+                    .get_or_create_part_rels(owner_part)
+                    .items
+                    .iter_mut()
+                    .find(|item| item.id == occurrence.relationship_id)
+                    .ok_or_else(|| {
+                        Error::Other("selected chart relationship disappeared".into())
+                    })?;
+                relationship.target = relative_target(owner_part, &new_chart_part);
+            }
+            occurrence.relationship_id.clone()
+        };
+        candidate.invalidate_layout();
+        Ok(Some((Box::new(candidate), relationship_id)))
+    }
+
     /// Owned chart snapshots in direct main-body paragraph and occurrence order.
     /// Related stories, tables and opaque wrappers are outside this finite scope.
     pub fn charts(&self) -> Result<Vec<(Option<i64>, oxml_chart::ChartData)>> {
@@ -84116,7 +84637,11 @@ impl Document {
                             == location.story.part_name
                 })
             })
-            .map(|relationship| relationship.id.as_str());
+            .map(|relationship| relationship.id.as_str())
+            .or_else(|| {
+                matches!(source.root_kind, StoryKind::Footnote | StoryKind::Endnote)
+                    .then_some(source.part_name.as_str())
+            });
         let input = self.build_layout_input_with_fonts(&[], options)?;
         // Only this concrete reader/writer constructor domain can name the
         // input owner. The independent wrapped reader above always ran first.
@@ -85537,6 +86062,36 @@ impl Document {
                 }
             };
 
+        let read_chart = |owner: &str, relationship: &oxml_opc::Relationship| {
+            if !relationship_is_internal(relationship) {
+                return Err(format!("non-internal target {}", relationship.target));
+            }
+            let target = OpcPackage::resolve_rel_target(owner, &relationship.target);
+            let xml = self
+                .package
+                .get_part(&target)
+                .ok_or_else(|| format!("missing target {target}"))?;
+            CT_ChartSpace::from_xml(xml)
+                .map(Box::new)
+                .map_err(|error| format!("malformed target {target}: {error}"))
+        };
+        let part_charts = |owner: &str, scope: &str| {
+            self.package
+                .get_part_rels(owner)
+                .into_iter()
+                .flat_map(|relationships| &relationships.items)
+                .filter(|relationship| {
+                    rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::CHART)
+                })
+                .map(|relationship| {
+                    (
+                        format!("{scope}\0{}", relationship.id),
+                        read_chart(owner, relationship),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+
         if let Some(rels) = self.package.get_part_rels(&self.doc_part_name) {
             for rel in &rels.items {
                 match rel.rel_type.as_str() {
@@ -85560,6 +86115,7 @@ impl Document {
                             headers.insert(rel.id.clone(), hf);
                         }
                         insert_part_images(&mut images, &rel.id, &part_name);
+                        charts.extend(part_charts(&part_name, &rel.id));
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::FOOTER) => {
                         if !active_header_footer_ids.contains(&rel.id)
@@ -85581,6 +86137,7 @@ impl Document {
                             footers.insert(rel.id.clone(), hf);
                         }
                         insert_part_images(&mut images, &rel.id, &part_name);
+                        charts.extend(part_charts(&part_name, &rel.id));
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::IMAGE) => {
                         if !relationship_is_internal(rel) {
@@ -85602,21 +86159,7 @@ impl Document {
                         }
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::CHART) => {
-                        let chart = if !relationship_is_internal(rel) {
-                            Err(format!("non-internal target {}", rel.target))
-                        } else {
-                            let part_name =
-                                OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
-                            match self.package.get_part(&part_name) {
-                                Some(xml) => {
-                                    CT_ChartSpace::from_xml(xml).map(Box::new).map_err(|error| {
-                                        format!("malformed target {part_name}: {error}")
-                                    })
-                                }
-                                None => Err(format!("missing target {part_name}")),
-                            }
-                        };
-                        charts.insert(rel.id.clone(), chart);
+                        charts.insert(rel.id.clone(), read_chart(&self.doc_part_name, rel));
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::HYPERLINK) => {
                         if rel.target_mode.as_ref().is_some_and(|m| m == "External") {
@@ -85629,6 +86172,7 @@ impl Document {
                         }
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        charts.extend(part_charts(&part_name, &part_name));
                         if let Some(xml) = self.package.get_part(&part_name) {
                             footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();
                             if let Some(stream) = &footnotes {
@@ -85647,6 +86191,7 @@ impl Document {
                         }
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        charts.extend(part_charts(&part_name, &part_name));
                         if let Some(xml) = self.package.get_part(&part_name) {
                             endnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();
                             if let Some(stream) = &endnotes {
@@ -86592,6 +87137,7 @@ struct WordChartReference {
     relationship_id: String,
     value_span: Range<usize>,
     owned: bool,
+    in_chart_drawing: bool,
 }
 
 fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
@@ -86619,22 +87165,24 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
                 let local = element.local_name().as_ref().to_vec();
                 // Only the supported direct paragraph/run/drawing owner grants
                 // authority. A qualified lookalike under any opaque ancestor does not.
-                let owned = namespace == oxml_chart::C_NS.as_bytes()
+                let in_chart_drawing = namespace == oxml_chart::C_NS.as_bytes()
                     && local == b"chart"
+                    && matches!(parents.as_slice(), [.., (frame_ns, frame, _), (graphic_ns, graphic, _), (data_ns, data, chart_uri)]
+                        if frame_ns == drawing_ns::WP.as_bytes()
+                            && matches!(frame.as_slice(), b"inline" | b"anchor")
+                            && graphic_ns == oxml_chart::A_NS.as_bytes()
+                            && graphic == b"graphic"
+                            && data_ns == oxml_chart::A_NS.as_bytes()
+                            && data == b"graphicData"
+                            && *chart_uri);
+                let owned = in_chart_drawing
                     && parents.len() == 6
                     && parents[0].0 == W_NS.as_bytes()
                     && parents[0].1 == b"p"
                     && parents[1].0 == W_NS.as_bytes()
                     && parents[1].1 == b"r"
                     && parents[2].0 == W_NS.as_bytes()
-                    && parents[2].1 == b"drawing"
-                    && parents[3].0 == drawing_ns::WP.as_bytes()
-                    && matches!(parents[3].1.as_slice(), b"inline" | b"anchor")
-                    && parents[4].0 == oxml_chart::A_NS.as_bytes()
-                    && parents[4].1 == b"graphic"
-                    && parents[5].0 == oxml_chart::A_NS.as_bytes()
-                    && parents[5].1 == b"graphicData"
-                    && parents[5].2;
+                    && parents[2].1 == b"drawing";
                 let previous_references = references.len();
                 let mut chart_data = false;
                 for attribute in element.attributes() {
@@ -86660,6 +87208,7 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
                             relationship_id: value.into_owned(),
                             value_span: before + start..before + end,
                             owned: owned && name.as_ref() == b"id",
+                            in_chart_drawing: in_chart_drawing && name.as_ref() == b"id",
                         });
                     }
                 }
@@ -86688,6 +87237,60 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
             _ => {}
         }
     }
+}
+
+fn accepted_story_chart_drawings(xml: &[u8]) -> Result<Vec<(u32, String, Vec<u8>)>> {
+    let paragraph = CT_P::from_xml_fragment(xml)?;
+    let mut charts = Vec::new();
+    for path in paragraph.accepted_run_paths() {
+        let Some(run) = paragraph.accepted_run(&path) else {
+            continue;
+        };
+        for drawing in run
+            .content
+            .iter()
+            .filter_map(|child| match child {
+                RunContent::Drawing(drawing) => Some(drawing),
+                _ => None,
+            })
+            .chain(run.alt_drawings.iter())
+        {
+            let facts = drawing
+                .inline
+                .as_ref()
+                .map(|drawing| (drawing.doc_pr_id, &drawing.chart_rel_id, &drawing.raw_xml))
+                .or_else(|| {
+                    drawing
+                        .anchor
+                        .as_ref()
+                        .map(|drawing| (drawing.doc_pr_id, &drawing.chart_rel_id, &drawing.raw_xml))
+                });
+            if let Some((drawing_id, Some(relationship), raw)) = facts {
+                let raw = raw
+                    .as_ref()
+                    .filter(|raw| !raw.is_empty() && drawing_id != 0)
+                    .ok_or_else(|| Error::Other("chart has no physical drawing identity".into()))?;
+                charts.push((drawing_id, relationship.clone(), raw.clone()));
+            }
+        }
+    }
+    let mut ordered = charts
+        .into_iter()
+        .map(|chart| Ok((unique_chart_drawing_offset(xml, &chart.2)?, chart)))
+        .collect::<Result<Vec<_>>>()?;
+    ordered.sort_by_key(|(offset, _)| *offset);
+    Ok(ordered.into_iter().map(|(_, chart)| chart).collect())
+}
+
+fn unique_chart_drawing_offset(xml: &[u8], drawing: &[u8]) -> Result<usize> {
+    let mut matches = xml
+        .windows(drawing.len())
+        .enumerate()
+        .filter_map(|(offset, candidate)| (candidate == drawing).then_some(offset));
+    matches
+        .next()
+        .filter(|_| matches.next().is_none())
+        .ok_or_else(|| Error::Other("chart drawing has no unique physical source".into()))
 }
 
 fn chart_with_workbook_relationship(

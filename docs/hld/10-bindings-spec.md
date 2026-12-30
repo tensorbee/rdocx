@@ -6166,6 +6166,28 @@ It needs no family alias, new API or rewrite of the run's document semantics.
 API inputs, exact license authorization, immutable snapshots and own-renderer
 face selection retain their contracts.
 
+## Checked Word chart insertion and editing
+
+Python `Document.insert_chart_at(position, chart_type, chart_data, width,
+height)` uses the body chart type and data conversion with explicit EMU
+dimensions. It returns a frozen `ChartOccurrence`. `Document.story_charts()`
+returns a tuple of fresh occurrences, and `set_story_chart_data` edits the
+worksheet-backed data of the selected occurrence and returns its successor.
+The existing direct-body `charts()` inventory and `add_chart(..., after=...)`
+keep their selection rules.
+
+WASM `insertChartAt(position, chart)` accepts a checked story position and
+`WasmChartOptions` with a chart kind, dimensions in EMUs, and a typed
+`WasmChartData` value. `storyCharts()` returns opaque
+`WasmChartOccurrence` values with the owning part, drawing identity and chart
+type. `setStoryChartData(occurrence, data)` uses the same data conversion.
+Both Word setters apply explicit supported appearance fields and retain
+omitted formatting. An ambiguous imported property refuses before either
+the chart or workbook changes. Python chart occurrence values are final
+and issued by document operations.
+Both bindings refuse positions and occurrences from another document or a
+stale generation and preserve the current snapshot on refusal.
+
 ## Word chart text export
 
 Rust `Document::to_html_with_diagnostics`,

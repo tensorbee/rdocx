@@ -6289,6 +6289,26 @@ so complete-inventory scaling does not imply global linearity. Current-source
 wheels, strict typing, WASM, deterministic hashes and verified Word archives
 are separate gates.
 
+## Word story chart controls
+
+A cell and a header use contrasting chart bars and intentionally share a
+relationship ID spelling. Reopened tests follow both the physical chart
+relationship and the chart's embedded workbook relationship, compare cached
+values with worksheet cells, and require both positioned bar colours. Other
+controls insert in body, nested cells, header, footer, notes and paired text
+boxes. Invalid data, stale positions and comment insertion must leave the
+whole package unchanged. The shared chart and shared workbook cases compare
+the untouched neighbour's XML and workbook bytes after the selected edit.
+Checked note measurements also resolve chart IDs from their physical part.
+A different main-part chart with the same spelling supplies a distinct
+diagnostic. Appearance-only edits verify the selected formatting, preserved
+omitted and opaque properties, and an unchanged worksheet. Strict and
+Transitional chart controls check expanded child names after adding styles,
+replacing caches, adding a series and repeating a text formatting edit.
+Conflicting imported appearance verifies exact rollback. The scoped binding fixtures use
+the same checked cell and header contract. Pinned Word layout and final
+installed binding acceptance remain sprint gates.
+
 ## Word table, picture and paired-owner controls
 
 Table controls distinguish logical grid columns from physical cell vectors, reference-before and reference-after insertion, omitted boundaries, unequal widths, rectangular merges, empty vertical-merge rows and unmerged split no-ops. Invalid topology, opaque formatting cloning and late owner failures require exact whole-package rollback. Native and installed controls preserve source properties, bookmarks, related owners and reopen behavior.

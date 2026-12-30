@@ -4000,13 +4000,18 @@ Imported format spellings are not rewritten.
 
 ## Word chart pagination
 
-The Word layout input owns document-scoped parsed chart targets, the effective
-DrawingML theme, and the standard DrawingML colour map. The paragraph engine
+The Word layout input owns parsed chart targets scoped to the relationship
+source, the effective DrawingML theme, and the standard DrawingML colour map.
+Header, footer and note layout carry the related part scope through table and
+text-box layout. A local relationship ID can denote different charts in two
+stories. The paragraph engine
 renders a chart into a local `Group` with the same `FontManager` used for the
 surrounding document. `InlineItem::Group` and `LineItem::Group` carry the
 result through shared line breaking with the same width, height, ascent, and
 descent rules as an image. Pagination translates the local group to the
-resolved line position without changing its children.
+resolved line position without changing its children. Checked measurement of
+footnote and endnote items uses the same chart owner and retains existing
+note image and grid measurement behavior.
 
 An informative inline image or chart uses the additive `Figure` variant in
 the same non-exhaustive inline and line enums. The variant carries alternate

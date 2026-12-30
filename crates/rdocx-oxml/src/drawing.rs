@@ -5256,12 +5256,20 @@ fn chart_relationship_id(xml: &[u8]) -> Result<Option<String>> {
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
+    let mut graphic = false;
     let mut chart_graphic_data_depth = None;
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
         match event {
             Event::Start(ref element) => {
-                if chart_graphic_data_depth.is_none()
+                // The chart belongs to this frame only when it is its direct graphic payload.
+                // A text box frame can contain a distinct chart drawing in its own story.
+                if depth == 1 {
+                    graphic = namespace_matches(&namespace, drawing_ns::A, b"a")
+                        && matches_local_name(element.name().as_ref(), b"graphic");
+                }
+                if depth == 2
+                    && graphic
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                     && graphic_data_uri_is_chart(element)?

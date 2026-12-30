@@ -130,8 +130,11 @@ impl CT_TextBody {
                             && !(root_local_name == b"t"
                                 && uri
                                     == "http://schemas.openxmlformats.org/drawingml/2006/diagram")
-                            && !(root_local_name == b"txPr"
-                                && uri == "http://schemas.openxmlformats.org/drawingml/2006/chart")
+                            && !(matches!(root_local_name, b"txPr" | b"rich")
+                                && oxml_core::xml::is_same_ooxml_namespace_str(
+                                    uri,
+                                    "http://schemas.openxmlformats.org/drawingml/2006/chart",
+                                ))
                             && !(root_local_name == b"txBody"
                                 && uri
                                     == "http://schemas.microsoft.com/office/powerpoint/2018/8/main")
@@ -140,12 +143,13 @@ impl CT_TextBody {
                             "foreign text body namespace".to_owned(),
                         ));
                     }
-                    let parsed = Self::from_element(
-                        &mut reader,
-                        root_local_name,
-                        &element,
-                        &TextNamespaceScope::inherited(inherited),
-                    )?;
+                    let mut inherited = TextNamespaceScope::inherited(inherited);
+                    inherited.strict_chart_text = matches!(root_local_name, b"txPr" | b"rich")
+                        && scope.iter().any(|(name, uri)| {
+                            name == prefix && uri == "http://purl.oclc.org/ooxml/drawingml/chart"
+                        });
+                    let parsed =
+                        Self::from_element(&mut reader, root_local_name, &element, &inherited)?;
                     text_reject_trailing(&mut reader)?;
                     return Ok(parsed);
                 }

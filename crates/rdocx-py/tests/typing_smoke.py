@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, assert_type
 
+import rdocx
 from rdocx.enum.dml import MSO_COLOR_TYPE
 
 from rdocx import (
@@ -885,3 +886,26 @@ def _word_compatibility_authoring(
     owner.set_compatible_image_watermark_for(
         0, png, "preview.png", "modern_only", width=extent, height=extent,
     )
+
+
+def _story_chart_owners(
+    document: rdocx.Document, position: rdocx.StoryRunPosition,
+) -> tuple[rdocx.ChartOccurrence, ...]:
+    data = rdocx.CategoryChartData()
+    data.categories = ["A", "B"]
+    data.add_series("Market", (1, 2))
+    chart = document.insert_chart_at(position, 51, data, 1841500, 927100)
+    _: int | None = chart.chart_type
+    document.set_story_chart_data(chart, data)
+    return document.story_charts()
+
+
+
+def _chart_snapshots_remain_factory_only() -> None:
+    rdocx.ChartOccurrence()  # type: ignore[call-arg]
+
+    class _ChartSubclass(rdocx.Chart):  # type: ignore[misc]
+        pass
+
+    class _OccurrenceSubclass(rdocx.ChartOccurrence):  # type: ignore[misc]
+        pass

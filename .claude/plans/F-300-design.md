@@ -137,8 +137,15 @@ style and axis rules before publishing either the chart or workbook.
 Expose `Document.set_story_chart_data(occurrence, chart_data) ->
 ChartOccurrence` and `WasmDocument.setStoryChartData(occurrence, data: WasmChartData):
 WasmChartOccurrence` as the owner-checked data mutation. The JS data
-argument carries categories, series and the same supported styles. It has
-no insertion position or dimensions. Require the same basic data fields
+argument carries categories, series and the same supported styles. Explicit
+appearance fields edit their selected ChartML properties. Omitted fields
+retain source formatting. Ambiguous imported formatting that cannot be
+edited while retaining its unrelated markup refuses atomically. Generated
+chart and text properties follow the physical part's Strict or Transitional
+namespace dialect. A retained property with conflicting namespace authority
+or a Strict text color without an editable RGB value refuses atomically. The
+existing PowerPoint data-only replacement remains unchanged. The setter
+has no insertion position or dimensions. Require the same basic data fields
 in both bindings. Empty or non-finite series that the native validator
 rejects must fail without changing a serialized document.
 
@@ -226,9 +233,9 @@ New authored fixtures are scoped. Existing body chart outputs should stay unchan
 
 ## Implementation checklist
 
-- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
-- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
-- [ ] Record native evidence obligations for the integrated gate.
+- [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [x] Add named scoped regressions for successful cases and refusal without partial writes.
+- [x] Record native evidence obligations for the integrated gate.
 
 ## Decisions
 

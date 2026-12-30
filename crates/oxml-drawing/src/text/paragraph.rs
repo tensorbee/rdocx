@@ -208,6 +208,7 @@ pub(crate) struct TextNamespaceScope {
     pub(crate) physical: Vec<(String, String)>,
     lookup: Vec<(String, String)>,
     pub(crate) fixed_list_style_children: bool,
+    pub(crate) strict_chart_text: bool,
 }
 
 impl TextNamespaceScope {
@@ -216,6 +217,7 @@ impl TextNamespaceScope {
             physical: bindings.to_vec(),
             lookup: bindings.to_vec(),
             fixed_list_style_children: false,
+            strict_chart_text: false,
         }
     }
 }
@@ -241,6 +243,7 @@ pub(crate) fn text_fragment_scope(
         physical,
         lookup,
         fixed_list_style_children: inherited.fixed_list_style_children,
+        strict_chart_text: inherited.strict_chart_text,
     })
 }
 
@@ -252,9 +255,14 @@ pub(crate) fn text_owned_name(
     let name = start.name();
     let raw = std::str::from_utf8(name.as_ref()).map_err(OxmlError::from)?;
     let (prefix, local) = raw.split_once(':').unwrap_or(("", raw));
+    let drawing_namespace = if inherited.strict_chart_text {
+        "http://purl.oclc.org/ooxml/drawingml/main"
+    } else {
+        A_NS
+    };
     let owned = scope
         .iter()
-        .any(|(name, uri)| name == prefix && uri == A_NS);
+        .any(|(name, uri)| name == prefix && uri == drawing_namespace);
     // List-style typed descendants use fixed-prefix lower-level writers.
     // Opaque nodes and ordinary paragraph/run alias preservation are unchanged.
     if owned

@@ -6913,15 +6913,26 @@ impl Engine {
         related_story_scope: Option<&str>,
         media: &MediaRegistry,
     ) -> Result<(f64, Vec<Diagnostic>)> {
-        let scoped_media = related_story_scope.map(|scope| media.scoped_to_part(scope));
+        let note_chart_scope = related_story_scope.filter(|scope| {
+            input.story_part_names.iter().any(|(story, part)| {
+                matches!(
+                    story,
+                    WordStory::Footnote { .. } | WordStory::Endnote { .. }
+                ) && part == scope
+            })
+        });
+        let related_media_scope = related_story_scope.filter(|_| note_chart_scope.is_none());
+        let scoped_media = related_media_scope
+            .map(|scope| media.scoped_to_part(scope))
+            .or_else(|| note_chart_scope.map(|scope| media.scoped_to_note_charts(scope)));
         let media = scoped_media.as_ref().unwrap_or(media);
         let mut numbering = NumberingState::new();
         let mut diagnostics = Vec::new();
         // Caller-width measurement loads what whole-document layout loads, so
         // it reads the body section's grid rather than measuring ungridded. A
-        // related story measures ungridded, because that is what header,
-        // footer and note layout does with the same content.
-        let doc_grid = if related_story_scope.is_none() {
+        // header or footer measures ungridded. A note chart scope leaves
+        // established grid and image measurement behavior in place.
+        let doc_grid = if related_media_scope.is_none() {
             input
                 .document
                 .body
@@ -6931,7 +6942,7 @@ impl Engine {
         } else {
             None
         };
-        let allow_singleton_script = related_story_scope.is_none()
+        let allow_singleton_script = related_media_scope.is_none()
             // The physical role is the actual slot reference, never the
             // payload allocation, which another slot or input may share.
             && matches!(input.document.body.content.as_slice(), [owner] if std::ptr::eq(owner, content))
@@ -22988,6 +22999,7 @@ fn render_word_chart(
     width: f64,
     height: f64,
     input: &LayoutInput,
+    media: &MediaRegistry,
     fm: &mut FontManager,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<GroupElement> {
@@ -22997,7 +23009,13 @@ fn render_word_chart(
         width,
         height,
     };
-    let rendered = match input.charts.get(relationship_id) {
+    let scoped_key = media
+        .chart_scope()
+        .map(|scope| format!("{scope}\0{relationship_id}"));
+    let chart = input
+        .charts
+        .get(scoped_key.as_deref().unwrap_or(relationship_id));
+    let rendered = match chart {
         Some(Ok(chart)) => oxml_chart::render_chart(
             &chart.chart,
             bounds,
@@ -23007,11 +23025,14 @@ fn render_word_chart(
         )
         .map_err(|error| error.to_string()),
         Some(Err(message)) => Err(message.clone()),
-        None => Err("relationship was not resolved from the document part".to_owned()),
+        None => Err(match media.chart_scope() {
+            Some(scope) => format!("relationship was not resolved from related story {scope}"),
+            None => "relationship was not resolved from the document part".to_owned(),
+        }),
     };
     match rendered {
         Ok(group) => {
-            if let Some(Ok(chart)) = input.charts.get(relationship_id) {
+            if let Some(Ok(chart)) = chart {
                 for code in oxml_chart::unsupported_number_formats(&chart.chart)
                     .map_err(|error| LayoutError::Layout(error.to_string()))?
                 {
@@ -23386,7 +23407,15 @@ fn layout_inline_drawing(
                 width,
                 height,
                 baseline: None,
-                group: render_word_chart(relationship_id, width, height, input, fm, diagnostics)?,
+                group: render_word_chart(
+                    relationship_id,
+                    width,
+                    height,
+                    input,
+                    media,
+                    fm,
+                    diagnostics,
+                )?,
             },
             None,
         )
@@ -25287,6 +25316,7 @@ fn collect_anchored_drawings_with_break_group(
                 anchor_width,
                 anchor_height,
                 input,
+                media,
                 fm,
                 diagnostics,
             )?)
