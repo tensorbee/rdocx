@@ -193,6 +193,7 @@ installed wheel validation.
 
 ## HLD impact
 
+- `docs/hld/02-scope-and-non-goals.md`, capability row DOCX-067.
 - `docs/hld/10-bindings-spec.md`
 - `docs/hld/04-opc-and-packaging.md`
 - `docs/hld/08-rendering-spec.md`
@@ -200,6 +201,14 @@ installed wheel validation.
 - `docs/hld/12-testing-strategy.md`
 
 ## Risk routing
+
+At the first completion record, reconcile its capability row and the
+expected active-owner inventory in the existing
+`test_every_incomplete_modern_docx_row_has_one_live_owner` policy test.
+Record the actual implementation coverage. Keep final native and
+package evidence pending until its real observations pass. Run that
+policy assertion and the closed-classification evidence assertion at
+the affected source and metadata boundaries.
 
 Public API, typed chart data, cross-consumer workbook agreement, schema placement and native oracle. Check package metadata and relationships after edit, reopen and removal.
 
