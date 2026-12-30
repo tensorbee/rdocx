@@ -23,10 +23,11 @@ selector on the F-297/F-298 and watermark authoring routes. It chooses
 of the existing caller. Use the native schema wrapper even when
 there is no optional legacy representation. The WordprocessingShape and
 WordprocessingGroup extensions use a run-owned AlternateContent choice and
-legacy picture fallback as specified by Microsoft. Never emit a bare
-extension payload by stripping its required wrapper. Reject
-`ModernOnly` for those extension kinds if it would omit a required
-representation. For an explicit supported shape fallback, emit the one
+a legacy picture fallback for admitted compatibility requests. Keep the
+namespace-resolvable choice for both modes. The default rich root box
+keeps its existing fallback. Choice-only WPG was confirmed in Word and
+remains the default for groups and connectors. An explicit required
+fallback for either kind is refused. For an explicit supported shape fallback, emit the one
 modeled choice before the modeled legacy fallback. Declare the required
 choice prefix where it actually resolves.
 
@@ -44,10 +45,15 @@ and [Office picture extensions](https://learn.microsoft.com/hu-hu/openspecs/offi
 Use the existing Word text-box DrawingML/VML pair as the first control.
 For shapes and watermarks, the corresponding typed modern and legacy
 producers must agree on the shared placement and paint properties that
-each producer actually supports. For SVG use the authored SVG and a
-caller-provided raster preview when explicitly selecting fallback. Validate
-the inputs and associate both assets with the physical part receiving the
-picture. Reject unsupported pairs before altering any owner or relationship.
+each producer actually supports. The admitted shape is an unrotated rectangle
+with explicit, untransformed solid sRGB fill and a positive basic solid
+sRGB outline. It uses an unaligned page-relative anchor with no wrap
+distances or layering overrides. Explicit rich horizontal text boxes
+reuse the existing paragraph producer and support inline placement or
+the same bounded page anchor. Refuse flipped text.
+For SVG use the authored SVG and a caller-provided, decodable single-frame
+PNG preview in either mode. Associate both assets with the physical part
+receiving the picture. Reject unsupported pairs before altering any owner or relationship.
 Imported wrappers keep their original unknown branches and order during
 unrelated edits. Generated wrappers use the new typed contract and expose
 no raw wrapper input.
@@ -97,9 +103,21 @@ replacement of one existing fallback. The Python route takes an owned
 paragraph story item and zero-based drawing ordinal. WASM takes a
 `WasmStoryParagraph` and ordinal. Resolve the accepted occurrence
 before reading its compatibility branch, and reject offsets outside the
-qualified paragraph. Only a supported shape or box fallback with matching
-payload kind can replace that branch. Copy every unsupported choice
-literally in its original order. Do not expose raw wrapper XML.
+qualified paragraph. Within a run, retained drawing siblings retain their
+physical order even when they share the same typed child boundary. Only a
+supported rectangle or box fallback with matching payload kind can replace
+that branch. A box fallback must have one VML textbox and one Word text
+story. It must correlate uniquely with retained
+source in the checked paragraph. Replacement values use the existing typed
+shape and rich text-box inputs and must agree with the existing transform.
+The edit touches only the rectangle's explicit fill and outline values or
+the modeled Word story inside the legacy textbox. Other attributes,
+producer types, comments and compatibility choices keep their literal
+source in its original order. Unmodeled markup inside the requested
+story replacement causes refusal. Reopened typed stories remain editable
+with their rich run formatting and qualified Word names. The VML story
+opening determines the effective Word namespace for the replacement.
+Do not expose raw wrapper XML.
 
 Expose text and image watermark compatibility on additive
 `set_compatible_text_watermark_for` and
@@ -109,6 +127,16 @@ Bindings take the section index, header variant, and same typed text or
 image options, with EMU sizes. Return an ordinary error for a stale or
 unsupported owner, unrepresentable required fallback, or invalid
 input. Publish both branches and any owner-local relationships together.
+Explicit paired text uses the Word `_x0000_t136` type with the admitted
+0.5 opacity. A conflicting external type in the physical header refuses
+the new branch. Explicit paired image authoring admits a decodable
+single-frame PNG. Its original image stays on the modern blip. The
+fallback uses an owner-local PNG with its original straight color samples
+and per-pixel alpha multiplied by the requested opacity. Modern-only
+and older watermark routes keep their existing inputs and defaults.
+The paired modern occurrence participates in ordinary picture inventory.
+Use the dedicated watermark setter to resize or replace an exact
+source-qualified pair. Ordinary pictures elsewhere stay editable.
 
 ### Compatibility matrix to qualify
 
@@ -148,7 +176,7 @@ behavior. Authoring, reopen and render comparisons remain due.
 
 ## Dependency readiness
 
-F-298 is pending. Use its supported shape kinds and owner transaction after its provider checkpoint.
+F-298 passed its local provider checkpoint before F-299 started.
 
 ## Acceptance criteria
 
@@ -176,6 +204,8 @@ Scoped RED and GREEN cases
 - `word_alternate_choice_and_fallback_same_owner` in the existing `rdocx` `regression_test` suite.
 - `word_legacy_projection_preserves_unknown_sibling` in the existing `rdocx` `regression_test` suite.
 - `word_fallback_requires_modeled_payload` in the existing `rdocx` `regression_test` suite.
+- `word_fallback_repeats_styled_edits_in_physical_namespace_scope` and
+  `word_paired_watermark_resize_guard_uses_physical_header_owner` in that suite.
 
 Round-trip. Every choice and fallback pair must be schema ordered, relationship complete and accepted by pinned modern and compatibility oracles.
 
@@ -224,9 +254,9 @@ Existing imported and default writer paths should stay unchanged.
 
 ## Implementation checklist
 
-- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
-- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
-- [ ] Record native evidence obligations for the integrated gate.
+- [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [x] Add named scoped regressions for successful cases and refusal without partial writes.
+- [x] Record native evidence obligations for the integrated gate.
 
 ## Decisions
 

@@ -1518,6 +1518,7 @@ dependencies = [
  "oxml-opc",
  "oxml-pdf",
  "oxml-sml",
+ "png",
  "pulldown-cmark",
  "quick-xml",
  "rdocx-html",

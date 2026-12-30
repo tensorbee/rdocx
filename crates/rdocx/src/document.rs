@@ -719,6 +719,13 @@ pub struct PictureOptions {
     pub decorative: bool,
 }
 
+/// Select the legacy representation of a newly authored Word drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawingCompatibility {
+    ModernOnly,
+    ModernWithFallback,
+}
+
 /// Visual properties and layout flags for one newly authored picture.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PictureAppearance {
@@ -731,6 +738,7 @@ pub struct PictureAppearance {
     pub outer_shadow: Option<oxml_drawing::effect::CT_OuterShadowEffect>,
     pub allow_overlap: Option<bool>,
     pub layout_in_cell: Option<bool>,
+    pub compatibility: Option<DrawingCompatibility>,
 }
 
 /// A checked Word drawing, including its physical inline or floating frame.
@@ -744,6 +752,7 @@ pub struct DrawingOptions {
     pub title: Option<String>,
     pub decorative: bool,
     pub payload: DrawingPayload,
+    pub compatibility: Option<DrawingCompatibility>,
 }
 
 impl DrawingOptions {
@@ -757,6 +766,7 @@ impl DrawingOptions {
             title: None,
             decorative: false,
             payload,
+            compatibility: None,
         }
     }
 }
@@ -798,6 +808,13 @@ pub enum DrawingPayload {
     TextBox(DrawingTextBox),
     Group(DrawingGroup),
     Connector(Box<DrawingConnector>),
+}
+
+/// Typed replacement for the legacy branch of a checked Word drawing.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingFallback {
+    Shape(Box<DrawingShape>),
+    TextBox(DrawingTextBox),
 }
 
 /// An ordinary shape. Its key is for connector lookup and stays out of XML.
@@ -1408,6 +1425,171 @@ fn styled_picture_properties(
     Ok(Some(properties))
 }
 
+fn decode_compatibility_png(data: &[u8]) -> Result<(png::Info<'static>, Vec<u8>)> {
+    const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
+    let invalid = || Error::Other("compatibility requires a decodable single-frame PNG".into());
+    if !crate::epub::valid_png_structure(data) {
+        return Err(invalid());
+    }
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(data));
+    decoder.set_transformations(png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().map_err(|_| invalid())?;
+    if reader.info().animation_control.is_some() {
+        return Err(invalid());
+    }
+    let length = reader
+        .output_buffer_size()
+        .filter(|&size| size <= MAX_FRAME_BYTES)
+        .ok_or_else(invalid)?;
+    let mut pixels = vec![0; length];
+    let info = reader.next_frame(&mut pixels).map_err(|_| invalid())?;
+    reader.finish().map_err(|_| invalid())?;
+    pixels.truncate(info.buffer_size());
+    let mut output = png::Info::with_size(info.width, info.height);
+    output.color_type = info.color_type;
+    output.bit_depth = info.bit_depth;
+    let source = reader.info();
+    output.source_gamma = source.source_gamma;
+    output.source_chromaticities = source.source_chromaticities;
+    output.srgb = source.srgb;
+    output.icc_profile = source
+        .icc_profile
+        .clone()
+        .map(|profile| Cow::Owned(profile.into_owned()));
+    output.exif_metadata = source
+        .exif_metadata
+        .clone()
+        .map(|metadata| Cow::Owned(metadata.into_owned()));
+    output.pixel_dims = source.pixel_dims;
+    Ok((output, pixels))
+}
+
+fn alpha_png_watermark(data: &[u8], opacity: f64) -> Result<Vec<u8>> {
+    let (info, mut pixels) = decode_compatibility_png(data)?;
+    if !matches!(
+        info.color_type,
+        png::ColorType::Rgba | png::ColorType::GrayscaleAlpha
+    ) {
+        return Err(Error::Other(
+            "watermark PNG does not provide a qualified alpha channel".into(),
+        ));
+    }
+    if opacity == 1.0 {
+        return Ok(data.to_vec());
+    }
+    let sample_size = if info.bit_depth == png::BitDepth::Sixteen {
+        2
+    } else {
+        1
+    };
+    let bytes_per_pixel = info.color_type.samples() * sample_size;
+    for pixel in pixels.chunks_exact_mut(bytes_per_pixel) {
+        match &mut pixel[bytes_per_pixel - sample_size..] {
+            [alpha] => *alpha = (f64::from(*alpha) * opacity).round() as u8,
+            [high, low] => {
+                let alpha = u16::from_be_bytes([*high, *low]);
+                [*high, *low] = ((f64::from(alpha) * opacity).round() as u16).to_be_bytes();
+            }
+            _ => {
+                return Err(Error::Other(
+                    "watermark PNG alpha size is unsupported".into(),
+                ));
+            }
+        }
+    }
+    let encode_error = |error: png::EncodingError| {
+        Error::Other(format!("cannot encode watermark fallback PNG: {error}"))
+    };
+    let mut output = Vec::new();
+    let mut writer = png::Encoder::with_info(&mut output, info)
+        .map_err(encode_error)?
+        .write_header()
+        .map_err(encode_error)?;
+    writer.write_image_data(&pixels).map_err(encode_error)?;
+    writer.finish().map_err(encode_error)?;
+    Ok(output)
+}
+
+fn header_has_vml_text_watermark_type(xml: &[u8], replaced: Option<&Range<usize>>) -> Result<bool> {
+    let mut reader = NsReader::from_reader(xml);
+    loop {
+        let offset = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        match event {
+            Event::Start(element) | Event::Empty(element)
+                if element.local_name().as_ref() == b"shapetype"
+                    && matches!(namespace, ResolveResult::Bound(uri)
+                        if uri.as_ref() == b"urn:schemas-microsoft-com:vml")
+                    && !replaced.is_some_and(|span| span.contains(&offset)) =>
+            {
+                if let Some(id) = element
+                    .try_get_attribute("id")
+                    .map_err(rdocx_oxml::OxmlError::from)?
+                    && id
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                        .map_err(rdocx_oxml::OxmlError::from)?
+                        == "_x0000_t136"
+                {
+                    return Ok(true);
+                }
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
+fn validate_svg_picture_source(svg: &[u8]) -> Result<()> {
+    use quick_xml::events::Event;
+    use quick_xml::name::ResolveResult;
+
+    oxml_core::xml::validate_strict_xml_1_0(svg)
+        .map_err(|error| Error::Other(format!("invalid SVG source: {error:?}")))?;
+    let mut reader = quick_xml::NsReader::from_reader(svg);
+    let mut open = 0usize;
+    let mut root = false;
+    loop {
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        match event {
+            Event::Start(ref tag) | Event::Empty(ref tag) => {
+                if open == 0 {
+                    if root
+                        || tag.local_name().as_ref() != b"svg"
+                        || !matches!(namespace, ResolveResult::Bound(value)
+                            if value.as_ref() == b"http://www.w3.org/2000/svg")
+                    {
+                        return Err(Error::Other(
+                            "SVG picture requires one qualified svg root".into(),
+                        ));
+                    }
+                    root = true;
+                }
+                if matches!(event, Event::Start(_)) {
+                    open += 1;
+                }
+            }
+            Event::End(_) => {
+                open = open
+                    .checked_sub(1)
+                    .ok_or_else(|| Error::Other("invalid SVG source closing tag".into()))?;
+            }
+            Event::Comment(_) | Event::PI(_) | Event::Decl(_) => {}
+            Event::Text(ref text) if open > 0 || text.iter().all(u8::is_ascii_whitespace) => {}
+            Event::CData(_) | Event::GeneralRef(_) if open > 0 => {}
+            Event::Eof if root && open == 0 => return Ok(()),
+            _ => {
+                return Err(Error::Other(
+                    "SVG picture requires a complete SVG document".into(),
+                ));
+            }
+        }
+    }
+}
+
 fn validate_picture_options(options: &PictureOptions) -> Result<()> {
     if options.width.to_emu() <= 0 || options.height.to_emu() <= 0 {
         return Err(Error::Other(
@@ -1535,7 +1717,14 @@ fn apply_picture_anchor(anchor: &mut CT_Anchor, options: PictureAnchor) {
 
 // Locate only the unchanged API-owned alternate representation. Raw unrelated
 // header content and any edits outside this exact owner remain outside the splice.
-fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {
+struct AuthoredDrawingmlWatermark {
+    span: Range<usize>,
+    id: u32,
+    description: Range<usize>,
+    fingerprint: Range<usize>,
+}
+
+fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<AuthoredDrawingmlWatermark>> {
     let mut reader = quick_xml::NsReader::from_reader(xml);
     let mut depth = 0usize;
     struct WatermarkOwner {
@@ -1640,20 +1829,34 @@ fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {
                         let text = std::str::from_utf8(&xml[start..end])
                             .map_err(|error| Error::Other(error.to_string()))?;
                         let attribute = format!(" descr=\"{description}\"");
-                        let checksum = description
+                        let checksum_source = description
                             .strip_prefix("rdocx-watermark-text-v1:")
                             .or_else(|| description.strip_prefix("rdocx-watermark-image-v1:"))
-                            .and_then(|value| value.parse::<u64>().ok())
                             .ok_or_else(|| {
                                 Error::Other("watermark source qualification is invalid".into())
                             })?;
-                        if text.matches(&attribute).count() != 1
-                            || structural_fingerprint(text.replacen(&attribute, "", 1).as_bytes())?
-                                != checksum
-                        {
+                        let checksum = checksum_source.parse::<u64>().map_err(|_| {
+                            Error::Other("watermark source qualification is invalid".into())
+                        })?;
+                        let mut matches = text.match_indices(&attribute);
+                        let description_start = matches
+                            .next()
+                            .map(|(offset, _)| start + offset)
+                            .filter(|_| matches.next().is_none());
+                        let Some(description_start) = description_start.filter(|_| {
+                            structural_fingerprint(text.replacen(&attribute, "", 1).as_bytes()).ok()
+                                == Some(checksum)
+                        }) else {
                             return Err(Error::Other("API watermark has opaque or externally changed source, replacement refused".into()));
-                        }
-                        selected = Some((start..end, id));
+                        };
+                        let description_end = description_start + attribute.len();
+                        selected = Some(AuthoredDrawingmlWatermark {
+                            span: start..end,
+                            id,
+                            description: description_start..description_end,
+                            fingerprint: description_end - 1 - checksum_source.len()
+                                ..description_end - 1,
+                        });
                     }
                 }
             }
@@ -1662,6 +1865,61 @@ fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {
         }
     }
     Ok(selected)
+}
+
+fn qualified_paired_image_watermark(xml: &[u8]) -> Option<&[u8]> {
+    let owner = drawingml_watermark_span(xml).ok()??;
+    let span = &xml[owner.span];
+    (span.starts_with(b"<mc:AlternateContent ")
+        && xml[owner.description].starts_with(b" descr=\"rdocx-watermark-image-v1:"))
+    .then_some(span)
+}
+
+const PAIRED_WATERMARK_EDIT: &str =
+    "use the compatible image watermark setter to edit a paired watermark";
+
+fn refresh_authored_watermark_drawing_id(
+    xml: &[u8],
+    edits: &mut Vec<(usize, usize, Vec<u8>)>,
+) -> Result<()> {
+    if !edits
+        .iter()
+        .any(|(start, end, value)| xml[*start..*end] != *value)
+        || !xml
+            .windows(b"rdocx-watermark-".len())
+            .any(|bytes| bytes == b"rdocx-watermark-")
+    {
+        return Ok(());
+    }
+    // Ordinary canonicalization must continue to preserve externally edited
+    // branches. Only the exact, currently qualified producer may be refreshed
+    // after its own known wp:docPr ID splice.
+    let Ok(Some(owner)) = drawingml_watermark_span(xml) else {
+        return Ok(());
+    };
+    let mut changes = edits.iter().filter(|(start, end, value)| {
+        *start >= owner.span.start && *end <= owner.span.end && xml[*start..*end] != *value
+    });
+    let Some((start, end, value)) = changes.next() else {
+        return Ok(());
+    };
+    if changes.next().is_some()
+        || *end > owner.description.start
+        || xml[*start..*end] != *owner.id.to_string().as_bytes()
+    {
+        return Ok(());
+    }
+    let offset = owner.span.start;
+    let mut normalized = xml[owner.span].to_vec();
+    normalized.drain(owner.description.start - offset..owner.description.end - offset);
+    normalized.splice(*start - offset..*end - offset, value.iter().copied());
+    let fingerprint = structural_fingerprint(&normalized)?;
+    edits.push((
+        owner.fingerprint.start,
+        owner.fingerprint.end,
+        fingerprint.to_string().into_bytes(),
+    ));
+    Ok(())
 }
 
 fn authored_text_box_alternate_content(
@@ -1800,6 +2058,594 @@ fn authored_text_box_fallback(
         vml_direction = vml_direction,
         paragraphs = paragraphs,
     )
+}
+
+fn compatible_vml_position(anchor: PictureAnchor) -> Result<String> {
+    if anchor.horizontal_relative_from != DrawingHorizontalRelativeFrom::Page
+        || anchor.vertical_relative_from != DrawingVerticalRelativeFrom::Page
+        || anchor.horizontal_alignment.is_some()
+        || anchor.vertical_alignment.is_some()
+        || anchor.wrap != DrawingWrap::None
+        || [
+            anchor.distance_top,
+            anchor.distance_bottom,
+            anchor.distance_left,
+            anchor.distance_right,
+        ]
+        .into_iter()
+        .any(|distance| distance.to_emu() != 0)
+        || anchor.behind_text
+        || anchor.relative_height != 0
+    {
+        return Err(Error::Other("compatible drawing requires an unaligned page anchor with no wrap distances or layering overrides".into()));
+    }
+    Ok(format!(
+        "position:absolute;margin-left:{}pt;margin-top:{}pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;mso-wrap-style:none;z-index:1;",
+        anchor.horizontal_offset.to_pt(),
+        anchor.vertical_offset.to_pt(),
+    ))
+}
+
+fn compatible_vml_color(fill: Option<&oxml_drawing::fill::Fill>) -> Result<String> {
+    use oxml_drawing::color::ColorChoice;
+    use oxml_drawing::fill::Fill;
+
+    if let Some(Fill::Solid(solid)) = fill
+        && let Some(ColorChoice::Srgb { value, .. }) = &solid.color
+    {
+        let mut modeled = oxml_drawing::fill::SolidFill::default();
+        modeled.color = Some(ColorChoice::srgb(*value));
+        if *solid == modeled {
+            return Ok(format!("#{value}"));
+        }
+    }
+    Err(Error::Other(
+        "compatible rectangle requires explicit solid sRGB paint".into(),
+    ))
+}
+
+fn compatible_rectangle_paint(shape: &DrawingShape) -> Result<(String, String, f64)> {
+    let xfrm = shape.transform;
+    xfrm.checked_xml(1)?;
+    let Some(line) = &shape.line else {
+        return Err(Error::Other(
+            "compatible rectangle requires an explicit outline".into(),
+        ));
+    };
+    let Some(width) = line.width.filter(|width| *width > 0) else {
+        return Err(Error::Other(
+            "compatible rectangle requires a positive outline width".into(),
+        ));
+    };
+    let mut modeled_line = oxml_drawing::line::CT_LineProperties::default();
+    modeled_line.width = Some(width);
+    modeled_line.fill = line.fill.clone();
+    if shape.preset.preset != "rect"
+        || !shape.preset.adjust_values().is_empty()
+        || shape.outer_shadow.is_some()
+        || xfrm.rotation != 0
+        || xfrm.flip_horizontal
+        || xfrm.flip_vertical
+        || *line != modeled_line
+    {
+        return Err(Error::Other(
+            "compatible rectangle requires an unrotated rectangle and a basic solid outline".into(),
+        ));
+    }
+    let fill = compatible_vml_color(shape.fill.as_ref())?;
+    let stroke = compatible_vml_color(line.fill.as_ref())?;
+    Ok((fill, stroke, Length::emu(i64::from(width)).to_pt()))
+}
+
+fn compatible_rectangle_fallback(
+    shape: &DrawingShape,
+    id: u32,
+    frame: &PictureOptions,
+) -> Result<String> {
+    let anchor = frame
+        .anchor
+        .ok_or_else(|| Error::Other("compatible rectangle requires a page anchor".into()))?;
+    let style = compatible_vml_position(anchor)?;
+    let (fill, stroke, width) = compatible_rectangle_paint(shape)?;
+    Ok(format!(
+        "<mc:Fallback xmlns:mc=\"{MC_NS}\" xmlns:w=\"{W_NS}\" xmlns:v=\"urn:schemas-microsoft-com:vml\"><w:pict><v:rect id=\"rdocx-fallback-{id}\" style=\"{style}width:{}pt;height:{}pt\" fillcolor=\"{fill}\" strokecolor=\"{stroke}\" strokeweight=\"{}pt\"/></w:pict></mc:Fallback>",
+        frame.width.to_pt(),
+        frame.height.to_pt(),
+        width,
+    ))
+}
+
+fn compatible_text_box_fallback(
+    text_box: &DrawingTextBox,
+    id: u32,
+    frame: &PictureOptions,
+) -> Result<String> {
+    text_box.transform.checked_xml(1)?;
+    if text_box.transform.flip_horizontal || text_box.transform.flip_vertical {
+        return Err(Error::Other(
+            "compatible text box does not support flipped text".into(),
+        ));
+    }
+    let position = frame
+        .anchor
+        .map(compatible_vml_position)
+        .transpose()?
+        .unwrap_or_default();
+    let body = text_box.paragraph_xml()?;
+    let body = std::str::from_utf8(&body).map_err(|error| Error::Other(error.to_string()))?;
+    let fallback = authored_text_box_fallback(
+        id,
+        frame.width,
+        frame.height,
+        f64::from(text_box.transform.rotation) / 60_000.0,
+        "layout-flow:horizontal",
+        "FFFFFF",
+        body,
+    );
+    Ok(fallback
+        .replacen(
+            "<mc:Fallback>",
+            &format!("<mc:Fallback xmlns:mc=\"{MC_NS}\" xmlns:w=\"{W_NS}\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">"),
+            1,
+        )
+        .replacen("position:absolute;", &position, 1)
+        .replacen("fillcolor=\"#FFFFFF\"","filled=\"f\" stroked=\"f\"", 1))
+}
+
+fn accepted_drawing_alternate(
+    paragraph: &CT_P,
+    mut ordinal: usize,
+) -> Result<(&[u8], &CT_Drawing)> {
+    for path in paragraph.accepted_run_paths() {
+        let Some(run) = paragraph.accepted_run(&path) else {
+            continue;
+        };
+        let mut occurrences = Vec::new();
+        let mut alternates = run.alt_drawings.iter();
+        let skip_alternates = vec![true; run.alt_drawings.len()];
+        let mut legacy = run
+            .legacy_drawings_with_source_slots_excluding_alt(&skip_alternates)
+            .into_iter()
+            .peekable();
+        for (slot, (position, raw)) in run
+            .extra_xml_positions
+            .iter()
+            .copied()
+            .zip(&run.extra_xml)
+            .enumerate()
+        {
+            if CT_R::raw_child_has_alternate_content_drawing(position) {
+                let drawing = alternates.next().ok_or_else(|| {
+                    Error::Other("drawing alternate source could not be correlated".into())
+                })?;
+                occurrences.push((
+                    CT_R::raw_child_position(position),
+                    Some((raw.as_slice(), drawing)),
+                ));
+            }
+            while legacy
+                .peek()
+                .is_some_and(|(legacy_slot, _, _)| *legacy_slot == slot)
+            {
+                if let Some((_, boundary, _)) = legacy.next() {
+                    occurrences.push((boundary, None));
+                }
+            }
+        }
+        occurrences.extend(
+            run.content
+                .iter()
+                .enumerate()
+                .filter_map(|(index, content)| {
+                    matches!(content, RunContent::Drawing(_))
+                        .then_some((index + usize::from(run.properties.is_some()), None))
+                }),
+        );
+        occurrences.sort_by_key(|(position, _)| *position);
+        if ordinal < occurrences.len() {
+            return occurrences[ordinal].1.ok_or_else(|| {
+                Error::Other("selected drawing does not have a modeled alternate branch".into())
+            });
+        }
+        ordinal -= occurrences.len();
+    }
+    Err(Error::Other(
+        "drawing fallback ordinal is out of range".into(),
+    ))
+}
+
+enum DrawingFallbackSource {
+    Rectangle(Range<usize>),
+    TextStory {
+        interior: Range<usize>,
+        canonical_word_bound: bool,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum FallbackStoryNode {
+    Paragraph,
+    ParagraphProperties,
+    Run,
+    RunProperties,
+    Text,
+    Property,
+}
+
+fn typed_fallback_story_node(
+    parent: Option<FallbackStoryNode>,
+    element: &BytesStart<'_>,
+    resolver: &quick_xml::name::NamespaceResolver,
+) -> Result<FallbackStoryNode> {
+    use FallbackStoryNode::*;
+    let unsupported = || {
+        Error::Other(
+            "fallback text story contains content outside the typed paragraph model".into(),
+        )
+    };
+    let name = element.local_name();
+    let (node, word_attributes): (_, &[&[u8]]) = match (parent, name.as_ref()) {
+        (None, b"p") => (Paragraph, &[]),
+        (Some(Paragraph), b"pPr") => (ParagraphProperties, &[]),
+        (Some(ParagraphProperties), b"jc") => (Property, &[b"val"]),
+        (Some(Paragraph), b"r") => (Run, &[]),
+        (Some(Run), b"rPr") => (RunProperties, &[]),
+        (Some(Run), b"t") => (Text, &[]),
+        (Some(Run), b"tab") => (Property, &[]),
+        (Some(Run), b"br") => (Property, &[b"type"]),
+        (
+            Some(RunProperties),
+            b"b" | b"bCs" | b"i" | b"iCs" | b"u" | b"sz" | b"szCs" | b"color",
+        ) => (Property, &[b"val"]),
+        (Some(RunProperties), b"rFonts") => (Property, &[b"ascii", b"hAnsi", b"eastAsia", b"cs"]),
+        _ => return Err(unsupported()),
+    };
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+        if attribute.key.as_namespace_binding().is_some() {
+            continue;
+        }
+        let (namespace, local) = resolver.resolve_attribute(attribute.key);
+        if matches!(node, Text) && attribute.key.as_ref() == b"xml:space" {
+            if !matches!(attribute.value.as_ref(), b"preserve" | b"default") {
+                return Err(unsupported());
+            }
+        } else if !word_element(&namespace)
+            || !word_attributes.contains(&local.as_ref())
+            || (name.as_ref() == b"br" && attribute.value.as_ref() != b"textWrapping")
+        {
+            return Err(unsupported());
+        }
+    }
+    Ok(node)
+}
+
+fn replace_compatible_rectangle_paint(
+    opening: &[u8],
+    shape: &DrawingShape,
+    frame: &PictureOptions,
+) -> Result<Vec<u8>> {
+    let anchor = frame
+        .anchor
+        .ok_or_else(|| Error::Other("compatible rectangle requires a page anchor".into()))?;
+    compatible_vml_position(anchor)?;
+    let (fill, stroke, width) = compatible_rectangle_paint(shape)?;
+    let mut reader = quick_xml::Reader::from_reader(opening);
+    let event = reader.read_event().map_err(rdocx_oxml::OxmlError::from)?;
+    let (Event::Start(tag) | Event::Empty(tag)) = event else {
+        return Err(Error::Other(
+            "compatible rectangle source opening is missing".into(),
+        ));
+    };
+    for name in ["filled", "stroked"] {
+        if let Some(attribute) = tag
+            .try_get_attribute(name)
+            .map_err(rdocx_oxml::OxmlError::from)?
+            && !matches!(attribute.value.as_ref(), b"t" | b"true" | b"1")
+        {
+            return Err(Error::Other(
+                "compatible rectangle requires enabled fill and outline".into(),
+            ));
+        }
+    }
+    let weight = format!("{width}pt");
+    let edits = [
+        (b"fillcolor".as_slice(), fill.as_bytes()),
+        (b"strokecolor".as_slice(), stroke.as_bytes()),
+        (b"strokeweight".as_slice(), weight.as_bytes()),
+    ];
+    let mut edits = edits.into_iter().map(|(attribute, value)| {
+        story_attribute_value_span(opening, attribute)
+            .map(|(start, end)| (start..end, value))
+            .ok_or_else(|| Error::Other("compatible rectangle requires original explicit fill and outline attributes".into()))
+    }).collect::<Result<Vec<_>>>()?;
+    edits.sort_by_key(|(range, _)| range.start);
+    let mut updated = opening.to_vec();
+    for (range, value) in edits.into_iter().rev() {
+        updated.splice(range, value.iter().copied());
+    }
+    Ok(updated)
+}
+
+fn drawing_fallback_source(
+    alternate: &[u8],
+    inherited: &BTreeMap<String, String>,
+    text_box: bool,
+) -> Result<DrawingFallbackSource> {
+    const VML: &str = "urn:schemas-microsoft-com:vml";
+    let mismatch = || Error::Other("selected drawing lacks a matching modeled VML fallback".into());
+    let mut wrapped = Writer::new(Vec::new());
+    let mut root = BytesStart::new("source");
+    let declarations: Vec<_> = inherited
+        .iter()
+        .map(|(prefix, uri)| {
+            let name = if prefix.is_empty() {
+                "xmlns".to_owned()
+            } else {
+                format!("xmlns:{prefix}")
+            };
+            (name, crate::escape_word_attribute(uri))
+        })
+        .collect();
+    for (name, uri) in &declarations {
+        root.push_attribute((name.as_bytes(), uri.as_bytes()));
+    }
+    wrapped
+        .write_event(Event::Start(root))
+        .map_err(rdocx_oxml::OxmlError::from)?;
+    let prefix = wrapped.get_ref().len();
+    let mut wrapped = wrapped.into_inner();
+    wrapped.extend_from_slice(alternate);
+    wrapped.extend_from_slice(b"</source>");
+    let mut reader = NsReader::from_reader(wrapped.as_slice());
+    let mut depth = 0usize;
+    let mut fallback = false;
+    let mut fallback_seen = false;
+    let mut result = None;
+    let mut pict = false;
+    let mut shape = false;
+    let mut shape_type = false;
+    let mut shape_type_open = false;
+    let mut textbox = false;
+    let mut story = false;
+    let mut story_start = None;
+    let mut story_nodes = Vec::new();
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        let within = |uri: &str| matches!(&namespace, ResolveResult::Bound(bound) if bound.as_ref() == uri.as_bytes());
+        match event {
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let name = element.local_name();
+                let name = name.as_ref();
+                if depth == 1 && !(within(MC_NS) && name == b"AlternateContent") {
+                    return Err(mismatch());
+                }
+                if depth == 2 && within(MC_NS) && name == b"Fallback" {
+                    if fallback_seen || !matches!(event, Event::Start(_)) {
+                        return Err(mismatch());
+                    }
+                    fallback = true;
+                    fallback_seen = true;
+                } else if fallback {
+                    match depth {
+                        3 if within(W_NS)
+                            && name == b"pict"
+                            && !pict
+                            && matches!(event, Event::Start(_)) =>
+                        {
+                            pict = true
+                        }
+                        4 if within(VML)
+                            && text_box
+                            && name == b"shapetype"
+                            && !shape_type
+                            && !shape =>
+                        {
+                            shape_type = true;
+                            shape_type_open = matches!(event, Event::Start(_));
+                        }
+                        4 if within(VML)
+                            && !shape
+                            && (text_box
+                                && name == b"shape"
+                                && matches!(event, Event::Start(_))
+                                || !text_box && name == b"rect") =>
+                        {
+                            shape = true;
+                            if !text_box {
+                                result = Some(DrawingFallbackSource::Rectangle(
+                                    before - prefix..reader.buffer_position() as usize - prefix,
+                                ));
+                            }
+                        }
+                        5.. if shape_type_open => {}
+                        5 if within(VML)
+                            && text_box
+                            && shape
+                            && name == b"textbox"
+                            && !textbox
+                            && matches!(event, Event::Start(_)) =>
+                        {
+                            textbox = true
+                        }
+                        6 if within(W_NS)
+                            && text_box
+                            && textbox
+                            && name == b"txbxContent"
+                            && !story
+                            && matches!(event, Event::Start(_)) =>
+                        {
+                            story = true;
+                            let (word, _) = reader
+                                .resolver()
+                                .resolve_element(quick_xml::name::QName(b"w:p"));
+                            story_start = Some((
+                                reader.buffer_position() as usize - prefix,
+                                matches!(word, ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes()),
+                            ));
+                        }
+                        7.. if story_start.is_some() && within(W_NS) => {
+                            let node = typed_fallback_story_node(
+                                story_nodes.last().copied(),
+                                element,
+                                reader.resolver(),
+                            )?;
+                            if matches!(event, Event::Start(_)) {
+                                story_nodes.push(node);
+                            }
+                        }
+                        _ => return Err(mismatch()),
+                    }
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(tag) => {
+                depth = depth.checked_sub(1).ok_or_else(mismatch)?;
+                let name = tag.local_name();
+                if depth == 4 && within(VML) && name.as_ref() == b"shapetype" {
+                    shape_type_open = false;
+                }
+                if story_start.is_some() && depth >= 7 {
+                    story_nodes.pop();
+                }
+                if depth == 6
+                    && within(W_NS)
+                    && name.as_ref() == b"txbxContent"
+                    && let Some((start, canonical_word_bound)) = story_start.take()
+                {
+                    result = Some(DrawingFallbackSource::TextStory {
+                        interior: start..before - prefix,
+                        canonical_word_bound,
+                    });
+                }
+                if depth == 2 && fallback {
+                    fallback = false;
+                    if !(pict && shape && (!text_box || story)) {
+                        return Err(mismatch());
+                    }
+                }
+            }
+            Event::Text(ref text)
+                if fallback
+                    && !matches!(story_nodes.last(), Some(FallbackStoryNode::Text))
+                    && !text.iter().all(u8::is_ascii_whitespace) =>
+            {
+                return Err(mismatch());
+            }
+            Event::GeneralRef(_) | Event::CData(_)
+                if fallback && !matches!(story_nodes.last(), Some(FallbackStoryNode::Text)) =>
+            {
+                return Err(mismatch());
+            }
+            Event::Comment(_) | Event::PI(_) if story_start.is_some() => return Err(mismatch()),
+            Event::Eof => return result.ok_or_else(mismatch),
+            _ => {}
+        }
+    }
+}
+
+fn existing_compatible_frame(
+    drawing: &CT_Drawing,
+    text_box: bool,
+    requested: DrawingTransform,
+) -> Result<PictureOptions> {
+    use rdocx_oxml::drawing::{ST_RelativeFromH, ST_RelativeFromV, WrapType};
+
+    let mismatch = || {
+        Error::Other(
+            "selected alternate drawing does not match the supported fallback kind and frame"
+                .into(),
+        )
+    };
+    let (id, width, height, anchor, shape) = match (&drawing.inline, &drawing.anchor) {
+        (Some(inline), None) => (
+            inline.doc_pr_id,
+            inline.extent_cx,
+            inline.extent_cy,
+            None,
+            inline.shape.as_ref(),
+        ),
+        (None, Some(anchor)) => {
+            if anchor.pos_h_relative_from != ST_RelativeFromH::Page
+                || anchor.pos_v_relative_from != ST_RelativeFromV::Page
+                || anchor.wrap != WrapType::None
+                || anchor.size_rel_h.is_some()
+                || anchor.size_rel_v.is_some()
+                || anchor.pos_h_pct.is_some()
+                || anchor.pos_v_pct.is_some()
+                || anchor.pos_h_align.is_some()
+                || anchor.pos_v_align.is_some()
+            {
+                return Err(mismatch());
+            }
+            let options = PictureAnchor {
+                horizontal_relative_from: DrawingHorizontalRelativeFrom::Page,
+                horizontal_offset: Length::emu(anchor.pos_h_offset.0),
+                horizontal_alignment: None,
+                vertical_relative_from: DrawingVerticalRelativeFrom::Page,
+                vertical_offset: Length::emu(anchor.pos_v_offset.0),
+                vertical_alignment: None,
+                wrap: DrawingWrap::None,
+                distance_top: Length::emu(anchor.dist_t.0),
+                distance_bottom: Length::emu(anchor.dist_b.0),
+                distance_left: Length::emu(anchor.dist_l.0),
+                distance_right: Length::emu(anchor.dist_r.0),
+                relative_height: anchor.relative_height,
+                behind_text: anchor.behind_doc,
+            };
+            (
+                anchor.doc_pr_id,
+                anchor.extent_cx,
+                anchor.extent_cy,
+                Some(options),
+                anchor.shape.as_ref(),
+            )
+        }
+        _ => return Err(mismatch()),
+    };
+    let shape = shape.ok_or_else(mismatch)?;
+    if shape.preset.as_deref() != Some("rect")
+        || text_box != (shape.text_body.is_some() || !shape.text.is_empty())
+        || id == 0
+    {
+        return Err(mismatch());
+    }
+    let current = shape.xfrm.unwrap_or(rdocx_oxml::drawing::GroupTransform {
+        ext_cx: width,
+        ext_cy: height,
+        ..Default::default()
+    });
+    if requested.x.to_emu() != current.off_x.0
+        || requested.y.to_emu() != current.off_y.0
+        || requested.width.to_emu() != current.ext_cx.0
+        || requested.height.to_emu() != current.ext_cy.0
+        || i64::from(requested.rotation) != current.rot_60k
+        || requested.flip_horizontal != current.flip_h
+        || requested.flip_vertical != current.flip_v
+    {
+        return Err(Error::Other(
+            "fallback replacement must preserve the existing drawing transform".into(),
+        ));
+    }
+    requested.checked_xml(1)?;
+    if let Some(anchor) = anchor {
+        compatible_vml_position(anchor)?;
+    }
+    Ok(PictureOptions {
+        width: Length::emu(width.0),
+        height: Length::emu(height.0),
+        anchor,
+        crop: None,
+        name: None,
+        description: None,
+        title: None,
+        decorative: false,
+    })
 }
 
 impl DrawingTransform {
@@ -11963,6 +12809,7 @@ fn authored_doc_pr_edits(
         }
         buffer.clear();
     }
+    refresh_authored_watermark_drawing_id(xml, &mut edits)?;
     edits.sort_by_key(|(start, _, _)| *start);
     Ok(edits)
 }
@@ -46105,6 +46952,7 @@ impl Document {
                     let id = reserve_u32(occupied_drawings, 1, "drawing")?;
                     drawing_edits.push((span.start, span.end, id.to_string().into_bytes()));
                 }
+                refresh_authored_watermark_drawing_id(&xml, &mut drawing_edits)?;
             }
             let original_storage = Arc::clone(&xml);
             let mut part_changed = false;
@@ -58473,6 +59321,7 @@ impl Document {
             height,
             options,
             None,
+            None,
         )
     }
 
@@ -58503,6 +59352,36 @@ impl Document {
             Some(options.height),
             Some(options),
             Some(appearance),
+            None,
+        )
+    }
+
+    /// Insert SVG with its mandatory PNG preview in the same physical story.
+    pub fn insert_svg_picture_at(
+        &mut self,
+        position: &StoryRunPosition,
+        svg: &[u8],
+        preview_png: &[u8],
+        options: PictureOptions,
+        appearance: PictureAppearance,
+    ) -> Result<PictureOccurrence> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other(
+                "SVG pictures cannot be inserted in comments".into(),
+            ));
+        }
+        validate_svg_picture_source(svg)?;
+        decode_compatibility_png(preview_png)
+            .map_err(|_| Error::Other("SVG pictures require a decodable PNG preview".into()))?;
+        self.insert_picture_at_with_appearance(
+            position,
+            preview_png,
+            "preview.png",
+            Some(options.width),
+            Some(options.height),
+            Some(options),
+            Some(appearance),
+            Some(svg),
         )
     }
 
@@ -58516,6 +59395,7 @@ impl Document {
         height: Option<Length>,
         options: Option<PictureOptions>,
         appearance: Option<PictureAppearance>,
+        svg: Option<&[u8]>,
     ) -> Result<PictureOccurrence> {
         let StagedPictureInsertion {
             candidate,
@@ -58530,6 +59410,7 @@ impl Document {
             height,
             options,
             appearance,
+            svg,
         )?;
         let reopened = (*candidate).prepare_and_reopen_staged()?;
         let mut inserted = None;
@@ -58571,6 +59452,7 @@ impl Document {
         height: Option<Length>,
         options: Option<PictureOptions>,
         appearance: Option<PictureAppearance>,
+        svg: Option<&[u8]>,
     ) -> Result<StagedPictureInsertion> {
         let format = oxml_media::ImageFormat::sniff(image_data)
             .ok_or_else(|| Error::Other("picture image bytes are unsupported".to_owned()))?;
@@ -58618,6 +59500,15 @@ impl Document {
         options.width = width;
         options.height = height;
         validate_picture_options(&options)?;
+        let compatibility = appearance.as_ref().and_then(|value| value.compatibility);
+        if svg.is_none()
+            && (compatibility == Some(DrawingCompatibility::ModernWithFallback)
+                || (compatibility.is_some() && format == oxml_media::ImageFormat::Svg))
+        {
+            return Err(Error::Other(
+                "picture compatibility requires the paired SVG and PNG authoring route for SVG or fallback requests".into(),
+            ));
+        }
         let styled_insertion = appearance.is_some();
         let allow_overlap = appearance.as_ref().and_then(|value| value.allow_overlap);
         let layout_in_cell = appearance.as_ref().and_then(|value| value.layout_in_cell);
@@ -58671,6 +59562,15 @@ impl Document {
             image_data,
             image_filename,
         )?;
+        let svg_relationship = svg
+            .map(|bytes| {
+                candidate.add_image_relationship_checked(
+                    position.location.story.part_name(),
+                    bytes,
+                    "image.svg",
+                )
+            })
+            .transpose()?;
         let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
         let mut drawing = picture_drawing(&relationship, drawing_id, &options);
         if let Some(value) = layout_in_cell
@@ -58678,8 +59578,12 @@ impl Document {
         {
             anchor.layout_in_cell = value;
         }
-        if properties.is_some() || allow_overlap.is_some() {
-            drawing.apply_authored_picture_style(properties.as_ref(), allow_overlap)?;
+        if properties.is_some() || allow_overlap.is_some() || svg_relationship.is_some() {
+            drawing.apply_authored_picture_style(
+                properties.as_ref(),
+                allow_overlap,
+                svg_relationship.as_deref(),
+            )?;
         }
         let mut paragraph = CT_P::new();
         paragraph.runs.push(CT_R {
@@ -59407,6 +60311,14 @@ impl Document {
             .payload
             .validate(&mut HashSet::new(), &HashMap::new(), 0, root_scale)?;
 
+        if options.compatibility == Some(DrawingCompatibility::ModernWithFallback)
+            && !matches!(
+                options.payload,
+                DrawingPayload::Shape(_) | DrawingPayload::TextBox(_)
+            )
+        {
+            return Err(Error::Other("drawing has no modeled VML fallback".into()));
+        }
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
         let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
@@ -59456,7 +60368,18 @@ impl Document {
         paragraph
             .get_mut()
             .extend_from_slice(b"</w:drawing></mc:Choice>");
-        if let Some(text_box) = text_box {
+        if options.compatibility == Some(DrawingCompatibility::ModernWithFallback) {
+            let fallback = match &options.payload {
+                DrawingPayload::Shape(shape) => compatible_rectangle_fallback(shape, id, &frame)?,
+                DrawingPayload::TextBox(text_box) => {
+                    compatible_text_box_fallback(text_box, id, &frame)?
+                }
+                _ => return Err(Error::Other("drawing has no modeled VML fallback".into())),
+            };
+            paragraph.get_mut().extend(fallback.into_bytes());
+        } else if options.compatibility.is_none()
+            && let Some(text_box) = text_box
+        {
             let body = text_box.paragraph_xml()?;
             let body =
                 std::str::from_utf8(&body).map_err(|error| Error::Other(error.to_string()))?;
@@ -59501,6 +60424,87 @@ impl Document {
             Arc::make_mut(&mut candidate.identifiers).register_nested_story_drawing(story, id);
         }
         Ok(Box::new(candidate))
+    }
+
+    /// Replace the modeled VML branch of one accepted drawing in a physical paragraph.
+    pub fn set_drawing_fallback_at(
+        &mut self,
+        location: &ContentLocation,
+        ordinal: usize,
+        fallback: DrawingFallback,
+    ) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(location)?;
+        let paragraph = CT_P::from_xml_fragment_checked(snapshot.xml())?;
+        let (alternate, drawing) = accepted_drawing_alternate(&paragraph, ordinal)?;
+        let text_box = matches!(fallback, DrawingFallback::TextBox(_));
+        let transform = match &fallback {
+            DrawingFallback::Shape(shape) => shape.transform,
+            DrawingFallback::TextBox(text_box) => text_box.transform,
+        };
+        let frame = existing_compatible_frame(drawing, text_box, transform)?;
+        let (source, _, item, _) = candidate
+            .story_range_paragraph_source_with_calculations(location, false, None, None, None)?;
+        let part = source.part_name.clone();
+        let raw = std::str::from_utf8(&source.xml[item.full.clone()])
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let target =
+            std::str::from_utf8(alternate).map_err(|error| Error::Other(error.to_string()))?;
+        let mut matches = raw.match_indices(target);
+        let offset = matches
+            .next()
+            .map(|(offset, _)| item.full.start + offset)
+            .filter(|_| matches.next().is_none())
+            .ok_or_else(|| {
+                Error::Other("drawing alternate has no unique physical source".into())
+            })?;
+        let inherited = story_namespace_scope_at(&source.xml, offset)?;
+        let (span, replacement) = match (
+            drawing_fallback_source(alternate, &inherited, text_box)?,
+            fallback,
+        ) {
+            (DrawingFallbackSource::Rectangle(span), DrawingFallback::Shape(shape)) => {
+                let opening =
+                    replace_compatible_rectangle_paint(&alternate[span.clone()], &shape, &frame)?;
+                (span, opening)
+            }
+            (
+                DrawingFallbackSource::TextStory {
+                    interior,
+                    canonical_word_bound,
+                },
+                DrawingFallback::TextBox(text_box),
+            ) => {
+                if text_box.transform.flip_horizontal || text_box.transform.flip_vertical {
+                    return Err(Error::Other(
+                        "compatible text box does not support flipped text".into(),
+                    ));
+                }
+                let mut paragraphs = text_box.paragraph_xml()?;
+                if !canonical_word_bound {
+                    let text = std::str::from_utf8(&paragraphs)
+                        .map_err(|error| Error::Other(error.to_string()))?;
+                    paragraphs = text
+                        .replace("<w:p>", &format!("<w:p xmlns:w=\"{W_NS}\">"))
+                        .replace("<w:p/>", &format!("<w:p xmlns:w=\"{W_NS}\"/>"))
+                        .into_bytes();
+                }
+                (interior, paragraphs)
+            }
+            _ => {
+                return Err(Error::Other(
+                    "fallback replacement kind changed during source correlation".into(),
+                ));
+            }
+        };
+        let mut updated = source.xml.to_vec();
+        updated.splice(offset + span.start..offset + span.end, replacement);
+        set_story_source_xml(&mut candidate, &part, updated)?;
+        candidate.invalidate_layout();
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
     }
 
     /// Append one modeled DrawingML text box with a VML compatibility fallback.
@@ -60107,6 +61111,22 @@ impl Document {
         if (width, height) == (picture.width, picture.height) {
             return Ok(());
         }
+        if self
+            .package
+            .content_types
+            .content_type_for(&picture.location.story.part_name)
+            == Some(HeaderFooterKind::Header.content_type())
+            && let Some(watermark) = self
+                .package
+                .get_part(&picture.location.story.part_name)
+                .and_then(qualified_paired_image_watermark)
+            && !picture.source.is_empty()
+            && watermark
+                .windows(picture.source.len())
+                .any(|source| source == picture.source)
+        {
+            return Err(Error::Other(PAIRED_WATERMARK_EDIT.into()));
+        }
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&picture.location.story)?;
@@ -60292,6 +61312,18 @@ impl Document {
         relationship_id: &str,
         image_data: &[u8],
     ) -> Result<()> {
+        if self.package.content_types.content_type_for(owner)
+            == Some(HeaderFooterKind::Header.content_type())
+            && let Some(watermark) = self
+                .package
+                .get_part(owner)
+                .and_then(qualified_paired_image_watermark)
+            && xml_relationship_ids_in_order(watermark)?
+                .iter()
+                .any(|id| id == relationship_id)
+        {
+            return Err(Error::Other(PAIRED_WATERMARK_EDIT.into()));
+        }
         let format = oxml_media::ImageFormat::sniff(image_data).ok_or_else(|| {
             Error::Other("replacement bytes are not a supported image".to_owned())
         })?;
@@ -71517,6 +72549,41 @@ impl Document {
         Ok(())
     }
 
+    fn stage_compatible_watermark_header(
+        &self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+    ) -> Result<(Box<Document>, StoryId)> {
+        let existing = self.section_story(section_index, HeaderFooterKind::Header, hdr_type)?;
+        let mut candidate = Box::new(if existing.is_none() && hdr_type == HdrFtrType::Even {
+            self.settings_mutation_candidate()?
+        } else {
+            self.clone_for_staging()
+        });
+        let story = if let Some(existing) = existing {
+            existing.story
+        } else {
+            if hdr_type == HdrFtrType::Even {
+                Arc::make_mut(
+                    candidate
+                        .settings
+                        .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+                )
+                .set_even_and_odd_headers(true)?;
+            }
+            candidate.flush_to_package(None)?;
+            let story = candidate.install_empty_section_story(
+                section_index,
+                HeaderFooterKind::Header,
+                hdr_type,
+            )?;
+            candidate.reconcile_comment_removal(self)?;
+            story
+        };
+        candidate.flush_to_package(None)?;
+        Ok((candidate, story))
+    }
+
     /// Set real DrawingML watermark text in one explicit header variant.
     /// Only unchanged API-owned DrawingML is replaced. Opaque edits refuse atomically.
     pub fn set_drawingml_text_watermark_for(
@@ -71527,6 +72594,51 @@ impl Document {
         options: TextWatermarkOptions,
         font_size: Length,
     ) -> Result<()> {
+        let candidate = self.stage_compatible_text_watermark(
+            section_index,
+            hdr_type,
+            text,
+            options,
+            font_size,
+            None,
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    /// Author a scoped text watermark with the selected Word compatibility representation.
+    pub fn set_compatible_text_watermark_for(
+        &mut self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        text: &str,
+        options: TextWatermarkOptions,
+        font_size: Length,
+        compatibility: DrawingCompatibility,
+    ) -> Result<()> {
+        let candidate = self.stage_compatible_text_watermark(
+            section_index,
+            hdr_type,
+            text,
+            options,
+            font_size,
+            Some(compatibility),
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    fn stage_compatible_text_watermark(
+        &self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        text: &str,
+        options: TextWatermarkOptions,
+        font_size: Length,
+        compatibility: Option<DrawingCompatibility>,
+    ) -> Result<Box<Document>> {
         validate_text_watermark_options(&options)?;
         if options.opacity != 0.5 {
             return Err(Error::Other(
@@ -71539,25 +72651,27 @@ impl Document {
                 "watermark font size requires positive half-points up to 1638 points".into(),
             ));
         }
-        let mut candidate = self.clone_for_staging();
-        let story =
-            match candidate.section_story(section_index, HeaderFooterKind::Header, hdr_type)? {
-                Some(story) => story.story,
-                None => candidate.create_section_story(
-                    section_index,
-                    HeaderFooterKind::Header,
-                    hdr_type,
-                )?,
-            };
-        candidate.flush_to_package(None)?;
+        let (mut candidate, story) =
+            self.stage_compatible_watermark_header(section_index, hdr_type)?;
         let original = candidate
             .package
             .get_part(&story.part_name)
             .ok_or_else(|| Error::Other("watermark header source is missing".into()))?
             .to_vec();
         let owned = drawingml_watermark_span(&original)?;
+        let word_type = compatibility == Some(DrawingCompatibility::ModernWithFallback);
+        if word_type
+            && header_has_vml_text_watermark_type(
+                &original,
+                owned.as_ref().map(|owner| &owner.span),
+            )?
+        {
+            return Err(Error::Other(
+                "compatible text watermark type already belongs to other header content".into(),
+            ));
+        }
         let drawing_id = match &owned {
-            Some((_, id)) => *id,
+            Some(owner) => owner.id,
             None => Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
         };
         let box_options = TextBoxOptions {
@@ -71667,11 +72781,21 @@ impl Document {
             .replace(
                 "id=\"rdocx-watermark\"",
                 &format!("id=\"rdocx-watermark-{drawing_id}\""),
-            )
-            .replace(
+            );
+        fallback = if word_type {
+            fallback
+                .replacen("id=\"rdocx-watermark-type-text\"", "id=\"_x0000_t136\"", 1)
+                .replacen(
+                    "type=\"#rdocx-watermark-type-text\"",
+                    "type=\"#_x0000_t136\"",
+                    1,
+                )
+        } else {
+            fallback.replace(
                 "rdocx-watermark-type-text",
                 &format!("rdocx-watermark-type-text-{drawing_id}"),
-            );
+            )
+        };
         let fallback_start = alternate
             .find("<mc:Fallback>")
             .ok_or_else(|| Error::Other("watermark fallback source is missing".into()))?;
@@ -71679,10 +72803,12 @@ impl Document {
             .find("</mc:Fallback>")
             .map(|offset| fallback_start + offset + "</mc:Fallback>".len())
             .ok_or_else(|| Error::Other("watermark fallback source is incomplete".into()))?;
-        alternate.replace_range(
-            fallback_start..fallback_end,
-            &format!("<mc:Fallback>{fallback}</mc:Fallback>"),
-        );
+        let fallback = if compatibility != Some(DrawingCompatibility::ModernOnly) {
+            format!("<mc:Fallback>{fallback}</mc:Fallback>")
+        } else {
+            String::new()
+        };
+        alternate.replace_range(fallback_start..fallback_end, &fallback);
         let checksum = structural_fingerprint(alternate.as_bytes())?;
         alternate = alternate.replace(
             "name=\"RDOCX DrawingML Watermark\"",
@@ -71696,7 +72822,7 @@ impl Document {
             rdocx_oxml::drawing::parse_alternate_content(&alternate, &[]).ok_or_else(|| {
                 Error::Other("watermark DrawingML representation did not reopen".into())
             })?;
-        if let Some((span, _)) = owned {
+        if let Some(AuthoredDrawingmlWatermark { span, .. }) = owned {
             let mut updated = original.clone();
             updated.splice(span.clone(), alternate);
             candidate
@@ -71719,9 +72845,7 @@ impl Document {
             candidate.append_authored_paragraph_to_story(&story, paragraph)?;
         }
         candidate.invalidate_layout();
-        let reopened = candidate.prepare_and_reopen_staged()?;
-        self.commit_staged_mutation(reopened);
-        Ok(())
+        Ok(candidate)
     }
 
     /// Set a page-centered DrawingML image in the selected actual header owner.
@@ -71733,6 +72857,48 @@ impl Document {
         image_filename: &str,
         options: ImageWatermarkOptions,
     ) -> Result<()> {
+        self.set_compatible_image_watermark_for(
+            section_index,
+            hdr_type,
+            image_data,
+            image_filename,
+            options,
+            DrawingCompatibility::ModernOnly,
+        )
+    }
+
+    /// Author a scoped picture watermark with a modeled page-centered VML fallback when selected.
+    pub fn set_compatible_image_watermark_for(
+        &mut self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        image_data: &[u8],
+        image_filename: &str,
+        options: ImageWatermarkOptions,
+        compatibility: DrawingCompatibility,
+    ) -> Result<()> {
+        let candidate = self.stage_compatible_image_watermark(
+            section_index,
+            hdr_type,
+            image_data,
+            image_filename,
+            options,
+            compatibility,
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    fn stage_compatible_image_watermark(
+        &self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        image_data: &[u8],
+        image_filename: &str,
+        options: ImageWatermarkOptions,
+        compatibility: DrawingCompatibility,
+    ) -> Result<Box<Document>> {
         if options.width.to_emu() <= 0
             || options.height.to_emu() <= 0
             || !options.rotation_degrees.is_finite()
@@ -71746,17 +72912,11 @@ impl Document {
         if oxml_media::probe(image_data).is_none() {
             return Err(Error::Other("watermark image bytes are unsupported".into()));
         }
-        let mut candidate = self.clone_for_staging();
-        let story =
-            match candidate.section_story(section_index, HeaderFooterKind::Header, hdr_type)? {
-                Some(story) => story.story,
-                None => candidate.create_section_story(
-                    section_index,
-                    HeaderFooterKind::Header,
-                    hdr_type,
-                )?,
-            };
-        candidate.flush_to_package(None)?;
+        let fallback_png = (compatibility == DrawingCompatibility::ModernWithFallback)
+            .then(|| alpha_png_watermark(image_data, options.opacity))
+            .transpose()?;
+        let (mut candidate, story) =
+            self.stage_compatible_watermark_header(section_index, hdr_type)?;
         let original = candidate
             .package
             .get_part(&story.part_name)
@@ -71764,13 +72924,13 @@ impl Document {
             .to_vec();
         let owned = drawingml_watermark_span(&original)?;
         let id = match &owned {
-            Some((_, id)) => *id,
+            Some(owner) => owner.id,
             None => Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
         };
         // Retire only the already qualified API owner before allocating its
         // replacement. Otherwise final relationship canonicalization can reuse
         // the retired ID after the new owner's fingerprint has been written.
-        if let Some((span, _)) = &owned {
+        if let Some(AuthoredDrawingmlWatermark { span, .. }) = &owned {
             let mut without_owner = original.clone();
             without_owner.drain(span.clone());
             candidate
@@ -71818,6 +72978,52 @@ impl Document {
         );
         let rotation = (options.rotation_degrees.rem_euclid(360.0) * 60_000.0).round() as i32;
         drawing = drawing.replacen("<a:xfrm>", &format!("<a:xfrm rot=\"{rotation}\">"), 1);
+        if let Some(fallback_png) = fallback_png {
+            drawing = drawing.replacen(
+                "<wp:anchor ",
+                &format!(
+                    "<wp:anchor xmlns:wp=\"{}\" xmlns:a=\"{}\" xmlns:pic=\"{}\" xmlns:r=\"{}\" ",
+                    drawing_ns::WP,
+                    drawing_ns::A,
+                    drawing_ns::PIC,
+                    drawing_ns::R
+                ),
+                1,
+            );
+            let fallback_relationship = if fallback_png == image_data {
+                relationship
+            } else {
+                candidate.add_image_relationship_checked(
+                    &story.part_name,
+                    &fallback_png,
+                    "watermark-fallback.png",
+                )?
+            };
+            let fallback = VmlWatermark::Image {
+                relationship_id: fallback_relationship,
+                width_pt: options.width.to_pt(),
+                height_pt: options.height.to_pt(),
+                rotation_degrees: options.rotation_degrees,
+                opacity: 1.0,
+            }
+            .to_pict_xml();
+            let fallback = std::str::from_utf8(&fallback)
+                .map_err(|error| Error::Other(error.to_string()))?
+                .replace("relative:margin", "relative:page")
+                .replacen("<v:fill opacity=\"1\"/>", "", 1)
+                .replace(
+                    "rdocx-watermark-type-image",
+                    &format!("rdocx-watermark-type-image-{id}"),
+                )
+                .replace(
+                    "id=\"rdocx-watermark\"",
+                    &format!("id=\"rdocx-watermark-{id}\""),
+                );
+            drawing = format!(
+                "<mc:AlternateContent xmlns:mc=\"{MC_NS}\" xmlns:a=\"{}\"><mc:Choice Requires=\"a\">{drawing}</mc:Choice><mc:Fallback>{fallback}</mc:Fallback></mc:AlternateContent>",
+                drawing_ns::A,
+            );
+        }
         let checksum = structural_fingerprint(drawing.as_bytes())?;
         drawing = drawing.replacen(
             "name=\"RDOCX DrawingML Watermark\"",
@@ -71826,7 +73032,7 @@ impl Document {
             ),
             1,
         );
-        if let Some((span, _)) = owned {
+        if let Some(AuthoredDrawingmlWatermark { span, .. }) = owned {
             let mut updated = original.clone();
             updated.splice(span.clone(), drawing.into_bytes());
             candidate
@@ -71844,9 +73050,7 @@ impl Document {
             candidate.append_authored_paragraph_to_story(&story, paragraph)?;
         }
         candidate.invalidate_layout();
-        let reopened = candidate.prepare_and_reopen_staged()?;
-        self.commit_staged_mutation(reopened);
-        Ok(())
+        Ok(candidate)
     }
 
     /// Remove only a source-qualified API watermark, keeping its surrounding content.
@@ -71866,7 +73070,8 @@ impl Document {
             .get_part(&story.story.part_name)
             .ok_or_else(|| Error::Other("watermark header source is missing".into()))?
             .to_vec();
-        let Some((span, _)) = drawingml_watermark_span(&original)? else {
+        let Some(AuthoredDrawingmlWatermark { span, .. }) = drawingml_watermark_span(&original)?
+        else {
             return Ok(());
         };
         let mut updated = original.clone();

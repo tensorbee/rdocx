@@ -706,6 +706,55 @@ impl PyPictureOuterShadow {
     }
 }
 
+fn checked_drawing_picture_options(
+    width: &Bound<'_, PyAny>,
+    height: &Bound<'_, PyAny>,
+    options: Option<&PyPictureOptions>,
+) -> PyResult<rdocx::PictureOptions> {
+    let width = rdocx::Length::emu(checked_picture_integer(width, "picture width")?);
+    let height = rdocx::Length::emu(checked_picture_integer(height, "picture height")?);
+    if options.is_some_and(|options| options.authored_axis_conflict) {
+        return Err(PyValueError::new_err(
+            "picture alignment and offset conflict",
+        ));
+    }
+    let mut options =
+        options
+            .map(|options| options.inner.clone())
+            .unwrap_or(rdocx::PictureOptions {
+                width,
+                height,
+                crop: None,
+                anchor: None,
+                name: None,
+                description: None,
+                title: None,
+                decorative: false,
+            });
+    options.width = width;
+    options.height = height;
+    Ok(options)
+}
+
+fn drawing_compatibility(mode: &str) -> PyResult<rdocx::DrawingCompatibility> {
+    match mode {
+        "modern_only" => Ok(rdocx::DrawingCompatibility::ModernOnly),
+        "modern_with_fallback" => Ok(rdocx::DrawingCompatibility::ModernWithFallback),
+        _ => Err(PyValueError::new_err("unknown drawing compatibility mode")),
+    }
+}
+
+fn compatibility_header_variant(value: &str) -> PyResult<rdocx::HdrFtrType> {
+    match value {
+        "default" => Ok(rdocx::HdrFtrType::Default),
+        "first" => Ok(rdocx::HdrFtrType::First),
+        "even" => Ok(rdocx::HdrFtrType::Even),
+        _ => Err(PyValueError::new_err(
+            "watermark variant must be default, first or even",
+        )),
+    }
+}
+
 #[pyclass(name = "PictureAppearance", frozen, skip_from_py_object)]
 pub struct PyPictureAppearance {
     inner: rdocx::PictureAppearance,
@@ -715,7 +764,7 @@ pub struct PyPictureAppearance {
 impl PyPictureAppearance {
     #[new]
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (*, rotation=None, flip_horizontal=false, flip_vertical=false, fill=None, line=None, outer_shadow=None, allow_overlap=None, layout_in_cell=None))]
+    #[pyo3(signature = (*, rotation=None, flip_horizontal=false, flip_vertical=false, fill=None, line=None, outer_shadow=None, allow_overlap=None, layout_in_cell=None, compatibility=None))]
     fn new(
         rotation: Option<&Bound<'_, PyAny>>,
         flip_horizontal: bool,
@@ -725,6 +774,7 @@ impl PyPictureAppearance {
         outer_shadow: Option<PyRef<'_, PyPictureOuterShadow>>,
         allow_overlap: Option<bool>,
         layout_in_cell: Option<bool>,
+        compatibility: Option<&str>,
     ) -> PyResult<Self> {
         let rotation = rotation
             .map(|value| {
@@ -743,6 +793,7 @@ impl PyPictureAppearance {
                 outer_shadow: outer_shadow.map(|shadow| shadow.0.clone()),
                 allow_overlap,
                 layout_in_cell,
+                compatibility: compatibility.map(drawing_compatibility).transpose()?,
             },
         })
     }
@@ -995,12 +1046,13 @@ pub struct PyDrawingOptions(rdocx::DrawingOptions);
 #[pymethods]
 impl PyDrawingOptions {
     #[new]
-    #[pyo3(signature = (width, height, payload, *, placement=None))]
+    #[pyo3(signature = (width, height, payload, *, placement=None, compatibility=None))]
     fn new(
         width: &Bound<'_, PyAny>,
         height: &Bound<'_, PyAny>,
         payload: &Bound<'_, PyAny>,
         placement: Option<PyRef<'_, PyPictureOptions>>,
+        compatibility: Option<&str>,
     ) -> PyResult<Self> {
         let mut options = rdocx::DrawingOptions::new(
             drawing_length(width, 1, "drawing width")?,
@@ -1019,6 +1071,7 @@ impl PyDrawingOptions {
             options.title = placement.inner.title.clone();
             options.decorative = placement.inner.decorative;
         }
+        options.compatibility = compatibility.map(drawing_compatibility).transpose()?;
         Ok(Self(options))
     }
 }
@@ -16086,6 +16139,27 @@ impl PyDocument {
         self.publish_api_candidate(py, candidate, operation)
     }
 
+    fn publish_inserted_picture(
+        &mut self,
+        py: Python<'_>,
+        candidate: rdocx::Document,
+        picture: rdocx::PictureOccurrence,
+        operation: &'static str,
+    ) -> PyResult<Py<PyPicture>> {
+        let prepared =
+            self.prepare_word_revision(py, &candidate, operation, WordPublication::Conservative)?;
+        let result = Py::new(
+            py,
+            PyPicture {
+                inner: picture,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
     fn publish_api_candidate(
         &mut self,
         py: Python<'_>,
@@ -20818,31 +20892,7 @@ impl PyDocument {
         appearance: Option<PyRef<'_, PyPictureAppearance>>,
     ) -> PyResult<Py<PyPicture>> {
         let position = self.native_tracked_run_position(py, &position)?;
-        let width = checked_picture_integer(width, "picture width")?;
-        let height = checked_picture_integer(height, "picture height")?;
-        if options
-            .as_ref()
-            .is_some_and(|options| options.authored_axis_conflict)
-        {
-            return Err(PyValueError::new_err(
-                "picture alignment and offset conflict",
-            ));
-        }
-        let mut options =
-            options
-                .map(|options| options.inner.clone())
-                .unwrap_or(rdocx::PictureOptions {
-                    width: rdocx::Length::emu(width),
-                    height: rdocx::Length::emu(height),
-                    crop: None,
-                    anchor: None,
-                    name: None,
-                    description: None,
-                    title: None,
-                    decorative: false,
-                });
-        options.width = rdocx::Length::emu(width);
-        options.height = rdocx::Length::emu(height);
+        let options = checked_drawing_picture_options(width, height, options.as_deref())?;
         let appearance = appearance
             .map(|appearance| appearance.inner.clone())
             .unwrap_or_default();
@@ -20853,22 +20903,139 @@ impl PyDocument {
                 rdocx::Error::Other(message) => PyValueError::new_err(message),
                 error => rdocx_to_pyerr(py, error),
             })?;
-        let prepared = self.prepare_word_revision(
-            py,
-            &candidate,
-            "Document.insert_picture_at",
-            WordPublication::Conservative,
-        )?;
-        let result = Py::new(
-            py,
-            PyPicture {
-                inner: picture,
-                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
-            },
-        )?;
-        self.commit_word_revision(prepared)?;
-        self.install_inner(candidate);
-        Ok(result)
+        self.publish_inserted_picture(py, candidate, picture, "Document.insert_picture_at")
+    }
+
+    /// Insert SVG and its PNG preview at the checked story boundary.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (position, svg, preview_png, width, height, *, options=None, appearance=None))]
+    fn insert_svg_picture_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        svg: &[u8],
+        preview_png: &[u8],
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        options: Option<PyRef<'_, PyPictureOptions>>,
+        appearance: Option<PyRef<'_, PyPictureAppearance>>,
+    ) -> PyResult<Py<PyPicture>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let options = checked_drawing_picture_options(width, height, options.as_deref())?;
+        let appearance = appearance
+            .map(|value| value.inner.clone())
+            .unwrap_or_default();
+        let mut candidate = self.inner.clone_for_staging();
+        let picture = candidate
+            .insert_svg_picture_at(&position, svg, preview_png, options, appearance)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_inserted_picture(py, candidate, picture, "Document.insert_svg_picture_at")
+    }
+
+    fn set_drawing_fallback_at(
+        &mut self,
+        py: Python<'_>,
+        item: PyRef<'_, PyStoryItem>,
+        ordinal: &Bound<'_, PyAny>,
+        fallback: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let ordinal = usize::try_from(checked_picture_integer(ordinal, "drawing ordinal")?)
+            .map_err(|_| PyValueError::new_err("drawing ordinal must be nonnegative"))?;
+        let location = self.native_location(py, &item)?;
+        let fallback = match drawing_payload(fallback)? {
+            rdocx::DrawingPayload::Shape(shape) => rdocx::DrawingFallback::Shape(shape),
+            rdocx::DrawingPayload::TextBox(text_box) => rdocx::DrawingFallback::TextBox(text_box),
+            _ => {
+                return Err(PyValueError::new_err(
+                    "fallback requires a typed shape or text box",
+                ));
+            }
+        };
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .set_drawing_fallback_at(&location, ordinal, fallback)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_api_candidate(py, candidate, "Document.set_drawing_fallback_at")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (section, text, compatibility, *, width, height, font_size, variant="default", rotation=315.0, color="D9D9D9", font_family="Calibri", opacity=0.5))]
+    fn set_compatible_text_watermark_for(
+        &mut self,
+        py: Python<'_>,
+        section: usize,
+        text: &str,
+        compatibility: &str,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        font_size: &Bound<'_, PyAny>,
+        variant: &str,
+        rotation: f64,
+        color: &str,
+        font_family: &str,
+        opacity: f64,
+    ) -> PyResult<()> {
+        let options = rdocx::TextWatermarkOptions {
+            width: drawing_length(width, 1, "watermark width")?,
+            height: drawing_length(height, 1, "watermark height")?,
+            rotation_degrees: rotation,
+            color: color.to_owned(),
+            font_family: Some(font_family.to_owned()),
+            opacity,
+        };
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .set_compatible_text_watermark_for(
+                section,
+                compatibility_header_variant(variant)?,
+                text,
+                options,
+                drawing_length(font_size, 1, "watermark font size")?,
+                drawing_compatibility(compatibility)?,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_api_candidate(py, candidate, "Document.set_compatible_text_watermark_for")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (section, data, filename, compatibility, *, width, height, variant="default", rotation=0.0, opacity=0.5))]
+    fn set_compatible_image_watermark_for(
+        &mut self,
+        py: Python<'_>,
+        section: usize,
+        data: &[u8],
+        filename: &str,
+        compatibility: &str,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        variant: &str,
+        rotation: f64,
+        opacity: f64,
+    ) -> PyResult<()> {
+        let options = rdocx::ImageWatermarkOptions {
+            width: drawing_length(width, 1, "watermark width")?,
+            height: drawing_length(height, 1, "watermark height")?,
+            rotation_degrees: rotation,
+            opacity,
+        };
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .set_compatible_image_watermark_for(
+                section,
+                compatibility_header_variant(variant)?,
+                data,
+                filename,
+                options,
+                drawing_compatibility(compatibility)?,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_api_candidate(py, candidate, "Document.set_compatible_image_watermark_for")
     }
 
     /// Insert a typed drawing at the accepted-run boundary of its checked story.

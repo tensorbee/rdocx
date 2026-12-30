@@ -443677,3 +443677,1012 @@ fn word_group_admits_free_straight_connectors_along_either_axis() {
         assert_eq!(spans, [(20.0, 0.0), (0.0, 15.0)]);
     }
 }
+
+#[test]
+fn word_alternate_choice_and_fallback_same_owner() {
+    use rdocx::{DrawingCompatibility, PictureAppearance, PictureOptions};
+
+    let mut document = Document::new();
+    document.add_paragraph("body picture");
+    let body_position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let foreign = f_x204_picture_fixture(b"foreign picture");
+    document
+        .insert_picture_at(
+            &body_position,
+            &foreign,
+            "foreign.png",
+            Some(Length::pt(18.0)),
+            Some(Length::pt(18.0)),
+        )
+        .unwrap();
+    document.set_header("SVG owner");
+    let header = f254_story(&document, StoryKind::Header);
+    let position = StoryRunPosition {
+        location: f254_item(&document, &header, 0),
+        run_index: 1,
+    };
+    let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#E00020"/></svg>"##;
+    let preview = f_x204_picture_fixture(b"distinct PNG preview");
+    let extent = Length::pt(24.0);
+    let options = PictureOptions {
+        width: extent,
+        height: extent,
+        anchor: None,
+        crop: None,
+        name: Some("paired SVG".into()),
+        description: None,
+        title: None,
+        decorative: false,
+    };
+    let mut undecodable = preview.clone();
+    undecodable[41] = 0;
+    // Adjust IDAT CRC so only the compressed scanlines are invalid.
+    undecodable[54..58].copy_from_slice(&0x696e92f4_u32.to_be_bytes());
+    let before = document.to_bytes().unwrap();
+    for (invalid_svg, invalid_preview) in [
+        (svg.as_slice(), &[][..]),
+        (svg.as_slice(), &preview[..20]),
+        (svg.as_slice(), undecodable.as_slice()),
+        (
+            b"<svg xmlns=\"urn:foreign\"/>".as_slice(),
+            preview.as_slice(),
+        ),
+    ] {
+        assert!(
+            document
+                .insert_svg_picture_at(
+                    &position,
+                    invalid_svg,
+                    invalid_preview,
+                    options.clone(),
+                    PictureAppearance::default()
+                )
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    for mode in [
+        DrawingCompatibility::ModernOnly,
+        DrawingCompatibility::ModernWithFallback,
+    ] {
+        let mut document = Document::from_bytes(&before).unwrap();
+        let header = f254_story(&document, StoryKind::Header);
+        let position = StoryRunPosition {
+            location: f254_item(&document, &header, 0),
+            run_index: 1,
+        };
+        document
+            .insert_svg_picture_at(
+                &position,
+                svg,
+                &preview,
+                options.clone(),
+                PictureAppearance {
+                    compatibility: Some(mode),
+                    ..PictureAppearance::default()
+                },
+            )
+            .unwrap();
+        let bytes = document.to_bytes().unwrap();
+        let package = f249_package(&bytes);
+        let xml = word_part_xml(&package, header.part_name());
+        let (base, extension) = xml.split_once("<asvg:svgBlip").unwrap();
+        let (base_id, _) = base
+            .split_once("<a:blip r:embed=\"")
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap();
+        let (svg_id, _) = extension
+            .split_once("r:embed=\"")
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap();
+        assert_ne!(base_id, svg_id);
+        assert_eq!(
+            f255_package_story_image_data_in_order(&bytes, header.part_name()),
+            [preview.clone(), svg.to_vec()]
+        );
+        assert_eq!(
+            f255_package_story_image_data_in_order(&bytes, "/word/document.xml"),
+            std::slice::from_ref(&foreign)
+        );
+        assert!(
+            package
+                .get_part_rels("/word/document.xml")
+                .unwrap()
+                .get_by_id(base_id)
+                .is_some()
+        );
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.to_bytes().unwrap(), bytes);
+    }
+}
+
+#[test]
+fn word_legacy_projection_preserves_unknown_sibling() {
+    use rdocx::{
+        DrawingFallback, DrawingOptions, DrawingPayload, DrawingText, DrawingTextBox,
+        DrawingTextParagraph, DrawingTextRun, DrawingTransform,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("owner");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let width = Length::pt(80.0);
+    let height = Length::pt(40.0);
+    let text_box = DrawingTextBox {
+        transform: DrawingTransform::new(Length::emu(0), Length::emu(0), width, height),
+        paragraphs: vec![DrawingTextParagraph {
+            alignment: None,
+            runs: vec![DrawingTextRun::new(DrawingText::Text("control box".into()))],
+        }],
+    };
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(width, height, DrawingPayload::TextBox(text_box.clone())),
+        )
+        .unwrap();
+    let picture_position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 0,
+    };
+    document
+        .insert_picture_at(
+            &picture_position,
+            &f_x204_picture_fixture(b"direct picture"),
+            "picture.png",
+            Some(width),
+            Some(height),
+        )
+        .unwrap();
+    let original = document.to_bytes().unwrap();
+    let package = f249_package(&original);
+    let mut xml = word_part_xml(&package, "/word/document.xml");
+    let picture_start = xml.find("<w:drawing").unwrap();
+    let picture_end =
+        xml[picture_start..].find("</w:drawing>").unwrap() + picture_start + "</w:drawing>".len();
+    let picture = xml[picture_start..picture_end].to_owned();
+    let run_start = xml[..picture_start].rfind("<w:r>").unwrap();
+    assert_eq!(&xml[picture_end..picture_end + "</w:r>".len()], "</w:r>");
+    xml.replace_range(run_start..picture_end + "</w:r>".len(), "");
+    let opaque = r#"<mc:Choice xmlns:q="urn:producer" Requires="q"><q:retained note='exact &amp; original'/></mc:Choice>"#;
+    let xml = xml.replacen(
+        "<mc:Choice Requires=\"wps\">",
+        &format!("{opaque}<mc:Choice Requires=\"wps\">"),
+        1,
+    );
+    let legacy = r##"<w:pict><v:rect xmlns:v="urn:schemas-microsoft-com:vml" style="width:8pt;height:8pt" fillcolor="#00F010"/></w:pict>"##;
+    let mut updated = text_box;
+    updated.paragraphs[0].runs[0].content = DrawingText::Text("legacy update".into());
+    updated.paragraphs[0].runs[0].bold = Some(true);
+
+    for (preceding, following, ordinal) in [
+        (format!("{legacy}{picture}"), String::new(), 2),
+        (String::new(), format!("{picture}{legacy}"), 0),
+        (picture.clone(), legacy.to_owned(), 1),
+        (legacy.to_owned(), picture.clone(), 1),
+    ] {
+        let xml = xml
+            .replacen(
+                "<w:r><mc:AlternateContent",
+                &format!("<w:r>{preceding}<mc:AlternateContent"),
+                1,
+            )
+            .replacen(
+                "</mc:AlternateContent></w:r>",
+                &format!("</mc:AlternateContent>{following}</w:r>"),
+                1,
+            );
+        let mut package = f249_package(&original);
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let before = reopened.to_bytes().unwrap();
+        let expected_xml = word_part_xml(&f249_package(&before), "/word/document.xml");
+        let location = reopened.paragraph_story_location(0).unwrap().unwrap();
+        let wrong = if ordinal == 0 { 1 } else { 0 };
+        assert!(
+            reopened
+                .set_drawing_fallback_at(
+                    &location,
+                    wrong,
+                    DrawingFallback::TextBox(updated.clone())
+                )
+                .is_err()
+        );
+        assert_eq!(reopened.to_bytes().unwrap(), before);
+        let mut moved = updated.clone();
+        moved.transform.rotation = 5_400_000;
+        assert!(
+            reopened
+                .set_drawing_fallback_at(&location, ordinal, DrawingFallback::TextBox(moved))
+                .is_err()
+        );
+        assert_eq!(reopened.to_bytes().unwrap(), before);
+        reopened
+            .set_drawing_fallback_at(
+                &location,
+                ordinal,
+                DrawingFallback::TextBox(updated.clone()),
+            )
+            .unwrap();
+        let xml = document_xml(&mut reopened);
+        assert!(xml.contains(opaque));
+        let (modern, fallback) = xml.split_once("<mc:Fallback").unwrap();
+        assert!(modern.contains("control box"));
+        assert!(fallback.contains("legacy update"));
+        assert!(fallback.contains("<w:b"));
+        assert!(!modern.contains("legacy update"));
+        let expected_fallback = expected_xml.split_once("<mc:Fallback").unwrap().1;
+        assert_eq!(
+            fallback.split_once("<w:txbxContent>").unwrap().0,
+            expected_fallback.split_once("<w:txbxContent>").unwrap().0
+        );
+        assert_eq!(
+            fallback.split_once("</w:txbxContent>").unwrap().1,
+            expected_fallback.split_once("</w:txbxContent>").unwrap().1
+        );
+        assert_eq!(modern, expected_xml.split_once("<mc:Fallback").unwrap().0);
+        assert_eq!(
+            fallback.split_once("</mc:Fallback>").unwrap().1,
+            expected_xml.split_once("</mc:Fallback>").unwrap().1,
+        );
+    }
+
+    for unsupported in [
+        "<v:textbox><w:txbxContent><w:p><w:r><w:t>second story</w:t></w:r></w:p></w:txbxContent></v:textbox>",
+        "<v:shadow/>",
+    ] {
+        let modified = xml.replacen("</v:shape>", &format!("{unsupported}</v:shape>"), 1);
+        let mut package = f249_package(&original);
+        package.set_part("/word/document.xml", modified.into_bytes());
+        let mut saved = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let location = saved.paragraph_story_location(0).unwrap().unwrap();
+        let before = saved.to_bytes().unwrap();
+        assert!(
+            saved
+                .set_drawing_fallback_at(&location, 0, DrawingFallback::TextBox(updated.clone()))
+                .is_err()
+        );
+        assert_eq!(saved.to_bytes().unwrap(), before);
+    }
+
+    for producer_source in [
+        r#"<mc:AlternateContent><mc:Choice xmlns:q="urn:producer" Requires="q"><q:custom note='exact'/></mc:Choice><mc:Fallback><v:path/></mc:Fallback></mc:AlternateContent>"#,
+        r#"<q:custom xmlns:q="urn:producer" note='exact'/><!-- producer type trivia -->"#,
+    ] {
+        let modified = xml.replacen(
+            "</v:shapetype>",
+            &format!("{producer_source}</v:shapetype>"),
+            1,
+        );
+        let mut package = f249_package(&original);
+        package.set_part("/word/document.xml", modified.into_bytes());
+        let mut saved = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let before = document_xml(&mut saved);
+        let location = saved.paragraph_story_location(0).unwrap().unwrap();
+        saved
+            .set_drawing_fallback_at(&location, 0, DrawingFallback::TextBox(updated.clone()))
+            .unwrap();
+        let after = document_xml(&mut saved);
+        assert!(after.contains(producer_source));
+        let legacy = |value: &str| {
+            value
+                .rsplit_once("<w:txbxContent>")
+                .map(|(_, story)| story.to_owned())
+                .unwrap()
+        };
+        let old_story = legacy(&before);
+        let new_story = legacy(&after);
+        let old_story = old_story.split_once("</w:txbxContent>").unwrap().0;
+        let new_story = new_story.split_once("</w:txbxContent>").unwrap().0;
+        assert!(old_story.contains("control box") && new_story.contains("legacy update"));
+    }
+    let unknown_story = xml.replacen(
+        "</w:txbxContent></v:textbox>",
+        "<w:p><w:r><w:rPr><w:lang w:val=\"en-US\"/></w:rPr><w:t>unmodeled story</w:t></w:r></w:p></w:txbxContent></v:textbox>",
+        1,
+    );
+    let mut package = f249_package(&original);
+    package.set_part("/word/document.xml", unknown_story.into_bytes());
+    let mut saved = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let before = saved.to_bytes().unwrap();
+    let location = saved.paragraph_story_location(0).unwrap().unwrap();
+    assert!(
+        saved
+            .set_drawing_fallback_at(&location, 0, DrawingFallback::TextBox(updated))
+            .is_err()
+    );
+    assert_eq!(saved.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn word_fallback_repeats_styled_edits_in_physical_namespace_scope() {
+    use rdocx::{
+        DrawingCompatibility, DrawingFallback, DrawingOptions, DrawingPayload, DrawingText,
+        DrawingTextBox, DrawingTextParagraph, DrawingTextRun, DrawingTransform,
+    };
+
+    let extent = Length::pt(50.0);
+    let transform = DrawingTransform::new(Length::emu(0), Length::emu(0), extent, extent);
+    let styled_box = |text: &str| DrawingTextBox {
+        transform,
+        paragraphs: vec![DrawingTextParagraph {
+            alignment: Some(Alignment::Center),
+            runs: vec![
+                DrawingTextRun {
+                    content: DrawingText::Text(text.into()),
+                    bold: Some(false),
+                    italic: Some(true),
+                    underline: Some(true),
+                    font: Some("Carlito".into()),
+                    size: Some(Length::pt(12.0)),
+                    color: Some("123ABC".into()),
+                },
+                DrawingTextRun::new(DrawingText::Tab),
+                DrawingTextRun::new(DrawingText::LineBreak),
+            ],
+        }],
+    };
+    let mut document = Document::new();
+    document.add_paragraph("owner");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let mut options = DrawingOptions::new(
+        extent,
+        extent,
+        DrawingPayload::TextBox(styled_box("modern")),
+    );
+    options.compatibility = Some(DrawingCompatibility::ModernWithFallback);
+    document.insert_drawing_at(&position, options).unwrap();
+    let original = document.to_bytes().unwrap();
+    let xml = word_part_xml(&f249_package(&original), "/word/document.xml");
+    let (modern, fallback) = xml.split_once("<mc:Fallback").unwrap();
+    let (fallback_prefix, story_and_suffix) = fallback.split_once("<w:txbxContent>").unwrap();
+    let (story, fallback_suffix) = story_and_suffix.split_once("</w:txbxContent>").unwrap();
+    let aliased = story.replace("w:", "ww:");
+    let first_child_only = story.replacen("<w:p>", &format!("<w:p xmlns:w=\"{W_NS}\">"), 1);
+    let alias_opening = format!("<ww:txbxContent xmlns:ww=\"{W_NS}\" xmlns:w=\"urn:producer\">");
+    for (label, opening, contents, closing, local_word_binding) in [
+        (
+            "canonical",
+            "<w:txbxContent>",
+            story,
+            "</w:txbxContent>",
+            false,
+        ),
+        (
+            "shadowed with leading trivia",
+            alias_opening.as_str(),
+            &format!(" \n{aliased}"),
+            "</ww:txbxContent>",
+            true,
+        ),
+        (
+            "first child alone binds Word",
+            alias_opening.as_str(),
+            &first_child_only,
+            "</ww:txbxContent>",
+            true,
+        ),
+        (
+            "empty aliased story",
+            alias_opening.as_str(),
+            "",
+            "</ww:txbxContent>",
+            true,
+        ),
+    ] {
+        let prefix = format!("{modern}<mc:Fallback{fallback_prefix}{opening}");
+        let suffix = format!("{closing}{fallback_suffix}");
+        let mut package = f249_package(&original);
+        package.set_part(
+            "/word/document.xml",
+            format!("{prefix}{contents}{suffix}").into_bytes(),
+        );
+        let mut bytes = f236_package_bytes(package);
+        for message in [" first legacy edit ", " second legacy edit "] {
+            let mut reopened = Document::from_bytes(&bytes).unwrap();
+            let location = reopened.paragraph_story_location(0).unwrap().unwrap();
+            reopened
+                .set_drawing_fallback_at(
+                    &location,
+                    0,
+                    DrawingFallback::TextBox(styled_box(message)),
+                )
+                .unwrap_or_else(|error| panic!("{label}: {error}"));
+            bytes = reopened.to_bytes().unwrap();
+            let edited = word_part_xml(&f249_package(&bytes), "/word/document.xml");
+            let edited_story = edited
+                .strip_prefix(&prefix)
+                .and_then(|rest| rest.strip_suffix(&suffix))
+                .unwrap_or_else(|| panic!("{label} changed the physical fallback envelope"));
+            assert_eq!(
+                edited_story.starts_with(&format!("<w:p xmlns:w=\"{W_NS}\">")),
+                local_word_binding,
+                "{label}"
+            );
+            for token in [
+                "<w:jc w:val=\"center\"/>",
+                "<w:b w:val=\"false\"/>",
+                "<w:bCs w:val=\"false\"/>",
+                "<w:i/>",
+                "<w:iCs/>",
+                "<w:u w:val=\"single\"/>",
+                "w:ascii=\"Carlito\"",
+                "<w:sz w:val=\"24\"/>",
+                "<w:szCs w:val=\"24\"/>",
+                "<w:color w:val=\"123ABC\"/>",
+                "xml:space=\"preserve\"",
+                "<w:tab/>",
+                "<w:br/>",
+                message,
+            ] {
+                assert!(edited_story.contains(token), "{label} missing {token}");
+            }
+        }
+    }
+
+    let mut package = f249_package(&original);
+    let opaque = aliased.replacen(
+        "<ww:p>",
+        "<ww:p xmlns:q=\"urn:producer\" q:flag=\"retain\">",
+        1,
+    );
+    package.set_part(
+        "/word/document.xml",
+        format!("{modern}<mc:Fallback{fallback_prefix}{alias_opening}{opaque}</ww:txbxContent>{fallback_suffix}")
+            .into_bytes(),
+    );
+    let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let before = reopened.to_bytes().unwrap();
+    let location = reopened.paragraph_story_location(0).unwrap().unwrap();
+    assert!(
+        reopened
+            .set_drawing_fallback_at(
+                &location,
+                0,
+                DrawingFallback::TextBox(styled_box("refused"))
+            )
+            .is_err()
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn word_fallback_requires_modeled_payload() {
+    use rdocx::{
+        DrawingCompatibility, DrawingGroup, DrawingOptions, DrawingPayload, DrawingPreset,
+        DrawingShape, DrawingTransform,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("owner");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let extent = Length::pt(24.0);
+    let zero = Length::emu(0);
+    let transform = DrawingTransform::new(zero, zero, extent, extent);
+    let group = DrawingGroup {
+        transform,
+        child_x: zero,
+        child_y: zero,
+        child_width: extent,
+        child_height: extent,
+        children: vec![DrawingPayload::shape(DrawingShape::new(
+            DrawingPreset::new("rect").unwrap(),
+            transform,
+        ))],
+    };
+    let before = document.to_bytes().unwrap();
+    let mut options = DrawingOptions::new(extent, extent, DrawingPayload::Group(group));
+    options.compatibility = Some(DrawingCompatibility::ModernWithFallback);
+    assert!(
+        document
+            .insert_drawing_at(&position, options.clone())
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    options.compatibility = Some(DrawingCompatibility::ModernOnly);
+    document.insert_drawing_at(&position, options).unwrap();
+    let xml = document_xml(&mut document);
+    assert!(xml.contains("<mc:Choice Requires=\"wpg\">"));
+    assert!(!xml.contains("<mc:Fallback"));
+    assert!(xml.contains("<wp:docPr id=\"1\""));
+}
+
+#[test]
+fn word_compatibility_authors_rectangle_and_watermarks_in_physical_owners() {
+    use oxml_drawing::fill::Fill;
+    use oxml_drawing::line::CT_LineProperties;
+    use rdocx::{
+        DrawingCompatibility as Compatibility, DrawingOptions, DrawingPayload, DrawingPreset,
+        DrawingShape, DrawingTransform, ImageWatermarkOptions, TextWatermarkOptions,
+    };
+
+    let (mut document, position, picture, _) = f297_picture_input();
+    let extent = Length::pt(24.0);
+    let mut shape = DrawingShape::new(
+        DrawingPreset::new("rect").unwrap(),
+        DrawingTransform::new(Length::emu(0), Length::emu(0), extent, extent),
+    );
+    let fill = br#"<a:solidFill><a:srgbClr val="CF0038"/></a:solidFill>"#;
+    let outline = br#"<a:ln w="19050"><a:solidFill><a:srgbClr val="008352"/></a:solidFill></a:ln>"#;
+    shape.fill = Some(Fill::from_xml(fill).unwrap());
+    shape.line = Some(CT_LineProperties::from_xml(outline).unwrap());
+    let mut options = DrawingOptions::new(extent, extent, DrawingPayload::shape(shape));
+    options.compatibility = Some(Compatibility::ModernWithFallback);
+    options.anchor = picture.anchor;
+    let before = document.to_bytes().unwrap();
+    assert!(
+        document
+            .insert_drawing_at(&position, options.clone())
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let anchor = options.anchor.as_mut().unwrap();
+    anchor.vertical_relative_from = rdocx::DrawingVerticalRelativeFrom::Page;
+    anchor.wrap = rdocx::DrawingWrap::None;
+    anchor.distance_top = Length::emu(0);
+    document.insert_drawing_at(&position, options).unwrap();
+    let xml = document_xml(&mut document);
+    assert!(xml.contains("<mc:Choice Requires=\"wps\">"));
+    assert!(xml.contains("<v:rect"));
+    assert!(xml.contains("fillcolor=\"#CF0038\" strokecolor=\"#008352\" strokeweight=\"1.5pt\""));
+
+    let text = TextWatermarkOptions {
+        width: extent,
+        height: extent,
+        rotation_degrees: 315.0,
+        color: "D9D9D9".into(),
+        font_family: Some("Calibri".into()),
+        opacity: 0.5,
+    };
+    document
+        .set_compatible_text_watermark_for(
+            0,
+            HdrFtrType::First,
+            "first mark",
+            text.clone(),
+            Length::pt(10.0),
+            Compatibility::ModernWithFallback,
+        )
+        .unwrap();
+    let mut png = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut png, 1, 1);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder
+            .write_header()
+            .unwrap()
+            .write_image_data(&[24, 100, 220, 128])
+            .unwrap();
+    }
+    document
+        .set_compatible_image_watermark_for(
+            0,
+            HdrFtrType::Default,
+            &png,
+            "watermark.png",
+            ImageWatermarkOptions {
+                width: extent,
+                height: extent,
+                rotation_degrees: 0.0,
+                opacity: 0.5,
+            },
+            Compatibility::ModernWithFallback,
+        )
+        .unwrap();
+    let first = document
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::First)
+        .unwrap()
+        .unwrap()
+        .story()
+        .clone();
+    let default = document
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+        .unwrap()
+        .unwrap()
+        .story()
+        .clone();
+    assert_ne!(first.part_name(), default.part_name());
+    let first_xml = document.part_xml(first.part_name()).unwrap();
+    let default_xml = document.part_xml(default.part_name()).unwrap();
+    assert!(first_xml.contains("<v:textpath") && first_xml.contains("first mark"));
+    assert!(first_xml.contains("id=\"_x0000_t136\""));
+    assert!(first_xml.contains("type=\"#_x0000_t136\""));
+    assert!(default_xml.contains("<a:blip r:embed=") && default_xml.contains("<v:imagedata r:id="));
+    assert!(!default_xml.contains("first mark"));
+    let package = f249_package(&document.to_bytes().unwrap());
+    let relationships = package.get_part_rels(default.part_name()).unwrap();
+    let picture_id = |tag| {
+        default_xml
+            .split_once(tag)
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+    };
+    let modern_id = picture_id("<a:blip r:embed=\"");
+    let fallback_id = picture_id("<v:imagedata r:id=\"");
+    assert_ne!(modern_id, fallback_id);
+    let bytes_for = |id| {
+        let relation = relationships.get_by_id(id).unwrap();
+        assert_eq!(relation.rel_type, oxml_opc::relationship::rel_types::IMAGE);
+        let target =
+            oxml_opc::OpcPackage::resolve_rel_target(default.part_name(), &relation.target);
+        package.get_part(&target).unwrap()
+    };
+    assert_eq!(bytes_for(modern_id), png);
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes_for(fallback_id)))
+        .read_info()
+        .unwrap();
+    let mut pixels = [0; 4];
+    let frame = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!(frame.color_type, png::ColorType::Rgba);
+    assert_eq!(pixels, [24, 100, 220, 64]);
+    assert!(!default_xml.contains("<v:fill opacity="));
+
+    let mut conflict_package = f249_package(&document.to_bytes().unwrap());
+    let other_type = r#"<w:p><w:r><w:pict><v:shapetype xmlns:v="urn:schemas-microsoft-com:vml" id="_x0000_t136"/></w:pict></w:r></w:p>"#;
+    let conflicted = first_xml.replacen("</w:hdr>", &format!("{other_type}</w:hdr>"), 1);
+    assert!(conflicted.contains(other_type));
+    conflict_package.set_part(first.part_name(), conflicted.into_bytes());
+    let mut conflict = Document::from_bytes(&f236_package_bytes(conflict_package)).unwrap();
+    let conflict_before = conflict.to_bytes().unwrap();
+    assert!(
+        conflict
+            .set_compatible_text_watermark_for(
+                0,
+                HdrFtrType::First,
+                "conflicting type",
+                text.clone(),
+                Length::pt(10.0),
+                Compatibility::ModernWithFallback,
+            )
+            .is_err()
+    );
+    assert_eq!(conflict.to_bytes().unwrap(), conflict_before);
+    let mut edited_package = f249_package(&document.to_bytes().unwrap());
+    let changed = first_xml.replace("string=\"first mark\"", "string=\"external text edit\"");
+    assert_ne!(changed, first_xml);
+    edited_package.set_part(first.part_name(), changed.into_bytes());
+    let mut externally_edited = Document::from_bytes(&f236_package_bytes(edited_package)).unwrap();
+    let edited_before = externally_edited.to_bytes().unwrap();
+    assert!(
+        externally_edited
+            .set_compatible_text_watermark_for(
+                0,
+                HdrFtrType::First,
+                "should refuse",
+                text.clone(),
+                Length::pt(10.0),
+                Compatibility::ModernOnly,
+            )
+            .is_err()
+    );
+    assert_eq!(externally_edited.to_bytes().unwrap(), edited_before);
+
+    document
+        .set_compatible_text_watermark_for(
+            0,
+            HdrFtrType::First,
+            "first modern",
+            text,
+            Length::pt(10.0),
+            Compatibility::ModernOnly,
+        )
+        .unwrap();
+    let modern_xml = document.part_xml(first.part_name()).unwrap();
+    assert!(modern_xml.contains("first modern") && !modern_xml.contains("<mc:Fallback"));
+    assert_eq!(document.part_xml(default.part_name()).unwrap(), default_xml);
+    document
+        .set_compatible_image_watermark_for(
+            0,
+            HdrFtrType::Default,
+            &png,
+            "replacement.png",
+            ImageWatermarkOptions {
+                width: extent,
+                height: extent,
+                rotation_degrees: 0.0,
+                opacity: 0.25,
+            },
+            Compatibility::ModernWithFallback,
+        )
+        .unwrap();
+    assert_eq!(document.part_xml(first.part_name()).unwrap(), modern_xml);
+    document
+        .remove_drawingml_watermark_for(0, HdrFtrType::Default)
+        .unwrap();
+    assert!(
+        !document
+            .part_xml(default.part_name())
+            .unwrap()
+            .contains("RDOCX DrawingML Watermark")
+    );
+    let first_after_removal = document.part_xml(first.part_name()).unwrap();
+    let owner_without_identity = |xml: &str| {
+        let (before, id) = xml.split_once("<wp:docPr id=\"").unwrap();
+        let (_, after) = id.split_once('"').unwrap();
+        let (name, fingerprint) = after
+            .split_once("descr=\"rdocx-watermark-text-v1:")
+            .unwrap();
+        let (_, tail) = fingerprint.split_once('"').unwrap();
+        format!("{before}{name}{tail}")
+    };
+    assert_eq!(
+        owner_without_identity(&first_after_removal),
+        owner_without_identity(&modern_xml)
+    );
+    document
+        .set_compatible_text_watermark_for(
+            0,
+            HdrFtrType::First,
+            "first verified",
+            TextWatermarkOptions {
+                width: extent,
+                height: extent,
+                rotation_degrees: 315.0,
+                color: "D9D9D9".into(),
+                font_family: Some("Calibri".into()),
+                opacity: 0.5,
+            },
+            Length::pt(10.0),
+            Compatibility::ModernOnly,
+        )
+        .unwrap();
+    assert!(
+        document
+            .part_xml(first.part_name())
+            .unwrap()
+            .contains("first verified")
+    );
+}
+
+#[test]
+fn word_paired_image_watermark_preserves_generic_picture_composition() {
+    use rdocx::{DrawingCompatibility, ImageWatermarkOptions, PictureAppearance};
+    let (mut document, body_position, mut options, png) = f297_picture_input();
+    options.anchor = None;
+    options.crop = None;
+    document
+        .insert_styled_picture_at(
+            &body_position,
+            &png,
+            "ordinary.png",
+            options.clone(),
+            PictureAppearance::default(),
+        )
+        .unwrap();
+    document.set_header("ordinary header");
+    document
+        .set_compatible_image_watermark_for(
+            0,
+            HdrFtrType::Default,
+            &png,
+            "watermark.png",
+            ImageWatermarkOptions {
+                width: options.width,
+                height: options.height,
+                rotation_degrees: 0.0,
+                opacity: 0.5,
+            },
+            DrawingCompatibility::ModernWithFallback,
+        )
+        .unwrap();
+    assert_eq!(document.pictures().unwrap().len(), 2);
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let pictures = reopened.pictures().unwrap();
+    assert_eq!(pictures.len(), 2);
+    let ordinary = pictures
+        .iter()
+        .find(|picture| picture.location.story().kind() == StoryKind::Body)
+        .unwrap();
+    let watermark = pictures
+        .iter()
+        .find(|picture| picture.location.story().kind() == StoryKind::Header)
+        .unwrap();
+    assert_eq!(watermark.name.as_deref(), Some("RDOCX DrawingML Watermark"));
+    let before = reopened.to_bytes().unwrap();
+    assert!(
+        reopened
+            .set_picture_size_at(watermark, Length::pt(40.0), Length::pt(20.0))
+            .is_err_and(|error| error
+                .to_string()
+                .contains("compatible image watermark setter"))
+    );
+    assert!(
+        reopened
+            .replace_image_for_story(watermark.location.story(), &watermark.relationship_id, &png,)
+            .is_err_and(|error| error
+                .to_string()
+                .contains("compatible image watermark setter"))
+    );
+    let header_part = watermark.location.story().part_name();
+    let header_xml = reopened.part_xml(header_part).unwrap();
+    let fallback_id = header_xml
+        .split_once("<v:imagedata r:id=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    assert_ne!(fallback_id, watermark.relationship_id);
+    assert!(
+        reopened
+            .replace_image_for_story(watermark.location.story(), fallback_id, &png)
+            .is_err()
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), before);
+    reopened
+        .set_picture_size_at(ordinary, Length::pt(37.0), Length::pt(19.0))
+        .unwrap();
+    let ordinary = reopened
+        .pictures()
+        .unwrap()
+        .into_iter()
+        .find(|picture| picture.location.story().kind() == StoryKind::Body)
+        .unwrap();
+    reopened
+        .replace_image_for_story(
+            ordinary.location.story(),
+            &ordinary.relationship_id,
+            &f_x204_picture_fixture(b"replacement body picture"),
+        )
+        .unwrap();
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>"#;
+    let header = f254_story(&reopened, StoryKind::Header);
+    let position = StoryRunPosition {
+        location: f254_item(&reopened, &header, 0),
+        run_index: 0,
+    };
+    let pair = reopened
+        .insert_svg_picture_at(
+            &position,
+            svg,
+            &png,
+            options.clone(),
+            PictureAppearance::default(),
+        )
+        .unwrap();
+    assert_eq!(pair.location.story().part_name(), header.part_name());
+    let body = reopened.paragraph_story_location(0).unwrap().unwrap();
+    let position = StoryRunPosition {
+        location: body,
+        run_index: 0,
+    };
+    let pair = reopened
+        .insert_svg_picture_at(
+            &position,
+            svg,
+            &png,
+            options.clone(),
+            PictureAppearance::default(),
+        )
+        .unwrap();
+    assert_eq!(pair.location.story().kind(), StoryKind::Body);
+    assert_eq!(reopened.pictures().unwrap().len(), 4);
+    reopened
+        .set_compatible_image_watermark_for(
+            0,
+            HdrFtrType::Default,
+            &png,
+            "updated.png",
+            ImageWatermarkOptions {
+                width: options.width,
+                height: options.height,
+                rotation_degrees: 0.0,
+                opacity: 0.25,
+            },
+            DrawingCompatibility::ModernWithFallback,
+        )
+        .unwrap();
+    assert_eq!(reopened.pictures().unwrap().len(), 4);
+}
+
+#[test]
+fn word_paired_watermark_resize_guard_uses_physical_header_owner() {
+    use rdocx::{DrawingCompatibility, ImageWatermarkOptions};
+    let (mut document, _, options, png) = f297_picture_input();
+    document
+        .set_compatible_image_watermark_for(
+            0,
+            HdrFtrType::Default,
+            &png,
+            "watermark.png",
+            ImageWatermarkOptions {
+                width: options.width,
+                height: options.height,
+                rotation_degrees: 0.0,
+                opacity: 0.5,
+            },
+            DrawingCompatibility::ModernWithFallback,
+        )
+        .unwrap();
+    let header = f254_story(&document, StoryKind::Header);
+    let part = header.part_name();
+    let original = document.part_xml(part).unwrap();
+    let pair_start = original.find("<mc:AlternateContent").unwrap();
+    let pair_end = pair_start
+        + original[pair_start..]
+            .find("</mc:AlternateContent>")
+            .unwrap()
+        + "</mc:AlternateContent>".len();
+    let pair = &original[pair_start..pair_end];
+    let (paragraph_start, _) = original[..pair_start]
+        .rmatch_indices("<w:p")
+        .find(|(start, token)| matches!(original.as_bytes()[start + token.len()], b' ' | b'>'))
+        .unwrap();
+    let paragraph_end = pair_end + original[pair_end..].find("</w:p>").unwrap() + "</w:p>".len();
+    let paragraph = &original[paragraph_start..paragraph_end];
+    let mut nested = original.clone();
+    nested.replace_range(
+        paragraph_start..paragraph_end,
+        &format!(
+            "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc>{paragraph}<w:p><w:r><w:t>ordinary owner</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        ),
+    );
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    package.set_part(part, nested.into_bytes());
+    let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    assert!(reopened.part_xml(part).unwrap().contains(pair));
+    let cell = f254_story(&reopened, StoryKind::TableCell);
+    assert_eq!(cell.part_name(), part);
+    let position = StoryRunPosition {
+        location: f254_item(&reopened, &cell, 1),
+        run_index: 1,
+    };
+    reopened
+        .insert_picture_at(
+            &position,
+            &png,
+            "ordinary.png",
+            Some(options.width),
+            Some(options.height),
+        )
+        .unwrap();
+    let pictures = reopened.pictures().unwrap();
+    assert_eq!(pictures.len(), 2);
+    for picture in &pictures {
+        assert_eq!(picture.location.story().kind(), StoryKind::TableCell);
+        assert_eq!(picture.location.story().part_name(), part);
+    }
+    let (paired, ordinary) = if pictures[0].name.as_deref() == Some("RDOCX DrawingML Watermark") {
+        (&pictures[0], &pictures[1])
+    } else {
+        (&pictures[1], &pictures[0])
+    };
+    assert_eq!(paired.name.as_deref(), Some("RDOCX DrawingML Watermark"));
+    let before = reopened.to_bytes().unwrap();
+    let width = Length::pt(47.0);
+    let height = Length::pt(19.0);
+    assert!(
+        reopened
+            .set_picture_size_at(paired, width, height)
+            .is_err_and(|error| error
+                .to_string()
+                .contains("compatible image watermark setter"))
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), before);
+    reopened
+        .set_picture_size_at(ordinary, width, height)
+        .unwrap();
+    assert!(reopened.part_xml(part).unwrap().contains(pair));
+    assert!(reopened.pictures().unwrap().iter().any(|picture| {
+        picture.name.as_deref() != Some("RDOCX DrawingML Watermark")
+            && (picture.width, picture.height) == (width.to_emu(), height.to_emu())
+    }));
+}

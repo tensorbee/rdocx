@@ -3962,6 +3962,19 @@ and connectors in this authoring route add no media relationship. A
 connector's key resolves within its submitted sibling group. It cannot
 qualify a reference from another group or package part.
 
+A paired Word SVG picture stores its PNG preview and authored SVG as separate
+image relationships in the physical story part. The ordinary blip keeps the
+PNG relationship. The Office SVG extension keeps its own relationship
+during save and reopen. Invalid asset or placement combinations refuse
+before the staged package is published. A typed fallback replacement
+resolves the checked paragraph and accepted drawing ordinal, then edits
+only the rectangle paint attributes or typed Word story. Producer choices,
+outer fallback metadata, shape types and namespaces retain their literal
+source and sibling order. If authoring a
+different header renumbers an already qualified watermark drawing ID, the
+normalizer updates the producer fingerprint from that exact ID edit.
+Externally changed markup remains unqualified for replacement.
+
 Word picture occurrences retain physical story ownership separately from
 shared media identity. Case aliases resolve to the actual owning package key.
 External IMAGE relationships retain URL metadata and have no embedded bytes,

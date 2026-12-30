@@ -4773,6 +4773,7 @@ impl CT_Anchor {
             self.source_rect,
             emission,
             style.and_then(|style| style.properties),
+            style.and_then(|style| style.svg_relationship),
         )?;
 
         writer.write_event(Event::End(BytesEnd::new("wp:anchor")))?;
@@ -5216,6 +5217,7 @@ impl CT_Inline {
             self.source_rect,
             emission,
             style.and_then(|style| style.properties),
+            style.and_then(|style| style.svg_relationship),
         )?;
 
         writer.write_event(Event::End(BytesEnd::new("wp:inline")))?;
@@ -5698,6 +5700,7 @@ struct PictureWriteStyle<'a> {
     properties: Option<&'a oxml_drawing::shape_props::CT_ShapeProperties>,
     allow_overlap: Option<bool>,
     word_payload: Option<DrawingPayload<'a>>,
+    svg_relationship: Option<&'a str>,
 }
 
 /// Write the `a:graphic` payload shared by inline and anchored drawings.
@@ -5711,6 +5714,7 @@ fn write_graphic_element<W: std::io::Write>(
     source_rect: Option<SourceRect>,
     emission: Option<&crate::text::FieldXmlEmission>,
     properties: Option<&oxml_drawing::shape_props::CT_ShapeProperties>,
+    svg_relationship: Option<&str>,
 ) -> Result<()> {
     let mut buf = itoa::Buffer::new();
     let mut graphic = crate::text::FieldXmlStart::new("a:graphic", emission)?;
@@ -5767,7 +5771,23 @@ fn write_graphic_element<W: std::io::Write>(
     crate::text::FieldXmlStart::new("pic:blipFill", emission)?.write(writer, false)?;
     let mut blip = crate::text::FieldXmlStart::new("a:blip", emission)?;
     blip.push("r:embed", embed_id)?;
-    blip.write(writer, true)?;
+    blip.write(writer, svg_relationship.is_none())?;
+    if let Some(svg_relationship) = svg_relationship {
+        crate::text::FieldXmlStart::new("a:extLst", emission)?.write(writer, false)?;
+        let mut extension = crate::text::FieldXmlStart::new("a:ext", emission)?;
+        extension.push("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")?;
+        extension.write(writer, false)?;
+        let mut svg = crate::text::FieldXmlStart::new("asvg:svgBlip", emission)?;
+        svg.push(
+            "xmlns:asvg",
+            "http://schemas.microsoft.com/office/drawing/2016/SVG/main",
+        )?;
+        svg.push("r:embed", svg_relationship)?;
+        svg.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:ext")))?;
+        writer.write_event(Event::End(BytesEnd::new("a:extLst")))?;
+        writer.write_event(Event::End(BytesEnd::new("a:blip")))?;
+    }
     if let Some(source_rect) = source_rect {
         let mut rect = crate::text::FieldXmlStart::new("a:srcRect", emission)?;
         rect.push("l", buf.format(source_rect.left))?;
@@ -6104,11 +6124,13 @@ impl CT_Drawing {
         &mut self,
         properties: Option<&oxml_drawing::shape_props::CT_ShapeProperties>,
         allow_overlap: Option<bool>,
+        svg_relationship: Option<&str>,
     ) -> Result<()> {
         let style = Some(PictureWriteStyle {
             properties,
             allow_overlap,
             word_payload: None,
+            svg_relationship,
         });
         let mut writer = Writer::new(Vec::new());
         if let Some(anchor) = &mut self.anchor {
@@ -6133,6 +6155,7 @@ impl CT_Drawing {
         let style = Some(PictureWriteStyle {
             properties: None,
             allow_overlap: None,
+            svg_relationship: None,
             word_payload: Some(DrawingPayload::Word {
                 uri: if group { WPG_NS } else { WPS_NS },
                 xml,

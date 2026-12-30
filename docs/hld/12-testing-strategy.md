@@ -434,6 +434,15 @@ rebuild refusal, including source-stamped failure freshness.
 
 ## Drawing and Field source-correlation controls
 
+F-299 checks the owner-local PNG and SVG targets against distinct input
+bytes, scoped fallback replacement amid unknown producer choices, and
+atomic refusal of unmodeled projections and PNG previews with undecodable
+pixels. Source order controls combine retained VML, a recognized choice
+and a direct drawing within one run. A paired PNG watermark checks partial
+source alpha and independent same-owner targets. Installed binding checks exercise
+the same pair and fallback edit. Integrated Word and compatibility-renderer
+checks compare authored modern and legacy output in the owning story.
+
 The drawing/complex-Field regression uses real inline/anchored image graphs, normal package admission and a drawing sharing Begin's physical run. It records the faithful first snapshot, shared source group, normalized analysis values and private guard/public Results before each required-success assertion. Unchanged public positives remain distinct from changed-input failures. Setup/compiler failures supply no semantic RED.
 
 The complete matrix also covers End/separate/nested/incomplete shells, drawing-free and VML controls, actual related owner/opposite graphs, sparse property/ignore traversal, wrong-source/late-error atomicity and both independently reopened literal destinations. Existing marked-only cleaning and guard-inspection clone controls stay exact. Related source retention and drawing-bearing root detachment have real measured cost, with no invented Field-constructor counter, free-clone or per-paragraph containing-owner claim. Installed/native/schema/Word, immutable49/seven samples and final resource evidence remain separate from local correspondence.

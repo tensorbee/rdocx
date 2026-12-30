@@ -859,3 +859,29 @@ def word_drawing_authoring_contract(owner: Document, position: StoryRunPosition)
     connector = DrawingConnector("line", transform, end=DrawingEndpoint("target", 1))
     group = DrawingGroup(transform, 0, 0, 406_400, 406_400, [text_box, connector, shape])
     owner.insert_drawing_at(position, DrawingOptions(406_400, 406_400, group))
+
+
+def _word_compatibility_authoring(
+    owner: Document, item: StoryItem, position: StoryRunPosition, svg: bytes, png: bytes,
+) -> None:
+    from rdocx import (
+        DrawingOptions, DrawingTextBox, DrawingTextParagraph, DrawingTextRun,
+        DrawingTransform, Picture, PictureAppearance,
+    )
+
+    extent = 406_400
+    mode: Literal["modern_with_fallback"] = "modern_with_fallback"
+    box = DrawingTextBox(
+        DrawingTransform(0, 0, extent, extent), [DrawingTextParagraph([DrawingTextRun("typed")])],
+    )
+    owner.insert_drawing_at(position, DrawingOptions(extent, extent, box, compatibility=mode))
+    owner.set_drawing_fallback_at(item, 0, box)
+    assert_type(owner.insert_svg_picture_at(
+        position, svg, png, extent, extent, appearance=PictureAppearance(compatibility=mode),
+    ), Picture)
+    owner.set_compatible_text_watermark_for(
+        0, "text watermark", mode, width=extent, height=extent, font_size=127_000, variant="first",
+    )
+    owner.set_compatible_image_watermark_for(
+        0, png, "preview.png", "modern_only", width=extent, height=extent,
+    )

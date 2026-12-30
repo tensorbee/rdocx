@@ -21247,6 +21247,18 @@ impl CT_R {
         &self,
         skip_alt: &[bool],
     ) -> Vec<(usize, crate::drawing::CT_Drawing)> {
+        self.legacy_drawings_with_source_slots_excluding_alt(skip_alt)
+            .into_iter()
+            .map(|(_, boundary, drawing)| (boundary, drawing))
+            .collect()
+    }
+
+    /// Retain the exact raw-child slot even when multiple children share a boundary.
+    #[doc(hidden)]
+    pub fn legacy_drawings_with_source_slots_excluding_alt(
+        &self,
+        skip_alt: &[bool],
+    ) -> Vec<(usize, usize, crate::drawing::CT_Drawing)> {
         if self.extra_xml.is_empty() || self.extra_xml_positions.len() != self.extra_xml.len() {
             return Vec::new();
         }
@@ -21305,7 +21317,7 @@ impl CT_R {
                 let mut slot_drawings = Vec::new();
                 read_legacy_drawings_from_xml(&xml, &mut shared_types, &mut slot_drawings);
                 for drawing in slot_drawings {
-                    out.push((pos, drawing));
+                    out.push((slot_idx, pos, drawing));
                 }
             }
         }

@@ -1,0 +1,31 @@
+# F-299, Word compatibility authoring, pass 3
+
+**Reviewed**: Working diff at `1ecba12a26cda3420e948b6ae2fb2647d8a65f4c`, SHA-256 `3d5df432a68125724b8acce885301027a9c89c7d88825fecd443b4452e3596ca`, 20 files, 2767 additions and 121 deletions. The change after the initial freeze combines equivalent error predicates.
+**Verdict**: 2 defects, 0 additional spec or HLD mismatches, 0 smells, 0 nitpicks.
+
+## Defects
+
+### D3, the fallback guard refuses source produced by the typed writer
+
+`crates/rdocx/src/document.rs:2272`, `crates/rdocx/src/document.rs:2299`, `crates/rdocx/src/document.rs:2477`, `crates/rdocx/src/document.rs:60462`, `.claude/plans/F-299-design.md:108`
+
+An imported fallback may use an alias for the Word namespace while the canonical `w` prefix is locally bound to a producer namespace. I built that case in memory and exercised it through the installed Pass 3 Python API. The first replacement accepts the qualified aliased story and correctly declares the Word namespace on each new `w:p` in the retained source. A fresh paragraph handle for a second replacement then fails atomically with `fallback text story contains content outside the typed paragraph model`. The source guard treats the namespace declaration written by its own publisher as an unsupported attribute. Verify the repeated public edit across a save and reopen with aliased and shadowed prefixes, keeping the original scope and rejecting genuinely unsupported attributes on edited nodes. Keep the checks that preserve opaque helper source outside the splice and refuse opaque content inside it.
+
+The same producer-closure defect also affects bold and italic on the first replacement. The F-299 paragraph writer calls the shared `set_bold_value` and `set_italic_value` methods, which emit `w:bCs` and `w:iCs` for complex-script formatting alongside `w:b` and `w:i`. The typed fallback validator admits only the latter two. I verified through the exact Pass 3 successor installed wheel that an unstyled box can be edited, but boxes authored with either bold or italic refuse the same first edit without changing bytes. Explicit false bold is also serialized and refused. Qualify emitted run properties and namespace declarations together, with both valid producer controls and unknown-property refusal. `crates/rdocx/src/run.rs:589`, `crates/rdocx/src/run.rs:612`, `crates/rdocx/src/document.rs:2293`, `crates/rdocx/src/document.rs:2749`.
+
+### D5, generic resize bypasses the qualified pair guard in a physical header table
+
+`crates/rdocx/src/document.rs:61093`, `crates/rdocx/src/document.rs:61290`, `.claude/plans/F-299-design.md:134`
+
+The installed Pass 3 and successor wheels reproduce a different result when the exact authored paired watermark paragraph is physically moved into a table cell in its header part. Inventory succeeds and identifies the picture as `table_cell` in `/word/header1.xml`. Generic picture resize then succeeds and changes package bytes. The resize test gates on logical `StoryKind::Header`, so it never checks the still-qualified owner source in the header part. Generic image replacement already gates on physical header content type. An earlier local probe targeted the adjacent plain header paragraph because the watermark paragraph's opener carries namespace attributes. That probe did not move the watermark and cannot disprove this path. Confirm exact qualified pairs refuse generic mutations in both root and nested physical header contexts and that an ordinary header-cell picture can still be resized.
+
+## Remediation and evidence
+
+- The previous D3 witnesses close. A text edit changes only the admitted story interior, and a rectangle edit changes only the three existing paint values. Placement, other attributes, shape-type descendants and opaque choices remain physically present. The scope check still rejects a second story or unsupported markup in the area to be overwritten. `crates/rdocx/src/document.rs:2332`, `crates/rdocx/src/document.rs:2456`, `crates/rdocx/src/document.rs:2502`, `crates/rdocx/src/document.rs:60446`, `crates/rdocx/tests/regression_test.rs:443939`, `crates/rdocx/tests/regression_test.rs:443957`.
+- The original D5 inventory and ordinary picture composition cases close. The paired image's physical anchor contains its own `wp`, `a`, `pic` and `r` bindings. The generic collector matches the projected anchor to physical source. The scoped native control verifies inventory after reopen, ordinary resize and image replacement, and checked SVG insertion in the header and body. Generic resize at the header root and replacement of qualified image relationships direct callers to the dedicated watermark setter. The header-table variant remains open. `crates/rdocx/src/document.rs:1870`, `crates/rdocx/src/document.rs:61092`, `crates/rdocx/src/document.rs:61289`, `crates/rdocx/src/document.rs:72956`, `crates/rdocx/tests/regression_test.rs:444301`.
+- D1, D2 and D4 remain closed at source. Bounded PNG pixel decoding still precedes publication, exact run sibling ordering remains in the ordinal merge, and the paired watermark branches retain the canonical text type and owner-local PNG alpha. The prior Word, LibreOffice and Chrome receipts qualify their own artifacts. The emitted paired anchor differs in its namespace declarations, so rebind the native and browser comparisons to exact successor artifacts before integration. `crates/rdocx/src/document.rs:1428`, `crates/rdocx/src/document.rs:2237`, `crates/rdocx/src/document.rs:72760`, `crates/rdocx/src/document.rs:72968`.
+- The Pass 3 logs record seven focused native and seven Node WASM checks passed. The built wheel is installed and was used for the independent repeat-edit probe. Exact reruns of scoped strict Clippy, package consumers and native comparisons were still being collected. The only untracked files at the frozen source were prior review records. Whitespace verification passed.
+
+## Escalation
+
+D3 has survived two repair passes on qualification of the fallback source being overwritten. Send the revised source and repeat-edit reproducer to the designer or a more capable independent reviewer before another patch. Preserve the already verified unknown-source, same-run order and picture composition controls.

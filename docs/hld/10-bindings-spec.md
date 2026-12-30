@@ -1,6 +1,5 @@
 # 10, Bindings spec
 
-Word Python opening retains eager fallible story-owner validation. Valid related story signatures use the Native physical-coordinate adapter without changing signatures, defaults, exceptions or collection ownership. StoryItem.xml is the namespace-closed projection of its selected original range, while Native raw snapshots retain the exact subslice. A document-owned TableCell paragraph in a header is selected through its actual part, owner and index path, then edited through StoryItem.paragraph.text. Nested control interval support does not invent a Python nested-control paragraph facade. Publication, held-handle validity, revisions and refused-operation atomicity keep the existing paired no-signature policy. Body Markdown remains separate from related-story text.
 
 Comment anchor and reply factories retain fresh source, namespace, marker, ordering and flow preparation. Their fixed standalone paragraph value reads may use positive exact-input, immutable-root and valid-selector certificates, with actual first reads and unchanged first errors. Direct paragraphs retain one key, while eligible simple model tables retain one key per direct paragraph selector under one active Weak root. Factory-local ordinal hints never identify a physical owner or source ancestry, including incidental equal-value matches. The finite value language and cold invariance grammar stay unchanged. Held and fresh handles, atomic refusal and saved/reopened values remain independent acceptance requirements. A native reply, including reply_to_with_date, reply_to_with_initials, staged_reply_with_initials, the CLI comment reply and the reply replay of document comparison, validates typed paragraph values and namespace closures only inside its parent's range, including every flow nested in it such as a text box, and in every footnote, endnote and comments part, which are read whole. It validates structural items only inside the owners overlapping the range of its markers, the owners of the flows nested in its range, and every footnote, endnote and comments part. So a header, footer or main body text box paragraph outside that range that a complete read would refuse, for any reason, no longer stops it. In document comparison, a replay beside such a paragraph now succeeds when ignored_stories names the story that holds it, Header or Footer, or TextBox for a text box both documents hold. The guarantees and the full-read fallbacks are described in docs/hld/03-architecture.md (Q4351). Python opening validates story owners eagerly and refuses these files, so Python reply_to, which calls staged_reply_with_initials, and Python compare are unchanged.
 
@@ -1561,6 +1560,16 @@ bindings use integer EMUs for geometry and sizes, and reject unsupported
 children, foreign positions, and invalid endpoints before publication.
 An empty rich text box writes one paragraph. Existing text box append
 behavior remains available.
+
+Python and WASM expose `modern_only` and `modern_with_fallback` on the
+checked compatibility routes. The paired SVG call requires SVG bytes and
+PNG preview bytes in both modes. A paragraph locator and accepted drawing
+ordinal scope typed fallback replacement. The replacement value matches the
+existing transform and only the requested paint or text changes.
+Text and image watermark calls
+address a section index and a header variant. The bindings delegate
+publication and unsupported fallback refusal to the same native publisher.
+Word Python opening retains eager fallible story-owner validation. Valid related story signatures use the Native physical-coordinate adapter without changing signatures, defaults, exceptions or collection ownership. StoryItem.xml is the namespace-closed projection of its selected original range, while Native raw snapshots retain the exact subslice. A document-owned TableCell paragraph in a header is selected through its actual part, owner and index path, then edited through StoryItem.paragraph.text. Nested control interval support does not invent a Python nested-control paragraph facade. Publication, held-handle validity, revisions and refused-operation atomicity keep the existing paired no-signature policy. Body Markdown remains separate from related-story text.
 
 ### Checked presentation surfaces
 

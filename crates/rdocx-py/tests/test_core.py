@@ -30376,3 +30376,85 @@ def test_word_drawing_binding_preserves_cell_group_and_endpoints():
     end_id = re.search(rb'<a:endCxn id="(\d+)" idx="1"', cell).group(1)
     shape_id = re.findall(rb'<wps:cNvPr id="(\d+)"', cell)[-1]
     assert shape_id == end_id and b"right-29" not in cell
+
+
+def test_word_drawing_compatibility_uses_checked_public_publishers():
+    import posixpath
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="#00FF00"/></svg>'
+    preview = PNG
+    extent = 406_400
+    document = rdocx.Document()
+    document.add_paragraph("body")
+    document.set_header("SVG header")
+    header = next(item for item in document.story_items if item.story.kind == "header" and item.kind == "paragraph")
+    position = rdocx.StoryRunPosition(item=header, run_index=1)
+    before = document.to_bytes()
+    with pytest.raises(ValueError):
+        rdocx.PictureAppearance(compatibility="unrecognized")
+    with pytest.raises(ValueError):
+        document.insert_svg_picture_at(position, svg, b"", extent, extent)
+    assert document.to_bytes() == before
+    foreign = rdocx.Document.from_bytes(before)
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        foreign.insert_svg_picture_at(position, svg, preview, extent, extent)
+    assert foreign.to_bytes() == before
+    document.insert_svg_picture_at(
+        position, svg, preview, extent, extent,
+        appearance=rdocx.PictureAppearance(compatibility="modern_with_fallback"),
+    )
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        owner = next(name for name in archive.namelist() if re.fullmatch(r"word/header[0-9]+[.]xml", name) and b"svgBlip" in archive.read(name))
+        root = ET.fromstring(archive.read(owner))
+        rels = ET.fromstring(archive.read(posixpath.join("word/_rels", posixpath.basename(owner) + ".rels")))
+        targets = {rel.get("Id"): posixpath.normpath(posixpath.join("word", rel.get("Target"))) for rel in rels}
+        embed = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+        png = root.find(".//{http://schemas.openxmlformats.org/drawingml/2006/main}blip")
+        modern = root.find(".//{http://schemas.microsoft.com/office/drawing/2016/SVG/main}svgBlip")
+        assert png is not None and modern is not None
+        assert archive.read(targets[png.get(embed)]) == preview
+        assert archive.read(targets[modern.get(embed)]) == svg
+    transform = rdocx.DrawingTransform(0, 0, extent, extent)
+
+    def box(text):
+        return rdocx.DrawingTextBox(transform, [rdocx.DrawingTextParagraph([rdocx.DrawingTextRun(text, bold=True)])])
+
+    item = next(item for item in document.story_items if item.story.kind == "body" and item.kind == "paragraph")
+    document.insert_drawing_at(
+        rdocx.StoryRunPosition(item=item, run_index=1),
+        rdocx.DrawingOptions(extent, extent, box("modern"), compatibility="modern_with_fallback"),
+    )
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        body = archive.read("word/document.xml")
+    opaque = b"""<mc:Choice xmlns:q="urn:author" Requires="q"><q:test xml:lang='en'/></mc:Choice>"""
+    body = body.replace(b'<mc:Choice Requires="wps">', opaque + b'<mc:Choice Requires="wps">', 1)
+    document = _fx261_replace_part(document, "word/document.xml", lambda _: body)
+    item = next(item for item in document.story_items if item.story.kind == "body" and item.kind == "paragraph")
+    before = document.to_bytes()
+    with pytest.raises(ValueError):
+        document.set_drawing_fallback_at(item, 1, box("bad ordinal"))
+    assert document.to_bytes() == before
+    document.set_drawing_fallback_at(item, 0, box("legacy"))
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        modern, legacy = archive.read("word/document.xml").split(b"<mc:Fallback", 1)
+    assert opaque in modern and b">modern<" in modern and b">legacy<" in legacy
+    document = rdocx.Document.from_bytes(document.to_bytes())
+    item = next(item for item in document.story_items if item.story.kind == "body" and item.kind == "paragraph")
+    document.set_drawing_fallback_at(item, 0, box("legacy again"))
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        modern_again, legacy_again = archive.read("word/document.xml").split(b"<mc:Fallback", 1)
+    assert modern_again == modern
+    assert b">legacy again<" in legacy_again and b"<w:bCs/>" in legacy_again
+    document.set_compatible_text_watermark_for(
+        0, "first mark", "modern_with_fallback", width=extent, height=extent, font_size=127_000, variant="first",
+    )
+    document.set_compatible_image_watermark_for(
+        0, preview, "preview.png", "modern_with_fallback", width=extent, height=extent,
+    )
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        headers = [archive.read(name) for name in archive.namelist() if re.fullmatch(r"word/header[0-9]+[.]xml", name)]
+    assert any(b"first mark" in xml and b"<v:textpath" in xml for xml in headers)
+    assert any(b"<v:imagedata" in xml and b"rdocx-watermark-image" in xml and b"first mark" not in xml for xml in headers)

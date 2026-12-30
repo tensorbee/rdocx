@@ -64,6 +64,17 @@ paragraphs and runs in `w:txbxContent`. An empty box writes one empty
 paragraph. The root text-box compatibility choice and fallback carry
 the same authored paragraphs.
 
+Explicit modeled Word fallbacks retain a run-owned AlternateContent choice
+and follow it with VML. The supported rectangle requires explicit solid
+sRGB fill and outline and an unaligned page-relative frame. A rich horizontal
+text box shares its authored paragraphs with a VML text box. Explicitly
+requiring a fallback on a group or connector refuses the candidate. Omission
+preserves the existing F-298 wrapper and rich text-box fallback behavior.
+An explicit text watermark pair uses the Word VML `_x0000_t136` type in
+its physical header. Conflicting producer definitions block publication.
+An explicit PNG image watermark pair uses a derived legacy PNG with
+scaled alpha alongside the original modern image.
+
 Cross-document body-fragment import treats each selected picture or chart
 drawing as the root of a part-local relationship closure. It assigns fresh
 package-global drawing identities, rewrites only schema-owned relationship

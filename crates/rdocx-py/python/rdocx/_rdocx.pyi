@@ -155,7 +155,8 @@ class DrawingGroup:
 @_final
 class DrawingOptions:
     def __new__(cls, width: int, height: int, payload: DrawingShape | DrawingTextBox | DrawingGroup | DrawingConnector,
-        *, placement: PictureOptions | None = None) -> DrawingOptions: ...
+        *, placement: PictureOptions | None = None,
+        compatibility: _Literal["modern_only", "modern_with_fallback"] | None = None) -> DrawingOptions: ...
 
 @_final
 class PictureOptions:
@@ -197,7 +198,8 @@ class PictureAppearance:
     def __new__(cls, *, rotation: int | None = None, flip_horizontal: bool = False,
         flip_vertical: bool = False, fill: PictureFill | None = None, line: PictureLine | None = None,
         outer_shadow: PictureOuterShadow | None = None, allow_overlap: bool | None = None,
-        layout_in_cell: bool | None = None) -> PictureAppearance: ...
+        layout_in_cell: bool | None = None,
+        compatibility: _Literal["modern_only", "modern_with_fallback"] | None = None) -> PictureAppearance: ...
 
 @_final
 class Picture:
@@ -1701,6 +1703,18 @@ class Document:
     def insert_picture_at(self, position: StoryRunPosition, data: bytes, filename: str, width: int, height: int,
         *, options: PictureOptions | None = None, appearance: PictureAppearance | None = None) -> Picture: ...
     def insert_drawing_at(self, position: StoryRunPosition, drawing: DrawingOptions) -> None: ...
+    def insert_svg_picture_at(self, position: StoryRunPosition, svg: bytes, preview_png: bytes,
+        width: int, height: int, *, options: PictureOptions | None = None,
+        appearance: PictureAppearance | None = None) -> Picture: ...
+    def set_drawing_fallback_at(self, item: StoryItem, ordinal: int, fallback: DrawingShape | DrawingTextBox) -> None: ...
+    def set_compatible_text_watermark_for(self, section: int, text: str,
+        compatibility: _Literal["modern_only", "modern_with_fallback"], *, width: int, height: int,
+        font_size: int, variant: _Literal["default", "first", "even"] = "default", rotation: float = 315.0,
+        color: str = "D9D9D9", font_family: str = "Calibri", opacity: float = 0.5) -> None: ...
+    def set_compatible_image_watermark_for(self, section: int, data: bytes, filename: str,
+        compatibility: _Literal["modern_only", "modern_with_fallback"], *, width: int, height: int,
+        variant: _Literal["default", "first", "even"] = "default", rotation: float = 0.0,
+        opacity: float = 0.5) -> None: ...
     def update_all_fields(
         self,
         *,

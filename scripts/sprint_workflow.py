@@ -158,7 +158,8 @@ NPM_RELEASE_METADATA = {
                 "replacePlaceholder",
                 "storyParagraphs",
                 "insertPictureAt",
-                "insertDrawingAt",
+                "insertDrawingAt", "insertSvgPictureAt", "setDrawingFallbackAt",
+                "setCompatibleTextWatermarkFor", "setCompatibleImageWatermarkFor",
             ),
             "WasmStoryParagraph": ("atRun", "readonly storyKind", "readonly partName", "readonly ownerIndex", "readonly indexPath"),
             "WasmStoryRunPosition": (),
@@ -172,7 +173,7 @@ NPM_RELEASE_METADATA = {
             "WasmDrawingTextParagraph": ("constructor", "addRun"),
             "WasmDrawingEndpoint": ("constructor",),
             "WasmDrawingPayload": ("static shape", "static textBox", "static group", "static connector", "addParagraph", "addChild"),
-            "WasmDrawingOptions": ("constructor", "setPlacement"),
+            "WasmDrawingOptions": ("constructor", "setPlacement", "setCompatibility"),
         },
     },
     "rpptx": {

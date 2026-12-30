@@ -3932,6 +3932,16 @@ point connector is refused. The bent preset path evaluator requires positive
 width and height. Text boxes
 project their own rich paragraph story under the drawing owner.
 
+The ordinary Word picture projection renders the PNG preview of a paired
+SVG drawing. Office and LibreOffice can select the SVG extension.
+The compatibility rectangle and text box project into the same checked
+frame as the modern shape within the supported placement and paint subset.
+An explicit text watermark pair uses the Word textpath type to retain
+visible glyphs at the supported opacity. Image fallback opacity is encoded
+in the PNG alpha samples so that legacy renderers can paint it without
+relying on a VML fill opacity for imagedata. Default drawing and imported
+rendering paths retain their earlier selection.
+
 Word picture diagnostics use actual inline, anchor and resolved VML emission
 owners. `WordLayoutResult::picture_draw_owners` retains image relationship and
 optional related-story relationship ids. Media hashes and unused image-map

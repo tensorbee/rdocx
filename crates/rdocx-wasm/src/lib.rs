@@ -117,6 +117,138 @@ impl WasmDocument {
         Ok(())
     }
 
+    /// Insert SVG and its PNG preview into the checked story.
+    #[wasm_bindgen(js_name = insertSvgPictureAt)]
+    pub fn insert_svg_picture_at(
+        &mut self,
+        position: &WasmStoryRunPosition,
+        svg: &[u8],
+        preview_png: &[u8],
+        options: &WasmPictureOptions,
+        appearance: Option<WasmPictureAppearance>,
+    ) -> Result<(), JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &position.generation) {
+            return Err(JsValue::from_str(
+                "picture position is stale or belongs to another document",
+            ));
+        }
+        self.inner
+            .insert_svg_picture_at(
+                &position.position,
+                svg,
+                preview_png,
+                options.0.clone(),
+                appearance.map_or_else(rdocx::PictureAppearance::default, |value| value.0),
+            )
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setDrawingFallbackAt)]
+    pub fn set_drawing_fallback_at(
+        &mut self,
+        paragraph: &WasmStoryParagraph,
+        #[wasm_bindgen(unchecked_param_type = "number")] ordinal: JsValue,
+        payload: &WasmDrawingPayload,
+    ) -> Result<(), JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &paragraph.generation) {
+            return Err(JsValue::from_str(
+                "drawing paragraph is stale or belongs to another document",
+            ));
+        }
+        let ordinal =
+            checked_picture_integer(&ordinal, 0, i64::from(u32::MAX), "drawing ordinal")? as usize;
+        let fallback = match &payload.0 {
+            rdocx::DrawingPayload::Shape(shape) => rdocx::DrawingFallback::Shape(shape.clone()),
+            rdocx::DrawingPayload::TextBox(text_box) => {
+                rdocx::DrawingFallback::TextBox(text_box.clone())
+            }
+            _ => {
+                return Err(JsValue::from_str(
+                    "fallback requires a typed shape or text box",
+                ));
+            }
+        };
+        self.inner
+            .set_drawing_fallback_at(&paragraph.location, ordinal, fallback)
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setCompatibleTextWatermarkFor)]
+    pub fn set_compatible_text_watermark_for(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "number")] section: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmHeaderVariant")] variant: &str,
+        text: &str,
+        #[wasm_bindgen(unchecked_param_type = "WasmTextWatermarkOptions")] options: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingCompatibility")] compatibility: &str,
+    ) -> Result<(), JsValue> {
+        let width = drawing_emu(&picture_member(&options, "width")?, 1, "watermark width")?;
+        let height = drawing_emu(&picture_member(&options, "height")?, 1, "watermark height")?;
+        let font_size = drawing_emu(
+            &picture_member(&options, "fontSize")?,
+            1,
+            "watermark font size",
+        )?;
+        let options = rdocx::TextWatermarkOptions {
+            width,
+            height,
+            color: picture_string_member(&options, "color")?.unwrap_or_else(|| "D9D9D9".into()),
+            font_family: picture_string_member(&options, "fontFamily")?,
+            rotation_degrees: watermark_number(&options, "rotation", 315.0)?,
+            opacity: watermark_number(&options, "opacity", 0.5)?,
+        };
+        let section =
+            checked_picture_integer(&section, 0, i64::from(u32::MAX), "section index")? as usize;
+        self.inner
+            .set_compatible_text_watermark_for(
+                section,
+                watermark_variant(variant)?,
+                text,
+                options,
+                font_size,
+                drawing_compatibility(compatibility)?,
+            )
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setCompatibleImageWatermarkFor)]
+    pub fn set_compatible_image_watermark_for(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "number")] section: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmHeaderVariant")] variant: &str,
+        data: &[u8],
+        filename: &str,
+        #[wasm_bindgen(unchecked_param_type = "WasmImageWatermarkOptions")] options: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingCompatibility")] compatibility: &str,
+    ) -> Result<(), JsValue> {
+        let options = rdocx::ImageWatermarkOptions {
+            width: drawing_emu(&picture_member(&options, "width")?, 1, "watermark width")?,
+            height: drawing_emu(&picture_member(&options, "height")?, 1, "watermark height")?,
+            rotation_degrees: watermark_number(&options, "rotation", 0.0)?,
+            opacity: watermark_number(&options, "opacity", 0.5)?,
+        };
+        let section =
+            checked_picture_integer(&section, 0, i64::from(u32::MAX), "section index")? as usize;
+        self.inner
+            .set_compatible_image_watermark_for(
+                section,
+                watermark_variant(variant)?,
+                data,
+                filename,
+                options,
+                drawing_compatibility(compatibility)?,
+            )
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
+    }
+
     /// Insert a typed Word drawing at an accepted-run boundary in this document.
     #[wasm_bindgen(js_name = insertDrawingAt)]
     pub fn insert_drawing_at(
@@ -366,12 +498,26 @@ export interface WasmPictureAnchor {
   relativeHeight?: number;
   behindText?: boolean;
 }
+export type WasmDrawingCompatibility = "modern_only" | "modern_with_fallback";
+export type WasmHeaderVariant = "default" | "first" | "even";
+export interface WasmImageWatermarkOptions {
+  width: number;
+  height: number;
+  rotation?: number;
+  opacity?: number;
+}
+export interface WasmTextWatermarkOptions extends WasmImageWatermarkOptions {
+  fontSize: number;
+  color?: string;
+  fontFamily?: string;
+}
 export interface WasmPictureAppearanceOptions {
   rotation?: number;
   flipHorizontal?: boolean;
   flipVertical?: boolean;
   allowOverlap?: boolean;
   layoutInCell?: boolean;
+  compatibility?: WasmDrawingCompatibility;
 }
 export interface WasmPictureShadowOptions {
   blurRadius?: number;
@@ -385,6 +531,36 @@ export interface WasmPictureShadowOptions {
   rotateWithShape?: boolean;
 }
 "#;
+
+fn drawing_compatibility(mode: &str) -> Result<rdocx::DrawingCompatibility, JsValue> {
+    match mode {
+        "modern_only" => Ok(rdocx::DrawingCompatibility::ModernOnly),
+        "modern_with_fallback" => Ok(rdocx::DrawingCompatibility::ModernWithFallback),
+        _ => Err(JsValue::from_str("unknown drawing compatibility mode")),
+    }
+}
+
+fn watermark_variant(value: &str) -> Result<rdocx::HdrFtrType, JsValue> {
+    match value {
+        "default" => Ok(rdocx::HdrFtrType::Default),
+        "first" => Ok(rdocx::HdrFtrType::First),
+        "even" => Ok(rdocx::HdrFtrType::Even),
+        _ => Err(JsValue::from_str(
+            "watermark variant must be default, first or even",
+        )),
+    }
+}
+
+fn watermark_number(options: &JsValue, name: &str, default: f64) -> Result<f64, JsValue> {
+    let value = picture_member(options, name)?;
+    if value.is_undefined() {
+        return Ok(default);
+    }
+    value
+        .as_f64()
+        .filter(|value| value.is_finite())
+        .ok_or_else(|| invalid_picture_option(name))
+}
 
 fn picture_member(value: &JsValue, name: &str) -> Result<JsValue, JsValue> {
     js_sys::Reflect::get(value, &JsValue::from_str(name))
@@ -842,6 +1018,15 @@ impl WasmDrawingOptions {
         )))
     }
 
+    #[wasm_bindgen(js_name = setCompatibility)]
+    pub fn set_compatibility(
+        &mut self,
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingCompatibility")] mode: &str,
+    ) -> Result<(), JsValue> {
+        self.0.compatibility = Some(drawing_compatibility(mode)?);
+        Ok(())
+    }
+
     #[wasm_bindgen(js_name = setPlacement)]
     pub fn set_placement(&mut self, placement: &WasmPictureOptions) -> Result<(), JsValue> {
         if placement.0.crop.is_some() {
@@ -880,6 +1065,10 @@ impl WasmPictureAppearance {
                 picture_bool_member(&options, "flipVertical")?.unwrap_or_default();
             appearance.allow_overlap = picture_bool_member(&options, "allowOverlap")?;
             appearance.layout_in_cell = picture_bool_member(&options, "layoutInCell")?;
+            appearance.compatibility = picture_string_member(&options, "compatibility")?
+                .as_deref()
+                .map(drawing_compatibility)
+                .transpose()?;
         }
         Ok(Self(appearance))
     }
@@ -1481,6 +1670,125 @@ mod tests {
         let shape = cell[connector..].rfind("<wps:cNvPr id=\"").unwrap() + connector;
         let shape_id = cell[shape..].split('"').nth(1).unwrap();
         assert!(cell.contains(&format!("<a:endCxn id=\"{shape_id}\" idx=\"1\"")));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_compatibility_binding_pairs_svg_and_edits_only_legacy_source() {
+        const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="#00FF00"/></svg>"##;
+        const PNG: &[u8] = &[
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99,
+            0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+        let emu = |number| JsValue::from_f64(number);
+        let mut native = rdocx::Document::new();
+        native.add_paragraph("modern and legacy");
+        native.set_header("SVG header");
+        let mut document = WasmDocument::from_bytes(&native.to_bytes().unwrap()).unwrap();
+        let header = document
+            .story_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|paragraph| paragraph.story_kind() == "header")
+            .unwrap();
+        let position = header.at_run(emu(1.0)).unwrap();
+        let extent = 406_400.0;
+        let options = WasmPictureOptions::new(emu(extent), emu(extent)).unwrap();
+        let before = document.to_docx_bytes().unwrap();
+        assert!(
+            document
+                .insert_svg_picture_at(&position, SVG, &[], &options, None)
+                .is_err()
+        );
+        assert_eq!(document.to_docx_bytes().unwrap(), before);
+        document
+            .insert_svg_picture_at(&position, SVG, PNG, &options, None)
+            .unwrap();
+        assert!(
+            document
+                .insert_svg_picture_at(&position, SVG, PNG, &options, None)
+                .is_err()
+        );
+        let package =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_docx_bytes().unwrap()))
+                .unwrap();
+        let part = header.part_name();
+        let xml = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+        let (ordinary, extension) = xml.split_once("<asvg:svgBlip").unwrap();
+        let embed = |value: &str| -> String {
+            value
+                .split_once("r:embed=\"")
+                .unwrap()
+                .1
+                .split_once('"')
+                .unwrap()
+                .0
+                .to_owned()
+        };
+        let relationships = package.get_part_rels(&part).unwrap();
+        for (id, expected) in [(embed(ordinary), PNG), (embed(extension), SVG)] {
+            let target = &relationships.get_by_id(&id).unwrap().target;
+            assert_eq!(
+                package
+                    .get_part(&OpcPackage::resolve_rel_target(&part, target))
+                    .unwrap(),
+                expected
+            );
+        }
+
+        let body = document
+            .story_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|paragraph| paragraph.story_kind() == "body")
+            .unwrap();
+        let frame =
+            WasmDrawingTransform::new(emu(0.0), emu(0.0), emu(extent), emu(extent), None).unwrap();
+        let text_box = |content: &str| {
+            let mut box_ = WasmDrawingPayload::text_box(&frame);
+            let mut paragraph = WasmDrawingTextParagraph::new(None).unwrap();
+            paragraph.add_run(&WasmDrawingTextRun::new(content.into(), None).unwrap());
+            box_.add_paragraph(&paragraph).unwrap();
+            box_
+        };
+        let mut drawing =
+            WasmDrawingOptions::new(emu(extent), emu(extent), &text_box("modern branch")).unwrap();
+        assert!(drawing.set_compatibility("unknown").is_err());
+        drawing.set_compatibility("modern_with_fallback").unwrap();
+        document
+            .insert_drawing_at(&body.at_run(emu(1.0)).unwrap(), &drawing)
+            .unwrap();
+        assert!(
+            document
+                .set_drawing_fallback_at(&body, emu(0.0), &text_box("legacy branch"))
+                .is_err()
+        );
+        let body = document
+            .story_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|paragraph| paragraph.story_kind() == "body")
+            .unwrap();
+        let before = document.to_docx_bytes().unwrap();
+        assert!(
+            document
+                .set_drawing_fallback_at(&body, emu(f64::NAN), &text_box("malformed"))
+                .is_err()
+        );
+        assert_eq!(document.to_docx_bytes().unwrap(), before);
+        document
+            .set_drawing_fallback_at(&body, emu(0.0), &text_box("legacy branch"))
+            .unwrap();
+        let package =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_docx_bytes().unwrap()))
+                .unwrap();
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        let (modern, legacy) = xml.split_once("<mc:Fallback").unwrap();
+        assert!(modern.contains("modern branch") && !modern.contains("legacy branch"));
+        assert!(legacy.contains("legacy branch"));
     }
 
     #[cfg(target_arch = "wasm32")]
