@@ -6373,6 +6373,12 @@ footer paragraphs. A table-cell control, a missing selected layout
 relationship, an ambiguous selector and an unrelated layout preserve their
 ordinary spacing. The relationship and cached source parts remain intact.
 
+A text-box image control compares default and explicit zero insets at
+a nonzero page origin. The inline image moves with the text. Check its
+physical dimensions, ordinary body image placement, retained source
+description and the marked wrapper with its unset PDF structure ID.
+The paired Word raster verifies image geometry.
+
 Native comparison uses paired Word and product exports with the same
 source package, declared object windows, distinct labels, matched font
 sources, and a pinned 150 DPI rasterizer. Require equal page counts, the

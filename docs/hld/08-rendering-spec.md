@@ -5232,6 +5232,11 @@ and physical story owner. A text-box source path is distinct from its
 containing body, header, footer or note paragraph. The inline owner
 does not occupy an anchored drawing's source slot.
 
+An inline image in a text box follows the same content origin and insets
+as the surrounding text. The text-box frame translates the image once
+inside its existing marked-content wrapper. This route retains the source
+description and leaves the nested image's PDF structure ID unset.
+
 Test every namespace named by a drawing Choice's Requires attribute
 against the live branch scope, using the decoded namespace URI.
 Unsupported URI bindings leave modeled legacy fallback available

@@ -443367,6 +443367,159 @@ fn word_textbox_retains_story_runs() {
 }
 
 #[test]
+fn word_textbox_insets_position_marked_images_without_retagging() {
+    use oxml_layout::{MediaId, PositionedElement, StructureId, walk};
+    use rdocx::{
+        DrawingHorizontalRelativeFrom, DrawingOptions, DrawingPayload, DrawingText, DrawingTextBox,
+        DrawingTextParagraph, DrawingTextRun, DrawingTransform, DrawingVerticalRelativeFrom,
+        DrawingWrap, PictureAppearance,
+    };
+
+    let (mut document, position, mut picture, picture_bytes) = f297_picture_input();
+    let main_picture = f_x204_picture_fixture(b"image in the ordinary body");
+    document
+        .insert_picture_at(
+            &position,
+            &main_picture,
+            "body-control.png",
+            Some(Length::pt(10.0)),
+            Some(Length::pt(10.0)),
+        )
+        .unwrap();
+    let mut anchor = picture.anchor.take().unwrap();
+    anchor.horizontal_relative_from = DrawingHorizontalRelativeFrom::Page;
+    anchor.vertical_relative_from = DrawingVerticalRelativeFrom::Page;
+    anchor.horizontal_offset = Length::pt(167.0);
+    anchor.vertical_offset = Length::pt(229.0);
+    anchor.wrap = DrawingWrap::None;
+    let zero = Length::pt(0.0);
+    let width = Length::pt(120.0);
+    let height = Length::pt(90.0);
+    let shape = DrawingTextBox {
+        transform: DrawingTransform::new(zero, zero, width, height),
+        paragraphs: vec![DrawingTextParagraph {
+            alignment: None,
+            runs: vec![DrawingTextRun::new(DrawingText::Text("BoxAfter".into()))],
+        }],
+    };
+    let mut options = DrawingOptions::new(width, height, DrawingPayload::TextBox(shape));
+    options.anchor = Some(anchor);
+    document
+        .insert_drawing_at(&f300_story_position(&document, StoryKind::Body), options)
+        .unwrap();
+    picture.crop = None;
+    picture.width = Length::pt(24.0);
+    picture.height = Length::pt(16.0);
+    let alternate_text = "Image in the text box";
+    picture.description = Some(alternate_text.into());
+    document
+        .insert_styled_picture_at(
+            &f300_story_position(&document, StoryKind::TextBox),
+            &picture_bytes,
+            "textbox.png",
+            picture,
+            PictureAppearance::default(),
+        )
+        .unwrap();
+
+    let authored = f249_package(&document.to_bytes().unwrap());
+    let text_box = f254_story(&document, StoryKind::TextBox);
+    let owner = text_box.part_name();
+    let source = word_part_xml(&authored, owner);
+    assert!(source.contains(&format!(r#"descr="{alternate_text}""#)));
+    assert_eq!(source.matches("<wps:bodyPr/>").count(), 1);
+    let mut no_insets = authored.clone();
+    no_insets.set_part(
+        owner,
+        source
+            .replace("<wps:bodyPr/>", r#"<wps:bodyPr lIns="0" tIns="0"/>"#)
+            .into_bytes(),
+    );
+
+    fn figure_marker(
+        elements: &[PositionedElement],
+        image: MediaId,
+    ) -> Option<Option<StructureId>> {
+        elements.iter().find_map(|element| match element {
+            PositionedElement::MarkedContent {
+                structure,
+                children,
+            } => match children.as_slice() {
+                [PositionedElement::Image { media_id, .. }] if *media_id == image => {
+                    Some(*structure)
+                }
+                _ => figure_marker(children, image),
+            },
+            PositionedElement::Group(group) => figure_marker(&group.children, image),
+            _ => None,
+        })
+    }
+
+    let read = |package| {
+        let mut document = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let before = document.to_bytes().unwrap();
+        let result = document.layout_deterministic().unwrap();
+        let mut box_picture = None;
+        let mut main_control = None;
+        let mut box_text = None;
+        assert_eq!(result.layout.pages.len(), 1);
+        let page = &result.layout.pages[0].elements;
+        let text_box_image = MediaId::from_bytes(&picture_bytes);
+        let body_image = MediaId::from_bytes(&main_picture);
+        let marker =
+            figure_marker(page, text_box_image).expect("text-box image retains its figure wrapper");
+        walk(page, &mut |element, transform| match element {
+            PositionedElement::Image { rect, media_id, .. } if *media_id == text_box_image => {
+                assert!(
+                    box_picture
+                        .replace(transform.transform_rect_bbox(*rect))
+                        .is_none()
+                );
+            }
+            PositionedElement::Image { rect, media_id, .. } if *media_id == body_image => {
+                assert!(
+                    main_control
+                        .replace(transform.transform_rect_bbox(*rect))
+                        .is_none()
+                );
+            }
+            PositionedElement::Text(run) if run.text == "BoxAfter" => {
+                box_text = Some(transform.apply(run.origin));
+            }
+            _ => {}
+        });
+        assert_eq!(document.to_bytes().unwrap(), before);
+        (
+            (marker, box_picture.expect("text-box image is painted")),
+            main_control.expect("ordinary body image is painted"),
+            box_text.expect("text-box run is present"),
+        )
+    };
+    let ((figure, default), body, text) = read(authored);
+    let ((zero_figure, explicit_zero), zero_body, zero_text) = read(no_insets);
+    // Nested figures retain their wrapper and source description. This route
+    // does not assign a separate PDF structure ID.
+    assert_eq!([figure, zero_figure], [None, None]);
+    assert_eq!(body, zero_body);
+    assert!(explicit_zero.x > 100.0 && explicit_zero.y > 100.0);
+    assert_eq!((default.width, default.height), (24.0, 16.0));
+    assert_eq!(
+        (default.width, default.height),
+        (explicit_zero.width, explicit_zero.height)
+    );
+    assert!((text.x - zero_text.x - 7.2).abs() < 1e-8);
+    assert!((text.y - zero_text.y - 3.6).abs() < 1e-8);
+    assert!(
+        (default.x - explicit_zero.x - 7.2).abs() < 1e-8,
+        "image left inset"
+    );
+    assert!(
+        (default.y - explicit_zero.y - 3.6).abs() < 1e-8,
+        "image top inset"
+    );
+}
+
+#[test]
 fn word_drawing_rejects_out_of_range_coordinates_before_reserving_ids() {
     use rdocx::{
         DrawingGroup, DrawingOptions, DrawingPayload, DrawingPreset, DrawingShape,
