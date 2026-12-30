@@ -959,6 +959,9 @@ remain mandatory before publication archive validation.
 
 ## CI job matrix
 
+The root README badge and its Actions link show CI runs triggered by pushes
+to `main`.
+
 Listed in `12-testing-strategy.md`. The matrix carries these
 repository-specific gates:
 

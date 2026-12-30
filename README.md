@@ -4,7 +4,7 @@
   <img src="https://raw.githubusercontent.com/tensorbee/rdocx/main/docs/assets/rdocx-logo.svg" alt="rdocx logo" width="80">
 </p>
 
-[![CI](https://github.com/tensorbee/rdocx/actions/workflows/ci.yml/badge.svg)](https://github.com/tensorbee/rdocx/actions/workflows/ci.yml)
+[![Main CI](https://github.com/tensorbee/rdocx/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/tensorbee/rdocx/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
 [![crates.io](https://img.shields.io/crates/v/rdocx.svg)](https://crates.io/crates/rdocx)
 [![docs.rs](https://docs.rs/rdocx/badge.svg)](https://docs.rs/rdocx)
 [![License: MIT/Apache-2.0](https://img.shields.io/crates/l/rdocx.svg)](https://github.com/tensorbee/rdocx/blob/main/LICENSE)

@@ -74,8 +74,8 @@ Unchanged. The README badge has no product rendering inputs.
 
 ## Implementation checklist
 
-- [ ] Scope both README URLs.
-- [ ] Verify the exact selectors and public run evidence.
+- [x] Scope both README URLs.
+- [x] Verify the exact selectors and public run evidence.
 
 ## Decisions
 

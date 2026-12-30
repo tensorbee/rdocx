@@ -7713,6 +7713,15 @@ class SprintWorkflowTests(unittest.TestCase):
                     self.assertIn(str(selected_archive), errors.getvalue())
                     self.assertEqual(root_archive.read_bytes(), b"stale root archive")
 
+    def test_root_readme_ci_badge_reports_main_pushes(self) -> None:
+        readme = (workflow.REPO / "README.md").read_text(encoding="utf-8")
+        ci = "https://github.com/tensorbee/rdocx/actions/workflows/ci.yml"
+        self.assertIn(
+            f"[![Main CI]({ci}/badge.svg?branch=main&event=push)]"
+            f"({ci}?query=branch%3Amain+event%3Apush)",
+            readme,
+        )
+
     def test_root_readme_leads_with_proven_capabilities(self) -> None:
         readme = (workflow.REPO / "README.md").read_text(encoding="utf-8")
         self.assertTrue(readme_doctests.validate_root_narrative(readme))
