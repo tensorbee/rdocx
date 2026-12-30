@@ -13796,6 +13796,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 299,
                 # F-300 delivers checked chart and workbook authoring.
                 300,
+                # F-301 delivers checked SmartArt authoring and node edits.
+                301,
             }
         } | {"F-X192"}
         self.assertEqual(

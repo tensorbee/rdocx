@@ -279,6 +279,27 @@ same authored, reopened and projected content as the native checks.
 
 Imported corpus should remain unchanged outside separately validated intentional drawing fixes.
 
+## Local provider checkpoint
+
+Standalone extraction `68d340f9d` retained the public PowerPoint import
+paths and exact remapping. The existing 13 SmartArt cases and exact
+PowerPoint graph remap passed, and all 49 deterministic hashes matched.
+
+Integrated Word source `2a983c470` preserves the reviewed editable
+list authoring implementation. Independent Word authoring Pass 3
+reported zero findings. Focused native and installed Python and npm
+cases exercised physical relationships, edited node text and cached
+drawing, alternate layout and colors, and failure atomicity.
+
+Word recognized distinct header and table cell diagrams from the
+alternate binding template. Exact Python and browser outputs reproduce
+the Word-observed package parts. Receipt SHA-256 `a4a04ff024e98fc5aaf942d752d413976f717ad44c09cca7f49cf4a6740ab2d4`.
+The header collision control confirms that the native renderer reaches
+the local cache even when the main chart has the same relationship ID.
+
+The provider supports dependent layout work. Final integrated native,
+workspace, deterministic output, browser and package checks remain due.
+
 ## Implementation checklist
 
 - [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
