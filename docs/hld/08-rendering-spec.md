@@ -4021,6 +4021,14 @@ resolved line position without changing its children. Checked measurement of
 footnote and endnote items uses the same chart owner and retains existing
 note image and grid measurement behavior.
 
+For a single Cartesian Word chart, a qualified positive finite
+`majorUnit` on a linear value axis with explicit ordered bounds spaces
+gridlines, marks and labels at intervals from the minimum, up to the
+maximum. The original domain still positions and clips plot data.
+Malformed, ambiguous or unrepresentable intervals use the existing
+scale policy, as do automatic and logarithmic axes. PowerPoint keeps its
+established chart scale policy. Rendering leaves the source chart part intact.
+
 An informative inline image or chart uses the additive `Figure` variant in
 the same non-exhaustive inline and line enums. The variant carries alternate
 text and the logical figure id around an unchanged `Image` or `Group`, then

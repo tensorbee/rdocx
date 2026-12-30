@@ -33345,7 +33345,7 @@ fn fx394_rebuilt_marked_boolean_keeps_the_current_model() {
             "<w:t>drawing owner</w:t>",
             concat!(
                 r#"<mc:AlternateContent xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">"#,
-                r#"<mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>"#,
+                r#"<mc:Choice xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>"#,
                 r#"<wp:docPr id="1" name="kept"/><a:graphic><a:graphicData uri="urn:drawing"/>"#,
                 r#"</a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent>"#,
             ),

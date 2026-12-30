@@ -23074,7 +23074,7 @@ fn render_word_chart(
         .charts
         .get(scoped_key.as_deref().unwrap_or(relationship_id));
     let rendered = match chart {
-        Some(Ok(chart)) => oxml_chart::render_chart(
+        Some(Ok(chart)) => oxml_chart::render_word_chart(
             &chart.chart,
             bounds,
             &input.chart_theme,

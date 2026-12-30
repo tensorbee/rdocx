@@ -3239,6 +3239,28 @@ pub fn render_chart(
     color_map: &ColorMap,
     fonts: &mut FontManager,
 ) -> Result<GroupElement> {
+    render_chart_with_axis_ticks(chart, bounds, theme, color_map, fonts, false)
+}
+
+/// Renders a Word chart, including explicit linear value-axis intervals.
+pub fn render_word_chart(
+    chart: &CT_Chart,
+    bounds: Rect,
+    theme: &CT_OfficeStyleSheet,
+    color_map: &ColorMap,
+    fonts: &mut FontManager,
+) -> Result<GroupElement> {
+    render_chart_with_axis_ticks(chart, bounds, theme, color_map, fonts, true)
+}
+
+fn render_chart_with_axis_ticks(
+    chart: &CT_Chart,
+    bounds: Rect,
+    theme: &CT_OfficeStyleSheet,
+    color_map: &ColorMap,
+    fonts: &mut FontManager,
+    word_major_units: bool,
+) -> Result<GroupElement> {
     if chart.plot_area.plots.is_none()
         && let Some(combo) = parse_combo_bar_line(&chart.plot_area)?
     {
@@ -3268,8 +3290,14 @@ pub fn render_chart(
         });
     }
 
-    let mut chart_annotations =
-        render_axes_and_labels(plot, &axes, plot_bounds, chart.disp_blanks_as, fonts)?;
+    let mut chart_annotations = render_axes_and_labels(
+        plot,
+        &axes,
+        plot_bounds,
+        chart.disp_blanks_as,
+        fonts,
+        word_major_units,
+    )?;
     let mut annotations = Vec::new();
     render_data_labels(
         plot,
@@ -4078,6 +4106,106 @@ fn axis_scale_for_axis(axis: &Axis, extent: Domain) -> Result<AxisScale> {
     }
 }
 
+// The explicit scale already determines the marks and clipping. Word anchors the
+// value-axis annotations to its minimum rather than the automatic tick lattice.
+fn word_major_unit_ticks(axis: &Axis, domain: Domain) -> Option<Vec<f64>> {
+    const MAX_TICKS: usize = 1024;
+    let mut namespaces = chart_namespace_defaults();
+    namespaces.extend(axis.namespace_declarations.iter().map(|(name, uri)| {
+        let prefix = name.strip_prefix("xmlns:").unwrap_or_default();
+        (prefix.as_bytes().to_vec(), uri.clone())
+    }));
+
+    let mut unit = None;
+    for raw in axis.raw_children.iter() {
+        let mut reader = Reader::from_reader(raw);
+        let (element, has_content) = match reader.read_event().ok()? {
+            Event::Empty(element) => (element, false),
+            Event::Start(element) => (element, true),
+            _ => continue,
+        };
+        if local_name(element.name().as_ref()) != b"majorUnit"
+            || !element_is_in_namespace(&element, C_NS, &namespaces).ok()?
+        {
+            continue;
+        }
+        if unit.is_some() {
+            return None;
+        }
+        unit = Some(
+            attribute_value(&element, b"val")
+                .ok()??
+                .trim()
+                .parse::<f64>()
+                .ok()?,
+        );
+        if has_content {
+            loop {
+                match reader.read_event().ok()? {
+                    Event::End(_) => break,
+                    Event::Comment(_) | Event::PI(_) => {}
+                    Event::Text(text) if text.iter().all(u8::is_ascii_whitespace) => {}
+                    _ => return None,
+                }
+            }
+        }
+    }
+
+    let unit = unit.filter(|unit| unit.is_finite() && *unit > 0.0)?;
+    let decimal_terms = word_tick_decimal_terms(domain.min, unit);
+    let mut ticks = Vec::new();
+    for index in 0..=MAX_TICKS {
+        let fused = (index as f64).mul_add(unit, domain.min);
+        // Recompose from the stored doubles' shortest decimals when possible.
+        // This avoids exposing binary cancellation in the position and label,
+        // including at zero, without applying a near-zero threshold.
+        let tick = decimal_terms
+            .and_then(|(minimum, step, exponent)| {
+                let coefficient = step.checked_mul(index as i128)?.checked_add(minimum)?;
+                format!("{coefficient}e{exponent}").parse::<f64>().ok()
+            })
+            .unwrap_or(fused);
+        if tick > domain.max {
+            return Some(ticks);
+        }
+        if !tick.is_finite()
+            || ticks.last().is_some_and(|previous| tick <= *previous)
+            || index == MAX_TICKS
+        {
+            return None;
+        }
+        ticks.push(tick);
+    }
+    None
+}
+
+fn word_tick_decimal_terms(minimum: f64, unit: f64) -> Option<(i128, i128, i32)> {
+    fn decimal_term(value: f64) -> Option<(i128, i32)> {
+        let scientific = format!("{value:e}");
+        let (mantissa, power) = scientific.split_once('e')?;
+        let fraction_digits = mantissa
+            .split_once('.')
+            .map_or(0, |(_, fraction)| fraction.len());
+        let coefficient = mantissa.replace('.', "").parse::<i128>().ok()?;
+        Some((
+            coefficient,
+            power.parse::<i32>().ok()? - fraction_digits as i32,
+        ))
+    }
+
+    let (unit, unit_exponent) = decimal_term(unit)?;
+    if minimum == 0.0 {
+        return Some((0, unit, unit_exponent));
+    }
+    let (minimum, min_exponent) = decimal_term(minimum)?;
+    let exponent = min_exponent.min(unit_exponent);
+    Some((
+        minimum.checked_mul(10_i128.checked_pow((min_exponent - exponent) as u32)?)?,
+        unit.checked_mul(10_i128.checked_pow((unit_exponent - exponent) as u32)?)?,
+        exponent,
+    ))
+}
+
 fn axis_mapping(axis: &Axis, extent: Domain) -> Result<AxisMapping> {
     let scale = axis_scale_for_axis(axis, extent)?;
     Ok(AxisMapping {
@@ -4168,6 +4296,7 @@ fn render_axes_and_labels(
     bounds: Rect,
     blanks: DispBlanksAs,
     fonts: &mut FontManager,
+    word_major_units: bool,
 ) -> Result<ChartAnnotations> {
     if matches!(plot, Plot::Radar { .. }) {
         return render_radar_axes_and_labels(plot, axes, bounds, blanks, fonts);
@@ -4192,7 +4321,15 @@ fn render_axes_and_labels(
             } else {
                 axis_extent(plot, axis, blanks)?
             };
-            let scale = axis_scale_for_axis(axis, extent)?;
+            let mut scale = axis_scale_for_axis(axis, extent)?;
+            if word_major_units
+                && axis.scaling.log_base.is_none()
+                && axis.scaling.minimum.is_some()
+                && axis.scaling.maximum.is_some()
+                && let Some(ticks) = word_major_unit_ticks(axis, scale.domain)
+            {
+                scale.ticks = ticks;
+            }
             for tick in &scale.ticks {
                 let coordinate = axis_tick_coordinate_scaled(
                     *tick,
@@ -17489,9 +17626,15 @@ mod tests {
         let bounds = super::geometry_plot_bounds(chart_bounds()).unwrap();
         let center = Point { x: 112.0, y: 62.0 };
         let mut fonts = FontManager::new_deterministic().expect("deterministic fonts");
-        let annotations =
-            super::render_axes_and_labels(plot, &axes, bounds, DispBlanksAs::Gap, &mut fonts)
-                .unwrap();
+        let annotations = super::render_axes_and_labels(
+            plot,
+            &axes,
+            bounds,
+            DispBlanksAs::Gap,
+            &mut fonts,
+            false,
+        )
+        .unwrap();
         assert_eq!(annotations.axis_lines.len(), 4);
         for spoke in annotations.axis_lines.iter().take(3) {
             let PositionedElement::Path(spoke) = spoke else {
@@ -17561,9 +17704,15 @@ mod tests {
         ] {
             let mut axis = category_axis.clone();
             axis.tick_label_position = position;
-            let annotations =
-                super::render_axes_and_labels(plot, &[axis], bounds, DispBlanksAs::Gap, &mut fonts)
-                    .unwrap();
+            let annotations = super::render_axes_and_labels(
+                plot,
+                &[axis],
+                bounds,
+                DispBlanksAs::Gap,
+                &mut fonts,
+                false,
+            )
+            .unwrap();
             let north = annotations
                 .labels
                 .iter()
@@ -17582,6 +17731,7 @@ mod tests {
             bounds,
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         )
         .unwrap();
         assert!(annotations.labels.is_empty());
@@ -17627,9 +17777,15 @@ mod tests {
         ] {
             let mut axis = value_axis.clone();
             axis.tick_label_position = position;
-            let annotations =
-                super::render_axes_and_labels(plot, &[axis], bounds, DispBlanksAs::Gap, &mut fonts)
-                    .unwrap();
+            let annotations = super::render_axes_and_labels(
+                plot,
+                &[axis],
+                bounds,
+                DispBlanksAs::Gap,
+                &mut fonts,
+                false,
+            )
+            .unwrap();
             let zero = annotations
                 .labels
                 .iter()
@@ -17648,6 +17804,7 @@ mod tests {
             bounds,
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         )
         .unwrap();
         assert!(annotations.labels.is_empty());
@@ -18102,6 +18259,100 @@ mod tests {
     }
 
     #[test]
+    fn word_explicit_major_units_share_tick_coordinates_and_preserve_the_standard_route() {
+        let xml = chart_with_plot(&bar_plot("").replace("<q:showVal val=\"1\"/>", "")).replace(
+            r#"<q:axPos val="l"/>"#,
+            r#"<q:axPos val="l"/><q:majorGridlines/><q:majorTickMark val="out"/>"#,
+        );
+        let explicit = xml.replacen(
+            r#"<q:scaling/><q:axPos val="l"/>"#,
+            r#"<q:scaling><q:max val="9.5"/><q:min val="1.5"/></q:scaling><q:axPos val="l"/>"#,
+            1,
+        );
+        let with_unit = |source: &str, markup: &str| {
+            source.replace("</q:valAx>", &format!("{markup}</q:valAx>"))
+        };
+        let mut fonts = FontManager::new_deterministic().unwrap();
+        let bounds = chart_bounds();
+        let theme = CT_OfficeStyleSheet::office_default();
+        let colors = ColorMap::default();
+        let mut render_word = |chart: &super::CT_Chart| {
+            super::render_word_chart(chart, bounds, &theme, &colors, &mut fonts).unwrap()
+        };
+        let parsed = CT_ChartSpace::from_xml(explicit.as_bytes()).unwrap();
+        let standard = render_word(&parsed.chart);
+        let markup = r#"<q:majorUnit xmlns:c="urn:producer" val="&#51;">  </q:majorUnit>"#;
+        let major = CT_ChartSpace::from_xml(with_unit(&explicit, markup).as_bytes()).unwrap();
+        let word = render_word(&major.chart);
+        let labels: Vec<_> = word
+            .children
+            .iter()
+            .filter_map(|element| match element {
+                PositionedElement::Text(run) if run.text.parse::<f64>().is_ok() => {
+                    Some(run.text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels, ["1.5", "4.5", "7.5"]);
+        let horizontal_lines = |stroke_width: f64| {
+            word.children
+                .iter()
+                .filter_map(|element| {
+                    let PositionedElement::Path(path) = element else {
+                        return None;
+                    };
+                    let bounds = path.path.bounds()?;
+                    (path.stroke.as_ref()?.width == stroke_width
+                        && bounds.height == 0.0
+                        && (stroke_width == 0.5 || bounds.width == 4.0))
+                        .then_some(bounds.y)
+                })
+                .collect::<Vec<_>>()
+        };
+        let gridlines = horizontal_lines(0.5);
+        assert_eq!(gridlines, horizontal_lines(1.0));
+        assert_eq!(gridlines.len(), 3);
+        assert!((gridlines[0] - gridlines[1] - (gridlines[1] - gridlines[2])).abs() < 1e-9);
+        let marks = |group: &oxml_layout::GroupElement| {
+            group
+                .children
+                .iter()
+                .find_map(|element| match element {
+                    PositionedElement::Group(marks) => Some(marks.clone()),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert_eq!(marks(&word), marks(&standard));
+
+        for ignored in [
+            r#"<x:majorUnit val="3"/>"#,
+            r#"<q:majorUnit val="-3"/>"#,
+            r#"<q:majorUnit val="NaN"/>"#,
+            r#"<q:majorUnit val="bad"/>"#,
+            r#"<q:majorUnit val="3"><x:value/></q:majorUnit>"#,
+            r#"<q:majorUnit val="3"/><q:majorUnit val="4"/>"#,
+            r#"<q:majorUnit val="0.00000001"/>"#,
+        ] {
+            let chart = CT_ChartSpace::from_xml(with_unit(&explicit, ignored).as_bytes()).unwrap();
+            assert_eq!(render_word(&chart.chart), standard, "{ignored}");
+        }
+        let automatic = CT_ChartSpace::from_xml(xml.as_bytes()).unwrap();
+        let automatic_with_unit =
+            CT_ChartSpace::from_xml(with_unit(&xml, markup).as_bytes()).unwrap();
+        assert_eq!(
+            render_word(&automatic.chart),
+            render_word(&automatic_with_unit.chart)
+        );
+        assert_eq!(
+            render_chart(&major.chart, bounds, &mut fonts).unwrap(),
+            standard,
+            "PowerPoint uses this unchanged shared chart route",
+        );
+    }
+
+    #[test]
     fn axes_gridlines_and_tick_marks_follow_model_state() {
         let chart = labelled_bar_chart();
         let mut fonts = FontManager::new_deterministic().expect("deterministic fonts");
@@ -18191,6 +18442,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         )
         .unwrap();
         assert_eq!(annotations.gridlines.len(), 2);
@@ -18219,6 +18471,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         )
         .unwrap();
         assert_eq!(annotations.gridlines.len(), 3);
@@ -18247,6 +18500,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         );
         let error = match result {
             Err(error) => error,
@@ -18291,6 +18545,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         )
         .unwrap();
         let text: Vec<_> = annotations
@@ -18310,6 +18565,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
+            false,
         );
         let annotations = result.expect("supported grouping must draw the numeric category axis");
         let text = annotations

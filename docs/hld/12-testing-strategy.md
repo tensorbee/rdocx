@@ -6359,6 +6359,14 @@ adds an unsupported qualified Requires namespace while preserving the
 modern and legacy branch payloads. Check each selection for exclusive paint
 and its own deterministic raster result.
 
+A native Word value-axis control declares explicit bounds and a major unit
+on an off-grid minimum. Decimal controls check inclusion of the upper
+endpoint on the lattice, exclusion of a nearby off-lattice bound and a
+zero crossing without floating-point residue. Assert the exact rendered
+tick labels, shared positions of ticks and gridlines, and byte
+preservation of the chart and workbook after save. A shared-renderer control verifies that PowerPoint
+and Word automatic axes keep their established output.
+
 Native comparison uses paired Word and product exports with the same
 source package, declared object windows, distinct labels, matched font
 sources, and a pinned 150 DPI rasterizer. Require equal page counts, the

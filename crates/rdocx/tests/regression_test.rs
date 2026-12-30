@@ -444870,6 +444870,62 @@ fn word_chart_uses_physical_story_owner() {
 }
 
 #[test]
+fn word_chart_uses_explicit_value_axis_ticks_and_preserves_chart_xml() {
+    use oxml_layout::{PositionedElement, walk};
+
+    let mut document = Document::new();
+    document.add_paragraph("Explicit scale");
+    let chart = f300_insert(&mut document, rdocx::StoryKind::Body, 4);
+    let package = f249_package(&document.to_bytes().unwrap());
+    let (source, workbook) = f300_parts(&package, &chart);
+    let source = std::str::from_utf8(source).unwrap();
+    let (prefix, axis) = source.split_once("<c:valAx").unwrap();
+    let (axis, suffix) = axis.split_once("</c:valAx>").unwrap();
+    let (axis_before_scale, scale_start) = axis.split_once("<c:scaling").unwrap();
+    let (_, axis_after_scale) = scale_start.split_once("</c:scaling>").unwrap();
+
+    for (minimum, maximum, unit, expected) in [
+        ("1.5", "9.5", "3", &["1.5", "4.5", "7.5"][..]),
+        ("100.2", "100.3", "0.1", &["100.2", "100.3"]),
+        ("100.2", "100.29999999999998", "0.1", &["100.2"]),
+        (
+            "-0.3",
+            "0.3",
+            "0.1",
+            &["-0.3", "-0.2", "-0.1", "0", "0.1", "0.2", "0.3"],
+        ),
+        (
+            "-0.30000000000000004",
+            "0.05",
+            "0.3",
+            &["-0.30000000000000004", "-0.00000000000000004"],
+        ),
+    ] {
+        let xml = format!(
+            r#"{prefix}<c:valAx{axis_before_scale}<c:scaling><c:max val="{maximum}"/><c:min val="{minimum}"/></c:scaling>{axis_after_scale}<u:majorUnit xmlns:u="http://schemas.openxmlformats.org/drawingml/2006/chart" val="{unit}"/></c:valAx>{suffix}"#
+        );
+        let mut input = package.clone();
+        input.set_part(&chart.chart_part_name, xml.as_bytes().to_vec());
+
+        let mut reopened = Document::from_bytes(&f236_package_bytes(input)).unwrap();
+        let rendered = reopened.layout_deterministic().unwrap();
+        let mut labels = Vec::new();
+        for page in &rendered.layout.pages {
+            walk(&page.elements, &mut |element, _| {
+                if let PositionedElement::Text(run) = element
+                    && run.text.parse::<f64>().is_ok()
+                {
+                    labels.push(run.text.clone());
+                }
+            });
+        }
+        assert_eq!(labels, expected, "{minimum}..{maximum} unit {unit}");
+        let saved = f249_package(&reopened.to_bytes().unwrap());
+        assert_eq!(f300_parts(&saved, &chart), (xml.as_bytes(), workbook));
+    }
+}
+
+#[test]
 fn word_chart_reopens_supported_insertion_points() {
     use rdocx::StoryKind;
     let mut document = document_with_comparison_stories("chart owner");
