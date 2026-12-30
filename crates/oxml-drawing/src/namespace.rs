@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use oxml_core::OxmlError;
 use quick_xml::XmlVersion;
 use quick_xml::events::BytesStart;
@@ -6,6 +8,91 @@ pub const A_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 pub const A_PREFIX: &str = "a";
 pub const PIC_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
 pub const PIC_PREFIX: &str = "pic";
+
+/// Physical namespace bindings for a DrawingML fragment.
+#[derive(Clone, Debug, Default)]
+pub struct NamespaceBindings {
+    default: Option<String>,
+    prefixes: HashMap<String, String>,
+}
+
+impl NamespaceBindings {
+    /// Build a scope from ordered declarations, with the last binding winning.
+    pub fn from_entries(entries: &[(String, String)]) -> Self {
+        let mut bindings = Self::default();
+        for (prefix, uri) in entries {
+            if prefix.is_empty() {
+                bindings.default = Some(uri.clone());
+            } else {
+                bindings.prefixes.insert(prefix.clone(), uri.clone());
+            }
+        }
+        bindings
+    }
+
+    /// Extend the inherited scope with this opening tag's local declarations.
+    pub fn with_start(&self, start: &BytesStart<'_>) -> Result<Self, OxmlError> {
+        let mut bindings = self.clone();
+        for (name, value) in all_attributes(start)? {
+            if name == "xmlns" {
+                bindings.default = Some(value);
+            } else if let Some(prefix) = name.strip_prefix("xmlns:") {
+                bindings.prefixes.insert(prefix.to_owned(), value);
+            }
+        }
+        Ok(bindings)
+    }
+
+    /// Resolve an element name against the scope, including the default namespace.
+    pub fn element_uri<'a>(&'a self, name: &[u8]) -> Option<&'a str> {
+        match qname_prefix(name) {
+            Some(prefix) => self.prefixes.get(prefix).map(String::as_str),
+            None => self.default.as_deref(),
+        }
+    }
+
+    /// Resolve a prefixed attribute name. The default namespace never applies.
+    pub fn attribute_uri<'a>(&'a self, name: &[u8]) -> Option<&'a str> {
+        qname_prefix(name).and_then(|prefix| self.prefixes.get(prefix).map(String::as_str))
+    }
+
+    /// List bindings in stable prefix order, with an explicit default binding last.
+    pub fn entries(&self) -> Vec<(String, String)> {
+        let mut entries: Vec<_> = self
+            .prefixes
+            .iter()
+            .map(|(prefix, uri)| (prefix.clone(), uri.clone()))
+            .collect();
+        sort_namespace_entries(&mut entries);
+        if let Some(uri) = &self.default {
+            entries.push((String::new(), uri.clone()));
+        }
+        entries
+    }
+}
+
+/// Read attribute names and normalized values in source order.
+pub fn all_attributes(start: &BytesStart<'_>) -> Result<Vec<(String, String)>, OxmlError> {
+    let mut attributes = Vec::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let name = std::str::from_utf8(attribute.key.as_ref())?.to_owned();
+        let value = attribute
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?
+            .replace(['\r', '\n', '\t'], " ");
+        attributes.push((name, value));
+    }
+    Ok(attributes)
+}
+
+fn qname_prefix(name: &[u8]) -> Option<&str> {
+    let position = name.iter().position(|byte| *byte == b':')?;
+    std::str::from_utf8(&name[..position]).ok()
+}
+
+fn sort_namespace_entries(entries: &mut [(String, String)]) {
+    entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+}
 
 /// Rejects a local binding that would change the meaning of a fixed `a:` tag.
 ///
