@@ -4029,6 +4029,20 @@ Malformed, ambiguous or unrepresentable intervals use the existing
 scale policy, as do automatic and logarithmic axes. PowerPoint keeps its
 established chart scale policy. Rendering leaves the source chart part intact.
 
+A qualifying clustered-column Word chart uses a measured plot frame
+for a single series and visible bottom category and left value axes.
+The value scale is explicit and zero-based, with whole-number ticks
+through the declared upper bound. The plot insets use the shaped Carlito tick and category labels and their
+line metrics. Marks, clipping, gridlines and axis annotations share
+that plot frame. The default rectangular chart background and outline
+apply to this qualified route when the chart-space appearance is
+omitted. The shared renderer serves other chart layouts and slides.
+Retained manual layout, unsupported axis controls, and unmodeled text
+formatting use the established projection. The measured frame admits
+ordinary chart-space metadata from the verified native controls. Explicit
+style, color-map overrides, alternate content, and opaque ChartSpace or
+Chart controls retain the established projection.
+
 An informative inline image or chart uses the additive `Figure` variant in
 the same non-exhaustive inline and line enums. The variant carries alternate
 text and the logical figure id around an unchanged `Image` or `Group`, then

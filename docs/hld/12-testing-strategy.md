@@ -6373,6 +6373,16 @@ tick labels, shared positions of ticks and gridlines, and byte
 preservation of the chart and workbook after save. A shared-renderer control verifies that PowerPoint
 and Word automatic axes keep their established output.
 
+The qualified column projection checks physical plot bounds, the
+default Word frame, separate category and value fonts and the width
+of formatted numbers against held-out native charts. Automatic axes,
+off-grid bounds, an independent manual layout, unfamiliar fonts, raw
+axis overrides, series data labels, and unsupported raw chart or chart-space
+metadata retain their established output. Controls include direct and
+Word-authored alternate style selection, color-map overrides, and ordinary
+workbook metadata. The upper-off-grid control keeps the explicit tick interval.
+The shared PowerPoint route keeps its original geometry.
+
 The inline Basic Block List control measures canvas translation and
 following text advance at several sizes in direct body, header and
 footer paragraphs. A table-cell control, a missing selected layout

@@ -3208,6 +3208,19 @@ struct AxisScale {
     ticks: Vec<f64>,
 }
 
+struct WordColumnLayout {
+    plot: Rect,
+    scale: AxisScale,
+    labels: Vec<GlyphRun>,
+}
+
+#[derive(Clone, Copy)]
+enum AxisAnnotationMode<'a> {
+    Shared,
+    Word,
+    WordColumn(&'a AxisScale),
+}
+
 #[derive(Clone, Copy, Debug)]
 struct AxisMapping {
     domain: Domain,
@@ -3239,18 +3252,18 @@ pub fn render_chart(
     color_map: &ColorMap,
     fonts: &mut FontManager,
 ) -> Result<GroupElement> {
-    render_chart_with_axis_ticks(chart, bounds, theme, color_map, fonts, false)
+    render_chart_with_axis_ticks(chart, bounds, theme, color_map, fonts, None)
 }
 
 /// Renders a Word chart, including explicit linear value-axis intervals.
 pub fn render_word_chart(
-    chart: &CT_Chart,
+    chart: &CT_ChartSpace,
     bounds: Rect,
     theme: &CT_OfficeStyleSheet,
     color_map: &ColorMap,
     fonts: &mut FontManager,
 ) -> Result<GroupElement> {
-    render_chart_with_axis_ticks(chart, bounds, theme, color_map, fonts, true)
+    render_chart_with_axis_ticks(&chart.chart, bounds, theme, color_map, fonts, Some(chart))
 }
 
 fn render_chart_with_axis_ticks(
@@ -3259,7 +3272,7 @@ fn render_chart_with_axis_ticks(
     theme: &CT_OfficeStyleSheet,
     color_map: &ColorMap,
     fonts: &mut FontManager,
-    word_major_units: bool,
+    word_chart_space: Option<&CT_ChartSpace>,
 ) -> Result<GroupElement> {
     if chart.plot_area.plots.is_none()
         && let Some(combo) = parse_combo_bar_line(&chart.plot_area)?
@@ -3271,10 +3284,19 @@ fn render_chart_with_axis_ticks(
         .first()
         .ok_or_else(|| ChartError::MissingElement("c:plot".to_owned()))?;
     plot.validate()?;
-    let legend_layout = layout_legend(chart, plot, bounds, fonts)?;
-    let plot_bounds = legend_layout.plot;
-    let series_colours = resolve_series_colours(plot, theme, color_map)?;
     let axes = chart.plot_area.axes()?;
+    let word_column = if word_chart_space.is_some_and(word_column_chart_space_admits) {
+        word_explicit_column_layout(chart, plot, &axes, bounds, theme, fonts)?
+    } else {
+        None
+    };
+    let draw_word_frame =
+        word_column.is_some() && word_chart_space.is_some_and(|space| space.sp_pr.is_none());
+    let legend_layout = layout_legend(chart, plot, bounds, fonts)?;
+    let plot_bounds = word_column
+        .as_ref()
+        .map_or(legend_layout.plot, |placed| placed.plot);
+    let series_colours = resolve_series_colours(plot, theme, color_map)?;
     let options = geometry_options(plot, &axes, chart.disp_blanks_as)?;
     let plot_children = render_plot_geometry(
         plot,
@@ -3296,8 +3318,17 @@ fn render_chart_with_axis_ticks(
         plot_bounds,
         chart.disp_blanks_as,
         fonts,
-        word_major_units,
+        match (&word_column, word_chart_space.is_some()) {
+            (Some(placed), _) => AxisAnnotationMode::WordColumn(&placed.scale),
+            (None, true) => AxisAnnotationMode::Word,
+            (None, false) => AxisAnnotationMode::Shared,
+        },
     )?;
+    if let Some(placed) = word_column {
+        chart_annotations
+            .labels
+            .extend(placed.labels.into_iter().map(PositionedElement::Text));
+    }
     let mut annotations = Vec::new();
     render_data_labels(
         plot,
@@ -3319,7 +3350,14 @@ fn render_chart_with_axis_ticks(
     validate_geometry_coordinates(&chart_annotations.axis_lines)?;
     validate_geometry_coordinates(&chart_annotations.ticks)?;
     validate_geometry_coordinates(&annotations)?;
-    let mut children = chart_annotations.gridlines;
+    let mut children = Vec::new();
+    if draw_word_frame {
+        children.push(PositionedElement::FilledRect {
+            rect: bounds,
+            color: Color::WHITE,
+        });
+    }
+    children.extend(chart_annotations.gridlines);
     children.push(PositionedElement::Group(GroupElement {
         transform: Transform::IDENTITY,
         clip: Some(Path::rect(plot_bounds)),
@@ -3331,6 +3369,15 @@ fn render_chart_with_axis_ticks(
     children.extend(chart_annotations.ticks);
     children.extend(annotations);
     children.extend(chart_annotations.labels);
+    if draw_word_frame {
+        let mut stroke = Stroke::new(Paint::Solid(Color::from_hex("898989")), 1.0);
+        stroke.join = oxml_layout::LineJoin::Round;
+        children.push(PositionedElement::Path(PathElement {
+            path: Path::rect(bounds),
+            fill: None,
+            stroke: Some(stroke),
+        }));
+    }
     Ok(GroupElement {
         transform: Transform::IDENTITY,
         clip: None,
@@ -4110,11 +4157,7 @@ fn axis_scale_for_axis(axis: &Axis, extent: Domain) -> Result<AxisScale> {
 // value-axis annotations to its minimum rather than the automatic tick lattice.
 fn word_major_unit_ticks(axis: &Axis, domain: Domain) -> Option<Vec<f64>> {
     const MAX_TICKS: usize = 1024;
-    let mut namespaces = chart_namespace_defaults();
-    namespaces.extend(axis.namespace_declarations.iter().map(|(name, uri)| {
-        let prefix = name.strip_prefix("xmlns:").unwrap_or_default();
-        (prefix.as_bytes().to_vec(), uri.clone())
-    }));
+    let namespaces = chart_namespaces_with_declarations(&axis.namespace_declarations);
 
     let mut unit = None;
     for raw in axis.raw_children.iter() {
@@ -4290,17 +4333,479 @@ fn scatter_domains(plot: &Plot, blanks: DispBlanksAs) -> Result<(Domain, Domain)
     ))
 }
 
+fn word_column_chart_space_admits(space: &CT_ChartSpace) -> bool {
+    if space.tx_pr.is_some()
+        || !space.raw_attributes.is_empty()
+        || space
+            .sp_pr
+            .as_ref()
+            .is_some_and(|style| !word_measured_chart_outline(style))
+        || space
+            .chart
+            .raw_attributes
+            .iter()
+            .any(|(name, _)| !word_chart_namespace_attribute(name.as_bytes()))
+        || !space.chart.raw_children.iter().all(word_chart_trivia)
+    {
+        return false;
+    }
+    let namespaces = chart_namespaces_with_declarations(&space.namespace_declarations);
+    let mut rounded = false;
+    let mut external = false;
+    for raw in space
+        .raw_children
+        .iter()
+        .filter(|raw| !word_chart_trivia(raw))
+    {
+        let mut reader = Reader::from_reader(raw);
+        let element = match reader.read_event() {
+            Ok(Event::Start(element) | Event::Empty(element)) => element,
+            _ => return false,
+        };
+        match chart_child_local(&element, &namespaces)
+            .ok()
+            .flatten()
+            .as_deref()
+        {
+            Some(b"roundedCorners")
+                if !std::mem::replace(&mut rounded, true)
+                    && word_false_chart_option(raw, "roundedCorners") => {}
+            Some(b"externalData")
+                if !std::mem::replace(&mut external, true)
+                    && word_chart_external_data(raw, &namespaces) => {}
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn word_chart_namespace_attribute(name: &[u8]) -> bool {
+    name == b"xmlns" || name.starts_with(b"xmlns:")
+}
+
+fn word_chart_trivia(raw: &[u8]) -> bool {
+    raw.iter().all(u8::is_ascii_whitespace)
+        || matches!(
+            Reader::from_reader(raw).read_event(),
+            Ok(Event::Comment(_) | Event::PI(_))
+        )
+}
+
+fn word_false_chart_option(raw: &[u8], name: &str) -> bool {
+    parse_bool_value(raw, name).is_ok_and(|(value, markup)| {
+        !value
+            && markup
+                .raw_attributes
+                .iter()
+                .all(|(key, _)| word_chart_namespace_attribute(key.as_bytes()))
+            && markup.raw_content.iter().all(|raw| word_chart_trivia(raw))
+    })
+}
+
+fn word_chart_external_data(raw: &[u8], inherited: &NamespaceBindings) -> bool {
+    let mut reader = Reader::from_reader(raw);
+    let Ok(Event::Start(element)) = reader.read_event() else {
+        return false;
+    };
+    let Ok(namespaces) = bindings_with_local(inherited, &element) else {
+        return false;
+    };
+    let mut relationship = false;
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        if word_chart_namespace_attribute(attribute.key.as_ref()) {
+            continue;
+        }
+        if relationship
+            || attribute.key.local_name().as_ref() != b"id"
+            || !attribute.key.prefix().is_some_and(|prefix| {
+                namespaces.iter().any(|(key, uri)| {
+                    key.as_slice() == prefix.as_ref()
+                        && oxml_core::xml::is_same_ooxml_namespace_str(uri, R_NS)
+                })
+            })
+            || attribute.value.is_empty()
+        {
+            return false;
+        }
+        relationship = true;
+    }
+    if !relationship {
+        return false;
+    }
+
+    let mut auto_update = false;
+    loop {
+        let (element, empty) = match reader.read_event() {
+            Ok(Event::Start(element)) => (element, false),
+            Ok(Event::Empty(element)) => (element, true),
+            Ok(Event::Text(text)) if text.iter().all(u8::is_ascii_whitespace) => continue,
+            Ok(Event::Comment(_) | Event::PI(_)) => continue,
+            Ok(Event::End(_)) => return auto_update,
+            _ => return false,
+        };
+        if auto_update
+            || !chart_child_local(&element, &namespaces)
+                .is_ok_and(|local| local.as_deref() == Some(b"autoUpdate"))
+        {
+            return false;
+        }
+        let option = if empty {
+            capture_empty_element(&element)
+        } else {
+            capture_element(&mut reader, &element)
+        };
+        if !option.is_ok_and(|raw| word_false_chart_option(&raw, "autoUpdate")) {
+            return false;
+        }
+        auto_update = true;
+    }
+}
+
+fn word_explicit_column_layout(
+    chart: &CT_Chart,
+    plot: &Plot,
+    axes: &[Axis],
+    bounds: Rect,
+    theme: &CT_OfficeStyleSheet,
+    fonts: &mut FontManager,
+) -> Result<Option<WordColumnLayout>> {
+    const FAMILY: &str = "Carlito";
+    const DEFAULT_SIZE: f64 = 10.0;
+    let Plot::Bar {
+        direction: BarDirection::Column,
+        grouping: BarGrouping::Clustered,
+        series,
+        ..
+    } = plot
+    else {
+        return Ok(None);
+    };
+    let [series] = series.as_slice() else {
+        return Ok(None);
+    };
+    if chart.title.is_some()
+        || chart.legend.is_some()
+        || plot_data_labels(plot).is_some()
+        || series.data_labels.is_some()
+        || !word_ordinary_plot_source(&chart.plot_area)
+        || !theme
+            .theme_elements
+            .font_scheme
+            .minor_font
+            .latin
+            .typeface
+            .eq_ignore_ascii_case(FAMILY)
+    {
+        return Ok(None);
+    }
+    let [first, second] = axes else {
+        return Ok(None);
+    };
+    let (category, value) = if first.kind == AxisKind::Category {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    if category.kind != AxisKind::Category
+        || category.position != AxisPosition::Bottom
+        || category.scaling.log_base.is_some()
+        || category.scaling.minimum.is_some()
+        || category.scaling.maximum.is_some()
+        || value.kind != AxisKind::Value
+        || value.position != AxisPosition::Left
+        || value.scaling.log_base.is_some()
+        || value.scaling.minimum != Some(0.0)
+        || value.scaling.maximum.is_none()
+    {
+        return Ok(None);
+    }
+    if axes.iter().any(|axis| {
+        axis.deleted
+            || axis.title.is_some()
+            || axis.scaling.orientation != Orientation::MinMax
+            || axis.tick_label_position != TickLabelPosition::NextTo
+            || !matches!(axis.crosses, None | Some(Crosses::AutoZero))
+            || !word_ordinary_axis_source(axis)
+            || axis
+                .tx_pr
+                .as_ref()
+                .is_some_and(|body| !word_measured_label_font(body))
+    }) {
+        return Ok(None);
+    }
+
+    let extent = axis_extent(plot, value, chart.disp_blanks_as)?;
+    let mut scale = axis_scale_for_axis(value, extent)?;
+    let Some(ticks) = word_major_unit_ticks(value, scale.domain) else {
+        return Ok(None);
+    };
+    if ticks.len() < 2
+        || ticks.last().copied() != Some(scale.domain.max)
+        || ticks.iter().any(|tick| tick.fract() != 0.0)
+    {
+        return Ok(None);
+    }
+    let value_text = ticks
+        .iter()
+        .map(|tick| format_axis_value(value.number_format.as_ref(), *tick))
+        .collect::<Result<Vec<_>>>()?;
+    if value_text.iter().any(|text| text.parse::<i64>().is_err()) {
+        return Ok(None);
+    }
+    let category_text = series_categories(series, category.number_format.as_ref())?;
+    let category_count = series_category_count(std::slice::from_ref(series))?;
+    if category_text.is_empty()
+        || category_text.len() != category_count
+        || category_count > MAX_CATEGORY_ANNOTATIONS
+        || category_text
+            .iter()
+            .enumerate()
+            .any(|(index, (ordinal, text))| {
+                index != *ordinal || text.trim().is_empty() || text.contains(['\n', '\r'])
+            })
+    {
+        return Ok(None);
+    }
+    let origin = Point { x: 0.0, y: 0.0 };
+    let mut value_labels = value_text
+        .iter()
+        .map(|text| shape_label_with_size(fonts, text, origin, value.tx_pr.as_ref(), DEFAULT_SIZE))
+        .collect::<Result<Vec<_>>>()?;
+    let mut category_labels = category_text
+        .iter()
+        .map(|(_, text)| {
+            shape_label_with_size(fonts, text, origin, category.tx_pr.as_ref(), DEFAULT_SIZE)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    for label in value_labels.iter().chain(&category_labels) {
+        if !fonts
+            .font_data(label.font_id)
+            .is_ok_and(|font| font.family.eq_ignore_ascii_case(FAMILY))
+        {
+            return Ok(None);
+        }
+    }
+    let value_size = value_labels[0].font_size;
+    let category_size = category_labels[0].font_size;
+    let Ok(value_metrics) = fonts.word_line_metrics(value_labels[0].font_id, value_size) else {
+        return Ok(None);
+    };
+    let Ok(category_metrics) = fonts.word_line_metrics(category_labels[0].font_id, category_size)
+    else {
+        return Ok(None);
+    };
+    let label_width = |run: &GlyphRun| run.advances.iter().sum::<f64>();
+    // Word's plot-area styling sits inside the extent used by the
+    // actual axis lines and marks. The latter determines label anchors.
+    let value_gap = (1.25 - 0.32) * value_size;
+    let category_gap = (1.2 - 0.32) * category_size;
+    let left = 7.0 + value_gap + value_labels.iter().map(label_width).fold(0.0, f64::max);
+    let top = 5.5 + 0.5 * value_size;
+    let right = 11.0;
+    let bottom = 7.0 + category_gap + category_metrics.ascent + category_metrics.descent;
+    let placed = Rect {
+        x: bounds.x + left,
+        y: bounds.y + top,
+        width: bounds.width - left - right,
+        height: bounds.height - top - bottom,
+    };
+    if placed.width <= 0.0
+        || placed.height <= 0.0
+        || ![placed.x, placed.y, placed.width, placed.height]
+            .into_iter()
+            .all(f64::is_finite)
+        || category_labels
+            .iter()
+            .any(|label| label_width(label) > placed.width / category_count as f64)
+        || ticks.windows(2).any(|pair| {
+            (pair[1] - pair[0]) / scale.domain.max * placed.height
+                < value_metrics.ascent + value_metrics.descent
+        })
+    {
+        return Ok(None);
+    }
+    for (run, tick) in value_labels.iter_mut().zip(&ticks) {
+        let coordinate = axis_tick_coordinate_scaled(
+            *tick,
+            scale.domain,
+            placed,
+            value.position,
+            value.scaling.orientation,
+            None,
+        )?;
+        run.origin = Point {
+            x: placed.x - value_gap - label_width(run),
+            y: coordinate
+                + (value_metrics.ascent - value_metrics.descent) * 0.5
+                + 0.08 * value_size,
+        };
+    }
+    for (index, run) in category_labels.iter_mut().enumerate() {
+        let fraction = (index as f64 + 0.5) / category_count as f64;
+        run.origin = Point {
+            x: placed.x + placed.width * fraction - label_width(run) * 0.5,
+            y: placed.y + placed.height + category_gap + category_metrics.ascent,
+        };
+    }
+    scale.ticks = ticks;
+    let labels = if first.kind == AxisKind::Category {
+        category_labels.into_iter().chain(value_labels).collect()
+    } else {
+        value_labels.into_iter().chain(category_labels).collect()
+    };
+    Ok(Some(WordColumnLayout {
+        plot: placed,
+        scale,
+        labels,
+    }))
+}
+
+fn word_measured_label_font(body: &CT_TextBody) -> bool {
+    let Some(properties) = chart_text_properties(body) else {
+        return false;
+    };
+    let (Some(latin), Some(size)) = (&properties.latin, properties.font_size) else {
+        return false;
+    };
+    // The observed override is the existing single-paragraph authored font
+    // envelope. Equality includes retained rotation and other opaque markup.
+    latin.typeface.eq_ignore_ascii_case("Carlito")
+        && (1000..=1300).contains(&size)
+        && chart_font_tx_pr_body(&ChartFont {
+            name: Some(latin.typeface.clone()),
+            size_pt: Some(f64::from(size) / 100.0),
+            color: None,
+        })
+        .is_ok_and(|expected| expected == *body)
+}
+
+fn word_measured_chart_outline(properties: &CT_ShapeProperties) -> bool {
+    let Some(line) = &properties.line else {
+        return false;
+    };
+    let Some(Fill::Solid(fill)) = &line.fill else {
+        return false;
+    };
+    let Some(ColorChoice::Srgb { value, .. }) = &fill.color else {
+        return false;
+    };
+    // The probe outline changes neither the frame nor its actual bars. Admit
+    // its plain one-point RGB style without projecting arbitrary appearance.
+    let mut plain_color = SolidFill::default();
+    plain_color.color = Some(ColorChoice::srgb(*value));
+    let mut plain_line = CT_LineProperties::default();
+    plain_line.width = Some(12_700);
+    plain_line.fill = Some(Fill::Solid(plain_color));
+    let mut outline = CT_ShapeProperties::default();
+    outline.fill = Some(Fill::NoFill(Default::default()));
+    outline.line = Some(plain_line);
+    outline == *properties
+}
+
+fn word_ordinary_axis_source(axis: &Axis) -> bool {
+    let namespaces = chart_namespaces_with_declarations(&axis.namespace_declarations);
+    for raw in axis.raw_children.iter() {
+        let mut reader = Reader::from_reader(raw);
+        let element = match reader.read_event() {
+            Ok(Event::Start(element) | Event::Empty(element)) => element,
+            Ok(Event::Text(text)) if text.iter().all(u8::is_ascii_whitespace) => continue,
+            Ok(Event::Comment(_) | Event::PI(_)) => continue,
+            _ => return false,
+        };
+        if axis.kind != AxisKind::Value {
+            return false;
+        }
+        match chart_child_local(&element, &namespaces)
+            .ok()
+            .flatten()
+            .as_deref()
+        {
+            Some(b"majorUnit") => {}
+            Some(b"crossBetween")
+                if scalar_value(raw, "crossBetween").is_ok_and(|(value, markup)| {
+                    value.as_deref() == Some("between")
+                        && markup.raw_attributes.is_empty()
+                        && markup.raw_content.is_empty()
+                }) => {}
+            _ => return false,
+        }
+    }
+    axis.scaling.raw_children.iter().all(|raw| {
+        matches!(
+            Reader::from_reader(raw).read_event(),
+            Ok(Event::Comment(_) | Event::PI(_))
+        ) || raw.iter().all(u8::is_ascii_whitespace)
+    })
+}
+
+fn word_ordinary_plot_source(plot: &CT_PlotArea) -> bool {
+    let mut seen_layout = false;
+    let mut style = None;
+    for raw in plot.raw_children.iter() {
+        let mut reader = Reader::from_reader(raw);
+        let (element, has_children) = match reader.read_event() {
+            Ok(Event::Start(element)) => (element, true),
+            Ok(Event::Empty(element)) => (element, false),
+            Ok(Event::Text(text)) if text.iter().all(u8::is_ascii_whitespace) => continue,
+            Ok(Event::Comment(_) | Event::PI(_)) => continue,
+            _ => return false,
+        };
+        match chart_child_local(&element, &plot.namespace_bindings)
+            .ok()
+            .flatten()
+            .as_deref()
+        {
+            Some(b"spPr") => {
+                if parse_chart_shape_properties(raw, &plot.namespace_bindings, &mut style).is_err()
+                    || !style.as_ref().is_some_and(word_measured_chart_outline)
+                {
+                    return false;
+                }
+            }
+            Some(b"layout") if !std::mem::replace(&mut seen_layout, true) => {
+                if element.attributes().any(|attribute| {
+                    !attribute.is_ok_and(|attribute| {
+                        attribute.key.as_ref() == b"xmlns"
+                            || attribute.key.as_ref().starts_with(b"xmlns:")
+                    })
+                }) {
+                    return false;
+                }
+                if has_children {
+                    loop {
+                        match reader.read_event() {
+                            Ok(Event::End(_)) => break,
+                            Ok(Event::Text(text)) if text.iter().all(u8::is_ascii_whitespace) => {}
+                            Ok(Event::Comment(_) | Event::PI(_)) => {}
+                            _ => return false,
+                        }
+                    }
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
 fn render_axes_and_labels(
     plot: &Plot,
     axes: &[Axis],
     bounds: Rect,
     blanks: DispBlanksAs,
     fonts: &mut FontManager,
-    word_major_units: bool,
+    mode: AxisAnnotationMode<'_>,
 ) -> Result<ChartAnnotations> {
     if matches!(plot, Plot::Radar { .. }) {
         return render_radar_axes_and_labels(plot, axes, bounds, blanks, fonts);
     }
+    let word_column_scale = match mode {
+        AxisAnnotationMode::WordColumn(scale) => Some(scale),
+        _ => None,
+    };
     let mut annotations = ChartAnnotations::default();
     let series = plot_series(plot);
     let category_count = if series.is_empty() {
@@ -4321,15 +4826,22 @@ fn render_axes_and_labels(
             } else {
                 axis_extent(plot, axis, blanks)?
             };
-            let mut scale = axis_scale_for_axis(axis, extent)?;
-            if word_major_units
-                && axis.scaling.log_base.is_none()
-                && axis.scaling.minimum.is_some()
-                && axis.scaling.maximum.is_some()
-                && let Some(ticks) = word_major_unit_ticks(axis, scale.domain)
-            {
-                scale.ticks = ticks;
-            }
+            let computed_scale;
+            let scale = if let Some(scale) = word_column_scale {
+                scale
+            } else {
+                let mut scale = axis_scale_for_axis(axis, extent)?;
+                if matches!(mode, AxisAnnotationMode::Word)
+                    && axis.scaling.log_base.is_none()
+                    && axis.scaling.minimum.is_some()
+                    && axis.scaling.maximum.is_some()
+                    && let Some(ticks) = word_major_unit_ticks(axis, scale.domain)
+                {
+                    scale.ticks = ticks;
+                }
+                computed_scale = scale;
+                &computed_scale
+            };
             for tick in &scale.ticks {
                 let coordinate = axis_tick_coordinate_scaled(
                     *tick,
@@ -4354,7 +4866,9 @@ fn render_axes_and_labels(
                     coordinate,
                     axis.major_tick_mark,
                 );
-                if axis.tick_label_position != TickLabelPosition::None {
+                if word_column_scale.is_none()
+                    && axis.tick_label_position != TickLabelPosition::None
+                {
                     let text = format_axis_value(axis.number_format.as_ref(), *tick)?;
                     let origin = tick_label_origin(
                         bounds,
@@ -4382,18 +4896,19 @@ fn render_axes_and_labels(
                     ),
                 });
             }
-            let category_labels: BTreeMap<_, _> =
-                if axis.tick_label_position != TickLabelPosition::None {
-                    series
-                        .first()
-                        .map(|series| series_categories(series, axis.number_format.as_ref()))
-                        .transpose()?
-                        .unwrap_or_default()
-                        .into_iter()
-                        .collect()
-                } else {
-                    BTreeMap::new()
-                };
+            let category_labels: BTreeMap<_, _> = if word_column_scale.is_none()
+                && axis.tick_label_position != TickLabelPosition::None
+            {
+                series
+                    .first()
+                    .map(|series| series_categories(series, axis.number_format.as_ref()))
+                    .transpose()?
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect()
+            } else {
+                BTreeMap::new()
+            };
             for logical_index in 0..count {
                 let index = oriented_category_index(logical_index, count, axis.scaling.orientation);
                 let fraction = (index as f64 + 0.5) / count as f64;
@@ -4983,8 +5498,17 @@ fn shape_label_with_properties(
     origin: Point,
     properties: Option<&CT_TextBody>,
 ) -> Result<GlyphRun> {
+    shape_label_with_size(fonts, text, origin, properties, 9.0)
+}
+
+fn shape_label_with_size(
+    fonts: &mut FontManager,
+    text: &str,
+    origin: Point,
+    properties: Option<&CT_TextBody>,
+    default_size: f64,
+) -> Result<GlyphRun> {
     const FAMILY: &str = "Carlito";
-    const SIZE: f64 = 9.0;
     let properties = properties.and_then(chart_text_properties);
     let family = properties
         .and_then(|properties| properties.latin.as_ref())
@@ -4993,7 +5517,7 @@ fn shape_label_with_properties(
     let size = properties
         .and_then(|properties| properties.font_size)
         .map(|size| f64::from(size) / 100.0)
-        .unwrap_or(SIZE);
+        .unwrap_or(default_size);
     let bold = properties
         .and_then(|properties| properties.bold)
         .unwrap_or(false);
@@ -9870,6 +10394,15 @@ fn chart_namespace_defaults() -> NamespaceBindings {
         (b"a".to_vec(), A_NS.to_owned()),
         (b"r".to_vec(), R_NS.to_owned()),
     ]
+}
+
+fn chart_namespaces_with_declarations(declarations: &XmlAttributes) -> NamespaceBindings {
+    let mut namespaces = chart_namespace_defaults();
+    namespaces.extend(declarations.iter().map(|(name, uri)| {
+        let prefix = name.strip_prefix("xmlns:").unwrap_or_default();
+        (prefix.as_bytes().to_vec(), uri.clone())
+    }));
+    namespaces
 }
 
 fn chart_bindings(
@@ -17632,7 +18165,7 @@ mod tests {
             bounds,
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         )
         .unwrap();
         assert_eq!(annotations.axis_lines.len(), 4);
@@ -17710,7 +18243,7 @@ mod tests {
                 bounds,
                 DispBlanksAs::Gap,
                 &mut fonts,
-                false,
+                super::AxisAnnotationMode::Shared,
             )
             .unwrap();
             let north = annotations
@@ -17731,7 +18264,7 @@ mod tests {
             bounds,
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         )
         .unwrap();
         assert!(annotations.labels.is_empty());
@@ -17783,7 +18316,7 @@ mod tests {
                 bounds,
                 DispBlanksAs::Gap,
                 &mut fonts,
-                false,
+                super::AxisAnnotationMode::Shared,
             )
             .unwrap();
             let zero = annotations
@@ -17804,7 +18337,7 @@ mod tests {
             bounds,
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         )
         .unwrap();
         assert!(annotations.labels.is_empty());
@@ -18259,6 +18792,205 @@ mod tests {
     }
 
     #[test]
+    fn word_explicit_column_plot_uses_measured_axes_and_a_default_chart_frame() {
+        let plot = bar_plot("").replace("<q:dLbls><q:showVal val=\"1\"/></q:dLbls>", "");
+        let automatic = chart_with_plot(&plot);
+        let source = automatic
+            .replace(
+                r#"<q:scaling/><q:axPos val="l"/>"#,
+                r#"<q:scaling><q:max val="10"/><q:min val="0"/></q:scaling><q:axPos val="l"/>"#,
+            )
+            .replace("</q:valAx>", r#"<q:majorUnit val="5"/></q:valAx>"#);
+        let chart = CT_ChartSpace::from_xml(source.as_bytes()).unwrap();
+        let bounds = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 140.0,
+            height: 90.0,
+        };
+        let mut theme = CT_OfficeStyleSheet::office_default();
+        theme.theme_elements.font_scheme.minor_font.latin.typeface = "Carlito".to_owned();
+        let colors = ColorMap::default();
+        let mut fonts = FontManager::new_deterministic().unwrap();
+        let clip = |group: &oxml_layout::GroupElement| {
+            group
+                .children
+                .iter()
+                .find_map(|element| {
+                    if let PositionedElement::Group(group) = element {
+                        return group.clip.as_ref().and_then(|path| path.bounds());
+                    }
+                    None
+                })
+                .unwrap()
+        };
+        let word = super::render_word_chart(&chart, bounds, &theme, &colors, &mut fonts).unwrap();
+        let plot = clip(&word);
+        // Native vector control of the 140-by-90 point default-font chart.
+        for (actual, expected) in [
+            (plot.x, 25.92),
+            (plot.y, 11.10),
+            (plot.x + plot.width, 129.0),
+            (plot.y + plot.height, 64.95),
+        ] {
+            assert!((actual - expected).abs() <= 1.0, "{plot:?}");
+        }
+        assert!(matches!(
+            word.children.first(),
+            Some(PositionedElement::FilledRect { rect, color }) if *rect == bounds && *color == Color::WHITE
+        ));
+        assert!(matches!(
+            word.children.last(),
+            Some(PositionedElement::Path(path)) if path.path.bounds() == Some(bounds)
+                && path.stroke.as_ref().is_some_and(|stroke| {
+                    stroke.width == 1.0 && stroke.paint == Paint::Solid(Color::from_hex("898989"))
+                })
+        ));
+        let font_labels: Vec<_> = word
+            .children
+            .iter()
+            .filter_map(|element| match element {
+                PositionedElement::Text(run) => Some(run),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(font_labels.len(), 5);
+        assert!(font_labels.iter().all(|label| label.font_size == 10.0));
+        let legacy = super::geometry_plot_bounds(bounds).unwrap();
+        assert_eq!(
+            clip(
+                &render_chart_with_theme(&chart.chart, bounds, &theme, &colors, &mut fonts)
+                    .unwrap()
+            ),
+            legacy
+        );
+
+        let mut previous_theme = theme.clone();
+        previous_theme
+            .theme_elements
+            .font_scheme
+            .minor_font
+            .latin
+            .typeface = "Arial".to_owned();
+        // Word's style wrapper appears immediately after roundedCorners.
+        let word_style = r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="c14" xmlns:c14="http://schemas.microsoft.com/office/drawing/2007/8/2/chart"><c14:style val="102"/></mc:Choice><mc:Fallback><c:style val="2"/></mc:Fallback></mc:AlternateContent>"#;
+        let rounded = r#"<q:roundedCorners val="0"/>"#;
+        let normal_metadata = source
+            .replace(
+                "<q:chart>",
+                &format!("{rounded}<!--chart space--><q:chart>"),
+            )
+            .replace(
+                "</q:chart>",
+                "</q:chart>
+<?retained layout?><q:externalData r:id=\"rId0\"><q:autoUpdate val=\"0\"/></q:externalData>",
+            );
+        let wrapped_style = normal_metadata.replace(rounded, &format!("{rounded}{word_style}"));
+        let parsed = CT_ChartSpace::from_xml(normal_metadata.as_bytes()).unwrap();
+        let with_metadata =
+            super::render_word_chart(&parsed, bounds, &theme, &colors, &mut fonts).unwrap();
+        assert_eq!(word, with_metadata);
+        let parsed = CT_ChartSpace::from_xml(wrapped_style.as_bytes()).unwrap();
+        let previous =
+            super::render_word_chart(&parsed, bounds, &previous_theme, &colors, &mut fonts)
+                .unwrap();
+        let rendering =
+            super::render_word_chart(&parsed, bounds, &theme, &colors, &mut fonts).unwrap();
+        assert_eq!(rendering, previous);
+        assert_eq!(clip(&rendering), legacy);
+        assert!(
+            parsed
+                .to_xml()
+                .unwrap()
+                .windows(word_style.len())
+                .any(|raw| raw == word_style.as_bytes())
+        );
+
+        let upper_off_grid = source.replace(r#"<q:max val="10"/>"#, r#"<q:max val="11"/>"#);
+        for source in [
+            automatic,
+            source.replace(
+                "<q:plotArea>",
+                "<q:plotArea><q:layout><q:manualLayout/></q:layout>",
+            ),
+            source.replace(r#"<q:min val="0"/>"#, r#"<q:min val="1.5"/>"#),
+            upper_off_grid.clone(),
+            normal_metadata.replace(rounded, &format!("{rounded}{rounded}")),
+            normal_metadata.replace(r#"<q:autoUpdate val="0"/>"#, r#"<q:autoUpdate val="1"/>"#),
+            normal_metadata.replace(r#"<q:autoUpdate val="0"/>"#, r#"<q:autoUpdate val="0"/><x:appearance/>"#),
+            normal_metadata.replace("</q:chart>", "</q:chart><x:appearance/>"),
+            source.replace("<q:plotArea>", "<q:view3D/><q:plotArea>"),
+            source.replace("<q:chart>", r#"<q:style val="2"/><q:chart>"#),
+            source.replace("<q:chart>", r#"<q:clrMapOvr bg1="lt2" tx1="dk2" bg2="lt1" tx2="dk1" accent1="accent2" accent2="accent1" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><q:chart>"#),
+            source.replace("</q:valAx>", r#"<q:crossBetween val="midCat"/></q:valAx>"#),
+            source.replace("</q:catAx>", r#"<q:tickLblSkip val="2"/></q:catAx>"#),
+            source.replace("</q:catAx>", r#"<q:lblOffset val="200"/></q:catAx>"#),
+            source.replace("</q:valAx>", r#"<q:crossesAt val="2"/></q:valAx>"#),
+            source.replace("</q:valAx>", r#"<q:dispUnits><q:builtInUnit val="thousands"/></q:dispUnits></q:valAx>"#),
+            source.replace("</q:catAx>", r#"<q:txPr><a:bodyPr rot="600000"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1300"><a:latin typeface="Carlito"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></q:txPr></q:catAx>"#),
+            source.replace("<q:cat>", r#"<q:dLbls><q:showVal val="1"/></q:dLbls><q:cat>"#),
+        ] {
+            let parsed = CT_ChartSpace::from_xml(source.as_bytes()).unwrap();
+            let word =
+                super::render_word_chart(&parsed, bounds, &theme, &colors, &mut fonts).unwrap();
+            assert_eq!(clip(&word), legacy);
+            let previous = super::render_word_chart(
+                &parsed, bounds, &previous_theme, &colors, &mut fonts,
+            ).unwrap();
+            assert_eq!(word, previous);
+            assert!(!matches!(
+                word.children.first(),
+                Some(PositionedElement::FilledRect { .. })
+            ));
+        }
+        let chart_off_grid = CT_ChartSpace::from_xml(upper_off_grid.as_bytes()).unwrap();
+        let word =
+            super::render_word_chart(&chart_off_grid, bounds, &theme, &colors, &mut fonts).unwrap();
+        let labels: Vec<_> = word
+            .children
+            .iter()
+            .filter_map(|element| match element {
+                PositionedElement::Text(run) if run.text.parse::<f64>().is_ok() => {
+                    Some(run.text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels, ["0", "5", "10"]);
+
+        let font_source = source.replace(
+            "</q:valAx>",
+            r#"<q:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1300"><a:latin typeface="Carlito"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></q:txPr><q:crossBetween val="between"/></q:valAx>"#,
+        );
+        let font_chart = CT_ChartSpace::from_xml(font_source.as_bytes()).unwrap();
+        let word =
+            super::render_word_chart(&font_chart, bounds, &theme, &colors, &mut fonts).unwrap();
+        let font_plot = clip(&word);
+        assert!(font_plot.x > plot.x && font_plot.y > plot.y);
+        assert_eq!(font_plot.y + font_plot.height, plot.y + plot.height);
+
+        let mut styled = chart.clone();
+        styled.sp_pr = Some(CT_ShapeProperties::from_xml_with_inherited_namespaces(
+            br#"<a:spPr><a:noFill/><a:ln w="12700"><a:solidFill><a:srgbClr val="CC2266"/></a:solidFill></a:ln></a:spPr>"#,
+            &[("a".to_owned(), A_NS.to_owned())],
+        ).unwrap());
+        let word = super::render_word_chart(&styled, bounds, &theme, &colors, &mut fonts).unwrap();
+        assert_eq!(clip(&word), plot);
+        assert!(!matches!(
+            word.children.first(),
+            Some(PositionedElement::FilledRect { .. })
+        ));
+
+        styled.sp_pr = Some(CT_ShapeProperties::default());
+        let word = super::render_word_chart(&styled, bounds, &theme, &colors, &mut fonts).unwrap();
+        assert_eq!(clip(&word), legacy);
+
+        theme.theme_elements.font_scheme.minor_font.latin.typeface = "Arial".to_owned();
+        let word = super::render_word_chart(&chart, bounds, &theme, &colors, &mut fonts).unwrap();
+        assert_eq!(clip(&word), legacy);
+    }
+
+    #[test]
     fn word_explicit_major_units_share_tick_coordinates_and_preserve_the_standard_route() {
         let xml = chart_with_plot(&bar_plot("").replace("<q:showVal val=\"1\"/>", "")).replace(
             r#"<q:axPos val="l"/>"#,
@@ -18276,14 +19008,14 @@ mod tests {
         let bounds = chart_bounds();
         let theme = CT_OfficeStyleSheet::office_default();
         let colors = ColorMap::default();
-        let mut render_word = |chart: &super::CT_Chart| {
+        let mut render_word = |chart: &CT_ChartSpace| {
             super::render_word_chart(chart, bounds, &theme, &colors, &mut fonts).unwrap()
         };
         let parsed = CT_ChartSpace::from_xml(explicit.as_bytes()).unwrap();
-        let standard = render_word(&parsed.chart);
+        let standard = render_word(&parsed);
         let markup = r#"<q:majorUnit xmlns:c="urn:producer" val="&#51;">  </q:majorUnit>"#;
         let major = CT_ChartSpace::from_xml(with_unit(&explicit, markup).as_bytes()).unwrap();
-        let word = render_word(&major.chart);
+        let word = render_word(&major);
         let labels: Vec<_> = word
             .children
             .iter()
@@ -18336,15 +19068,12 @@ mod tests {
             r#"<q:majorUnit val="0.00000001"/>"#,
         ] {
             let chart = CT_ChartSpace::from_xml(with_unit(&explicit, ignored).as_bytes()).unwrap();
-            assert_eq!(render_word(&chart.chart), standard, "{ignored}");
+            assert_eq!(render_word(&chart), standard, "{ignored}");
         }
         let automatic = CT_ChartSpace::from_xml(xml.as_bytes()).unwrap();
         let automatic_with_unit =
             CT_ChartSpace::from_xml(with_unit(&xml, markup).as_bytes()).unwrap();
-        assert_eq!(
-            render_word(&automatic.chart),
-            render_word(&automatic_with_unit.chart)
-        );
+        assert_eq!(render_word(&automatic), render_word(&automatic_with_unit));
         assert_eq!(
             render_chart(&major.chart, bounds, &mut fonts).unwrap(),
             standard,
@@ -18442,7 +19171,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         )
         .unwrap();
         assert_eq!(annotations.gridlines.len(), 2);
@@ -18471,7 +19200,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         )
         .unwrap();
         assert_eq!(annotations.gridlines.len(), 3);
@@ -18500,7 +19229,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         );
         let error = match result {
             Err(error) => error,
@@ -18545,7 +19274,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         )
         .unwrap();
         let text: Vec<_> = annotations
@@ -18565,7 +19294,7 @@ mod tests {
             chart_bounds(),
             DispBlanksAs::Gap,
             &mut fonts,
-            false,
+            super::AxisAnnotationMode::Shared,
         );
         let annotations = result.expect("supported grouping must draw the numeric category axis");
         let text = annotations
