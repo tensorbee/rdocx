@@ -4069,7 +4069,7 @@ S100 keeps its separate drawing and native preview scope.
 
 **Goal**: complete the visible and packaged Word object surface across every
 valid insertion point without raw compatibility wrappers or executable payload
-execution.
+execution. Align the public CI badge and qualify SemVer cancellation handling.
 
 | F-ID | Title | Size |
 |------|-------|------|
@@ -4081,11 +4081,13 @@ execution.
 | F-302 | Embedded objects, icons, and alternative-format parts | M |
 | F-303 | Drawing and embedded-content layout completion | L |
 | F-X438 | Qualify direct RGB page rendering for native previews | M |
+| F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | M |
 
 F-297 through F-302 build independent object families on the shared
 relationship model. F-303 is their integrated deterministic layout and render
 gate. F-X438 separately qualifies the additive raster output in
 [PR 462](https://github.com/tensorbee/rdocx/pull/462) on existing laid-out pages.
+F-X593 covers the public CI badge and native SemVer cancellation policy.
 
 #### Sprint S101, Package extensibility and modern DOCX end gate
 

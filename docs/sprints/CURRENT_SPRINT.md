@@ -1,30 +1,64 @@
-# Current Sprint, S99.3
+# Current Sprint, S100
 
-**Milestone**: X, unified release follow-up.
+**Milestone**: M24, Modern DOCX authoring completeness.
 
-**Goal**: Prepare corrected PowerPoint 0.17.1 and Word 0.19.0 packages through
-the unified release workflow, with installed npm and Python artifact evidence.
+**Goal**: Complete Word authoring for drawings, charts, diagrams, and embedded
+content at valid story insertion points. Verify package ownership, preservation,
+and deterministic rendering against the pinned Word references. Qualify packed
+RGB page output for native previews. Align the public CI badge with pushes
+to main and qualify release CI when a native SemVer job is cancelled.
 
 ## Spec references
 
-- `docs/hld/15-build-and-toolchain.md`, for the tag boundary, local npm tarball
-  publishing, and Python source archive format.
-- `docs/hld/14-development-backlog.md`, for F-X592 acceptance and dependency.
+- `docs/hld/04-opc-and-packaging.md`, for relationship ownership, embedded
+  bytes, part reachability, and cleanup.
+- `docs/hld/05-drawingml-model.md`, for shared drawing types, Word anchors and
+  wrappers, text-box fallback, and source preservation.
+- `docs/hld/08-rendering-spec.md`, for anchored drawings, effects, chart and
+  diagram projection, and page raster output.
+- `docs/hld/09-charts-spec.md`, for typed chart models and the native shared
+  chart rendering contract.
+- `docs/hld/12-testing-strategy.md`, for pinned Word differential,
+  round-trip, and deterministic rendering evidence.
+- `docs/hld/15-build-and-toolchain.md`, for the CI badge and release evidence.
+- `docs/hld/14-development-backlog.md`, for each story's dependencies and
+  acceptance gate.
 
 ## The wave
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X592 | Prepare corrected unified Word and PowerPoint releases | M | done | - |
+| F-297 | Complete Word drawing anchor and effect authoring | L | pending | - |
+| F-298 | Shapes, text boxes, groups, and connectors in Word | L | pending | - |
+| F-299 | AlternateContent, VML, and SVG compatibility authoring | L | pending | - |
+| F-300 | Charts at arbitrary Word insertion points | M | pending | - |
+| F-301 | SmartArt and diagram authoring in Word | L | pending | - |
+| F-302 | Embedded objects, icons, and alternative-format parts | M | pending | - |
+| F-X438 | Qualify direct RGB page rendering for native previews | M | pending | - |
+| F-303 | Drawing and embedded-content layout completion | L | pending | - |
+| F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | M | pending | - |
 
 ## Sequencing note
 
-F-X591 is complete. The new PowerPoint family publishes the shared Rust
-dependencies before the Word family starts its tag workflow.
+F-297 establishes anchor and effect authoring for F-298. F-299 then consumes
+the shape and text box model for modern and transitional compatibility
+branches. F-300 through F-302 can proceed independently once their prior-story
+prerequisites hold. F-303 consumes the six authoring stories and gates their
+integrated layout. F-X438 qualifies the additive raster path on existing
+laid-out pages independently of that sequence. It is the S100 story for
+[PR #462](https://github.com/tensorbee/rdocx/pull/462). Review the patch
+against the packed RGB and PNG comparison gates below. F-X593 can proceed
+independently of the Word authoring and raster changes.
 
 ## Definition of done for this sprint
 
-- Both release families pass their packaging, installed-artifact, full
-  source verification, and independent review gates.
-- The build-only tag rehearsal evidence is available at the final product
-  source. Publication follows sprint close and separate final approval.
+- Source-built Word fixtures reopen with the expected geometry, story and part
+  ownership, and supported drawing, chart, diagram, and compatibility choices.
+- The integrated drawing page meets the declared geometry and deterministic
+  raster thresholds against the pinned Word oracle. Embedded content retains
+  its exact bytes and owners through round trip and leaves no orphan on removal.
+- F-X438 documents the packed RGB contract and reproduces decoded PNG pixels
+  at matched settings. It covers invalid input and the pinned Poppler checks
+  and records time and allocations separately from document layout.
+- F-X593 verifies the main-push badge and distinguishes cancelled SemVer
+  jobs from completed failures in CI and release qualification.

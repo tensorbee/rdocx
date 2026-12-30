@@ -19632,6 +19632,24 @@ tests with the pinned tool. Compare time and allocation against PNG rendering
 plus decode on the same layout, keeping layout time outside that measurement.
 Treat the reported Android improvement as an observation until replicated.
 
+### S100 CI status and SemVer cancellation
+
+#### F-X593, Scope the README CI badge and handle cancelled SemVer jobs (M)
+
+Scope the README CI badge to push runs on main. Let a confirmed cancelled
+native Rust SemVer job leave release qualification eligible when the other
+applicable checks pass. A completed compatibility failure remains blocking.
+Require verified evidence for successful compatibility checks and keep the
+existing release artifact, publisher, and approval requirements.
+
+**Depends on**: F-X592.
+
+**Test gate**: exercise the badge's branch and event filters, an explicitly
+cancelled native producer, a completed compatibility failure, missing or
+ambiguous evidence, and a failed ordinary release check. Verify the applicable
+outcomes in both CI and release preflight. Run a hosted cancellation control
+and the full integrated gate.
+
 ### S113 original-file qualification carried from S98
 
 #### F-X429, Qualify the original PowerPoint shadow sources (S)
