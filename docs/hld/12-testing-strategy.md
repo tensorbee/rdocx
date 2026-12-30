@@ -7103,17 +7103,26 @@ precedence and deterministic-mode and non-Word `FontManager::new()`
 isolation.
 
 The direct RGB888 preview raster gate cross-checks `render_page_to_rgb`
-pixel-for-pixel against `render_page_to_png` decoded through the
-independent PNG decoder (`crate::image::decode_image`) at matched page, DPI and deterministic
-font settings across shaped text, embedded images, antialiased strokes,
-semi-transparent drawing over white, blank-white pages and non-square
-row-major pages. Boundary tests verify `None` returns for out-of-range
-page indexes, non-finite or non-positive DPI and page dimensions, and
-pixel counts exceeding the 64-megapixel cap. Qualification runs the
-Poppler-dependent `oxml-pdf` tests with the pinned tool, compares
-render time and allocation against PNG render plus decode excluding
-layout time, keeps `wasm32-unknown-unknown` builds clean and preserves
-all 49 deterministic hashes.
+pixel-for-pixel against `render_page_to_png` decoded through the independent
+PNG decoder (`crate::image::decode_image`). Use the same layout, page, DPI
+and deterministic fonts. The controls cover shaped text, embedded images,
+antialiased strokes, translucent drawing over white, blank-white pages and
+non-square images that expose row order. Boundary tests check `None` for
+out-of-range page indexes, non-finite or non-positive DPI or page dimensions,
+and counts above `64 * 1024 * 1024` pixels. Run the painted rectangle and
+rotated gradient PDF controls with the Poppler version pinned in CI. Retain
+the `wasm32-unknown-unknown` build and the deterministic hash gate.
+
+Measure direct RGB and PNG render plus decode on both prelaid pages from
+`rgb_entry_matches_png_decoded_rgb` at 72 and 150 DPI. Use matching release
+builds and record their identities with the fixture and tool versions. For
+each page and DPI, warm up both paths five times, then collect at least
+thirty pairs with alternating execution order. Consume the output bytes in
+both paths. Exclude fixture construction, layout, worker startup and
+measurement setup from both paths. Collect elapsed time separately from
+allocation instrumentation. Report median and p95 elapsed time and count
+allocation requests and requested bytes per call. Keep local observations
+private and separate from Android results.
 
 The empty section-boundary controls compare an ordinary section end,
 a mode-14 paragraph-mark insertion, and a genuine trailing blank

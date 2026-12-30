@@ -113,12 +113,16 @@ The backend validates finite positive DPI, non-empty selections, duplicate
 indices, bounds and JPEG quality before encoding. Caller order is preserved.
 PNG can keep unpainted pixels transparent, although an authored page background
 still paints normally. The default opaque PNG wrappers remain byte-identical to
-the historical entry points. `render_page_to_rgb` reuses the shared raster
-pipeline to emit packed row-major RGB888 pixels (`width * height * 3`, stride
-`width * 3`) flattened over white without PNG encoding, returning `None` for
-out-of-range page indexes, non-finite or non-positive DPI or page dimensions,
-or pixel counts exceeding 64 megapixels. JPEG composites alpha over white. TIFF is one
-opaque, deterministic and lossless multi-page stream.
+the historical entry points. `render_page_to_rgb` takes a zero-based page
+index and a DPI. The shared raster pipeline rounds each page dimension in
+points up after scaling by `dpi / 72`. It composites over white and returns
+packed RGB888 bytes without PNG encoding. Pixels run left to right in each
+row, rows run from top to bottom, and there is no padding. The stride is
+`width * 3` bytes and the buffer length is `width * height * 3` bytes.
+The function returns `None` for out-of-range page indexes, non-finite or
+non-positive DPI or page dimensions, or more than `64 * 1024 * 1024` pixels.
+JPEG composites alpha over white. TIFF is one opaque, deterministic and
+lossless multi-page stream.
 
 **A slide is a page with a fixed size.** Font subsetting, ToUnicode CMaps, JPEG
 passthrough, PNG inflate, soft masks, PDF assembly and the tiny-skia rasteriser

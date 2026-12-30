@@ -114,9 +114,9 @@ Unchanged. The established encoded raster path is the comparator.
 
 - [x] Map the released implementation and existing controls against the pinned PR.
 - [x] Run the base RGB and pinned Poppler cases.
-- [ ] Produce the paired timing and allocation observations on the prelaid pages.
-- [ ] Add a control only if the qualification exposes an uncovered regression.
-- [ ] Retain both Poppler cases for the integrated gate.
+- [x] Produce the paired timing and allocation observations on the prelaid pages. Retain them privately.
+- [x] Check for uncovered regressions. The existing controls cover the qualification matrix.
+- [ ] Run both pinned Poppler cases, the WASM build and the deterministic hash harness at the final integrated gate.
 
 ## Open questions
 
