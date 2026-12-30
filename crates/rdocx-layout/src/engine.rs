@@ -79416,7 +79416,7 @@ mod tests {
                         </wp:anchor>
                     </w:drawing></w:r><w:r><w:t>BELOW_SMARTART</w:t></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -79433,7 +79433,7 @@ mod tests {
                         </w:pict></mc:Fallback>
                     </mc:AlternateContent></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -79450,7 +79450,7 @@ mod tests {
                         </w:pict></mc:Fallback>
                     </mc:AlternateContent></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -79495,7 +79495,7 @@ mod tests {
                         </wp:anchor>
                     </w:drawing></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -83044,7 +83044,7 @@ mod tests {
         let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
         let alt_doc_xml = format!(
             r#"<w:document xmlns:w="{word}" xmlns:mc="{mc}"><w:body>
-                <w:p><w:ins w:id="20" w:author="Alice"><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{rel}"><wp:extent cx="381000" cy="190500"/><wp:docPr id="20" name="AltPic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="20" name="p.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="381000" cy="190500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:ins></w:p>
+                <w:p><w:ins w:id="20" w:author="Alice"><w:r><mc:AlternateContent><mc:Choice xmlns:pic="{pic}" Requires="pic"><w:drawing><wp:inline xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{rel}"><wp:extent cx="381000" cy="190500"/><wp:docPr id="20" name="AltPic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="20" name="p.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="381000" cy="190500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:ins></w:p>
                 <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
             </w:body></w:document>"#
         );

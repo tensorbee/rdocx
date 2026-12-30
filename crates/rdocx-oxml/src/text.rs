@@ -77977,7 +77977,7 @@ mod tests {
         // 3. mc:AlternateContent with DrawingML mc:Choice must NOT duplicate via legacy_drawings,
         // while non-DrawingML mc:Choice falls back to mc:Fallback <w:pict>.
         let choice_drawing_xml = format!(
-            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}"><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Pic"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdChoice"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:72pt"><v:imagedata r:id="rIdFallback"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}"><w:r><mc:AlternateContent><mc:Choice Requires="pic"><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Pic"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdChoice"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:72pt"><v:imagedata r:id="rIdFallback"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
         );
         let choice_para = CT_P::from_xml_fragment(choice_drawing_xml.as_bytes()).unwrap();
         assert_eq!(choice_para.runs[0].alt_drawings.len(), 1);
@@ -77987,7 +77987,7 @@ mod tests {
         );
 
         let fallback_only_xml = format!(
-            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}"><w:r><mc:AlternateContent><mc:Choice Requires="w14"><w:custom/></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rIdFallbackOnly"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}"><w:r><mc:AlternateContent><mc:Choice xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" Requires="w14"><w:custom/></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rIdFallbackOnly"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
         );
         let fallback_para = CT_P::from_xml_fragment(fallback_only_xml.as_bytes()).unwrap();
         assert!(fallback_para.runs[0].alt_drawings.is_empty());
