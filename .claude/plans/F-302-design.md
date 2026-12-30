@@ -227,6 +227,24 @@ same authored, reopened and projected content as the native checks.
 
 Existing render fixtures are unchanged. New icon cases stay scoped to the story gate.
 
+## Local provider checkpoint
+
+Integrated source `45b9564ce` preserves the reviewed ordinary
+attachment provider. Independent Pass 5 reported zero findings.
+Focused native, installed Python and npm, and browser checks verified
+physical owner identities, serialized payloads and shared preview
+reachability, stale references, and the direct block boundary.
+
+Word reopened the actual authored package and showed the workbook
+preview, passive link metadata, and complete HTML. It retained the
+selected workbook and preview bytes and materialized the HTML block in
+the body. The exact wheel and browser package receipts are recorded by
+SHA-256 `804bd13e487d184932208c282e7819d147383691880a0cac33ae3846fa95fddf`.
+
+This scoped checkpoint completes the layout provider dependency. Final
+integrated workspace, native, deterministic output, browser and package
+qualification remain pending.
+
 ## Implementation checklist
 
 - [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.

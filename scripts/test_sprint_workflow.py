@@ -13798,6 +13798,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 300,
                 # F-301 delivers checked SmartArt authoring and node edits.
                 301,
+                # F-302 delivers inert attachment and alternative-format authoring.
+                302,
             }
         } | {"F-X192"}
         self.assertEqual(
