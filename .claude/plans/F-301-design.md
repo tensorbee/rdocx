@@ -172,6 +172,24 @@ new SmartArt there. These observations qualify ownership in the body
 and header. Editing,
 fallback geometry, and the remaining authoring inventory are pending.
 
+### Native Word node-edit preflight
+
+The native before and after files in `target/s100-word-reference/`
+retain all four structural role relationships and a stable data and
+cache shape identity when a populated list node's text changes.
+A cache `dsp:sp/@modelId` names the presentation point. Its
+`dgm:prSet/@presAssocID` points at the authoritative data point's
+`modelId`. Use this qualified mapping to select the cached text.
+Compare the byte identities of the layout, quick style and color parts
+across the operation. Each remained unchanged in the native probe.
+
+`s100-native-smartart-node-before.docx` has SHA-256
+`0eb3690521089894b9916f891964a38b6199c03a43b5abd2dd45929918c5ad18`.
+`s100-native-smartart-node-after.docx` has SHA-256
+`b087c18f18cc7b9b76ecd287ad14fa3d27c01ed477eb30245a198b76aff8faa7`.
+The local receipt records the point and shape identities. Library
+authoring and rendering parity remain verification gates.
+
 ### Existing consumer preflight
 
 The pre-move control
