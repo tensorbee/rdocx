@@ -309,6 +309,22 @@ Hold existing baselines unless an independently reviewed raster regression demon
   bindings for S100 Word authoring. F-X438 remains a native raster
   qualification story and F-X593 remains a CI policy story.
 
+## Local provider checkpoint
+
+Integration at `80031b68b` consumed the validated handoff and independent
+Pass 4 with zero findings. The focused Rust checks cover native picture
+placement in physical story owners, byte-identical refusal, typed outline
+paint, debug ZIP parity and the wide transformed shadow in raster, PDF and
+SVG. The scoped installed Python fixture passed. Node 24.11.1 passed the
+debug WASM test ABI, the optimized public call and the offline-installed
+debug package. The public nested-cell test reopens the committed drawing
+between its two content-control runs.
+
+The scoped provider evidence qualifies shared positions and the drawing
+authoring transaction for dependent waves. Preserve final Word geometry,
+installed browser and release-package checks, and the deterministic hash
+gate as pending on the final integrated source.
+
 ## Open questions
 
 No open design choice. Word geometry and installed binding qualification

@@ -39,9 +39,9 @@ regenerated, never hand-edited.
 | M21, Presentation depth | 15 | 15 | 0 | 0 |
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
-| M24, Modern DOCX authoring completeness | 54 | 38 | 1 | 15 |
+| M24, Modern DOCX authoring completeness | 54 | 39 | 0 | 15 |
 | X, Cross-cutting | 481 | 455 | 2 | 20 |
-| **Total** | 812 | 743 | 3 | 62 |
+| **Total** | 812 | 744 | 2 | 62 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -527,7 +527,7 @@ regenerated, never hand-edited.
 | F-294 | Permission ranges and protection integration | S99 | M | done |
 | F-295 | Comparison output as complete revisions | S99 | L | done |
 | F-296 | Collaboration identity and deterministic time policy | S99 | M | done |
-| F-297 | Complete Word drawing anchor and effect authoring | S100 | L | in-progress |
+| F-297 | Complete Word drawing anchor and effect authoring | S100 | L | done |
 | F-298 | Shapes, text boxes, groups, and connectors in Word | S100 | L | pending |
 | F-299 | AlternateContent, VML, and SVG compatibility authoring | S100 | L | pending |
 | F-300 | Charts at arbitrary Word insertion points | S100 | M | pending |

@@ -13771,6 +13771,9 @@ Pedro Assumpcao and the rdocx maintainers.
                 294,
                 295,
                 296,
+                # F-297 delivers the styled picture authoring provider.
+                # Final Word and package evidence remains in its approved plan.
+                297,
             }
         } | {"F-X192"}
         self.assertEqual(
