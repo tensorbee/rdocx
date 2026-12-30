@@ -7031,6 +7031,16 @@ scopes, error order and saved package bytes while retaining `BindingPieces` in
 ordinary releases avoids full-inventory rebuild RSS overhead across warm edits.
 
 
+## Composed Word drawing rendering
+
+Python and WASM compose existing checked story authors with the existing
+DOCX and PDF APIs. Start from identical owner scaffolds when an owner is
+already present in the document. Obtain fresh checked positions after
+each authoring operation and reopen the emitted package to inspect its
+physical owner graph. The default PDF path applies the same cache, note
+preview, compatibility selection and decorative paint rules as Rust.
+F-303 adds no binding signature.
+
 ## Word diagram bindings
 
 Python exposes `DiagramTemplate.from_parts`, `DiagramOptions`,

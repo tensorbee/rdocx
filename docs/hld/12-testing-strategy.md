@@ -6349,6 +6349,24 @@ Conflicting imported appearance verifies exact rollback. The scoped binding fixt
 the same checked cell and header contract. Pinned Word layout and final
 installed binding acceptance remain sprint gates.
 
+## Composed Word drawing layout controls
+
+Exercise actual shape, text box, chart, diagram, picture and inert preview
+authoring in distinct physical stories. On reopen, compare the chart
+workbook and attachment bytes, layout source paths, group paint order,
+and figure versus artifact projection. A forced compatibility control
+adds an unsupported qualified Requires namespace while preserving the
+modern and legacy branch payloads. Check each selection for exclusive paint
+and its own deterministic raster result.
+
+Native comparison uses paired Word and product exports with the same
+source package, declared object windows, distinct labels, matched font
+sources, and a pinned 150 DPI rasterizer. Require equal page counts, the
+declared physical and logical owner assertions, object edge differences
+within one point, and per-page luminance SSIM of at least 0.99. Verify
+installed Python and browser WASM against the same normalized package
+and oracle. The integrated comparison remains an acceptance gate.
+
 ## Word table, picture and paired-owner controls
 
 Table controls distinguish logical grid columns from physical cell vectors, reference-before and reference-after insertion, omitted boundaries, unequal widths, rectangular merges, empty vertical-merge rows and unmerged split no-ops. Invalid topology, opaque formatting cloning and late owner failures require exact whole-package rollback. Native and installed controls preserve source properties, bookmarks, related owners and reopen behavior.

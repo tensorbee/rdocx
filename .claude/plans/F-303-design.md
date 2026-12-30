@@ -141,9 +141,9 @@ Any existing baseline delta requires a separately reviewed, attributed behavior 
 
 ## Implementation checklist
 
-- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
-- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
-- [ ] Record native evidence obligations for the integrated gate.
+- [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [x] Add named scoped regressions for successful cases and refusal without partial writes.
+- [x] Record native evidence obligations for the integrated gate.
 
 ## Decisions
 

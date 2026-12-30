@@ -230,7 +230,7 @@ impl NoteRegistry {
                         let scoped_media = input
                             .story_part_names
                             .get(&story)
-                            .map(|part| media.scoped_to_note_charts(part));
+                            .map(|part| media.scoped_to_part(part));
                         let media = scoped_media.as_ref().unwrap_or(media);
                         let items = input
                             .story_bodies

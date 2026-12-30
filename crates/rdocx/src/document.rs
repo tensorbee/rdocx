@@ -37413,7 +37413,7 @@ fn bind_text_box_source_owners(
             .map_err(|error| Error::Other(format!("text-box owner scan failed: {error}")))?;
         if let Event::Start(element) = event {
             if story_namespace(&namespace) == StoryNamespace::WordDrawing
-                && element.local_name().as_ref() == b"anchor"
+                && matches!(element.local_name().as_ref(), b"anchor" | b"inline")
                 && scope.contains(&before)
             {
                 let end = story_element_end(xml, before)?;
@@ -37425,8 +37425,8 @@ fn bind_text_box_source_owners(
                             && owner.full.end <= end
                     })
                     .collect::<Vec<_>>();
-                // Nested anchors own their own boxes. This anchor's direct box
-                // is the first selected owner in its captured source span.
+                // A nested drawing can own another text box. Match the
+                // outer drawing to the first owner in its captured span.
                 anchors.push((
                     drawing_capture_key(&xml[before..end])?,
                     contained.first().map(|owner| owner.owner_index),
@@ -37633,7 +37633,7 @@ pub(crate) fn prepare_physical_story_projection(
                 .read_event_into(&mut buffer)
                 .map_err(|error| Error::Other(error.to_string()))?;
             if let Event::Start(element) = &event
-                && element.local_name().as_ref() == b"anchor"
+                && matches!(element.local_name().as_ref(), b"anchor" | b"inline")
             {
                 let end = story_element_end(&captured, before)?;
                 let key = &captured[before..end];
@@ -37651,17 +37651,25 @@ pub(crate) fn prepare_physical_story_projection(
         }
         Ok(())
     }
+    fn shape_and_raw(
+        drawing: &mut rdocx_oxml::drawing::CT_Drawing,
+    ) -> Option<(&mut rdocx_oxml::drawing::CT_Shape, Option<&[u8]>)> {
+        if let Some(anchor) = drawing.anchor.as_mut() {
+            Some((anchor.shape.as_mut()?, anchor.raw_xml.as_deref()))
+        } else {
+            let inline = drawing.inline.as_mut()?;
+            Some((inline.shape.as_mut()?, inline.raw_xml.as_deref()))
+        }
+    }
+
     fn drawing(
         value: &mut rdocx_oxml::drawing::CT_Drawing,
         anchors: &mut [(Vec<u8>, Option<usize>, bool)],
     ) -> Result<()> {
-        let Some(anchor) = value.anchor.as_mut() else {
+        let Some((shape, raw)) = shape_and_raw(value) else {
             return Ok(());
         };
-        let Some(shape) = anchor.shape.as_mut() else {
-            return Ok(());
-        };
-        shape.source_text_box_owner = if let Some(raw) = &anchor.raw_xml {
+        shape.source_text_box_owner = if let Some(raw) = raw {
             let key = drawing_capture_key(raw)?;
             anchors
                 .iter_mut()
@@ -37693,10 +37701,8 @@ pub(crate) fn prepare_physical_story_projection(
         selected: &mut rdocx_oxml::drawing::CT_Drawing,
         anchors: &mut [(Vec<u8>, Option<usize>, bool)],
     ) -> Result<()> {
-        let selected_key = selected
-            .anchor
-            .as_ref()
-            .and_then(|anchor| anchor.raw_xml.as_deref())
+        let selected_key = shape_and_raw(selected)
+            .and_then(|(_, raw)| raw)
             .map(drawing_capture_key)
             .transpose()?;
         let captured = drawing_capture_key(raw)?;
@@ -37709,7 +37715,7 @@ pub(crate) fn prepare_physical_story_projection(
                 .read_event_into(&mut buffer)
                 .map_err(|error| Error::Other(error.to_string()))?;
             if let Event::Start(element) = &event
-                && element.local_name().as_ref() == b"anchor"
+                && matches!(element.local_name().as_ref(), b"anchor" | b"inline")
             {
                 let end = story_element_end(&captured, before)?;
                 let key = &captured[before..end];
@@ -37721,11 +37727,7 @@ pub(crate) fn prepare_physical_story_projection(
                         *owner
                     });
                 if !bound && owner.is_some() && selected_key.as_deref() == Some(key) {
-                    if let Some(shape) = selected
-                        .anchor
-                        .as_mut()
-                        .and_then(|anchor| anchor.shape.as_mut())
-                    {
+                    if let Some((shape, _)) = shape_and_raw(selected) {
                         shape.source_text_box_owner = owner;
                         shape_content(shape, anchors)?;
                     }
@@ -37741,12 +37743,7 @@ pub(crate) fn prepare_physical_story_projection(
             }
             buffer.clear();
         }
-        if !bound
-            && let Some(shape) = selected
-                .anchor
-                .as_mut()
-                .and_then(|anchor| anchor.shape.as_mut())
-        {
+        if !bound && let Some((shape, _)) = shape_and_raw(selected) {
             shape.source_text_box_owner = None;
         }
         Ok(())
@@ -87502,6 +87499,7 @@ impl Document {
                         }
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        insert_part_images(&mut images, &part_name, &part_name);
                         charts.extend(part_charts(&part_name, &part_name));
                         if let Some(xml) = self.package.get_part(&part_name) {
                             footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();
@@ -87521,6 +87519,7 @@ impl Document {
                         }
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        insert_part_images(&mut images, &part_name, &part_name);
                         charts.extend(part_charts(&part_name, &part_name));
                         if let Some(xml) = self.package.get_part(&part_name) {
                             endnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();
@@ -87541,14 +87540,14 @@ impl Document {
 
         let mut diagram_owners = HashSet::new();
         for (story, owner) in &story_part_names {
-            let (scope, scope_media) = match story {
+            let scope = match story {
                 rdocx_layout::WordStory::Header { relationship_id }
                 | rdocx_layout::WordStory::Footer { relationship_id } => {
-                    (Some(relationship_id.as_str()), true)
+                    Some(relationship_id.as_str())
                 }
                 rdocx_layout::WordStory::Footnote { .. }
-                | rdocx_layout::WordStory::Endnote { .. } => (Some(owner.as_str()), false),
-                rdocx_layout::WordStory::Document => (None, false),
+                | rdocx_layout::WordStory::Endnote { .. } => Some(owner.as_str()),
+                rdocx_layout::WordStory::Document => None,
                 _ => continue,
             };
             if !diagram_owners.insert((owner, scope)) {
@@ -87616,8 +87615,8 @@ impl Document {
                         }
                     }
                 }
-                // Header/footer media removes its part prefix during layout.
-                group.prefix_image_embed_ids(if scope_media { &data.id } else { &key });
+                // Related-story media removes the owner prefix before lookup.
+                group.prefix_image_embed_ids(&data.id);
                 diagram_drawings.insert(key, group);
             }
         }

@@ -256,6 +256,7 @@ pub(crate) struct SourceRegistry {
     sequence_snapshot: Option<Arc<crate::WordSequenceSnapshot>>,
     char_style_spans: HashMap<SourceNodeId, Vec<(String, String)>>,
     text_box_sources: HashMap<SourceNodeId, Vec<TextBoxSourceBinding>>,
+    has_inline_text_box_sources: bool,
     block_forms: HashMap<SourceNodeId, Arc<crate::block::WordFormPaintOwner>>,
     pdf_signature_errors: HashMap<SourceNodeId, (String, &'static str)>,
     preparation_error: Option<String>,
@@ -282,6 +283,7 @@ impl SourceRegistry {
             sequence_snapshot: None,
             char_style_spans: HashMap::new(),
             text_box_sources: HashMap::new(),
+            has_inline_text_box_sources: false,
             block_forms: HashMap::new(),
             pdf_signature_errors: HashMap::new(),
             preparation_error: None,
@@ -513,6 +515,7 @@ impl SourceRegistry {
                 .flatten(),
             char_style_spans: HashMap::new(),
             text_box_sources: HashMap::new(),
+            has_inline_text_box_sources: false,
             block_forms: HashMap::new(),
             pdf_signature_errors: HashMap::new(),
             preparation_error: None,
@@ -1144,26 +1147,38 @@ impl SourceRegistry {
                 {
                     continue;
                 }
-                let Some(anchor) = drawing.anchor.as_ref() else {
-                    continue;
-                };
-                if anchor.chart_rel_id.is_some()
-                    || !anchor.embed_id.is_empty()
-                    || anchor.group.is_some()
-                    || anchor.diagram_data_rel_id.as_deref().is_some_and(|id| {
-                        self.diagram_drawing_ids.contains(
-                            diagram_lookup_key(
-                                diagram_story_scope(&path.story, &self.story_part_names),
-                                id,
+                let (shape, anchored) = if let Some(anchor) = drawing.anchor.as_ref() {
+                    if anchor.chart_rel_id.is_some()
+                        || !anchor.embed_id.is_empty()
+                        || anchor.group.is_some()
+                        || anchor.diagram_data_rel_id.as_deref().is_some_and(|id| {
+                            self.diagram_drawing_ids.contains(
+                                diagram_lookup_key(
+                                    diagram_story_scope(&path.story, &self.story_part_names),
+                                    id,
+                                )
+                                .as_ref(),
                             )
-                            .as_ref(),
-                        )
+                        })
+                    {
+                        children.push(TextBoxSourceBinding::Paragraphs(Vec::new()));
+                        continue;
+                    }
+                    let Some(shape) = anchor.shape.as_ref() else {
+                        continue;
+                    };
+                    (shape, true)
+                } else if let Some(shape) = drawing
+                    .inline
+                    .as_ref()
+                    .and_then(|inline| inline.shape.as_ref())
+                    .filter(|shape| {
+                        shape.source_text_box_owner.is_some() && shape.text_body.is_some()
                     })
                 {
-                    children.push(TextBoxSourceBinding::Paragraphs(Vec::new()));
-                    continue;
-                }
-                let Some(shape) = anchor.shape.as_ref() else {
+                    self.has_inline_text_box_sources = true;
+                    (shape, false)
+                } else {
                     continue;
                 };
                 let mut owner_children = match &path.story {
@@ -1193,12 +1208,15 @@ impl SourceRegistry {
                 if let Some(body) = &shape.text_body {
                     let start = self.nodes.len();
                     self.collect_story_body(body, &story);
-                    let nodes = (start..self.nodes.len())
-                        .map(|index| {
-                            SourceNodeId::new((index + 1) as u32).expect("registered source node")
-                        })
-                        .collect();
-                    children.push(TextBoxSourceBinding::Body(nodes));
+                    if anchored {
+                        let nodes = (start..self.nodes.len())
+                            .map(|index| {
+                                SourceNodeId::new((index + 1) as u32)
+                                    .expect("registered source node")
+                            })
+                            .collect();
+                        children.push(TextBoxSourceBinding::Body(nodes));
+                    }
                     continue;
                 }
                 let mut nodes = Vec::new();
@@ -6939,7 +6957,7 @@ impl Engine {
         related_story_scope: Option<&str>,
         media: &MediaRegistry,
     ) -> Result<(f64, Vec<Diagnostic>)> {
-        let note_chart_scope = related_story_scope.filter(|scope| {
+        let note_scope = related_story_scope.filter(|scope| {
             input.story_part_names.iter().any(|(story, part)| {
                 matches!(
                     story,
@@ -6947,18 +6965,13 @@ impl Engine {
                 ) && part == scope
             })
         });
-        let related_media_scope = related_story_scope.filter(|_| note_chart_scope.is_none());
-        let scoped_media = related_media_scope
-            .map(|scope| media.scoped_to_part(scope))
-            .or_else(|| note_chart_scope.map(|scope| media.scoped_to_note_charts(scope)));
+        let scoped_media = related_story_scope.map(|scope| media.scoped_to_part(scope));
         let media = scoped_media.as_ref().unwrap_or(media);
         let mut numbering = NumberingState::new();
         let mut diagnostics = Vec::new();
-        // Caller-width measurement loads what whole-document layout loads, so
-        // it reads the body section's grid rather than measuring ungridded. A
-        // header or footer measures ungridded. A note chart scope leaves
-        // established grid and image measurement behavior in place.
-        let doc_grid = if related_media_scope.is_none() {
+        // Caller-width measurement uses the body grid for body and notes.
+        // Header and footer content measures without a document grid.
+        let doc_grid = if related_story_scope.is_none() || note_scope.is_some() {
             input
                 .document
                 .body
@@ -6968,7 +6981,7 @@ impl Engine {
         } else {
             None
         };
-        let allow_singleton_script = related_media_scope.is_none()
+        let allow_singleton_script = (related_story_scope.is_none() || note_scope.is_some())
             // The physical role is the actual slot reference, never the
             // payload allocation, which another slot or input may share.
             && matches!(input.document.body.content.as_slice(), [owner] if std::ptr::eq(owner, content))
@@ -7168,11 +7181,17 @@ impl Engine {
         .then(|| SourceRegistry::for_input(input))
         .transpose()?;
         let sources = sources.or(generated_sources.as_ref());
+        let needs_inline_sources = sources.is_some_and(|source| source.has_inline_text_box_sources);
         // Caller hints never establish provenance or freshness. Derive once,
         // before any retained shaping, furniture or restart cache can be read.
-        if needs_sequences || needs_ref_projection || input.sequence_snapshot.is_some() {
+        if needs_sequences
+            || needs_ref_projection
+            || needs_inline_sources
+            || input.sequence_snapshot.is_some()
+        {
             let snapshot = if (needs_sequences
                 || needs_ref_projection
+                || needs_inline_sources
                 || input
                     .sequence_snapshot
                     .as_ref()
@@ -18335,6 +18354,7 @@ fn layout_paragraph_with_source_and_table(
                     Ok((item, group_policies))
                 }
             };
+        let mut drawing_index = 0;
         for (content_index, content) in run
             .content
             .iter()
@@ -18894,9 +18914,12 @@ fn layout_paragraph_with_source_and_table(
                     BreakType::Column => inline_items.push(InlineItem::ColumnBreak),
                 },
                 RunContent::Drawing(drawing) => {
+                    let shape_source = source_node.map(|node| (node, local_index, drawing_index));
+                    drawing_index += 1;
                     if let Some(ref inline) = drawing.inline
                         && let Some((item, group_policies)) = layout_inline_drawing(
                             inline,
+                            shape_source,
                             styles,
                             input,
                             media,
@@ -19570,6 +19593,7 @@ fn layout_paragraph_with_source_and_table(
                     && let Some(ref inline) = drawing.inline
                     && let Some((item, group_policies)) = layout_inline_drawing(
                         inline,
+                        None,
                         styles,
                         input,
                         media,
@@ -19594,8 +19618,16 @@ fn layout_paragraph_with_source_and_table(
                 continue;
             }
             if let Some(ref inline) = drawing.inline
-                && let Some((item, group_policies)) =
-                    layout_inline_drawing(inline, styles, input, media, fm, num_state, diagnostics)?
+                && let Some((item, group_policies)) = layout_inline_drawing(
+                    inline,
+                    source_node.map(|node| (node, local_index, drawing_index + alt_idx)),
+                    styles,
+                    input,
+                    media,
+                    fm,
+                    num_state,
+                    diagnostics,
+                )?
             {
                 let (item, group_policies) = maybe_decorate_inline_drawing(item, group_policies)?;
                 if let Some(policies) = group_policies {
@@ -23036,7 +23068,7 @@ fn render_word_chart(
         height,
     };
     let scoped_key = media
-        .chart_scope()
+        .scope()
         .map(|scope| format!("{scope}\0{relationship_id}"));
     let chart = input
         .charts
@@ -23051,7 +23083,7 @@ fn render_word_chart(
         )
         .map_err(|error| error.to_string()),
         Some(Err(message)) => Err(message.clone()),
-        None => Err(match media.chart_scope() {
+        None => Err(match media.scope() {
             Some(scope) => format!("relationship was not resolved from related story {scope}"),
             None => "relationship was not resolved from the document part".to_owned(),
         }),
@@ -23417,6 +23449,7 @@ fn rotated_inline_box_and_transform(
 #[allow(clippy::too_many_arguments)]
 fn layout_inline_drawing(
     inline: &rdocx_oxml::drawing::CT_Inline,
+    shape_source: Option<(SourceNodeId, usize, usize)>,
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -23519,6 +23552,7 @@ fn layout_inline_drawing(
             width,
             height,
             (1.0, 1.0),
+            inline.group.is_none(),
             styles,
             input,
             media,
@@ -23545,6 +23579,8 @@ fn layout_inline_drawing(
             shape,
             width,
             height,
+            None,
+            shape_source,
             styles,
             input,
             media,
@@ -23615,11 +23651,12 @@ fn layout_inline_drawing(
         return Ok(None);
     };
 
-    if let Some(alternate_text) = inline
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
+    if !inline.decorative
+        && let Some(alternate_text) = inline
+            .description
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
     {
         Ok(Some((
             InlineItem::Figure {
@@ -24146,6 +24183,8 @@ fn render_word_shape_children(
     shape: &rdocx_oxml::drawing::CT_Shape,
     width: f64,
     height: f64,
+    cached_text_scale: Option<f64>,
+    shape_source: Option<(SourceNodeId, usize, usize)>,
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -24153,7 +24192,15 @@ fn render_word_shape_children(
     num_state: &mut NumberingState,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<(PaintedElements, f64)> {
-    let body_layout = shape_text_body_layout(shape);
+    let mut body_layout = shape_text_body_layout(shape);
+    if let Some(scale) = cached_text_scale
+        && (shape.text_body.is_some() || !shape.text.is_empty())
+    {
+        body_layout.insets = body_layout.insets.map(|inset| inset * scale);
+        let source_scale = body_layout.norm_autofit_font_scale.unwrap_or(100_000);
+        let fitted_scale = (f64::from(source_scale) * scale).floor();
+        body_layout.norm_autofit_font_scale = Some(fitted_scale.clamp(1_000.0, 100_000.0) as u32);
+    }
     let text_insets = body_layout.insets;
     let text_anchor = body_layout.anchor;
     let text_rotation = body_layout.rotation;
@@ -24168,9 +24215,27 @@ fn render_word_shape_children(
         (width - inset_left - inset_right).max(1.0)
     };
     if let Some(body) = shape.text_body.as_ref() {
+        let local_sources = if let (Some((parent, run, drawing)), Some(owner)) =
+            (shape_source, shape.source_text_box_owner)
+            && input.sequence_snapshot.is_some()
+        {
+            let mut local = SourceRegistry::for_body(input, body)?;
+            match local.bind_sequence_shape_sources(input, parent, run, drawing, Some(owner)) {
+                Ok(_) => Some(local),
+                Err(message) => {
+                    diagnostics.push(Diagnostic { message });
+                    None
+                }
+            }
+        } else {
+            None
+        };
         for item in body_layout_items(body) {
             match item {
-                MainStoryLayoutItem::Paragraph(paragraph, _) => {
+                MainStoryLayoutItem::Paragraph(paragraph, path) => {
+                    let node = local_sources
+                        .as_ref()
+                        .and_then(|sources| sources.id(&WordStory::Document, &path));
                     let (block, _, paint) = layout_paragraph_in_text_box(
                         paragraph,
                         content_width,
@@ -24180,8 +24245,8 @@ fn render_word_shape_children(
                         fm,
                         num_state,
                         diagnostics,
-                        None,
-                        None,
+                        node,
+                        node,
                         body_layout.wrap_none && text_rotation.is_none(),
                         body_layout.norm_autofit_font_scale,
                         body_layout.norm_autofit_ln_spc_reduction,
@@ -24200,7 +24265,7 @@ fn render_word_shape_children(
                         fm,
                         num_state,
                         diagnostics,
-                        None,
+                        local_sources.as_ref(),
                         &WordStory::Document,
                         &path,
                         None,
@@ -24629,12 +24694,105 @@ fn scaled_word_group_box_transform(
     }
 }
 
+/// Fit the simple labels of a downscaled Word diagram cache as one set.
+/// Measure with the same font and text shaping used for actual paint.
+#[allow(clippy::too_many_arguments)]
+fn fit_downscaled_diagram_labels(
+    group: &rdocx_oxml::drawing::CT_GroupShape,
+    scale: (f64, f64),
+    styles: &CT_Styles,
+    input: &LayoutInput,
+    media: &MediaRegistry,
+    fm: &mut FontManager,
+) -> Result<Option<f64>> {
+    let mut fit = scale.0.min(scale.1);
+    if fit >= 1.0 {
+        return Ok(None);
+    }
+    let mut found = false;
+    for child in &group.children {
+        let (xfrm, shape) = match child {
+            rdocx_oxml::drawing::GroupChild::Shape { xfrm, shape } => (xfrm, shape),
+            rdocx_oxml::drawing::GroupChild::Picture { .. } => continue,
+            rdocx_oxml::drawing::GroupChild::Group(_) => return Ok(None),
+        };
+        let paragraph = match shape.text_body.as_ref() {
+            Some(body) => match body.content.as_slice() {
+                [paragraph] => match paragraph.as_ref() {
+                    BodyContent::Paragraph(paragraph) => paragraph.as_ref(),
+                    _ => return Ok(None),
+                },
+                _ => return Ok(None),
+            },
+            None => match shape.text.as_slice() {
+                [] => continue,
+                [paragraph] => paragraph,
+                _ => return Ok(None),
+            },
+        };
+        let body = shape_text_body_layout(shape);
+        // A separate DSP text transform projects as a transparent shape
+        // next to its painted geometry, with its own rectangular frame.
+        let rectangular_frame = shape.preset.as_deref() == Some("rect")
+            || shape.preset.is_none() && shape.explicit_no_fill && shape.explicit_no_stroke;
+        if !rectangular_frame
+            || body.rotation.is_some()
+            || body.sp_auto_fit
+            || paragraph.runs.is_empty()
+            || paragraph.runs.iter().any(|run| {
+                !run.extra_xml.is_empty()
+                    || run.content.is_empty()
+                    || run
+                        .content
+                        .iter()
+                        .any(|item| !matches!(item, RunContent::Text(_)))
+            })
+        {
+            return Ok(None);
+        }
+        let width = xfrm.ext_cx.to_pt() * scale.0;
+        let height = xfrm.ext_cy.to_pt() * scale.1;
+        if width <= 0.0 || height <= 0.0 {
+            return Ok(None);
+        }
+        let (line, _, _) = layout_paragraph_in_text_box(
+            paragraph,
+            width,
+            styles,
+            input,
+            media,
+            fm,
+            &mut NumberingState::new(),
+            &mut Vec::new(),
+            None,
+            None,
+            true,
+            body.norm_autofit_font_scale,
+            body.norm_autofit_ln_spc_reduction,
+        )?;
+        let [line] = line.lines.as_slice() else {
+            return Ok(None);
+        };
+        let [left, top, right, bottom] = body.insets;
+        let required_width = line.width + left + right;
+        let required_height = line.height + top + bottom;
+        if required_width > 0.0 && required_height > 0.0 {
+            fit = fit
+                .min(width / required_width)
+                .min(height / required_height);
+            found = true;
+        }
+    }
+    Ok((found && fit.is_finite() && fit >= 0.01).then_some(fit))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_word_group_shape(
     group: &rdocx_oxml::drawing::CT_GroupShape,
     target_width: f64,
     target_height: f64,
     parent_scale: (f64, f64),
+    cached_diagram: bool,
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -24676,6 +24834,11 @@ fn render_word_group_shape(
         return Ok((empty, PaintPolicies::default()));
     }
 
+    let cached_text_scale = if cached_diagram {
+        fit_downscaled_diagram_labels(group, (sx, sy), styles, input, media, fm)?
+    } else {
+        None
+    };
     let mut produced = PaintedElements::default();
     for child in &group.children {
         match child {
@@ -24764,6 +24927,8 @@ fn render_word_group_shape(
                     shape,
                     w,
                     h,
+                    cached_text_scale,
+                    None,
                     styles,
                     input,
                     media,
@@ -24823,6 +24988,7 @@ fn render_word_group_shape(
                     w,
                     h,
                     (sx, sy),
+                    false,
                     styles,
                     input,
                     media,
@@ -25110,7 +25276,7 @@ fn layout_diagram_group<'a>(
 ) -> Option<&'a rdocx_oxml::drawing::CT_GroupShape> {
     input
         .diagram_drawings
-        .get(diagram_lookup_key(media.chart_scope(), id).as_ref())
+        .get(diagram_lookup_key(media.scope(), id).as_ref())
 }
 
 fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput, media: &MediaRegistry) -> Vec<bool> {
@@ -25392,6 +25558,7 @@ fn collect_anchored_drawings_with_break_group(
                 anchor_width,
                 anchor_height,
                 (1.0, 1.0),
+                anchor.group.is_none(),
                 styles,
                 input,
                 media,
@@ -25765,7 +25932,11 @@ fn collect_anchored_drawings_with_break_group(
             off_v: anchor.pos_v_offset.to_pt(),
             width: anchor_width,
             height: anchor_height,
-            alternate_text: anchor.description.clone(),
+            alternate_text: if anchor.decorative {
+                None
+            } else {
+                anchor.description.clone()
+            },
             structure_id: None,
             page_break_group: anchor_group,
             anchor_line_y,

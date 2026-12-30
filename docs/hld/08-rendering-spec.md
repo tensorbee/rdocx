@@ -5201,6 +5201,30 @@ extent scale the cached shapes through the existing grouped-shape route.
 Native Word can reflow its live diagram for a different aspect ratio.
 The deterministic cache rendering and live layout have separate controls.
 
+An explicitly downscaled Word cache with simple rectangular labels
+measures the complete lines in the selected rendering font and fits
+their text and insets to the displayed shape frames with one shared
+scale. The cached markup remains available for exact round-trip. Ordinary
+Word groups keep their existing text layout.
+
+Resolve note pictures and static embedded previews through the same
+physical footnote or endnote relationship scope used for charts and
+diagrams. The body may use an equal relationship ID for different
+media. Image measurement and page paint use the same owner.
+
+Inline rich text-box glyphs resolve through the exact selected drawing
+and physical story owner. A text-box source path is distinct from its
+containing body, header, footer or note paragraph. The inline owner
+does not occupy an anchored drawing's source slot.
+
+Test every namespace named by a drawing Choice's Requires attribute
+against the live branch scope, using the decoded namespace URI.
+Unsupported URI bindings leave modeled legacy fallback available
+while both source branches remain intact.
+Decorative DrawingML retains its existing visible paint. It is projected
+as a PDF artifact even when its document property also carries a retained
+description.
+
 Contiguous on-page table chunks (flowed, floating, nested, and header/footer
 tables) paint in three passes: all cell shadings first, then deduplicated
 orthogonal borders resolved by ECMA-376 section 17.4.39 precedence (band width,

@@ -30723,3 +30723,65 @@ def test_word_diagram_binding_owns_template_and_stales_occurrence():
         reopened.set_diagram_node_text(fresh, "first", "Stale")
     round_trip = rdocx.Document.from_bytes(reopened.to_bytes())
     assert round_trip.diagrams()[0].nodes == changed.nodes
+
+
+def test_word_composed_render_keeps_note_preview_and_decorative_paint():
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("Workbook")
+    chart = rdocx.CategoryChartData()
+    chart.categories = ["PreviewSeed"]
+    chart.add_series("Value", (3,))
+    seed.insert_chart_at(
+        rdocx.StoryRunPosition(item=seed.story_items[0], run_index=0),
+        51, chart, 1841500, 927100,
+    )
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as package:
+        workbook = package.read(next(name for name in package.namelist() if name.endswith(".xlsx")))
+
+    document = rdocx.Document()
+    anchor = document.add_paragraph("NoteAnchor")
+    document.add_footnote(anchor, "NotePreview")
+    document.set_header("InformativePicture")
+    icon_bytes = _one_pixel_png(b"\xff\x22\x22")
+    decor_bytes = _one_pixel_png(b"\x23\x89\xc4")
+    figure_bytes = _one_pixel_png(b"\x62\x3e\x19")
+
+    def position(owner):
+        paragraph = next(
+            item for item in document.story_items
+            if item.story.kind == owner and item.kind == "paragraph"
+            and (owner != "footnote" or "NotePreview" in (item.text or ""))
+        )
+        return rdocx.StoryRunPosition(item=paragraph, run_index=int(owner == "footnote"))
+
+    note_position = position("footnote")
+    attachment = rdocx.AttachmentOptions.embedded(
+        workbook, "data.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        rdocx.AttachmentIcon(icon_bytes, "preview.png"),
+    )
+    original = document.to_bytes()
+    foreign = rdocx.Document.from_bytes(original)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        foreign.insert_attachment_at(note_position, attachment)
+    assert foreign.to_bytes() == original
+    document.insert_attachment_at(note_position, attachment)
+    for png, marker, decorative in [
+        (figure_bytes, "Informative figure", False),
+        (decor_bytes, "Retained decorative description", True),
+    ]:
+        document.insert_picture_at(
+            position("body"), png, "mark.png", 203200, 203200,
+            options=rdocx.PictureOptions(description=marker, decorative=decorative),
+        )
+    raw = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(raw)
+    reference, = reopened.attachments()
+    assert reference.source_part.endswith("/footnotes.xml")
+    assert reopened.extract_attachment(reference) == workbook
+    assert len(reopened.pictures()) == 2
+    pdf = reopened.to_pdf()
+    assert pdf.count(b"/Subtype /Image") == 3
+    assert pdf.count(b"/S /Figure") == 1
+    assert pdf == rdocx.Document.from_bytes(raw).to_pdf()

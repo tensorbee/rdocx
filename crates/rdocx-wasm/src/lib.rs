@@ -2195,6 +2195,13 @@ mod tests {
         0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
     ];
 
+    #[cfg(target_arch = "wasm32")]
+    const RGBA_PNG_1_BY_1: &[u8] = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+        0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 240,
+        31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
+
     fn package_fixture() -> Vec<u8> {
         let mut document = rdocx::Document::new();
         document.add_paragraph("Before image");
@@ -2569,6 +2576,78 @@ mod tests {
         assert!(legacy.contains("legacy branch"));
     }
 
+    #[cfg(all(feature = "render", target_arch = "wasm32"))]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_composed_binding_renders_note_preview_and_decorative_picture() {
+        let mut native = rdocx::Document::new();
+        native.add_paragraph("NoteAnchor");
+        let anchor = native.paragraph_story_location(0).unwrap().unwrap();
+        native.create_footnote(&anchor, "NotePreview").unwrap();
+        let source = native.to_bytes().unwrap();
+        let mut document = WasmDocument::from_bytes(&source).unwrap();
+        let note = document
+            .story_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|paragraph| paragraph.story_kind() == "footnote")
+            .unwrap()
+            .at_run(JsValue::from_f64(0.0))
+            .unwrap();
+        let preview = WasmAttachmentIcon::new(RGBA_PNG_1_BY_1, "preview.png".into());
+        let attachment = WasmAttachmentOptions::linked(
+            "Workbook.xlsx".into(),
+            "Inert preview".into(),
+            Some(preview),
+        );
+        let mut foreign = WasmDocument::from_bytes(&source).unwrap();
+        assert!(foreign.insert_attachment_at(&note, &attachment).is_err());
+        assert_eq!(foreign.to_docx_bytes().unwrap(), source);
+        document.insert_attachment_at(&note, &attachment).unwrap();
+
+        let body = document
+            .story_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|paragraph| paragraph.story_kind() == "body")
+            .unwrap()
+            .at_run(JsValue::from_f64(0.0))
+            .unwrap();
+        let extent = JsValue::from_f64(203_200.0);
+        let mut photo = WasmPictureOptions::new(extent.clone(), extent).unwrap();
+        photo.set_metadata(None, Some("Retained decorative label".into()), None, true);
+        document
+            .insert_picture_at(&body, RGBA_PNG_1_BY_1, "decoration.png", &photo, None)
+            .unwrap();
+
+        let bytes = document.to_docx_bytes().unwrap();
+        let reopened = WasmDocument::from_bytes(&bytes).unwrap();
+        let attachments = reopened.attachments().unwrap();
+        assert_eq!(attachments.len(), 1);
+        let owner = attachments[0].source_part();
+        assert!(owner.ends_with("/footnotes.xml"));
+        let layout = reopened.inner.layout_deterministic().unwrap();
+        assert!(
+            layout
+                .picture_draw_owners()
+                .iter()
+                .any(|(_, part)| part.as_ref() == Some(&owner))
+        );
+        assert!(
+            layout
+                .picture_draw_owners()
+                .iter()
+                .any(|(_, part)| part.is_none())
+        );
+        let pdf = reopened.to_pdf().unwrap();
+        let structure = String::from_utf8_lossy(&pdf);
+        assert!(structure.contains("/Subtype /Image"));
+        assert!(!structure.contains("/S /Figure"));
+        assert_eq!(
+            pdf,
+            WasmDocument::from_bytes(&bytes).unwrap().to_pdf().unwrap()
+        );
+    }
+
     #[cfg(target_arch = "wasm32")]
     #[wasm_bindgen_test::wasm_bindgen_test]
     fn word_attachment_binding_preserves_owner_and_preview() {
@@ -2597,19 +2676,16 @@ mod tests {
             .unwrap();
         let block = item(&document, "body");
         let chunk = WasmAlternativeFormatOptions::new("html", b"<p>benign marker</p>").unwrap();
-        let png: &[u8] = &[
-            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
-            8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207,
-            192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66,
-            96, 130,
-        ];
         let mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         let opaque_payload = b"exact stored attachment bytes";
         let options = WasmAttachmentOptions::embedded(
             opaque_payload,
             "data.xlsx".into(),
             mime.into(),
-            Some(WasmAttachmentIcon::new(png, "preview.png".into())),
+            Some(WasmAttachmentIcon::new(
+                RGBA_PNG_1_BY_1,
+                "preview.png".into(),
+            )),
         );
         assert!(foreign.insert_attachment_at(&cell, &options).is_err());
         assert!(

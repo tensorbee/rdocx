@@ -1347,11 +1347,10 @@ fn parse_wps_body_pr_from_start(
     Ok(props)
 }
 
-/// Parse the DrawingML held inside a captured `mc:AlternateContent` block.
+/// Parse a supported DrawingML branch inside a captured `mc:AlternateContent`.
 ///
-/// Word writes a shape as a compatibility block: the modern DrawingML sits in
-/// `mc:Choice` and a VML fallback in `mc:Fallback`. We read the Choice and
-/// ignore the Fallback.
+/// The branch must declare an understood namespace for every Requires token.
+/// The run's legacy drawing projection handles a VML fallback separately.
 ///
 /// The caller keeps the raw bytes for write back, so whatever comes out of
 /// here must not be serialised again or the element ends up duplicated.
@@ -1414,10 +1413,12 @@ fn parse_alternate_content_admitted_depth(
                 let qualified_alt = namespace_matches(&namespace, crate::namespace::MC_NS, b"mc")
                     && local.as_ref() == b"AlternateContent";
                 if depth == 1 {
-                    in_choice = namespace_matches(&namespace, crate::namespace::MC_NS, b"mc")
-                        && local.as_ref() == b"Choice";
-                    in_fallback = namespace_matches(&namespace, crate::namespace::MC_NS, b"mc")
-                        && local.as_ref() == b"Fallback";
+                    let compatibility =
+                        namespace_matches(&namespace, crate::namespace::MC_NS, b"mc");
+                    in_choice = compatibility
+                        && local.as_ref() == b"Choice"
+                        && drawing_choice_supported(&reader, element);
+                    in_fallback = compatibility && local.as_ref() == b"Fallback";
                     if in_choice || in_fallback {
                         // Snapshot the actual qualified branch parent once.
                         // A later sibling End can leave a pending resolver pop,
@@ -1615,6 +1616,45 @@ fn attr_value_local(e: &BytesStart, local: &[u8]) -> Option<String> {
             None
         }
     })
+}
+
+fn drawing_choice_supported(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> bool {
+    let Some(requires) = attr_value_local(element, b"Requires") else {
+        return false;
+    };
+    let mut prefixes = requires.split_ascii_whitespace().peekable();
+    let supported = [
+        crate::namespace::W_NS,
+        drawing_ns::A,
+        drawing_ns::WP,
+        drawing_ns::PIC,
+        drawing_ns::C,
+        DGM_NS,
+        WPS_NS,
+        WPG_NS,
+        WPC_NS,
+        WP14_NS,
+        "http://schemas.microsoft.com/office/drawing/2010/main",
+        "http://schemas.microsoft.com/office/word/2010/wordml",
+        "http://schemas.microsoft.com/office/drawing/2016/SVG/main",
+        "http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas",
+    ];
+    prefixes.peek().is_some()
+        && prefixes.all(|prefix| {
+            reader.resolver().bindings().any(|(declaration, namespace)| {
+                if !matches!(declaration, PrefixDeclaration::Named(name) if name == prefix.as_bytes()) {
+                    return false;
+                }
+                std::str::from_utf8(namespace.as_ref())
+                    .ok()
+                    .and_then(|uri| quick_xml::escape::unescape(uri).ok())
+                    .is_some_and(|uri| {
+                        supported.iter().any(|known| {
+                            oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), known)
+                        })
+                    })
+            })
+        })
 }
 
 fn graphic_data_uri_is_diagram(element: &BytesStart) -> Result<bool> {
@@ -3320,7 +3360,8 @@ fn parse_group_alternate_content(
                 if depth == 0 && is_start && namespace_matches(&ns, crate::namespace::MC_NS, b"mc")
                 {
                     if local.as_ref() == b"Choice" {
-                        branch = (!choice_locked).then_some(true);
+                        branch =
+                            (!choice_locked && drawing_choice_supported(reader, e)).then_some(true);
                         depth += 1;
                         buf.clear();
                         continue;
@@ -6975,8 +7016,9 @@ mod tests {
             concat!(
                 r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" "#,
                 r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
-                r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">"#,
-                r#"<mc:Choice Requires="wps"><w:drawing><wp:anchor><wp:extent cx="10" cy="20"/>"#,
+                r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" "#,
+                r#"xmlns:shape="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">"#,
+                r#"<mc:Choice Requires="shape"><w:drawing><wp:anchor><wp:extent cx="10" cy="20"/>"#,
                 r#"<wp:docPr id="7"/></wp:anchor></w:drawing></mc:Choice><mc:Fallback/></mc:AlternateContent>"#,
             )
             .as_bytes(),
@@ -8173,7 +8215,7 @@ mod tests {
         let smartart_p_xml = format!(
             r##"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:r="{r}" xmlns:v="{v}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="dgm">
+                    <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Diagram 1"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                     <mc:Fallback>
@@ -8208,7 +8250,7 @@ mod tests {
         let locked_canvas_p_xml = format!(
             r##"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:r="{r}" xmlns:v="{v}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="lc">
+                    <mc:Choice xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas" Requires="lc">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="LC"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"><lc:lockedCanvas xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"><lc:spPr/></lc:lockedCanvas></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                     <mc:Fallback>
@@ -8400,10 +8442,10 @@ mod tests {
         let multi_choice_xml = format!(
             r#"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{r}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="bad">
+                    <mc:Choice xmlns:bad="{wp}" Requires="bad">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/></wp:inline></w:drawing>
                     </mc:Choice>
-                    <mc:Choice Requires="ok">
+                    <mc:Choice xmlns:ok="{pic}" Requires="ok">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="9" name="SecondChoice"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:blipFill><a:blip r:embed="rIdSecond"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                 </mc:AlternateContent>
@@ -8425,7 +8467,7 @@ mod tests {
         let mixed_run_xml = format!(
             r##"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{r}" xmlns:v="{v}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="dgm">
+                    <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="EmptyChoice"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                     <mc:Fallback>
@@ -9771,7 +9813,7 @@ mod tests {
                 <wpg:wgp>
                     <wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/><a:chOff x="0" y="0"/><a:chExt cx="914400" cy="914400"/></a:xfrm></wpg:grpSpPr>
                     <mc:AlternateContent>
-                        <mc:Choice Requires="wps">
+                        <mc:Choice xmlns:shape="http://schemas.microsoft.com/office/word/2010/wordprocessing&#x53;hape" Requires="shape wps">
                             <wps:wsp><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm><a:prstGeom prst="rect"/></wps:spPr></wps:wsp>
                         </mc:Choice>
                         <mc:Choice Requires="wps2">
@@ -9811,9 +9853,9 @@ mod tests {
             xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
             xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <mc:Choice Requires="a14">
+            <mc:Choice xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" Requires="a14">
                 <mc:AlternateContent>
-                    <mc:Choice Requires="w14"><w:r/></mc:Choice>
+                    <mc:Choice xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" Requires="w14"><w:r/></mc:Choice>
                     <mc:Fallback>
                         <w:drawing>
                             <wp:inline distT="0" distB="0" distL="0" distR="0">

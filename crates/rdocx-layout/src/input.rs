@@ -160,7 +160,6 @@ pub struct MediaRegistry {
     pub(crate) base: Arc<MediaRegistryBase>,
     scoped_relationship_ids: Option<HashMap<String, MediaId>>,
     scope: Option<String>,
-    note_chart_scope: Option<String>,
     picture_draw_owners: Arc<std::sync::Mutex<PictureDrawOwners>>,
 }
 
@@ -189,7 +188,6 @@ impl MediaRegistry {
             base,
             scoped_relationship_ids: None,
             scope: None,
-            note_chart_scope: None,
             picture_draw_owners: Arc::default(),
         }
     }
@@ -246,23 +244,12 @@ impl MediaRegistry {
                     .collect(),
             ),
             scope: Some(part_relationship_id.to_owned()),
-            note_chart_scope: None,
             picture_draw_owners: Arc::clone(&self.picture_draw_owners),
         }
     }
 
     pub(crate) fn scope(&self) -> Option<&str> {
         self.scope.as_deref()
-    }
-
-    pub(crate) fn scoped_to_note_charts(&self, part_name: &str) -> Self {
-        let mut media = self.clone();
-        media.note_chart_scope = Some(part_name.to_owned());
-        media
-    }
-
-    pub(crate) fn chart_scope(&self) -> Option<&str> {
-        self.note_chart_scope.as_deref().or(self.scope())
     }
 
     pub(crate) fn record_picture_draw_owner(&self, relationship_id: &str) {

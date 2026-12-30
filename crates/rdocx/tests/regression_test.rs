@@ -446901,3 +446901,497 @@ fn word_alternative_format_and_link_metadata_boundary() {
     assert_eq!(edge.target, "benign.xlsx");
     assert!(document_xml(&mut document).contains("UpdateMode=\"OnCall\""));
 }
+
+fn word_composed_shape(x: f64, width: Length, height: Length, color: &str) -> rdocx::DrawingShape {
+    let mut shape = rdocx::DrawingShape::new(
+        rdocx::DrawingPreset::new("rect").unwrap(),
+        rdocx::DrawingTransform::new(Length::pt(x), Length::emu(0), width, height),
+    );
+    shape.fill = Some(
+        oxml_drawing::fill::Fill::from_xml(
+            format!(r#"<a:solidFill><a:srgbClr val="{color}"/></a:solidFill>"#).as_bytes(),
+        )
+        .unwrap(),
+    );
+    shape.line = Some(
+        oxml_drawing::line::CT_LineProperties::from_xml(
+            format!(
+                r#"<a:ln w="6350"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></a:ln>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap(),
+    );
+    shape
+}
+
+#[test]
+fn word_composed_objects_preserve_layout_sources() {
+    use oxml_layout::{Color, MediaId, Paint, PositionedElement, StructureRole, walk};
+    use rdocx::{
+        DrawingGroup, DrawingOptions, DrawingPayload, DrawingText, DrawingTextBox,
+        DrawingTextParagraph, DrawingTextRun, DrawingTransform, StoryRunPosition,
+    };
+    use rdocx_layout::WordStory;
+
+    let mut document = document_with_comparison_stories("Composed main");
+    document
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .set_text("NestedChartOwner");
+    let zero = Length::emu(0);
+    let group_width = Length::pt(56.0);
+    let group_height = Length::pt(24.0);
+    let group = DrawingGroup {
+        transform: DrawingTransform::new(zero, zero, group_width, group_height),
+        child_x: zero,
+        child_y: zero,
+        child_width: group_width,
+        child_height: group_height,
+        children: vec![
+            DrawingPayload::shape(word_composed_shape(
+                0.0,
+                Length::pt(36.0),
+                group_height,
+                "C96D40",
+            )),
+            DrawingPayload::shape(word_composed_shape(
+                20.0,
+                Length::pt(36.0),
+                group_height,
+                "227C91",
+            )),
+        ],
+    };
+    let mut options = DrawingOptions::new(group_width, group_height, DrawingPayload::Group(group));
+    options.description = Some("Layered rectangles".to_owned());
+    document
+        .insert_drawing_at(&f300_story_position(&document, StoryKind::Body), options)
+        .unwrap();
+    let box_width = Length::pt(125.0);
+    let text_box = DrawingTextBox {
+        transform: DrawingTransform::new(zero, zero, box_width, group_height),
+        paragraphs: vec![DrawingTextParagraph {
+            alignment: None,
+            runs: vec![DrawingTextRun::new(DrawingText::Text(
+                "TextBoxProvenance".to_owned(),
+            ))],
+        }],
+    };
+    document
+        .insert_drawing_at(
+            &f300_story_position(&document, StoryKind::Header),
+            DrawingOptions::new(box_width, group_height, DrawingPayload::TextBox(text_box)),
+        )
+        .unwrap();
+    let mut parts = word_diagram_fixture_parts();
+    parts[4] = String::from_utf8(parts[4].clone())
+        .unwrap()
+        .replace("<a:r><a:t>Old", "<a:r><a:rPr sz=\"4200\"/><a:t>Old")
+        .into_bytes();
+    let mut diagram = word_diagram_fixture(&parts);
+    diagram.width = Length::pt(75.0);
+    diagram.height = Length::pt(33.0);
+    document
+        .insert_diagram_at(&f300_story_position(&document, StoryKind::Header), &diagram)
+        .unwrap();
+    let (nested, _) = document
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .find(|(location, raw)| {
+            location.story().kind() == StoryKind::TableCell
+                && raw
+                    .windows(b"NestedChartOwner".len())
+                    .any(|bytes| bytes == b"NestedChartOwner")
+        })
+        .unwrap();
+    document
+        .insert_chart_at(
+            &StoryRunPosition {
+                location: nested,
+                run_index: 1,
+            },
+            rdocx::ChartKind::Bar,
+            Length::pt(145.0),
+            Length::pt(73.0),
+            &f300_chart(13),
+        )
+        .unwrap();
+    let workbook = f302_workbook(12.0);
+    let attachment = document
+        .insert_attachment_at(
+            &f300_story_position(&document, StoryKind::Footnote),
+            f302_package(workbook.clone()),
+        )
+        .unwrap();
+    let extent = Length::pt(16.0);
+    let decorative = f_x204_picture_fixture(b"composed decoration");
+    let position = f300_story_position(&document, StoryKind::Body);
+    document
+        .insert_styled_picture_at(
+            &position,
+            &decorative,
+            "decoration.png",
+            rdocx::PictureOptions {
+                description: Some("Retained decorative description".to_owned()),
+                decorative: true,
+                width: extent,
+                height: extent,
+                crop: None,
+                anchor: None,
+                name: Some("Decorative marker".to_owned()),
+                title: None,
+            },
+            rdocx::PictureAppearance::default(),
+        )
+        .unwrap();
+
+    let bytes = document.to_bytes().unwrap();
+    let package = f249_package(&bytes);
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let chart = reopened.story_charts().unwrap().pop().unwrap();
+    assert_eq!(chart.location.story().kind(), StoryKind::TableCell);
+    assert!(
+        String::from_utf8_lossy(&reopened.paragraph_element_xml(&chart.location).unwrap())
+            .contains("NestedChartOwner")
+    );
+    f300_assert_chart(&package, &chart, 13);
+    let occurrence = reopened.diagrams().unwrap().pop().unwrap();
+    assert_eq!(occurrence.location.story().kind(), StoryKind::Header);
+    assert_eq!(occurrence.nodes, diagram.nodes);
+    let picture = reopened.pictures().unwrap().pop().unwrap();
+    assert!(picture.decorative);
+    let note = reopened.attachments().unwrap().pop().unwrap();
+    assert_eq!(note.source_part, attachment.source_part);
+    assert_eq!(reopened.extract_attachment(&note).unwrap(), workbook);
+    let layout = reopened.layout_deterministic().unwrap();
+    let mut seen = HashSet::new();
+    let mut group_paints = Vec::new();
+    let mut box_has_qualified_source = false;
+    let fills = [Color::from_hex("C96D40"), Color::from_hex("227C91")];
+    for (page_index, page) in layout.layout.pages.iter().enumerate() {
+        walk(&page.elements, &mut |element, transform| {
+            let paint = match element {
+                PositionedElement::Path(path) => match &path.fill {
+                    Some(Paint::Solid(color)) if fills.contains(color) => {
+                        Some((*color, path.path.bounds().unwrap()))
+                    }
+                    _ => None,
+                },
+                PositionedElement::FilledRect { color, rect } if fills.contains(color) => {
+                    Some((*color, *rect))
+                }
+                _ => None,
+            };
+            if let Some((color, rect)) = paint {
+                group_paints.push((color, page_index, transform.transform_rect_bbox(rect)));
+            }
+            let text = match element {
+                PositionedElement::Image { media_id, .. } => {
+                    seen.insert(*media_id);
+                    None
+                }
+                PositionedElement::Text(run) => Some((run.text.as_str(), run.source)),
+                PositionedElement::MultilingualText(run) => {
+                    Some((run.logical_text.as_str(), run.source))
+                }
+                _ => None,
+            };
+            if let Some(("TextBoxProvenance", Some(source))) = text
+                && let Some(path) = layout.source_node(source.node)
+            {
+                box_has_qualified_source = matches!(&path.story, WordStory::TextBox { part_name, .. }
+                    if part_name == occurrence.location.story().part_name());
+            }
+        });
+    }
+    assert!(box_has_qualified_source);
+    let [
+        (behind_color, behind_page, behind),
+        (front_color, front_page, front),
+    ] = group_paints.as_slice()
+    else {
+        panic!("each visible group member must occur once");
+    };
+    assert_eq!([*behind_color, *front_color], fills);
+    assert_eq!(behind_page, front_page);
+    assert!((front.x - behind.x - 20.0).abs() < 0.01);
+    let overlap_left = behind.x.max(front.x);
+    let overlap_right = (behind.x + behind.width).min(front.x + front.width);
+    let overlap_top = behind.y.max(front.y);
+    let overlap_bottom = (behind.y + behind.height).min(front.y + front.height);
+    assert!(overlap_right > overlap_left && overlap_bottom > overlap_top);
+    let (width, height, pixels) = decode_rgba_png(
+        &reopened
+            .render_page_to_png_deterministic(*front_page, 72.0)
+            .unwrap()
+            .expect("composed page is present"),
+    );
+    let x = ((overlap_left + overlap_right) / 2.0) as usize;
+    let y = ((overlap_top + overlap_bottom) / 2.0) as usize;
+    assert!(x < width as usize && y < height as usize);
+    let index = (y * width as usize + x) * 4;
+    assert_eq!(&pixels[index..index + 4], &[0x22, 0x7c, 0x91, 0xff]);
+    let figures = &layout.layout.structure.as_ref().unwrap().nodes;
+    assert!(figures.iter().any(|node| node.role == StructureRole::Figure
+        && node.alternate_text.as_deref() == Some("Layered rectangles")));
+    assert_eq!(reopened.to_bytes().unwrap(), bytes);
+    let observed = (
+        seen.contains(&MediaId::from_bytes(&fx374_minimal_png())),
+        seen.contains(&MediaId::from_bytes(&decorative)),
+        figures.iter().any(|node| {
+            node.role == StructureRole::Figure
+                && node.alternate_text.as_deref() == Some("Retained decorative description")
+        }),
+        word_diagram_rendered_text(&reopened)
+            .is_superset(&HashSet::from(["Alpha".to_owned(), "Beta".to_owned()])),
+    );
+    assert_eq!(
+        observed,
+        (true, true, false, true),
+        "note icon, decorative paint, decorative Figure, whole SmartArt labels"
+    );
+}
+
+#[test]
+fn word_composed_compatibility_is_deterministic() {
+    use oxml_layout::{Color, Paint, PositionedElement, walk};
+    use rdocx::{DrawingCompatibility, DrawingOptions, DrawingPayload};
+
+    let mut document = Document::new();
+    document.add_paragraph("Composed body");
+    document.set_footer("Composed footer");
+    let footer = f300_story_position(&document, StoryKind::Footer);
+    let extent = Length::pt(24.0);
+    let shape = |color| word_composed_shape(0.0, extent, extent, color);
+    let mut options = DrawingOptions::new(extent, extent, DrawingPayload::shape(shape("205B80")));
+    options.compatibility = Some(DrawingCompatibility::ModernWithFallback);
+    let (_, _, picture, _) = f297_picture_input();
+    let mut anchor = picture.anchor.unwrap();
+    anchor.horizontal_offset = Length::pt(450.0);
+    anchor.vertical_offset = Length::pt(705.0);
+    anchor.vertical_relative_from = rdocx::DrawingVerticalRelativeFrom::Page;
+    anchor.wrap = rdocx::DrawingWrap::None;
+    anchor.distance_top = Length::emu(0);
+    options.anchor = Some(anchor);
+    document.insert_drawing_at(&footer, options).unwrap();
+    let footer = f300_story_position(&document, StoryKind::Footer);
+    document
+        .set_drawing_fallback_at(
+            &footer.location,
+            0,
+            rdocx::DrawingFallback::Shape(Box::new(shape("A13D84"))),
+        )
+        .unwrap();
+    let owner = footer.location.story().part_name();
+    let bytes = document.to_bytes().unwrap();
+    let original = Document::from_bytes(&bytes).unwrap();
+    let paints = |document: &Document| {
+        let layout = document.layout_deterministic().unwrap();
+        let mut modes = [0usize; 2];
+        for page in &layout.layout.pages {
+            walk(&page.elements, &mut |element, _| {
+                let fill = match element {
+                    PositionedElement::Path(path) => match &path.fill {
+                        Some(Paint::Solid(color)) => color,
+                        _ => return,
+                    },
+                    PositionedElement::FilledRect { color, .. } => color,
+                    _ => return,
+                };
+                for (index, expected) in [Color::from_hex("205B80"), Color::from_hex("A13D84")]
+                    .iter()
+                    .enumerate()
+                {
+                    modes[index] += usize::from(fill == expected);
+                }
+            });
+        }
+        modes
+    };
+    assert_eq!(paints(&original), [1, 0]);
+    let package = f249_package(&bytes);
+    let footer_xml = word_part_xml(&package, owner);
+    let aliased = footer_xml.replace(
+        r#"Requires="wps""#,
+        r#"xmlns:shape="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="shape wps""#,
+    );
+    assert_ne!(footer_xml, aliased);
+    let escaped = aliased.replace(
+        "wordprocessingShape\" Requires=\"shape",
+        "wordprocessing&#x53;hape\" Requires=\"shape",
+    );
+    assert_ne!(aliased, escaped);
+    let modern = original.render_page_to_png_deterministic(0, 150.0).unwrap();
+    for spelling in [aliased, escaped] {
+        let mut supported_package = f249_package(&bytes);
+        supported_package.set_part(owner, spelling.as_bytes().to_vec());
+        let mut supported = Document::from_bytes(&f236_package_bytes(supported_package)).unwrap();
+        assert_eq!(
+            paints(&supported),
+            [1, 0],
+            "all supported aliases admit modern paint"
+        );
+        assert_eq!(
+            modern,
+            supported
+                .render_page_to_png_deterministic(0, 150.0)
+                .unwrap()
+        );
+        assert_eq!(
+            word_part_xml(&f249_package(&supported.to_bytes().unwrap()), owner),
+            spelling,
+        );
+    }
+    let mut package = f249_package(&bytes);
+    let forced = footer_xml.replace(
+        r#"Requires="wps""#,
+        r#"xmlns:later="urn:f303:unavailable" Requires="wps later""#,
+    );
+    assert_ne!(footer_xml, forced);
+    package.set_part(owner, forced.as_bytes().to_vec());
+    let mut legacy = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    assert_eq!(
+        &word_part_xml(&f249_package(&legacy.to_bytes().unwrap()), owner),
+        &forced
+    );
+    let first = legacy.render_page_to_png_deterministic(0, 150.0).unwrap();
+    let second = Document::from_bytes(&legacy.to_bytes().unwrap())
+        .unwrap()
+        .render_page_to_png_deterministic(0, 150.0)
+        .unwrap();
+    assert_eq!(first, second);
+    assert_eq!(
+        paints(&legacy),
+        [0, 1],
+        "only the supported fallback paints"
+    );
+}
+
+#[test]
+fn word_composed_note_preview_relationships_are_local() {
+    use oxml_layout::{MediaId, PositionedElement, walk};
+    use oxml_opc::relationship::rel_types;
+
+    let pixel = |rgb: [u8; 3]| {
+        let mut output = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut output, 1, 1);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&rgb)
+                .unwrap();
+        }
+        output
+    };
+    let mut document = document_with_comparison_stories("Note preview");
+    let images = [
+        pixel([28, 91, 137]),
+        pixel([182, 76, 31]),
+        pixel([24, 127, 87]),
+    ];
+    let extent = Length::pt(12.0);
+    let body_position = f300_story_position(&document, StoryKind::Body);
+    let picture = document
+        .insert_picture_with_options_at(
+            &body_position,
+            &images[0],
+            "body-mark.png",
+            Some(extent),
+            Some(extent),
+            None,
+        )
+        .unwrap();
+    let mut expected = vec![(picture.location.story().part_name().to_owned(), None)];
+    for (index, story) in [StoryKind::Footnote, StoryKind::Endnote]
+        .into_iter()
+        .enumerate()
+    {
+        let bytes = f302_workbook(14.0 + index as f64);
+        let options = rdocx::AttachmentOptions::Embedded {
+            data: bytes.clone(),
+            filename: "owner.xlsx".into(),
+            content_type: oxml_opc::content_types::EMBEDDED_WORKBOOK.into(),
+            icon: Some(rdocx::AttachmentIcon {
+                data: images[index + 1].clone(),
+                filename: format!("note-{index}.png"),
+            }),
+        };
+        let reference = document
+            .insert_attachment_at(&f300_story_position(&document, story), options)
+            .unwrap();
+        expected.push((reference.source_part, Some(bytes)));
+    }
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    let shared_id = "rId940";
+    for (owner, _) in &expected {
+        let xml = word_part_xml(&package, owner);
+        let relationships = package.get_part_rels_mut(owner).unwrap();
+        assert!(!relationships.items.iter().any(|edge| edge.id == shared_id));
+        let edge = relationships
+            .items
+            .iter_mut()
+            .find(|edge| edge.rel_type == rel_types::IMAGE)
+            .unwrap();
+        let source_attribute = if owner == &expected[0].0 {
+            "r:embed"
+        } else {
+            "r:id"
+        };
+        let old = format!(r#"{source_attribute}="{}""#, edge.id);
+        assert_eq!(xml.matches(&old).count(), 1);
+        let new = format!(r#"{source_attribute}="{shared_id}""#);
+        edge.id = shared_id.to_owned();
+        package.set_part(owner, xml.replace(&old, &new).into_bytes());
+    }
+    let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let original = reopened.to_bytes().unwrap();
+    for reference in reopened.attachments().unwrap() {
+        let (_, bytes) = expected
+            .iter()
+            .find(|(owner, _)| owner == &reference.source_part)
+            .unwrap();
+        assert_eq!(
+            &reopened.extract_attachment(&reference).unwrap(),
+            bytes.as_ref().unwrap()
+        );
+    }
+    let layout = reopened.layout_deterministic().unwrap();
+    let mut images_seen = HashSet::new();
+    for page in &layout.layout.pages {
+        walk(&page.elements, &mut |element, _| {
+            if let PositionedElement::Image { media_id, .. } = element {
+                images_seen.insert(*media_id);
+            }
+        });
+    }
+    assert_eq!(
+        images_seen,
+        images
+            .each_ref()
+            .map(|bytes| MediaId::from_bytes(bytes))
+            .into_iter()
+            .collect::<HashSet<_>>()
+    );
+    assert_eq!(
+        layout
+            .picture_draw_owners()
+            .iter()
+            .cloned()
+            .collect::<HashSet<_>>(),
+        HashSet::from([
+            (shared_id.to_owned(), None),
+            (shared_id.to_owned(), Some(expected[1].0.clone())),
+            (shared_id.to_owned(), Some(expected[2].0.clone())),
+        ])
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), original);
+}
