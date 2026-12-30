@@ -6866,7 +6866,7 @@ def test_fx202_configured_physical_picture_owner_and_frozen_mutation(host):
     assert reopened.pictures()[0].bytes == image
     assert b"body retained" in _document_xml(reopened)
 
-@pytest.mark.parametrize("kwargs", [dict(crop=(float("nan"),0.,0.,0.)), dict(crop=(True,0.,0.,0.)), dict(placement="through"), dict(horizontal_offset=True), dict(placement="inline", horizontal_offset=1), dict(placement="square", horizontal_offset=1, horizontal_alignment="left")])
+@pytest.mark.parametrize("kwargs", [dict(crop=(float("nan"),0.,0.,0.)), dict(crop=(True,0.,0.,0.)), dict(placement="unknown"), dict(horizontal_offset=True), dict(placement="inline", horizontal_offset=1), dict(placement="square", horizontal_offset=1, horizontal_alignment="left")])
 def test_fx202_picture_options_reject_unsupported_operands(kwargs):
     import rdocx
     with pytest.raises((TypeError, ValueError, rdocx.RdocxError)):
