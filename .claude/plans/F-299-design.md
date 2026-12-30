@@ -136,6 +136,16 @@ The separate library-authored and legacy-renderer checks remain due.
 `target/s100-word-reference/` with SHA-256
 `fbb1ad76e29fd851a53efbd6f70776d434b1a9289f32c57d9e39f0889ecbb18a`.
 
+### Native SVG owner preflight
+
+Word for Mac saved the generated SVG in a document header with the
+PNG target on `a:blip/@r:embed` and the SVG target on the nested
+`asvg:svgBlip/@r:embed`. Both IDs resolve through that header's
+relationship table. The original DOCX and exact part receipt are local.
+The source reference is `s100-native-header-svg.docx` with SHA-256
+`54467c4d74897e7bdff85936575088df251834059aa454ed0c9b0ebd34e08a75`. This checks native owner and packaging
+behavior. Authoring, reopen and render comparisons remain due.
+
 ## Dependency readiness
 
 F-298 is pending. Use its supported shape kinds and owner transaction after its provider checkpoint.
