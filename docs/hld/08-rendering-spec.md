@@ -5209,6 +5209,13 @@ extent scale the cached shapes through the existing grouped-shape route.
 Native Word can reflow its live diagram for a different aspect ratio.
 The deterministic cache rendering and live layout have separate controls.
 
+In direct body, header and footer paragraphs, a Basic Block List selected
+by the inline drawing's qualified `r:lo` receives three points of space
+before and after its cached canvas. Its logical advance includes both
+spaces. The physical owner's layout relationship qualifies the program.
+The cached canvas keeps its declared dimensions. Table cells, anchored
+drawings and other diagram layouts use their existing placement rules.
+
 An explicitly downscaled Word cache with simple rectangular labels
 measures the complete lines in the selected rendering font and fits
 their text and insets to the displayed shape frames with one shared

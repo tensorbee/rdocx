@@ -31671,6 +31671,7 @@ fn empty_story_layout_input() -> rdocx_layout::LayoutInput {
         allow_space_of_same_style_in_table: false,
         split_pg_break_and_para_mark: false,
         diagram_drawings: std::collections::HashMap::new(),
+        basic_block_diagram_layouts: Default::default(),
         default_tab_stop: None,
         math_properties: None,
         note_defaults: [None, None],
@@ -44058,6 +44059,7 @@ mod advanced_table_geometry_regressions {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             math_properties: None,
             note_defaults: [None, None],
@@ -446272,6 +446274,171 @@ fn word_diagram_layout_resolves_header_cache_in_its_physical_owner() {
             .render_page_to_png_deterministic(0, 72.0)
             .unwrap()
     );
+}
+
+#[test]
+fn word_basic_block_diagram_inline_advance_follows_the_selected_layout_and_owner() {
+    use oxml_layout::{Color, Paint, PositionedElement, walk};
+    use rdocx::StoryKind;
+
+    let mut document = Document::new();
+    document.set_header("HeaderAfter");
+    document.set_footer("FooterAfter");
+    document.add_paragraph("BodyBefore").add_run("BodyAfter");
+    document
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .set_text("CellAfter");
+    let mut diagrams = Vec::new();
+    for (kind, width) in [
+        (StoryKind::Header, 120.0),
+        (StoryKind::Body, 180.0),
+        (StoryKind::TableCell, 95.0),
+        (StoryKind::Footer, 150.0),
+    ] {
+        let mut spec = word_diagram_fixture(&word_diagram_fixture_parts());
+        spec.width = Length::pt(width);
+        spec.height = Length::pt(40.0);
+        let mut position = f300_story_position(&document, kind);
+        position.run_index = usize::from(kind == StoryKind::Body);
+        diagrams.push(document.insert_diagram_at(&position, &spec).unwrap());
+    }
+    let original = f249_package(&document.to_bytes().unwrap());
+    let disable_layout = |package: &mut oxml_opc::OpcPackage,
+                          diagram: &rdocx::DiagramOccurrence| {
+        let owner = diagram.location.story().part_name();
+        let xml = word_part_xml(package, owner);
+        let data_marker = format!(r#"r:dm="{}""#, diagram.relationship_id);
+        let (before, after) = xml.split_once(&data_marker).unwrap();
+        let (attributes, tail) = after.split_once("/>").unwrap();
+        let (leading, layout) = attributes.split_once(r#"r:lo=""#).unwrap();
+        let (_, trailing) = layout.split_once('"').unwrap();
+        // Only the selected layout role changes. The valid owner-local
+        // layout is still present, as are the data and cached shapes.
+        let changed =
+            format!(r#"{before}{data_marker}{leading}r:lo="missing-layout"{trailing}/>{tail}"#);
+        package.set_part(owner, changed.into_bytes());
+    };
+    let mut unqualified = original.clone();
+    for diagram in &diagrams {
+        disable_layout(&mut unqualified, diagram);
+    }
+    let mut footer_unqualified = original.clone();
+    disable_layout(&mut footer_unqualified, &diagrams[3]);
+    let footer = diagrams[3].location.story().part_name();
+    let header = diagrams[0].location.story().part_name();
+    let layout_edge = |owner| {
+        original
+            .get_part_rels(owner)
+            .unwrap()
+            .items
+            .iter()
+            .find(|edge| edge.rel_type == oxml_opc::relationship::rel_types::DIAGRAM_LAYOUT)
+            .unwrap()
+    };
+    assert_ne!(header, footer);
+    assert_eq!(layout_edge(header).id, layout_edge(footer).id);
+    let footer_role = format!(r#"r:lo="{}""#, layout_edge(footer).id);
+    let alias = |uri: &str| {
+        let xml = word_part_xml(&original, footer);
+        assert_eq!(xml.matches(&footer_role).count(), 1);
+        let replacement = format!(
+            r#"xmlns:layout="{uri}" layout:lo="{}""#,
+            layout_edge(footer).id
+        );
+        let mut package = original.clone();
+        package.set_part(footer, xml.replace(&footer_role, &replacement).into_bytes());
+        package
+    };
+    let literal_alias =
+        alias("http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+    let escaped_alias =
+        alias("http://schemas.openxmlformats.org/officeDocument/2006/relationshi&#x70;s");
+    let foreign_alias = alias("urn:producer");
+    let footer_layout =
+        oxml_opc::OpcPackage::resolve_rel_target(footer, &layout_edge(footer).target);
+    let unsupported_layout = word_part_xml(&original, &footer_layout).replace(
+        "urn:microsoft.com/office/officeart/2005/8/layout/default",
+        "urn:unsupported-diagram-layout",
+    );
+    let mut footer_unrelated = original.clone();
+    footer_unrelated.set_part(&footer_layout, unsupported_layout.into_bytes());
+
+    let observe = |package| {
+        let mut reopened = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+        let bytes = reopened.to_bytes().unwrap();
+        let result = reopened.layout_deterministic().unwrap();
+        let mut bounds = Vec::new();
+        let mut labels = std::collections::HashMap::new();
+        assert_eq!(result.layout.pages.len(), 1);
+        let teal = Color::from_hex("216B69");
+        walk(
+            &result.layout.pages[0].elements,
+            &mut |element, transform| match element {
+                PositionedElement::Path(path) if path.fill == Some(Paint::Solid(teal)) => {
+                    bounds.push(transform.transform_rect_bbox(path.path.bounds().unwrap()));
+                }
+                PositionedElement::FilledRect { rect, color } if *color == teal => {
+                    bounds.push(transform.transform_rect_bbox(*rect));
+                }
+                PositionedElement::Text(run)
+                    if run.text.ends_with("After") || run.text == "BodyBefore" =>
+                {
+                    labels.insert(run.text.clone(), transform.apply(run.origin));
+                }
+                _ => {}
+            },
+        );
+        bounds.sort_by(|a, b| a.y.total_cmp(&b.y));
+        assert_eq!(bounds.len(), 4, "{bounds:?}");
+        assert_eq!(labels.len(), 5, "{labels:?}");
+        assert_eq!(reopened.to_bytes().unwrap(), bytes);
+        (bounds, labels)
+    };
+    let (base_bounds, base_labels) = observe(unqualified);
+    let (paint_bounds, labels) = observe(original);
+    for package in [literal_alias, escaped_alias] {
+        assert_eq!(observe(package), (paint_bounds.clone(), labels.clone()));
+    }
+    let (mixed_bounds, mixed_labels) = observe(footer_unqualified);
+    for package in [footer_unrelated, foreign_alias] {
+        assert_eq!(
+            observe(package),
+            (mixed_bounds.clone(), mixed_labels.clone())
+        );
+    }
+    for (index, label) in ["HeaderAfter", "BodyAfter", "CellAfter", "FooterAfter"]
+        .into_iter()
+        .enumerate()
+    {
+        let offset = if label == "CellAfter" { 0.0 } else { 3.0 };
+        let bounds = base_bounds[index];
+        assert!(
+            (paint_bounds[index].x - bounds.x - offset).abs() < 1e-8,
+            "{label}"
+        );
+        assert_eq!(
+            (
+                paint_bounds[index].y,
+                paint_bounds[index].width,
+                paint_bounds[index].height
+            ),
+            (bounds.y, bounds.width, bounds.height)
+        );
+        assert!(
+            (labels[label].x - base_labels[label].x - 2.0 * offset).abs() < 1e-8,
+            "{label}"
+        );
+        let (expected_bounds, expected_label) = if label == "FooterAfter" {
+            (bounds, base_labels[label])
+        } else {
+            (paint_bounds[index], labels[label])
+        };
+        assert_eq!(mixed_bounds[index], expected_bounds);
+        assert_eq!(mixed_labels[label], expected_label);
+    }
+    assert_eq!(labels["BodyBefore"], base_labels["BodyBefore"]);
 }
 
 #[test]

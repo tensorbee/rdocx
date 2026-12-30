@@ -6367,6 +6367,12 @@ tick labels, shared positions of ticks and gridlines, and byte
 preservation of the chart and workbook after save. A shared-renderer control verifies that PowerPoint
 and Word automatic axes keep their established output.
 
+The inline Basic Block List control measures canvas translation and
+following text advance at several sizes in direct body, header and
+footer paragraphs. A table-cell control, a missing selected layout
+relationship, an ambiguous selector and an unrelated layout preserve their
+ordinary spacing. The relationship and cached source parts remain intact.
+
 Native comparison uses paired Word and product exports with the same
 source package, declared object windows, distinct labels, matched font
 sources, and a pinned 150 DPI rasterizer. Require equal page counts, the

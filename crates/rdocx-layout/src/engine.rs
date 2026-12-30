@@ -5293,6 +5293,7 @@ struct ReusableEngineContext {
     images: HashMap<String, crate::input::ImageData>,
     charts: HashMap<String, std::result::Result<Box<oxml_chart::CT_ChartSpace>, String>>,
     diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape>,
+    basic_block_diagram_layouts: HashSet<String>,
     chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet,
     chart_color_map: oxml_drawing::color::ColorMap,
     /// Boxed, because every `Document` holds two engines inline and debug
@@ -5441,6 +5442,7 @@ impl ReusableEngineContext {
             images: input.images.clone(),
             charts: input.charts.clone(),
             diagram_drawings: input.diagram_drawings.clone(),
+            basic_block_diagram_layouts: input.basic_block_diagram_layouts.clone(),
             chart_theme: input.chart_theme.clone(),
             chart_color_map: input.chart_color_map.clone(),
             core_properties: input.core_properties.clone().map(Box::new),
@@ -5578,6 +5580,7 @@ impl ReusableEngineContext {
             && self.images == input.images
             && self.charts == input.charts
             && self.diagram_drawings == input.diagram_drawings
+            && self.basic_block_diagram_layouts == input.basic_block_diagram_layouts
             && self.chart_theme == input.chart_theme
             && self.chart_color_map == input.chart_color_map
             && self.core_properties.as_deref() == input.core_properties.as_ref()
@@ -18919,6 +18922,7 @@ fn layout_paragraph_with_source_and_table(
                     if let Some(ref inline) = drawing.inline
                         && let Some((item, group_policies)) = layout_inline_drawing(
                             inline,
+                            owner,
                             shape_source,
                             styles,
                             input,
@@ -19593,6 +19597,7 @@ fn layout_paragraph_with_source_and_table(
                     && let Some(ref inline) = drawing.inline
                     && let Some((item, group_policies)) = layout_inline_drawing(
                         inline,
+                        owner,
                         None,
                         styles,
                         input,
@@ -19620,6 +19625,7 @@ fn layout_paragraph_with_source_and_table(
             if let Some(ref inline) = drawing.inline
                 && let Some((item, group_policies)) = layout_inline_drawing(
                     inline,
+                    owner,
                     source_node.map(|node| (node, local_index, drawing_index + alt_idx)),
                     styles,
                     input,
@@ -23449,6 +23455,7 @@ fn rotated_inline_box_and_transform(
 #[allow(clippy::too_many_arguments)]
 fn layout_inline_drawing(
     inline: &rdocx_oxml::drawing::CT_Inline,
+    owner: ParagraphOwner,
     shape_source: Option<(SourceNodeId, usize, usize)>,
     styles: &CT_Styles,
     input: &LayoutInput,
@@ -23547,7 +23554,7 @@ fn layout_inline_drawing(
         let Some(_depth_guard) = InlineShapeDepthGuard::enter() else {
             return Ok(None);
         };
-        let (rendered, policies) = render_word_group_shape(
+        let (mut rendered, policies) = render_word_group_shape(
             group,
             width,
             height,
@@ -23561,10 +23568,29 @@ fn layout_inline_drawing(
             diagnostics,
             0,
         )?;
+        // Word adds leading and trailing inline space to the qualified Basic
+        // Block List canvas without changing the scale of its cached shapes.
+        let padding = if inline.group.is_none()
+            && matches!(
+                owner,
+                ParagraphOwner::Body { direct: true } | ParagraphOwner::HeaderFooter
+            )
+            && inline.diagram_layout_rel_id.as_deref().is_some_and(|id| {
+                input
+                    .basic_block_diagram_layouts
+                    .contains(diagram_lookup_key(media.scope(), id).as_ref())
+            }) {
+            3.0
+        } else {
+            0.0
+        };
+        if padding != 0.0 {
+            rendered.transform.e += padding;
+        }
         let retained_policies = (policies != PaintPolicies::default()).then_some(policies);
         (
             InlineItem::Group {
-                width,
+                width: width + 2.0 * padding,
                 height,
                 baseline: None,
                 group: rendered,
@@ -40193,6 +40219,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -52414,6 +52441,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53356,6 +53384,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53440,6 +53469,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53556,6 +53586,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53757,6 +53788,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 default_tab_stop: None,
                 clamp_tabs_past_margin: false,
                 wp_justification: false,
@@ -53910,6 +53942,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -54325,6 +54358,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -54598,6 +54632,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 default_tab_stop: None,
                 clamp_tabs_past_margin: false,
                 wp_justification: false,
@@ -54757,6 +54792,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -55140,6 +55176,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -55245,6 +55282,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -55382,6 +55420,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -55612,6 +55651,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -63839,6 +63879,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Accepted,
@@ -63989,6 +64030,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
                 revision_view: RevisionView::Accepted,
@@ -64170,6 +64212,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Accepted,
@@ -64440,6 +64483,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view,
@@ -64977,6 +65021,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view,
@@ -65421,6 +65466,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
                 revision_view: view,
@@ -65606,6 +65652,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -65982,6 +66029,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: view,
@@ -66457,6 +66505,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -66773,6 +66822,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
                 revision_view: view,
@@ -66925,6 +66975,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -67018,6 +67069,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,

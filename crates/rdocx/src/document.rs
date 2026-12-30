@@ -87355,6 +87355,7 @@ impl Document {
         let mut charts = HashMap::new();
         let mut diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape> =
             HashMap::new();
+        let mut basic_block_diagram_layouts = HashSet::new();
         let mut hyperlink_urls: HashMap<String, String> = HashMap::new();
         let mut footnotes = None;
         let mut endnotes = None;
@@ -87556,6 +87557,36 @@ impl Document {
             let Some(relationships) = self.package.get_part_rels(owner) else {
                 continue;
             };
+            if matches!(
+                story,
+                rdocx_layout::WordStory::Document
+                    | rdocx_layout::WordStory::Header { .. }
+                    | rdocx_layout::WordStory::Footer { .. }
+            ) {
+                let (_, role, mime) = WORD_DIAGRAM_ROLES[1];
+                for layout in relationships
+                    .items
+                    .iter()
+                    .filter(|item| rel_types::is_same_relationship_type(&item.rel_type, role))
+                {
+                    let Ok(target) = self.word_chart_related_part(owner, &layout.id, role, mime)
+                    else {
+                        continue;
+                    };
+                    let Some(xml) = self.package.get_part(&target) else {
+                        continue;
+                    };
+                    if oxml_drawing::diagram::CT_DiagramLayoutDefinition::from_xml(xml)
+                        .is_ok_and(|layout| qualify_word_diagram_layout(&layout).is_ok())
+                    {
+                        let key = scope.map_or_else(
+                            || layout.id.clone(),
+                            |scope| format!("{scope}\0{}", layout.id),
+                        );
+                        basic_block_diagram_layouts.insert(key);
+                    }
+                }
+            }
             for data in &relationships.items {
                 if !rel_types::is_same_relationship_type(&data.rel_type, rel_types::DIAGRAM_DATA)
                     || !relationship_is_internal(data)
@@ -88045,6 +88076,7 @@ impl Document {
             images,
             charts,
             diagram_drawings,
+            basic_block_diagram_layouts,
             chart_theme,
             chart_color_map: oxml_drawing::color::ColorMap::default(),
             core_properties: self.core_properties.as_deref().cloned(),

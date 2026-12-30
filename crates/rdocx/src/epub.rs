@@ -2720,6 +2720,7 @@ fn render_drawing_projection(drawing: &CT_Drawing) -> CT_Drawing {
         link_id: None,
         chart_rel_id: chart_rel_id.cloned(),
         diagram_data_rel_id: None,
+        diagram_layout_rel_id: None,
         description: description.cloned(),
         title: drawing
             .inline

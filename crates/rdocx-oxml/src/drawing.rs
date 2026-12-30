@@ -1618,6 +1618,18 @@ fn attr_value_local(e: &BytesStart, local: &[u8]) -> Option<String> {
     })
 }
 
+fn decoded_namespace_uri(uri: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
+    quick_xml::escape::unescape(std::str::from_utf8(uri).ok()?).ok()
+}
+
+fn decoded_namespace_matches(namespace: &ResolveResult<'_>, expected: &str) -> bool {
+    let ResolveResult::Bound(namespace) = namespace else {
+        return false;
+    };
+    decoded_namespace_uri(namespace.as_ref())
+        .is_some_and(|uri| oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), expected))
+}
+
 fn drawing_choice_supported(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> bool {
     let Some(requires) = attr_value_local(element, b"Requires") else {
         return false;
@@ -1645,10 +1657,7 @@ fn drawing_choice_supported(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) 
                 if !matches!(declaration, PrefixDeclaration::Named(name) if name == prefix.as_bytes()) {
                     return false;
                 }
-                std::str::from_utf8(namespace.as_ref())
-                    .ok()
-                    .and_then(|uri| quick_xml::escape::unescape(uri).ok())
-                    .is_some_and(|uri| {
+                decoded_namespace_uri(namespace.as_ref()).is_some_and(|uri| {
                         supported.iter().any(|known| {
                             oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), known)
                         })
@@ -1668,71 +1677,119 @@ fn graphic_data_uri_is_diagram(element: &BytesStart) -> Result<bool> {
     Ok(false)
 }
 
-fn diagram_rel_ids_dm(reader: &NsReader<&[u8]>, element: &BytesStart) -> Result<Option<String>> {
+fn diagram_role_attribute(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart,
+    role: &[u8],
+) -> Result<Option<String>> {
+    let mut found = None;
     for attr in element.attributes() {
         let attr = attr?;
         let (ns, local) = reader.resolver().resolve_attribute(attr.key);
-        if is_rel_attr_ns(&ns) && local.as_ref() == b"dm" {
+        let relationship_namespace = if role == b"lo" {
+            decoded_namespace_matches(&ns, drawing_ns::R)
+        } else {
+            is_rel_attr_ns(&ns)
+        };
+        if relationship_namespace && local.as_ref() == role {
             let value = crate::properties::attribute_text(&attr, element.decoder())?;
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return Ok(Some(trimmed.to_owned()));
+            let value = (!value.trim().is_empty()).then(|| value.trim().to_owned());
+            if role == b"dm" {
+                if value.is_some() {
+                    return Ok(value);
+                }
+                continue;
+            }
+            if found.replace(value).is_some() {
+                return Ok(None);
             }
         }
     }
-    Ok(None)
+    Ok(found.flatten())
 }
 
-fn diagram_data_relationship_id(xml: &[u8]) -> Result<Option<String>> {
+fn diagram_relationship_id(xml: &[u8], role: &[u8]) -> Result<Option<String>> {
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
     let mut graphic = false;
+    let mut saw_graphic = false;
+    let mut saw_graphic_data = false;
     let mut diagram_graphic_data_depth = None;
+    let mut layout_relationship = None;
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
+        let (drawing_namespace, diagram_namespace) = if role == b"lo" {
+            (
+                decoded_namespace_matches(&namespace, drawing_ns::A),
+                decoded_namespace_matches(&namespace, DGM_NS),
+            )
+        } else {
+            (
+                namespace_matches(&namespace, drawing_ns::A, b"a"),
+                is_diagram_ns(&namespace),
+            )
+        };
+        if role == b"lo"
+            && let Event::Start(element) | Event::Empty(element) = &event
+            && drawing_namespace
+        {
+            let local = element.local_name();
+            if depth == 1 && local.as_ref() == b"graphic" {
+                if std::mem::replace(&mut saw_graphic, true) {
+                    return Ok(None);
+                }
+            } else if depth == 2
+                && graphic
+                && local.as_ref() == b"graphicData"
+                && std::mem::replace(&mut saw_graphic_data, true)
+            {
+                return Ok(None);
+            }
+        }
+        if let Event::Start(element) | Event::Empty(element) = &event
+            && diagram_graphic_data_depth.is_some_and(|parent| depth == parent + 1)
+            && diagram_namespace
+            && matches_local_name(element.name().as_ref(), b"relIds")
+        {
+            let relationship = diagram_role_attribute(&reader, element, role)?;
+            if role == b"dm" {
+                return Ok(relationship);
+            }
+            if layout_relationship.replace(relationship).is_some() {
+                return Ok(None);
+            }
+        }
         match event {
             Event::Start(ref element) => {
                 // A diagram inside a text box belongs to that inner story,
                 // not to the outer drawing frame that carries the box.
                 if depth == 1 {
-                    graphic = namespace_matches(&namespace, drawing_ns::A, b"a")
+                    graphic = drawing_namespace
                         && matches_local_name(element.name().as_ref(), b"graphic");
                 }
                 if depth == 2
                     && graphic
-                    && namespace_matches(&namespace, drawing_ns::A, b"a")
+                    && drawing_namespace
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                     && graphic_data_uri_is_diagram(element)?
                 {
                     diagram_graphic_data_depth = Some(depth);
-                } else if diagram_graphic_data_depth.is_some_and(|parent| depth == parent + 1)
-                    && is_diagram_ns(&namespace)
-                    && matches_local_name(element.name().as_ref(), b"relIds")
-                {
-                    return diagram_rel_ids_dm(&reader, element);
                 }
                 depth = depth.checked_add(1).ok_or_else(|| {
                     crate::OxmlError::InvalidValue("drawing XML depth overflow".to_owned())
                 })?;
             }
-            Event::Empty(ref element)
-                if diagram_graphic_data_depth.is_some_and(|parent| depth == parent + 1)
-                    && is_diagram_ns(&namespace)
-                    && matches_local_name(element.name().as_ref(), b"relIds") =>
-            {
-                return diagram_rel_ids_dm(&reader, element);
-            }
             Event::End(ref element) => {
                 depth = depth.saturating_sub(1);
                 if diagram_graphic_data_depth == Some(depth)
-                    && namespace_matches(&namespace, drawing_ns::A, b"a")
+                    && drawing_namespace
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                 {
                     diagram_graphic_data_depth = None;
                 }
             }
-            Event::Eof => return Ok(None),
+            Event::Eof => return Ok(layout_relationship.flatten()),
             _ => {}
         }
         buffer.clear();
@@ -4895,6 +4952,8 @@ pub struct CT_Inline {
     pub chart_rel_id: Option<String>,
     /// Relationship ID referencing a SmartArt diagram data part (`dgm:relIds/@r:dm`).
     pub diagram_data_rel_id: Option<String>,
+    /// Qualified layout relationship of this inline SmartArt occurrence.
+    pub diagram_layout_rel_id: Option<String>,
     /// Optional description/alt text
     pub description: Option<String>,
     /// Optional accessibility title.
@@ -4924,6 +4983,7 @@ impl CT_Inline {
             link_id: None,
             chart_rel_id: None,
             diagram_data_rel_id: None,
+            diagram_layout_rel_id: None,
             description: None,
             title: None,
             decorative: false,
@@ -4945,6 +5005,7 @@ impl CT_Inline {
             link_id: None,
             chart_rel_id: Some(chart_rel_id.to_owned()),
             diagram_data_rel_id: None,
+            diagram_layout_rel_id: None,
             description: None,
             title: None,
             decorative: false,
@@ -5223,6 +5284,7 @@ impl CT_Inline {
             link_id: None,
             chart_rel_id: None,
             diagram_data_rel_id: None,
+            diagram_layout_rel_id: None,
             description,
             title,
             decorative,
@@ -6420,7 +6482,13 @@ impl CT_Drawing {
                                         image_relationship_ids(&scoped_raw)?;
                                     inl.chart_rel_id = chart_relationship_id(&scoped_raw)?;
                                     inl.diagram_data_rel_id =
-                                        diagram_data_relationship_id(&scoped_raw)?;
+                                        diagram_relationship_id(&scoped_raw, b"dm")?;
+                                    if inl.diagram_data_rel_id.is_some() {
+                                        inl.diagram_layout_rel_id =
+                                            diagram_relationship_id(&scoped_raw, b"lo")
+                                                .ok()
+                                                .flatten();
+                                    }
                                     let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
@@ -6487,7 +6555,7 @@ impl CT_Drawing {
                                         image_relationship_ids(&scoped_raw)?;
                                     anc.chart_rel_id = chart_relationship_id(&scoped_raw)?;
                                     anc.diagram_data_rel_id =
-                                        diagram_data_relationship_id(&scoped_raw)?;
+                                        diagram_relationship_id(&scoped_raw, b"dm")?;
                                     let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
@@ -6955,6 +7023,7 @@ mod tests {
             link_id: None,
             chart_rel_id: None,
             diagram_data_rel_id: None,
+            diagram_layout_rel_id: None,
             description: Some("A test image".to_string()),
             title: None,
             decorative: false,
@@ -9463,6 +9532,38 @@ mod tests {
                 .and_then(|i| i.diagram_data_rel_id.as_deref()),
             Some("rId27")
         );
+
+        assert_eq!(
+            d1.inline
+                .as_ref()
+                .and_then(|i| i.diagram_layout_rel_id.as_deref()),
+            Some("rId28")
+        );
+
+        let rel_ids = r#"<dgm:relIds r:dm="rId27" r:lo="rId28" r:qs="rId29" r:cs="rId30"/>"#;
+        let encoded_prefix = r#"xmlns:layout="http://schemas.openxmlformats.org/officeDocument/2006/relationshi&#x70;s""#;
+        let equivalent = rel_ids.replace("r:lo=", &format!("{encoded_prefix} layout:lo="));
+        let encoded = inline_xml.replace(rel_ids, &equivalent);
+        let mut reader = Reader::from_str(&encoded);
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let parsed = CT_Drawing::from_xml(&mut reader).unwrap().inline.unwrap();
+        assert_eq!(parsed.diagram_data_rel_id.as_deref(), Some("rId27"));
+        assert_eq!(parsed.diagram_layout_rel_id.as_deref(), Some("rId28"));
+        for changed in [
+            format!(r#"{rel_ids}<dgm:relIds r:lo="rId31"/>"#),
+            rel_ids.replace("r:lo=", r#"xmlns:x="urn:producer" x:lo="#),
+            rel_ids.replace(
+                "r:lo=",
+                &format!(r#"{encoded_prefix} layout:lo="rId31" r:lo="#),
+            ),
+        ] {
+            let input = inline_xml.replace(rel_ids, &changed);
+            let mut reader = Reader::from_str(&input);
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let parsed = CT_Drawing::from_xml(&mut reader).unwrap().inline.unwrap();
+            assert_eq!(parsed.diagram_data_rel_id.as_deref(), Some("rId27"));
+            assert_eq!(parsed.diagram_layout_rel_id, None);
+        }
 
         let strict_anchor_xml = r#"<w:drawing xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
             <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
