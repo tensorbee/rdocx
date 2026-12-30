@@ -25,6 +25,13 @@ Shape uses typed DrawingML preset geometry and paint, TextBox owns ordered
 Word paragraphs and runs, and Group owns an ordered child list plus its
 local and child coordinate frames. Connector preserves its geometry and
 local endpoint references. All use F-297's compatible placement semantics.
+An attached end uses the sibling preset site after child flips and rotation.
+A free end keeps its point from the submitted transform. A grouped straight
+connector can span one collapsed axis. Point connectors are refused.
+Root connectors keep the positive wrapper and transform extents. The
+Word wrapper controls the painted span of a root connector. Bent
+connector presets require two positive dimensions in the existing Word path
+evaluator.
 
 Use the existing `CT_Shape` and `CT_GroupShape` render projections. Family
 wrappers own Word-specific shape, group, connector and text-box markup. A
@@ -87,8 +94,19 @@ connector can only have free ends. Validate all keys in the candidate
 before reserving IDs. An endpoint may resolve only against a sibling
 shape within its immediate group.
 
-Insert one run-owned choice using the appropriate Word extension.
-Shape and text box use `wps:wsp`, group uses `wpg:wgp` and nested
+For a root group, the inline or anchored Word wrapper controls placement
+and outer extent, and the group transform preserves its authored offset.
+For nested groups, the group transform offset positions them in their
+parent child frame. Apply child flips and rotation before the parent's
+independent X and Y scales. Controlled Word Mac 16.118.1 exports show
+a 20 pt anchor move and a 10 pt nested move for 20 pt authored offsets
+at 1:2 horizontal scale. A root DrawingML offset edit leaves the paint
+unchanged.
+
+Insert one run-owned `mc:AlternateContent` with a namespace-resolvable
+choice using the appropriate Word extension. Shapes, groups and connectors
+carry only the modern choice. Rich root text boxes keep their modeled
+VML fallback. Shape and text box use `wps:wsp`, group uses `wpg:wgp` and nested
 group uses `wpg:grpSp`. A connector uses the WordprocessingShape
 connector nonvisual property branch and real DrawingML connection ends.
 Use `wps:cNvSpPr` or `wps:cNvCnPr` as the branch discriminator.
@@ -114,13 +132,13 @@ reference. Retain old shape-text parsing for imported connector content.
 
 ## Dependency readiness
 
-F-253 is done. F-297 is pending and must complete its scoped provider gate before this story starts.
+F-253 is done. F-297 passed its scoped provider checkpoint before F-298 started.
 
 ## Acceptance criteria
 
 | ID | Input | Expected observation | Consumers | Local test | Final evidence |
 |----|-------|----------------------|-----------|------------|----------------|
-| A1 | A translated and scaled group with two distinct shapes and a connector | Reopen in child order and keep endpoints on the intended shapes | Named native paths | `word_group_order_and_connector_identity` | Backlog gate |
+| A1 | An anchored group and a nested group under scale, with two distinct shapes and a connector | Apply wrapper placement and nested local translation, reopen in child order, and keep endpoints on the intended sites | Named native paths | `word_group_order_and_connector_identity`, `word_group_places_root_and_nested_frames` | Backlog gate |
 | A2 | Rich text box with two paragraphs and different run formatting embedded in a header | Round trip the text box ownership, paragraph order and run properties | Named native paths | `word_textbox_retains_story_runs` | Backlog gate |
 | A3 | Connector endpoint outside the current typed drawing tree | Refuse before mutating the owning part or IDs | Named native paths | `word_group_refuses_external_endpoint` | Backlog gate |
 | A-B1 | Equivalent authored input across Rust, Python and WASM | Author a group with a rich text box and connector from Python and JS and compare the reopened shape order, per-owner text story, geometry and endpoint references to native output. | Native API, installed Python and WASM public exports | Scoped binding contract tests | Integrated wheel, npm and native comparison gates |
@@ -129,7 +147,8 @@ F-253 is done. F-297 is pending and must complete its scoped provider gate befor
 
 | Case | Acceptance | Expected | Wrong behavior rejected |
 |------|------------|----------|-------------------------|
-| C1 | A1 | Reopen in child order and keep endpoints on the intended shapes | Resolving endpoints by current vector index or discarding the parent transform |
+| C1 | A1 | Reopen in child order and place both endpoints on the painted sites under unequal scales | Resolving endpoints by current vector index or applying the parent scales before the child rotation |
+| C1a | A1 | Anchor offsets move the root, nested offsets move through parent scale, and root DrawingML offsets round trip with unchanged paint | Moving root paint with its DrawingML offset or ignoring the nested offset |
 | C2 | A2 | Round trip the text box ownership, paragraph order and run properties | Flattening rich content or moving it into the body |
 | C3 | A3 | Refuse before mutating the owning part or IDs | Accepting an otherwise valid ID with the wrong owner |
 
@@ -139,7 +158,11 @@ F-253 is done. F-297 is pending and must complete its scoped provider gate befor
 
 Scoped RED and GREEN cases
 
-- `word_group_order_and_connector_identity` in the existing `rdocx` `regression_test` suite.
+- `word_group_order_and_connector_identity` and
+  `word_group_places_root_and_nested_frames` in the existing `rdocx`
+  `regression_test` suite. `word_group_admits_free_straight_connectors_along_either_axis`
+  checks both orientations after save and reopen and refuses point, collapsed
+  bent, and other invalid geometry without allocating an identity.
 - `word_textbox_retains_story_runs` in the existing `rdocx` `regression_test` suite.
 - `word_group_refuses_external_endpoint` in the existing `rdocx` `regression_test` suite.
 
@@ -186,13 +209,20 @@ same authored, reopened and projected content as the native checks.
 
 ## Hash harness
 
-Existing imported drawing outputs should remain byte-identical.
+Preserve the existing hash baseline unless the integrated gate observes
+the intentional Word group correction. With unequal parent scales, a rotated
+child now rotates in group coordinates before the parent scale on each
+axis. This also applies to imported drawings. The pinned Word comparison
+at 144 DPI gives a 48 × 152 px fill for the rotated child where the old
+projection gave 96 × 76 px. Check the corrected raster, the unchanged
+placement controls, and the integrated deterministic manifest. Review any
+observed manifest delta against this scope before recording a baseline.
 
 ## Implementation checklist
 
-- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
-- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
-- [ ] Record native evidence obligations for the integrated gate.
+- [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [x] Add named scoped regressions for successful cases and refusal without partial writes.
+- [x] Record native evidence obligations for the integrated gate.
 
 ## Decisions
 

@@ -443019,3 +443019,661 @@ fn styled_picture_line_paint_and_shadow_transform_survive_layout() {
         "{offsets:?}"
     );
 }
+
+#[test]
+fn word_group_order_and_connector_identity() {
+    use rdocx::{
+        DrawingConnector, DrawingConnectorPreset, DrawingEndpoint, DrawingGroup, DrawingOptions,
+        DrawingPayload, DrawingPreset, DrawingShape, DrawingTransform, StoryRunPosition,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("group");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let extent = Length::pt(30.0);
+    let shape = |preset, key: &str, x| {
+        let mut shape = DrawingShape::new(
+            DrawingPreset::new(preset).unwrap(),
+            DrawingTransform::new(Length::pt(x), Length::pt(0.0), extent, extent),
+        );
+        shape.key = Some(key.to_owned());
+        if preset == "ellipse" {
+            shape.transform.rotation = 5_400_000;
+            shape.transform.flip_horizontal = true;
+        }
+        DrawingPayload::shape(shape)
+    };
+    let mut connector = DrawingConnector::new(
+        DrawingConnectorPreset::Straight,
+        DrawingTransform::new(extent, Length::pt(15.0), extent, extent),
+    );
+    connector.start = Some(DrawingEndpoint::new("second", 6));
+    connector.end = Some(DrawingEndpoint::new("first", 1));
+    let group = DrawingGroup {
+        transform: DrawingTransform::new(Length::pt(7.0), Length::pt(11.0), extent, extent),
+        child_x: Length::pt(-2.0),
+        child_y: Length::pt(-3.0),
+        child_width: Length::pt(90.0),
+        child_height: extent,
+        children: vec![
+            shape("rect", "first", 0.0),
+            DrawingPayload::connector(connector),
+            shape("ellipse", "second", 60.0),
+        ],
+    };
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(extent, extent, DrawingPayload::Group(group.clone())),
+        )
+        .unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let xml = document_xml(&mut reopened);
+    assert!(xml.contains(r#"<mc:Choice Requires="wpg"><w:drawing>"#));
+    assert!(!xml.contains("<mc:Fallback>"));
+    assert!(xml.contains(r#"<a:off x="88900" y="139700""#));
+    assert!(xml.contains(r#"<a:chOff x="-25400" y="-38100""#));
+    let rect = xml.find(r#"prst="rect""#).unwrap();
+    let connector = xml.find("<wps:cNvCnPr").unwrap();
+    let ellipse = xml.find(r#"prst="ellipse""#).unwrap();
+    assert!(rect < connector && connector < ellipse);
+    let id_for_child = |geometry| {
+        let id = xml[..geometry].rfind("<wps:cNvPr id=\"").unwrap() + "<wps:cNvPr id=\"".len();
+        xml[id..].split('"').next().unwrap()
+    };
+    assert!(xml.contains(&format!(
+        r#"<a:stCxn id="{}" idx="6""#,
+        id_for_child(ellipse)
+    )));
+    assert!(xml.contains(&format!(r#"<a:endCxn id="{}" idx="1""#, id_for_child(rect))));
+    assert!(!xml.contains("id=\"second\""));
+    // Ellipse site six is its unrotated right center. Horizontal flip and
+    // a quarter turn move it to the top center at (75, 0) in child space.
+    // Rect site one is its left center at (0, 15).
+    let geometry = &xml[connector..ellipse];
+    assert!(geometry.contains(r#"<a:xfrm flipH="1""#));
+    assert!(geometry.contains(r#"<a:off x="0" y="0""#));
+    assert!(geometry.contains(r#"<a:ext cx="952500" cy="190500""#));
+
+    #[cfg(feature = "render")]
+    {
+        let layout = reopened.layout_deterministic().unwrap();
+        let mut rectangle = None;
+        let mut ellipse = None;
+        let mut link = None;
+        for page in &layout.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, transform| match element {
+                oxml_layout::PositionedElement::FilledRect { rect, .. } => {
+                    rectangle = Some(transform.transform_rect_bbox(*rect));
+                }
+                oxml_layout::PositionedElement::Path(path) if path.fill.is_some() => {
+                    ellipse = path
+                        .path
+                        .bounds()
+                        .map(|bounds| transform.transform_rect_bbox(bounds));
+                }
+                oxml_layout::PositionedElement::Line { start, end, .. }
+                    if start.x != end.x && start.y != end.y =>
+                {
+                    link = Some((transform.apply(*start), transform.apply(*end)));
+                }
+                _ => {}
+            });
+        }
+        let rectangle = rectangle.expect("painted rectangle");
+        let ellipse = ellipse.expect("painted ellipse");
+        let (start, end) = link.expect("painted connector");
+        let near = |actual: f64, expected: f64| {
+            assert!((actual - expected).abs() < 0.01, "{actual} != {expected}");
+        };
+        // Parent scales X by 1/3 and Y by 1 after the quarter turn.
+        near(ellipse.width, 10.0);
+        near(ellipse.height, 30.0);
+        near(start.x, ellipse.x + ellipse.width / 2.0);
+        near(start.y, ellipse.y);
+        near(end.x, rectangle.x);
+        near(end.y, rectangle.y + rectangle.height / 2.0);
+        near(start.x - end.x, 25.0);
+        near(end.y - start.y, 15.0);
+    }
+
+    let mut reversed = group;
+    reversed.children.reverse();
+    reopened.add_paragraph("reordered group");
+    let position = StoryRunPosition {
+        location: reopened.paragraph_story_location(1).unwrap().unwrap(),
+        run_index: 1,
+    };
+    reopened
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(extent, extent, DrawingPayload::Group(reversed)),
+        )
+        .unwrap();
+    let xml = document_xml(&mut reopened);
+    let mut groups = xml.split("<wpg:wgp").skip(1);
+    let first = groups.next().unwrap().split("</wpg:wgp>").next().unwrap();
+    let second = groups.next().unwrap().split("</wpg:wgp>").next().unwrap();
+    assert!(groups.next().is_none());
+    let child_ids = |group: &str| {
+        group
+            .split("<wps:cNvPr id=\"")
+            .skip(1)
+            .map(|item| item.split('"').next().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let first_ids = child_ids(first);
+    let second_ids = child_ids(second);
+    assert_eq!(first_ids.len(), 3);
+    assert_eq!(second_ids.len(), 3);
+    assert!(first_ids.iter().all(|id| !second_ids.contains(id)));
+    assert!(second.find(r#"prst="ellipse""#).unwrap() < second.find(r#"prst="rect""#).unwrap());
+    assert!(second.contains(&format!(r#"<a:stCxn id="{}" idx="6""#, second_ids[0])));
+    assert!(second.contains(&format!(r#"<a:endCxn id="{}" idx="1""#, second_ids[2])));
+}
+
+#[cfg(feature = "render")]
+#[test]
+fn word_group_places_root_and_nested_frames() {
+    use rdocx::{
+        DrawingGroup, DrawingHorizontalRelativeFrom, DrawingOptions, DrawingPayload, DrawingPreset,
+        DrawingShape, DrawingTransform, DrawingVerticalRelativeFrom, DrawingWrap, PictureAnchor,
+        StoryRunPosition,
+    };
+    let pt = Length::pt;
+    let paint = |anchor_x, root_x, nested_x| {
+        let mut document = Document::new();
+        document.add_paragraph("group frame");
+        let position = StoryRunPosition {
+            location: document.paragraph_story_location(0).unwrap().unwrap(),
+            run_index: 1,
+        };
+        let shape = DrawingShape::new(
+            DrawingPreset::new("rect").unwrap(),
+            DrawingTransform::new(pt(0.0), pt(0.0), pt(20.0), pt(20.0)),
+        );
+        let nested = DrawingGroup {
+            transform: DrawingTransform::new(pt(nested_x), pt(10.0), pt(20.0), pt(20.0)),
+            child_x: pt(0.0),
+            child_y: pt(0.0),
+            child_width: pt(20.0),
+            child_height: pt(20.0),
+            children: vec![DrawingPayload::shape(shape)],
+        };
+        let group = DrawingGroup {
+            transform: DrawingTransform::new(pt(root_x), pt(4.0), pt(60.0), pt(50.0)),
+            child_x: pt(0.0),
+            child_y: pt(0.0),
+            child_width: pt(120.0),
+            child_height: pt(50.0),
+            children: vec![DrawingPayload::Group(nested)],
+        };
+        let mut options = DrawingOptions::new(pt(60.0), pt(50.0), DrawingPayload::Group(group));
+        options.anchor = Some(PictureAnchor {
+            horizontal_relative_from: DrawingHorizontalRelativeFrom::Page,
+            horizontal_offset: pt(anchor_x),
+            horizontal_alignment: None,
+            vertical_relative_from: DrawingVerticalRelativeFrom::Page,
+            vertical_offset: pt(120.0),
+            vertical_alignment: None,
+            wrap: DrawingWrap::None,
+            distance_top: pt(0.0),
+            distance_bottom: pt(0.0),
+            distance_left: pt(0.0),
+            distance_right: pt(0.0),
+            relative_height: 0,
+            behind_text: false,
+        });
+        document.insert_drawing_at(&position, options).unwrap();
+        let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let xml = document_xml(&mut reopened);
+        assert!(xml.contains(&format!(r#"<a:off x="{}" y="50800""#, pt(root_x).to_emu())));
+        let layout = reopened.layout_deterministic().unwrap();
+        let mut fills = Vec::new();
+        for page in &layout.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, transform| {
+                if let oxml_layout::PositionedElement::FilledRect { rect, .. } = element {
+                    fills.push(transform.transform_rect_bbox(*rect));
+                }
+            });
+        }
+        assert_eq!(fills.len(), 1);
+        fills[0]
+    };
+    let baseline = paint(90.0, 7.0, 12.0);
+    assert_eq!(baseline, paint(90.0, 27.0, 12.0));
+    assert!((paint(110.0, 7.0, 12.0).x - baseline.x - 20.0).abs() < 0.01);
+    assert!((paint(90.0, 7.0, 32.0).x - baseline.x - 10.0).abs() < 0.01);
+    assert!((baseline.width - 10.0).abs() < 0.01);
+    assert!((baseline.height - 20.0).abs() < 0.01);
+}
+
+#[test]
+fn word_group_refuses_external_endpoint() {
+    use rdocx::{
+        DrawingConnector, DrawingConnectorPreset, DrawingEndpoint, DrawingOptions, DrawingPayload,
+        DrawingTransform, StoryRunPosition,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("owner");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let before = document.to_bytes().unwrap();
+    let zero = Length::pt(0.0);
+    let extent = Length::pt(30.0);
+    let mut connector = DrawingConnector::new(
+        DrawingConnectorPreset::Straight,
+        DrawingTransform::new(zero, zero, extent, extent),
+    );
+    connector.start = Some(DrawingEndpoint::new("outside", 0));
+    let options = DrawingOptions::new(extent, extent, DrawingPayload::connector(connector.clone()));
+    assert!(document.insert_drawing_at(&position, options).is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+    connector.start = None;
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(extent, extent, DrawingPayload::connector(connector)),
+        )
+        .unwrap();
+    let xml = document_xml(&mut document);
+    assert!(xml.contains(r#"<wp:docPr id="1""#));
+    assert!(xml.contains(r#"<mc:Choice Requires="wps"><w:drawing>"#));
+    assert!(!xml.contains("<mc:Fallback>"));
+    assert!(!xml.contains("<a:stCxn"));
+}
+
+#[test]
+fn word_textbox_retains_story_runs() {
+    use rdocx::{
+        DrawingOptions, DrawingPayload, DrawingText, DrawingTextBox, DrawingTextParagraph,
+        DrawingTextRun, DrawingTransform, StoryRunPosition,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("body only");
+    document.set_header("header owner");
+    let original_body = document.text();
+    let header = f254_story(&document, StoryKind::Header);
+    let location = document.story_items(&header).unwrap()[0].location().clone();
+    let position = StoryRunPosition {
+        location,
+        run_index: 1,
+    };
+    let zero = Length::pt(0.0);
+    let extent = Length::pt(120.0);
+    let mut bold = DrawingTextRun::new(DrawingText::Text("First & bold".to_owned()));
+    bold.bold = Some(true);
+    bold.font = Some("Carlito".into());
+    let mut italic = DrawingTextRun::new(DrawingText::Text("Second italic".to_owned()));
+    italic.italic = Some(true);
+    italic.color = Some("123456".into());
+    let text_box = DrawingTextBox {
+        transform: DrawingTransform::new(zero, zero, extent, extent),
+        paragraphs: vec![
+            DrawingTextParagraph {
+                alignment: Some(rdocx::Alignment::Right),
+                runs: vec![bold, DrawingTextRun::new(DrawingText::Tab)],
+            },
+            DrawingTextParagraph {
+                alignment: None,
+                runs: vec![italic, DrawingTextRun::new(DrawingText::LineBreak)],
+            },
+        ],
+    };
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(extent, extent, DrawingPayload::TextBox(text_box)),
+        )
+        .unwrap();
+    let bytes = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&bytes).unwrap();
+    let text_box = f254_story(&reopened, StoryKind::TextBox);
+    assert_eq!(text_box.part_name(), header.part_name());
+    let items = reopened.story_items(&text_box).unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(
+        items[0]
+            .text()
+            .unwrap()
+            .as_deref()
+            .unwrap()
+            .starts_with("First & bold")
+    );
+    assert!(
+        items[1]
+            .text()
+            .unwrap()
+            .as_deref()
+            .unwrap()
+            .starts_with("Second italic")
+    );
+    assert_eq!(reopened.text(), original_body);
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let xml = std::str::from_utf8(package.get_part(header.part_name()).unwrap()).unwrap();
+    assert!(
+        xml.contains("<w:b")
+            && xml.contains("<w:i")
+            && xml.contains("<w:tab")
+            && xml.contains("<w:br")
+    );
+    assert!(xml.contains("Carlito") && xml.contains("123456"));
+}
+
+#[test]
+fn word_drawing_rejects_out_of_range_coordinates_before_reserving_ids() {
+    use rdocx::{
+        DrawingGroup, DrawingOptions, DrawingPayload, DrawingPreset, DrawingShape,
+        DrawingTransform, StoryRunPosition,
+    };
+
+    let mut document = Document::new();
+    document.add_paragraph("owner");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let before = document.to_bytes().unwrap();
+    let lo = i64::from(i32::MIN);
+    let hi = i64::from(i32::MAX);
+    let one = Length::emu(1);
+    let shape = |x, y| {
+        DrawingPayload::shape(DrawingShape::new(
+            DrawingPreset::new("rect").unwrap(),
+            DrawingTransform::new(Length::emu(x), Length::emu(y), one, one),
+        ))
+    };
+    let group = |x, y| {
+        DrawingPayload::Group(DrawingGroup {
+            transform: DrawingTransform::new(Length::emu(0), Length::emu(0), one, one),
+            child_x: Length::emu(x),
+            child_y: Length::emu(y),
+            child_width: one,
+            child_height: one,
+            children: vec![shape(0, 0)],
+        })
+    };
+    for options in [
+        DrawingOptions::new(Length::emu(hi + 1), one, shape(0, 0)),
+        DrawingOptions::new(one, Length::emu(hi + 1), shape(0, 0)),
+        DrawingOptions::new(one, one, shape(hi + 1, 0)),
+        DrawingOptions::new(one, one, shape(0, lo - 1)),
+        DrawingOptions::new(one, one, group(lo - 1, 0)),
+        DrawingOptions::new(one, one, group(0, hi + 1)),
+    ] {
+        assert!(document.insert_drawing_at(&position, options).is_err());
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(Length::emu(hi), one, group(lo, hi)),
+        )
+        .unwrap();
+    let xml = document_xml(&mut document);
+    assert!(xml.contains(r#"<wp:docPr id="1""#));
+    assert!(xml.contains(r#"<a:chOff x="-2147483648" y="2147483647""#));
+}
+
+#[test]
+fn word_group_connector_preserves_a_transformed_free_end() {
+    use rdocx::{
+        DrawingConnector, DrawingConnectorPreset, DrawingEndpoint, DrawingGroup, DrawingOptions,
+        DrawingPayload, DrawingPreset, DrawingShape, DrawingTransform, StoryRunPosition,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("group");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let pt = Length::pt;
+    let mut target = DrawingShape::new(
+        DrawingPreset::new("ellipse").unwrap(),
+        DrawingTransform::new(pt(60.0), pt(0.0), pt(30.0), pt(30.0)),
+    );
+    target.key = Some("site".into());
+    target.transform.rotation = 5_400_000;
+    target.transform.flip_horizontal = true;
+    let mut connector = DrawingConnector::new(
+        DrawingConnectorPreset::Bent3,
+        DrawingTransform::new(pt(30.0), pt(15.0), pt(30.0), pt(30.0)),
+    );
+    connector.transform.rotation = 5_400_000;
+    connector.start = Some(DrawingEndpoint::new("site", 6));
+    let group = |connector| DrawingGroup {
+        transform: DrawingTransform::new(pt(0.0), pt(0.0), pt(120.0), pt(60.0)),
+        child_x: pt(0.0),
+        child_y: pt(0.0),
+        child_width: pt(120.0),
+        child_height: pt(60.0),
+        children: vec![
+            DrawingPayload::connector(connector),
+            DrawingPayload::shape(target.clone()),
+        ],
+    };
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(
+                pt(120.0),
+                pt(60.0),
+                DrawingPayload::Group(group(connector.clone())),
+            ),
+        )
+        .unwrap();
+    let mut aligned = connector;
+    let xml = document_xml(&mut document);
+    let start = xml.find("<wps:cNvCnPr>").unwrap();
+    let end = xml[start..].find("</wps:wsp>").unwrap() + start;
+    let connector = &xml[start..end];
+    // Attached site is (75, 0), and the original rotated free end is (30, 45).
+    assert!(connector.contains(r#"<a:xfrm flipH="1""#));
+    assert!(connector.contains(r#"<a:off x="381000" y="0""#));
+    assert!(connector.contains(r#"<a:ext cx="571500" cy="571500""#));
+    assert!(connector.contains(r#"prst="bentConnector3""#));
+    assert!(!connector.contains("<a:endCxn"));
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 0,
+    };
+    let before = document.to_bytes().unwrap();
+    // A replacement free point at (60, 0) collapses only the local Y axis.
+    aligned.transform = DrawingTransform::new(pt(30.0), pt(-30.0), pt(30.0), pt(30.0));
+    let options = |connector| {
+        DrawingOptions::new(pt(120.0), pt(60.0), DrawingPayload::Group(group(connector)))
+    };
+    assert!(
+        document
+            .insert_drawing_at(&position, options(aligned.clone()))
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    aligned.preset = DrawingConnectorPreset::Straight;
+    document
+        .insert_drawing_at(&position, options(aligned))
+        .unwrap();
+    let xml = document_xml(&mut document);
+    assert!(xml.contains(r#"<a:ext cx="190500" cy="0""#));
+}
+
+#[test]
+fn word_group_connector_uses_the_scaled_preset_site() {
+    use rdocx::{
+        DrawingConnector, DrawingConnectorPreset, DrawingEndpoint, DrawingGroup, DrawingOptions,
+        DrawingPayload, DrawingPreset, DrawingShape, DrawingTransform, StoryRunPosition,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("arrow group");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let pt = Length::pt;
+    let mut arrow = DrawingShape::new(
+        DrawingPreset::new("rightArrow").unwrap(),
+        DrawingTransform::new(pt(0.0), pt(0.0), pt(76.0), pt(48.0)),
+    );
+    arrow.key = Some("shaft".into());
+    let mut connector = DrawingConnector::new(
+        DrawingConnectorPreset::Straight,
+        DrawingTransform::new(pt(80.0), pt(20.0), pt(20.0), pt(20.0)),
+    );
+    connector.start = Some(DrawingEndpoint::new("shaft", 0));
+    let nested = DrawingGroup {
+        transform: DrawingTransform::new(pt(0.0), pt(0.0), pt(80.0), pt(60.0)),
+        child_x: pt(0.0),
+        child_y: pt(0.0),
+        child_width: pt(120.0),
+        child_height: pt(60.0),
+        children: vec![
+            DrawingPayload::shape(arrow),
+            DrawingPayload::connector(connector),
+        ],
+    };
+    let root = DrawingGroup {
+        transform: DrawingTransform::new(pt(0.0), pt(0.0), pt(90.0), pt(60.0)),
+        child_x: pt(0.0),
+        child_y: pt(0.0),
+        child_width: pt(120.0),
+        child_height: pt(60.0),
+        children: vec![DrawingPayload::Group(nested)],
+    };
+    document
+        .insert_drawing_at(
+            &position,
+            DrawingOptions::new(pt(90.0), pt(60.0), DrawingPayload::Group(root)),
+        )
+        .unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let xml = document_xml(&mut reopened);
+    let connector = xml.find("<wps:cNvCnPr>").unwrap();
+    // The effective horizontal scale is (90/120) × (80/120) = 1/2.
+    // Word computes the shoulder at 19 pt for this displayed 38 × 48 pt
+    // arrow. The cached connector start is therefore at local (38, 0).
+    assert!(xml[connector..].contains(r#"<a:off x="482600" y="0""#));
+
+    #[cfg(feature = "render")]
+    {
+        use oxml_layout::{PathCommand, PositionedElement};
+        let mut shoulder = None;
+        let mut attached_point = None;
+        let layout = reopened.layout_deterministic().unwrap();
+        for page in &layout.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, transform| match element {
+                PositionedElement::Path(path) if path.fill.is_some() => {
+                    // The third vertex is the arrowhead shoulder on site zero.
+                    if let Some(PathCommand::LineTo(point)) = path.path.commands.get(2) {
+                        shoulder = Some(transform.apply(*point));
+                    }
+                }
+                PositionedElement::Line { start, end, .. }
+                    if start.x != end.x && start.y != end.y =>
+                {
+                    attached_point = Some(transform.apply(*start));
+                }
+                _ => {}
+            });
+        }
+        let shoulder = shoulder.expect("painted arrow shoulder");
+        let attached_point = attached_point.expect("painted connector");
+        assert!((attached_point.x - shoulder.x).abs() < 0.01);
+        assert!((attached_point.y - shoulder.y).abs() < 0.01);
+    }
+}
+
+#[test]
+fn word_group_admits_free_straight_connectors_along_either_axis() {
+    use rdocx::{
+        DrawingConnector, DrawingConnectorPreset, DrawingGroup, DrawingOptions, DrawingPayload,
+        DrawingTransform, StoryRunPosition,
+    };
+    let mut document = Document::new();
+    document.add_paragraph("aligned connectors");
+    let position = StoryRunPosition {
+        location: document.paragraph_story_location(0).unwrap().unwrap(),
+        run_index: 1,
+    };
+    let pt = Length::pt;
+    let line = |preset, x, y, w, h| {
+        DrawingPayload::connector(DrawingConnector::new(
+            preset,
+            DrawingTransform::new(pt(x), pt(y), pt(w), pt(h)),
+        ))
+    };
+    let options = |children| {
+        DrawingOptions::new(
+            pt(60.0),
+            pt(60.0),
+            DrawingPayload::Group(DrawingGroup {
+                transform: DrawingTransform::new(pt(0.0), pt(0.0), pt(60.0), pt(60.0)),
+                child_x: pt(0.0),
+                child_y: pt(0.0),
+                child_width: pt(60.0),
+                child_height: pt(60.0),
+                children,
+            }),
+        )
+    };
+    let before = document.to_bytes().unwrap();
+    let root_with_collapsed_transform = DrawingOptions::new(
+        pt(20.0),
+        pt(10.0),
+        line(DrawingConnectorPreset::Straight, 0.0, 0.0, 20.0, 0.0),
+    );
+    assert!(
+        document
+            .insert_drawing_at(&position, root_with_collapsed_transform)
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    for rejected in [
+        line(DrawingConnectorPreset::Straight, 5.0, 5.0, 0.0, 0.0),
+        line(DrawingConnectorPreset::Bent3, 5.0, 5.0, 20.0, 0.0),
+        line(DrawingConnectorPreset::Bent3, 5.0, 5.0, 0.0, 15.0),
+    ] {
+        assert!(
+            document
+                .insert_drawing_at(&position, options(vec![rejected]))
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    document
+        .insert_drawing_at(
+            &position,
+            options(vec![
+                line(DrawingConnectorPreset::Straight, 5.0, 5.0, 20.0, 0.0),
+                line(DrawingConnectorPreset::Line, 30.0, 10.0, 0.0, 15.0),
+            ]),
+        )
+        .unwrap();
+    let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let xml = document_xml(&mut reopened);
+    assert!(xml.contains(r#"<wp:docPr id="1""#));
+    assert!(xml.contains(r#"<a:ext cx="254000" cy="0""#));
+    assert!(xml.contains(r#"<a:ext cx="0" cy="190500""#));
+    assert!(!xml.contains("<a:stCxn"));
+    assert!(!xml.contains("<a:endCxn"));
+
+    #[cfg(feature = "render")]
+    {
+        let mut spans = Vec::new();
+        let layout = reopened.layout_deterministic().unwrap();
+        for page in &layout.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, transform| {
+                if let oxml_layout::PositionedElement::Line { start, end, .. } = element {
+                    let start = transform.apply(*start);
+                    let end = transform.apply(*end);
+                    spans.push((end.x - start.x, end.y - start.y));
+                }
+            });
+        }
+        assert_eq!(spans, [(20.0, 0.0), (0.0, 15.0)]);
+    }
+}

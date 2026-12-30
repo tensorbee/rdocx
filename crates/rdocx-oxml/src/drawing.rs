@@ -23,6 +23,8 @@ pub mod drawing_ns {
     pub const PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
     pub const C: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
     pub const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    pub const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    pub const WPG: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
 }
 
 /// Horizontal relative-from for anchor positioning.
@@ -1581,13 +1583,14 @@ fn parse_alternate_content_admitted_depth(
 
 const WP14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing";
 
-const WPS_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
-const WPG_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
+const WPS_NS: &str = drawing_ns::WPS;
+const WPG_NS: &str = drawing_ns::WPG;
 const WPC_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas";
 const DGM_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
 const DGM_STRICT_NS: &str = "http://purl.oclc.org/ooxml/drawingml/diagram";
 const DSP_NS: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
-const MAX_GROUP_SHAPE_DEPTH: usize = 8;
+/// Maximum number of WordprocessingGroup owners on one drawing path.
+pub const MAX_GROUP_SHAPE_DEPTH: usize = 8;
 const MAX_DIAGRAM_SHAPES: usize = 256;
 
 fn is_diagram_ns(ns: &ResolveResult<'_>) -> bool {
@@ -4642,7 +4645,10 @@ impl CT_Anchor {
             return Ok(());
         }
 
-        let payload = drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?;
+        let payload = match style.and_then(|style| style.word_payload) {
+            Some(payload) => payload,
+            None => drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?,
+        };
         if let Some(capture) = capture {
             capture.admit_namespace(0)?;
         }
@@ -5160,7 +5166,10 @@ impl CT_Inline {
             return Ok(());
         }
 
-        let payload = drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?;
+        let payload = match style.and_then(|style| style.word_payload) {
+            Some(payload) => payload,
+            None => drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?,
+        };
         if let Some(capture) = capture {
             capture.admit_namespace(0)?;
         }
@@ -5219,6 +5228,7 @@ impl CT_Inline {
 enum DrawingPayload<'a> {
     Picture(&'a str),
     Chart(&'a str),
+    Word { uri: &'a str, xml: &'a [u8] },
 }
 
 fn drawing_payload<'a>(
@@ -5687,6 +5697,7 @@ fn capture_ns_element(reader: &mut NsReader<&[u8]>, start: &BytesStart<'_>) -> R
 struct PictureWriteStyle<'a> {
     properties: Option<&'a oxml_drawing::shape_props::CT_ShapeProperties>,
     allow_overlap: Option<bool>,
+    word_payload: Option<DrawingPayload<'a>>,
 }
 
 /// Write the `a:graphic` payload shared by inline and anchored drawings.
@@ -5712,6 +5723,7 @@ fn write_graphic_element<W: std::io::Write>(
         match payload {
             DrawingPayload::Picture(_) => drawing_ns::PIC,
             DrawingPayload::Chart(_) => drawing_ns::C,
+            DrawingPayload::Word { uri, .. } => uri,
         },
     )?;
     gd.write(writer, false)?;
@@ -5722,6 +5734,13 @@ fn write_graphic_element<W: std::io::Write>(
         chart.push("xmlns:r", drawing_ns::R)?;
         chart.push("r:id", chart_rel_id)?;
         chart.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:graphicData")))?;
+        writer.write_event(Event::End(BytesEnd::new("a:graphic")))?;
+        return Ok(());
+    }
+
+    if let DrawingPayload::Word { xml, .. } = payload {
+        writer.get_mut().write_all(xml)?;
         writer.write_event(Event::End(BytesEnd::new("a:graphicData")))?;
         writer.write_event(Event::End(BytesEnd::new("a:graphic")))?;
         return Ok(());
@@ -6089,6 +6108,7 @@ impl CT_Drawing {
         let style = Some(PictureWriteStyle {
             properties,
             allow_overlap,
+            word_payload: None,
         });
         let mut writer = Writer::new(Vec::new());
         if let Some(anchor) = &mut self.anchor {
@@ -6099,6 +6119,32 @@ impl CT_Drawing {
             inline.raw_xml = Some(writer.into_inner());
         }
         Ok(())
+    }
+
+    /// Wrap a serialized, typed WordprocessingShape or WordprocessingGroup in
+    /// this drawing's existing inline or anchor frame.
+    #[doc(hidden)]
+    pub fn write_authored_word_payload(
+        &self,
+        writer: &mut Writer<Vec<u8>>,
+        group: bool,
+        xml: &[u8],
+    ) -> Result<()> {
+        let style = Some(PictureWriteStyle {
+            properties: None,
+            allow_overlap: None,
+            word_payload: Some(DrawingPayload::Word {
+                uri: if group { WPG_NS } else { WPS_NS },
+                xml,
+            }),
+        });
+        match (&self.anchor, &self.inline) {
+            (Some(anchor), None) => anchor.to_xml_in(writer, None, None, style),
+            (None, Some(inline)) => inline.to_xml_in(writer, None, None, style),
+            _ => Err(crate::OxmlError::InvalidValue(
+                "expected one Word drawing frame".into(),
+            )),
+        }
     }
 
     pub fn inline(inline: CT_Inline) -> Self {

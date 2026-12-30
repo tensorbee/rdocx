@@ -3916,6 +3916,22 @@ painted supported record means unsupported format. This is a raster
 subset, not vector output or exact GDI parity. Continuous mapping, affine
 stroke width, pixel-centre crop sampling and edge coverage are approximations.
 
+New Word shapes, text boxes, groups and connectors use the same qualified
+layout projections as imported drawings. A group preserves child order
+and scales its child coordinate frame. The root wrapper controls inline
+or anchored placement and outer extent. The root DrawingML offset is
+retained, and nested DrawingML offsets place their groups within their
+parent frame. Child flips and rotation precede the parent scale on each
+axis, including on imported groups with unequal parent scales. A connector
+retains its declared line or bent preset. An attached
+end uses the preset site evaluated at the cumulative displayed aspect
+ratio, then mapped back to child coordinates for the sibling's flips and
+rotation. A free end keeps its point from the submitted connector
+transform. A grouped straight connector can span one collapsed axis. A
+point connector is refused. The bent preset path evaluator requires positive
+width and height. Text boxes
+project their own rich paragraph story under the drawing owner.
+
 Word picture diagnostics use actual inline, anchor and resolved VML emission
 owners. `WordLayoutResult::picture_draw_owners` retains image relationship and
 optional related-story relationship ids. Media hashes and unused image-map

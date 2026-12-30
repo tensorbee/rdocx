@@ -834,3 +834,28 @@ def mail_merge_package_signatures() -> None:
     assert_type(kind, Literal["embedded", "external"])
     assert_type(snapshot, MailMergePackageOptions | None)
     assert_type(removed, bool)
+
+
+def word_drawing_authoring_contract(owner: Document, position: StoryRunPosition) -> None:
+    from rdocx import (
+        DrawingConnector,
+        DrawingEndpoint,
+        DrawingGroup,
+        DrawingOptions,
+        DrawingShape,
+        DrawingTextBox,
+        DrawingTextParagraph,
+        DrawingTextRun,
+        DrawingTransform,
+    )
+
+    transform = DrawingTransform(0, 0, 406_400, 406_400)
+    text_box = DrawingTextBox(transform, [DrawingTextParagraph([
+        DrawingTextRun("Word", bold=True),
+        DrawingTextRun(kind="tab", italic=True),
+        DrawingTextRun(None, kind="line_break"),
+    ])])
+    shape = DrawingShape("rect", transform, key="target")
+    connector = DrawingConnector("line", transform, end=DrawingEndpoint("target", 1))
+    group = DrawingGroup(transform, 0, 0, 406_400, 406_400, [text_box, connector, shape])
+    owner.insert_drawing_at(position, DrawingOptions(406_400, 406_400, group))

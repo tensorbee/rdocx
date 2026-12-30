@@ -1552,6 +1552,16 @@ existing crop fraction inputs. Omitted anchor options create an inline
 picture. Present anchored controls select an offset or alignment per axis.
 Explicit no-fill and no-line remain distinct from omission.
 
+Python `Document.insert_drawing_at(position, drawing)` and WASM
+`WasmDocument.insertDrawingAt(position, drawing)` take the same checked
+story positions as picture insertion. Their typed drawing values support
+preset shapes, rich paragraph and run text boxes, ordered groups with
+local coordinate frames, and free or sibling-attached connectors. The
+bindings use integer EMUs for geometry and sizes, and reject unsupported
+children, foreign positions, and invalid endpoints before publication.
+An empty rich text box writes one paragraph. Existing text box append
+behavior remains available.
+
 ### Checked presentation surfaces
 
 `Row.cells` returns a tuple of checked live cell views.

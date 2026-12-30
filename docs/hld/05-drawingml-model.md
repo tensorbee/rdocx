@@ -51,6 +51,19 @@ Choice. Replacement edits every copy of it. Other unsupported producer branches 
 opaque unless the facade authors the complete fragment. See
 `03-architecture.md` and `10-bindings-spec.md`.
 
+The typed Word drawing entry point writes `wps:wsp` for a shape, rich
+text box or connector, and `wpg:wgp` for a group. The run carries a
+namespace-resolvable `mc:Choice` inside `mc:AlternateContent`. Rich
+root text boxes keep their modeled VML fallback. Shapes, connectors
+and groups carry the modern choice alone. Nested groups use `wpg:grpSp` and preserve the child frame and input order. The outer
+`wp:docPr` owns the root identity. Grouped shapes carry their own
+`wps:cNvPr` ahead of the shape or connector branch. Connector ends
+name a sibling shape ID and a valid site in its qualified preset.
+A free end emits no reference. Rich text boxes keep their ordered Word
+paragraphs and runs in `w:txbxContent`. An empty box writes one empty
+paragraph. The root text-box compatibility choice and fallback carry
+the same authored paragraphs.
+
 Cross-document body-fragment import treats each selected picture or chart
 drawing as the root of a part-local relationship closure. It assigns fresh
 package-global drawing identities, rewrites only schema-owned relationship

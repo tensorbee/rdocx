@@ -30296,3 +30296,83 @@ def test_word_picture_binding_checks_position_generation():
     ):
         assert marker in cell_xml
     assert len(rdocx.Document.from_bytes(result).pictures()) == 1
+
+
+def test_word_drawing_binding_preserves_cell_group_and_endpoints():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body visible")
+    document.add_table(1, 1).cell(0, 0).paragraphs[0].text = "cell visible"
+    item = next(
+        item for item in document.story_items
+        if item.story.kind == "table_cell" and item.kind == "paragraph"
+    )
+    position = rdocx.StoryRunPosition(item=item, run_index=1)
+    extent = 406_400
+    transform = rdocx.DrawingTransform(0, 0, extent, extent)
+    shape = rdocx.DrawingShape("rect", transform, key="right-29")
+    text_box = rdocx.DrawingTextBox(
+        transform,
+        [rdocx.DrawingTextParagraph([
+            rdocx.DrawingTextRun("box story", bold=True),
+            rdocx.DrawingTextRun(kind="tab", italic=True),
+            rdocx.DrawingTextRun(None, kind="line_break", underline=True),
+        ])],
+    )
+    connector = rdocx.DrawingConnector(
+        "line", transform, end=rdocx.DrawingEndpoint("right-29", 1),
+    )
+    horizontal = rdocx.DrawingTransform(0, 50_000, 100_000, 0)
+    vertical = rdocx.DrawingTransform(150_000, 0, 0, 90_000)
+    lines = [rdocx.DrawingConnector("straightConnector1", horizontal), rdocx.DrawingConnector("line", vertical)]
+    group = rdocx.DrawingGroup(transform, -1_000, 0, extent, extent, [text_box, connector, *lines, shape])
+    options = rdocx.DrawingOptions(extent, extent, group)
+    before = document.to_bytes()
+    foreign = rdocx.Document.from_bytes(before)
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        foreign.insert_drawing_at(position, options)
+    assert foreign.to_bytes() == before
+    with pytest.raises(TypeError):
+        rdocx.DrawingGroup(transform, 0, 0, extent, extent, [object()])
+    with pytest.raises(ValueError):
+        rdocx.DrawingTransform("0", 0, extent, extent)
+    with pytest.raises(ValueError):
+        rdocx.DrawingTextRun()
+    with pytest.raises(ValueError):
+        rdocx.DrawingTextRun("unexpected", kind="tab")
+    with pytest.raises(ValueError):
+        rdocx.DrawingTransform(1 << 31, 0, extent, extent)
+    with pytest.raises(ValueError):
+        rdocx.DrawingOptions(extent, 1 << 31, shape)
+    with pytest.raises(ValueError):
+        rdocx.DrawingGroup(transform, 0, -(1 << 31) - 1, extent, extent, [shape])
+    rdocx.DrawingTransform(-(1 << 31), (1 << 31) - 1, 1, (1 << 31) - 1)
+    with pytest.raises(ValueError, match="sibling"):
+        document.insert_drawing_at(position, rdocx.DrawingOptions(extent, extent, connector))
+    assert document.to_bytes() == before
+    for invalid in (
+        rdocx.DrawingConnector("straightConnector1", rdocx.DrawingTransform(0, 0, 0, 0)),
+        rdocx.DrawingConnector("bentConnector3", horizontal),
+        rdocx.DrawingShape("rect", vertical),
+    ):
+        group_with_invalid = rdocx.DrawingGroup(transform, 0, 0, extent, extent, [invalid])
+        with pytest.raises(ValueError):
+            document.insert_drawing_at(position, rdocx.DrawingOptions(extent, extent, group_with_invalid))
+        assert document.to_bytes() == before
+    document.insert_drawing_at(position, options)
+    saved = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(saved)
+    assert any(item.story.kind == "text_box" and (item.text or "").startswith("box story") for item in reopened.story_items)
+    with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+        xml = archive.read("word/document.xml")
+    cell = xml.split(b"<w:tc>", 1)[1].split(b"</w:tc>", 1)[0]
+    assert b"cell visible" in cell and b"box story" in cell
+    assert b"body visible" not in cell
+    assert b"<w:tab" in cell and b"<w:br" in cell
+    assert b'<a:ext cx="100000" cy="0"' in cell
+    assert b'<a:ext cx="0" cy="90000"' in cell
+    assert cell.index(b"<wps:txbx>") < cell.index(b"<wps:cNvCnPr") < cell.index(b'prst="rect"', cell.index(b"<wps:cNvCnPr"))
+    end_id = re.search(rb'<a:endCxn id="(\d+)" idx="1"', cell).group(1)
+    shape_id = re.findall(rb'<wps:cNvPr id="(\d+)"', cell)[-1]
+    assert shape_id == end_id and b"right-29" not in cell

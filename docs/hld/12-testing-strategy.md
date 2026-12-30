@@ -6329,6 +6329,16 @@ class and its public members, including the position getters. The final
 integrated gates are installed wheel and Node and browser package checks plus
 the pinned Word geometry and deterministic raster comparison.
 
+F-298 checks the checked story drawing entry point through native, Python,
+and WASM APIs. Two differently shaped children and an intervening connector
+distinguish local endpoint ID lookup from vector order. Rich text in a
+header keeps two separate styled paragraphs. The binding fixtures use actual
+cell paragraph owners and check the internal text-box story after reopening.
+Foreign owners, a detached connector reference, malformed values, and stale
+WASM positions exercise refusal without changing document bytes. The final
+integrated gates cover installed wheels and npm, exact package exports, and
+the pinned Word geometry, ownership, and rendering comparisons.
+
 Paired text-box controls inspect every physical counterpart, unequal typed run formatting, descendant cells, unselected owners and comment closure. Genuine logical counts, zero matches, asymmetric mapping, foreign MC and late failure determine atomicity. Passing a substring assertion or one selected branch never substitutes for complete physical-copy evidence.
 
 Selected slide-import regression controls cover caller order, duplicate and

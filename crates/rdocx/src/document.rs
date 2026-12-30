@@ -733,6 +733,298 @@ pub struct PictureAppearance {
     pub layout_in_cell: Option<bool>,
 }
 
+/// A checked Word drawing, including its physical inline or floating frame.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingOptions {
+    pub width: Length,
+    pub height: Length,
+    pub anchor: Option<PictureAnchor>,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub title: Option<String>,
+    pub decorative: bool,
+    pub payload: DrawingPayload,
+}
+
+impl DrawingOptions {
+    pub fn new(width: Length, height: Length, payload: DrawingPayload) -> Self {
+        Self {
+            width,
+            height,
+            anchor: None,
+            name: None,
+            description: None,
+            title: None,
+            decorative: false,
+            payload,
+        }
+    }
+}
+
+/// Ordered child geometry in the coordinates of its parent drawing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DrawingTransform {
+    pub x: Length,
+    pub y: Length,
+    pub width: Length,
+    pub height: Length,
+    /// Clockwise rotation in 1/60,000 degree units.
+    pub rotation: i32,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
+}
+
+impl DrawingTransform {
+    pub fn new(x: Length, y: Length, width: Length, height: Length) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+            rotation: 0,
+            flip_horizontal: false,
+            flip_vertical: false,
+        }
+    }
+}
+
+/// Qualified preset geometry with optional DrawingML adjustment values.
+pub use oxml_drawing::geometry::CT_PresetGeometry2D as DrawingPreset;
+
+/// Word payload allowed at a story run boundary or as a group child.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingPayload {
+    Shape(Box<DrawingShape>),
+    TextBox(DrawingTextBox),
+    Group(DrawingGroup),
+    Connector(Box<DrawingConnector>),
+}
+
+/// An ordinary shape. Its key is for connector lookup and stays out of XML.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingShape {
+    pub preset: DrawingPreset,
+    pub transform: DrawingTransform,
+    pub key: Option<String>,
+    pub fill: Option<oxml_drawing::fill::Fill>,
+    pub line: Option<oxml_drawing::line::CT_LineProperties>,
+    pub outer_shadow: Option<oxml_drawing::effect::CT_OuterShadowEffect>,
+}
+
+impl DrawingShape {
+    pub fn new(preset: DrawingPreset, transform: DrawingTransform) -> Self {
+        Self {
+            preset,
+            transform,
+            key: None,
+            fill: None,
+            line: None,
+            outer_shadow: None,
+        }
+    }
+}
+
+/// A rich Word text box with local geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingTextBox {
+    pub transform: DrawingTransform,
+    pub paragraphs: Vec<DrawingTextParagraph>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DrawingTextParagraph {
+    pub alignment: Option<crate::Alignment>,
+    pub runs: Vec<DrawingTextRun>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingTextRun {
+    pub content: DrawingText,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<bool>,
+    pub font: Option<String>,
+    pub size: Option<Length>,
+    pub color: Option<String>,
+}
+
+impl DrawingTextRun {
+    pub fn new(content: DrawingText) -> Self {
+        Self {
+            content,
+            bold: None,
+            italic: None,
+            underline: None,
+            font: None,
+            size: None,
+            color: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingText {
+    Text(String),
+    Tab,
+    LineBreak,
+}
+
+/// A group with independent outer and child coordinate frames.
+///
+/// The root group's inline or anchored wrapper supplies placement and extent.
+/// Its DrawingML offset is retained. A nested group's offset places it in its
+/// parent's child frame.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingGroup {
+    pub transform: DrawingTransform,
+    pub child_x: Length,
+    pub child_y: Length,
+    pub child_width: Length,
+    pub child_height: Length,
+    pub children: Vec<DrawingPayload>,
+}
+
+/// The admitted line and bent DrawingML connector geometries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawingConnectorPreset {
+    Line,
+    Straight,
+    Bent2,
+    Bent3,
+    Bent4,
+    Bent5,
+}
+
+impl DrawingConnectorPreset {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "line" => Some(Self::Line),
+            "straightConnector1" => Some(Self::Straight),
+            "bentConnector2" => Some(Self::Bent2),
+            "bentConnector3" => Some(Self::Bent3),
+            "bentConnector4" => Some(Self::Bent4),
+            "bentConnector5" => Some(Self::Bent5),
+            _ => None,
+        }
+    }
+
+    fn minimum_extent(self) -> i64 {
+        if matches!(self, Self::Line | Self::Straight) {
+            0
+        } else {
+            1
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Line => "line",
+            Self::Straight => "straightConnector1",
+            Self::Bent2 => "bentConnector2",
+            Self::Bent3 => "bentConnector3",
+            Self::Bent4 => "bentConnector4",
+            Self::Bent5 => "bentConnector5",
+        }
+    }
+}
+
+/// A connector with free or sibling-attached ends.
+///
+/// An attached end uses the sibling site after its local flips and rotation.
+/// A free end keeps its point from the submitted transform. A grouped
+/// straight connector can span one collapsed axis. Root connectors and bent
+/// presets require positive extents on both axes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingConnector {
+    pub preset: DrawingConnectorPreset,
+    pub transform: DrawingTransform,
+    pub stroke: Option<oxml_drawing::line::CT_LineProperties>,
+    pub start: Option<DrawingEndpoint>,
+    pub end: Option<DrawingEndpoint>,
+}
+
+impl DrawingConnector {
+    pub fn new(preset: DrawingConnectorPreset, transform: DrawingTransform) -> Self {
+        Self {
+            preset,
+            transform,
+            stroke: None,
+            start: None,
+            end: None,
+        }
+    }
+}
+
+impl DrawingConnector {
+    fn resolve_attachment_points(
+        &mut self,
+        sites: &HashMap<String, Vec<oxml_layout::Point>>,
+    ) -> Result<()> {
+        let transform = self.transform;
+        let endpoint = |end: Option<&DrawingEndpoint>, fallback: oxml_layout::Point| match end {
+            None => Ok(fallback),
+            Some(end) => sites
+                .get(&end.key)
+                .and_then(|points| points.get(end.site as usize))
+                .copied()
+                .ok_or_else(|| {
+                    Error::Other(
+                        "drawing connector requires a valid site on a sibling shape".into(),
+                    )
+                }),
+        };
+        let start = endpoint(self.start.as_ref(), transform.map_point(0.0, 0.0))?;
+        let finish = endpoint(
+            self.end.as_ref(),
+            transform.map_point(
+                transform.width.to_emu() as f64,
+                transform.height.to_emu() as f64,
+            ),
+        )?;
+        let round = |value: f64| -> Result<i64> {
+            let rounded = value.round();
+            if !(f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&rounded) {
+                return Err(Error::Other(
+                    "drawing connector endpoint is outside the Word range".into(),
+                ));
+            }
+            Ok(rounded as i64)
+        };
+        let (x1, y1) = (round(start.x)?, round(start.y)?);
+        let (x2, y2) = (round(finish.x)?, round(finish.y)?);
+        if x1 == x2 && y1 == y2 {
+            return Err(Error::Other("drawing connector endpoints coincide".into()));
+        }
+        let mut transformed = DrawingTransform::new(
+            Length::emu(x1.min(x2)),
+            Length::emu(y1.min(y2)),
+            Length::emu((x2 - x1).abs()),
+            Length::emu((y2 - y1).abs()),
+        );
+        transformed.flip_horizontal = x1 > x2;
+        transformed.flip_vertical = y1 > y2;
+        transformed.checked_xml(self.preset.minimum_extent())?;
+        self.transform = transformed;
+        Ok(())
+    }
+}
+
+/// An attached connection end on a sibling shape in the same group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawingEndpoint {
+    pub key: String,
+    pub site: u32,
+}
+
+impl DrawingEndpoint {
+    pub fn new(key: impl Into<String>, site: u32) -> Self {
+        Self {
+            key: key.into(),
+            site,
+        }
+    }
+}
+
 struct StagedPictureInsertion {
     candidate: Box<Document>,
     relationship: String,
@@ -1447,14 +1739,7 @@ fn authored_text_box_alternate_content(
             "<a:ext cx=\"{width}\" cy=\"{height}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}</wps:spPr>",
             "<wps:txbx><w:txbxContent><w:p><w:r><w:t xml:space=\"preserve\">{escaped}</w:t></w:r></w:p></w:txbxContent></wps:txbx>",
             "<wps:bodyPr vert=\"{direction}\"/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>",
-            "<mc:Fallback><w:pict><v:shapetype id=\"rdocx-textbox-type-{drawing_id}\" coordsize=\"21600,21600\" ",
-            "o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/>",
-            "<v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>",
-            "<v:shape id=\"rdocx-textbox-{drawing_id}\" type=\"#rdocx-textbox-type-{drawing_id}\" ",
-            "style=\"position:absolute;width:{width_pt}pt;height:{height_pt}pt;rotation:{rotation_degrees}\" ",
-            "fillcolor=\"#{vml_fill}\"><v:textbox style=\"{vml_direction}\"><w:txbxContent><w:p><w:r>",
-            "<w:t xml:space=\"preserve\">{escaped}</w:t></w:r></w:p>",
-            "</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent>"
+            "{fallback}</mc:AlternateContent>"
         ),
         behind = u8::from(anchor.behind_text),
         horizontal = horizontal,
@@ -1466,7 +1751,6 @@ fn authored_text_box_alternate_content(
         rotation = rotation,
         fill = fill,
         direction = direction,
-        vml_direction = vml_direction,
         escaped = escaped,
         relative_height = anchor.relative_height,
         dist_t = anchor.distance_top.to_emu(),
@@ -1475,12 +1759,492 @@ fn authored_text_box_alternate_content(
         dist_r = anchor.distance_right.to_emu(),
         relative_h = ST_RelativeFromH::from(anchor.horizontal_relative_from).to_str(),
         relative_v = ST_RelativeFromV::from(anchor.vertical_relative_from).to_str(),
-        width_pt = options.width.to_pt(),
-        height_pt = options.height.to_pt(),
-        rotation_degrees = options.rotation_degrees,
-        vml_fill = options.fill_color.as_deref().unwrap_or("FFFFFF"),
+        fallback = authored_text_box_fallback(
+            drawing_id,
+            options.width,
+            options.height,
+            options.rotation_degrees,
+            vml_direction,
+            options.fill_color.as_deref().unwrap_or("FFFFFF"),
+            &format!("<w:p><w:r><w:t xml:space=\"preserve\">{escaped}</w:t></w:r></w:p>"),
+        ),
     );
     Ok(xml.into_bytes())
+}
+
+fn authored_text_box_fallback(
+    drawing_id: u32,
+    width: Length,
+    height: Length,
+    rotation_degrees: f64,
+    vml_direction: &str,
+    vml_fill: &str,
+    paragraphs: &str,
+) -> String {
+    format!(
+        concat!(
+            "<mc:Fallback><w:pict>",
+            "<v:shapetype id=\"rdocx-textbox-type-{drawing_id}\" coordsize=\"21600,21600\" ",
+            "o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/>",
+            "<v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>",
+            "<v:shape id=\"rdocx-textbox-{drawing_id}\" type=\"#rdocx-textbox-type-{drawing_id}\" ",
+            "style=\"position:absolute;width:{width_pt}pt;height:{height_pt}pt;rotation:{rotation_degrees}\" ",
+            "fillcolor=\"#{vml_fill}\"><v:textbox style=\"{vml_direction}\"><w:txbxContent>{paragraphs}",
+            "</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback>"
+        ),
+        drawing_id = drawing_id,
+        width_pt = width.to_pt(),
+        height_pt = height.to_pt(),
+        rotation_degrees = rotation_degrees,
+        vml_fill = vml_fill,
+        vml_direction = vml_direction,
+        paragraphs = paragraphs,
+    )
+}
+
+impl DrawingTransform {
+    fn checked_xml(self, minimum_extent: i64) -> Result<oxml_drawing::xfrm::CT_Transform2D> {
+        use oxml_drawing::xfrm::{CT_Point2D, CT_PositiveSize2D, CT_Transform2D};
+        let mut transform = CT_Transform2D::default();
+        transform.offset = Some(CT_Point2D {
+            x: checked_drawing_offset(self.x.to_emu())?,
+            y: checked_drawing_offset(self.y.to_emu())?,
+        });
+        if !(0..21_600_000).contains(&self.rotation) {
+            return Err(Error::Other(
+                "drawing rotation must be in 0..=21599999".into(),
+            ));
+        }
+        transform.rotation = oxml_core::units::Angle(self.rotation);
+        transform.flip_horizontal = self.flip_horizontal;
+        transform.flip_vertical = self.flip_vertical;
+        transform.extent = Some(CT_PositiveSize2D {
+            cx: checked_drawing_extent(self.width, minimum_extent)?,
+            cy: checked_drawing_extent(self.height, minimum_extent)?,
+        });
+        Ok(transform)
+    }
+
+    fn map_point(self, x: f64, y: f64) -> oxml_layout::Point {
+        use oxml_layout::{Point, Transform};
+        let w = self.width.to_emu() as f64;
+        let h = self.height.to_emu() as f64;
+        let p = Point {
+            x: if self.flip_horizontal { w - x } else { x },
+            y: if self.flip_vertical { h - y } else { y },
+        };
+        let rotated =
+            Transform::rotate_about(f64::from(self.rotation) / 60_000.0, w / 2.0, h / 2.0).apply(p);
+        Point {
+            x: rotated.x + self.x.to_emu() as f64,
+            y: rotated.y + self.y.to_emu() as f64,
+        }
+    }
+}
+
+fn checked_drawing_extent(length: Length, minimum: i64) -> Result<oxml_core::units::Emu> {
+    let value = length.to_emu();
+    if !(minimum..=i64::from(i32::MAX)).contains(&value) {
+        return Err(Error::Other(format!(
+            "drawing extents must be in {minimum}..=2147483647 EMUs"
+        )));
+    }
+    Ok(oxml_core::units::Emu(value))
+}
+
+fn checked_drawing_offset(value: i64) -> Result<oxml_core::units::Emu> {
+    i32::try_from(value)
+        .map(|value| oxml_core::units::Emu(i64::from(value)))
+        .map_err(|_| Error::Other("drawing offsets must fit in a signed 32-bit EMU".into()))
+}
+
+fn word_drawing_properties(
+    preset: DrawingPreset,
+    transform: DrawingTransform,
+    appearance: PictureAppearance,
+    minimum_extent: i64,
+) -> Result<oxml_drawing::shape_props::CT_ShapeProperties> {
+    // Exercise the existing relationship and appearance admission checks.
+    let checked = styled_picture_properties(
+        &PictureOptions {
+            width: Length::emu(transform.width.to_emu().max(1)),
+            height: Length::emu(transform.height.to_emu().max(1)),
+            crop: None,
+            anchor: None,
+            name: None,
+            description: None,
+            title: None,
+            decorative: false,
+        },
+        appearance,
+    )?;
+    let mut properties = checked.unwrap_or_default();
+    properties.transform = Some(transform.checked_xml(minimum_extent)?);
+    DrawingPreset::new(&preset.preset).map_err(|error| Error::Other(error.to_string()))?;
+    properties.preset_geometry = Some(preset);
+    Ok(properties)
+}
+
+impl DrawingTextBox {
+    fn paragraph_xml(&self) -> Result<Vec<u8>> {
+        let mut writer = Writer::new(Vec::new());
+        if self.paragraphs.is_empty() {
+            CT_P::new().to_xml(&mut writer)?;
+        }
+        for paragraph in &self.paragraphs {
+            let mut block = CT_P::new();
+            let mut target = crate::Paragraph::detached(&mut block);
+            if let Some(alignment) = paragraph.alignment {
+                target.set_alignment(alignment);
+            }
+            for run in &paragraph.runs {
+                let text = match &run.content {
+                    DrawingText::Text(text) => {
+                        oxml_core::xml::reject_non_xml_characters("drawing text", text)?;
+                        if text.contains(['\t', '\r', '\n']) {
+                            return Err(Error::Other(
+                                "drawing text needs an explicit tab or line break".into(),
+                            ));
+                        }
+                        text.as_str()
+                    }
+                    _ => "",
+                };
+                let mut new_run = target.add_run(text);
+                match run.content {
+                    DrawingText::Text(_) => {}
+                    DrawingText::Tab => new_run.add_tab(),
+                    DrawingText::LineBreak => new_run.add_break(crate::BreakKind::Line),
+                }
+                new_run.set_bold_value(run.bold);
+                new_run.set_italic_value(run.italic);
+                if let Some(underline) = run.underline {
+                    new_run.set_underline(underline);
+                }
+                if let Some(font) = &run.font {
+                    oxml_core::xml::reject_non_xml_characters("drawing font", font)?;
+                    new_run.set_font(font);
+                }
+                if let Some(size) = run.size {
+                    if !(0.5..=819.0).contains(&size.to_pt()) {
+                        return Err(Error::Other(
+                            "drawing text size is outside the Word range".into(),
+                        ));
+                    }
+                    new_run.set_size(size.to_pt());
+                }
+                if let Some(color) = &run.color {
+                    if !is_rgb_hex(color) {
+                        return Err(Error::Other(
+                            "drawing text color must have six hexadecimal digits".into(),
+                        ));
+                    }
+                    new_run.set_color(color);
+                }
+            }
+            drop(target);
+            block.to_xml(&mut writer)?;
+        }
+        Ok(writer.into_inner())
+    }
+}
+
+impl DrawingGroup {
+    fn group_transform(&self) -> Result<oxml_drawing::xfrm::CT_Transform2D> {
+        use oxml_drawing::xfrm::{CT_Point2D, CT_PositiveSize2D};
+        let mut transform = self.transform.checked_xml(1)?;
+        transform.child_offset = Some(CT_Point2D {
+            x: checked_drawing_offset(self.child_x.to_emu())?,
+            y: checked_drawing_offset(self.child_y.to_emu())?,
+        });
+        transform.child_extent = Some(CT_PositiveSize2D {
+            cx: checked_drawing_extent(self.child_width, 1)?,
+            cy: checked_drawing_extent(self.child_height, 1)?,
+        });
+        Ok(transform)
+    }
+}
+
+impl DrawingPayload {
+    pub fn shape(shape: DrawingShape) -> Self {
+        Self::Shape(Box::new(shape))
+    }
+
+    pub fn connector(connector: DrawingConnector) -> Self {
+        Self::Connector(Box::new(connector))
+    }
+
+    fn validate(
+        &mut self,
+        keys: &mut HashSet<String>,
+        sites: &HashMap<String, Vec<oxml_layout::Point>>,
+        group_depth: usize,
+        (parent_sx, parent_sy): (f64, f64),
+    ) -> Result<()> {
+        match self {
+            Self::Shape(shape) => {
+                if let Some(key) = &shape.key
+                    && (key.is_empty() || !keys.insert(key.clone()))
+                {
+                    return Err(Error::Other(
+                        "drawing shape key is empty or duplicated".into(),
+                    ));
+                }
+                word_drawing_properties(
+                    shape.preset.clone(),
+                    shape.transform,
+                    PictureAppearance {
+                        fill: shape.fill.clone(),
+                        line: shape.line.clone(),
+                        outer_shadow: shape.outer_shadow.clone(),
+                        ..PictureAppearance::default()
+                    },
+                    1,
+                )?;
+            }
+            Self::TextBox(text_box) => {
+                text_box.transform.checked_xml(1)?;
+                text_box.paragraph_xml()?;
+            }
+            Self::Group(group) => {
+                if group.children.is_empty()
+                    || group_depth >= rdocx_oxml::drawing::MAX_GROUP_SHAPE_DEPTH
+                {
+                    return Err(Error::Other(
+                        "drawing groups require children and allow at most eight nested groups"
+                            .into(),
+                    ));
+                }
+                group.group_transform()?;
+                let sx = group.transform.width.to_pt() * parent_sx / group.child_width.to_pt();
+                let sy = group.transform.height.to_pt() * parent_sy / group.child_height.to_pt();
+                let mut sibling_sites = HashMap::new();
+                for child in &group.children {
+                    if let Self::Shape(shape) = child
+                        && let Some(key) = &shape.key
+                    {
+                        let transform = shape.transform;
+                        transform.checked_xml(1)?;
+                        let points = shape
+                            .preset
+                            .connection_sites((
+                                transform.width.to_emu() as f64 * sx,
+                                transform.height.to_emu() as f64 * sy,
+                            ))
+                            .map_err(|error| Error::Other(error.to_string()))?
+                            .ok_or_else(|| {
+                                Error::Other("drawing shape has an unknown preset".into())
+                            })?;
+                        // Presets are laid out at their displayed aspect ratio. Map
+                        // each evaluated site back to local axes before the flip and
+                        // rotation so the cached attachment uses group coordinates.
+                        let points = points
+                            .into_iter()
+                            .map(|(x, y)| transform.map_point(x / sx, y / sy))
+                            .collect();
+                        sibling_sites.insert(key.clone(), points);
+                    }
+                }
+                for child in &mut group.children {
+                    child.validate(keys, &sibling_sites, group_depth + 1, (sx, sy))?;
+                }
+            }
+            Self::Connector(connector) => {
+                let minimum_extent = if group_depth == 0 {
+                    1
+                } else {
+                    connector.preset.minimum_extent()
+                };
+                connector.transform.checked_xml(minimum_extent)?;
+                if connector.transform.width.to_emu() == 0
+                    && connector.transform.height.to_emu() == 0
+                {
+                    return Err(Error::Other("drawing connector endpoints coincide".into()));
+                }
+                if connector.start.is_some() || connector.end.is_some() {
+                    connector.resolve_attachment_points(sites)?;
+                }
+                word_drawing_properties(
+                    DrawingPreset::new(connector.preset.name())
+                        .map_err(|error| Error::Other(error.to_string()))?,
+                    connector.transform,
+                    PictureAppearance {
+                        line: connector.stroke.clone(),
+                        ..PictureAppearance::default()
+                    },
+                    minimum_extent,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn write_word_payload(
+        &self,
+        writer: &mut Writer<Vec<u8>>,
+        identifiers: &mut DocumentIdentifiers,
+        grouped_id: Option<u32>,
+        siblings: &HashMap<&str, u32>,
+    ) -> Result<()> {
+        use std::io::Write as _;
+        if let Self::Group(group) = self {
+            let tag = if grouped_id.is_some() {
+                "wpg:grpSp"
+            } else {
+                "wpg:wgp"
+            };
+            write!(
+                writer.get_mut(),
+                "<{tag} xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+            )?;
+            if let Some(id) = grouped_id {
+                write!(
+                    writer.get_mut(),
+                    "<wpg:cNvPr id=\"{id}\" name=\"Group {id}\"/>"
+                )?;
+            }
+            writer
+                .get_mut()
+                .extend_from_slice(b"<wpg:cNvGrpSpPr/><wpg:grpSpPr>");
+            group
+                .group_transform()?
+                .write_xml(writer)
+                .map_err(|error| Error::Other(error.to_string()))?;
+            writer.get_mut().extend_from_slice(b"</wpg:grpSpPr>");
+            let children = group
+                .children
+                .iter()
+                .map(|child| Ok((child, identifiers.reserve_drawing_id()?)))
+                .collect::<Result<Vec<_>>>()?;
+            let mut local = HashMap::new();
+            for (child, id) in &children {
+                if let Self::Shape(shape) = child
+                    && let Some(key) = &shape.key
+                {
+                    local.insert(key.as_str(), *id);
+                }
+            }
+            for (child, id) in children {
+                child.write_word_payload(writer, identifiers, Some(id), &local)?;
+            }
+            write!(writer.get_mut(), "</{tag}>")?;
+            return Ok(());
+        }
+
+        write!(
+            writer.get_mut(),
+            "<wps:wsp xmlns:wps=\"{}\" xmlns:w=\"{W_NS}\">",
+            drawing_ns::WPS
+        )?;
+        if let Some(id) = grouped_id {
+            write!(
+                writer.get_mut(),
+                "<wps:cNvPr id=\"{id}\" name=\"Drawing {id}\"/>"
+            )?;
+        }
+        let (properties, body) = match self {
+            Self::Shape(shape) => {
+                writer.get_mut().extend_from_slice(b"<wps:cNvSpPr/>");
+                (
+                    word_drawing_properties(
+                        shape.preset.clone(),
+                        shape.transform,
+                        PictureAppearance {
+                            fill: shape.fill.clone(),
+                            line: shape.line.clone(),
+                            outer_shadow: shape.outer_shadow.clone(),
+                            ..PictureAppearance::default()
+                        },
+                        1,
+                    )?,
+                    None,
+                )
+            }
+            Self::TextBox(text_box) => {
+                writer
+                    .get_mut()
+                    .extend_from_slice(b"<wps:cNvSpPr txBox=\"1\"/>");
+                (
+                    word_drawing_properties(
+                        DrawingPreset::new("rect")
+                            .map_err(|error| Error::Other(error.to_string()))?,
+                        text_box.transform,
+                        PictureAppearance {
+                            fill: Some(oxml_drawing::fill::Fill::NoFill(
+                                oxml_drawing::fill::NoFill::default(),
+                            )),
+                            ..PictureAppearance::default()
+                        },
+                        1,
+                    )?,
+                    Some(text_box.paragraph_xml()?),
+                )
+            }
+            Self::Connector(connector) => {
+                writer.get_mut().extend_from_slice(b"<wps:cNvCnPr>");
+                for (tag, endpoint) in [("stCxn", &connector.start), ("endCxn", &connector.end)] {
+                    if let Some(endpoint) = endpoint {
+                        let id = siblings.get(endpoint.key.as_str()).ok_or_else(|| {
+                            Error::Other("connector target is not a sibling".into())
+                        })?;
+                        write!(
+                            writer.get_mut(),
+                            "<a:{tag} id=\"{id}\" idx=\"{}\"/>",
+                            endpoint.site
+                        )?;
+                    }
+                }
+                writer.get_mut().extend_from_slice(b"</wps:cNvCnPr>");
+                (
+                    word_drawing_properties(
+                        DrawingPreset::new(connector.preset.name())
+                            .map_err(|error| Error::Other(error.to_string()))?,
+                        connector.transform,
+                        PictureAppearance {
+                            line: connector.stroke.clone(),
+                            ..PictureAppearance::default()
+                        },
+                        connector.preset.minimum_extent(),
+                    )?,
+                    None,
+                )
+            }
+            Self::Group(_) => unreachable!("group payload already written"),
+        };
+        properties
+            .write_xml_as(writer, "wps:spPr")
+            .map_err(|error| Error::Other(error.to_string()))?;
+        // The native Word shape and connector defaults use different theme
+        // references. Explicit fill and stroke take precedence over these refs.
+        match self {
+            Self::Shape(_) => writer.get_mut().extend_from_slice(concat!(
+                "<wps:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"15000\"/></a:schemeClr></a:lnRef>",
+                "<a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef>",
+                "<a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef>",
+                "<a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></wps:style>"
+            ).as_bytes()),
+            Self::Connector(_) => writer.get_mut().extend_from_slice(concat!(
+                "<wps:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"/></a:lnRef>",
+                "<a:fillRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:fillRef>",
+                "<a:effectRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:effectRef>",
+                "<a:fontRef idx=\"minor\"><a:schemeClr val=\"tx1\"/></a:fontRef></wps:style>"
+            ).as_bytes()),
+            _ => {}
+        }
+        if let Some(body) = body {
+            writer
+                .get_mut()
+                .extend_from_slice(b"<wps:txbx><w:txbxContent>");
+            writer.get_mut().extend(body);
+            writer
+                .get_mut()
+                .extend_from_slice(b"</w:txbxContent></wps:txbx>");
+        }
+        writer
+            .get_mut()
+            .extend_from_slice(b"<wps:bodyPr/></wps:wsp>");
+        Ok(())
+    }
 }
 
 impl HeaderFooterKind {
@@ -9579,6 +10343,7 @@ pub(crate) struct DocumentIdentifiers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IdentifierDefinition {
     Drawing(u32),
+    DrawingChild(u32),
     Bookmark(i32),
     Comment(i32),
     AbstractNumbering(u32),
@@ -9836,6 +10601,9 @@ impl DocumentIdentifiers {
             IdentifierDefinition::Drawing(value) => {
                 *part_drawing_ids.entry(value).or_default() += 1;
             }
+            IdentifierDefinition::DrawingChild(value) => {
+                self.drawing_ids.insert(value);
+            }
             IdentifierDefinition::Bookmark(value) => {
                 if !self.bookmark_ids.insert(value) {
                     *self.repeated_bookmark_ids.entry(value).or_insert(1) += 1;
@@ -9882,6 +10650,26 @@ impl DocumentIdentifiers {
                         ResolveResult::Bound(namespace)
                             if namespace.as_ref() == drawing_ns::WP.as_bytes()
                     );
+                    if local.as_ref() == b"cNvPr"
+                        && categories.contains(&IdentifierXmlCategory::Drawing)
+                        && matches!(
+                            &namespace,
+                            ResolveResult::Bound(namespace)
+                                if namespace.as_ref() == drawing_ns::WPS.as_bytes()
+                                    || namespace.as_ref() == drawing_ns::WPG.as_bytes()
+                        )
+                    {
+                        // Group children keep their source IDs and references.
+                        // Reserve their admitted values without treating them as
+                        // editable wp:docPr drawing slots during publication.
+                        if let Ok(Some(IdentifierDefinition::Drawing(id))) =
+                            Self::scan_xml_id(&reader, element, IdentifierXmlCategory::Drawing)
+                        {
+                            definitions.push(IdentifierDefinition::DrawingChild(id));
+                        }
+                        buffer.clear();
+                        continue;
+                    }
                     let is_word = matches!(
                         &namespace,
                         ResolveResult::Bound(namespace)
@@ -57688,6 +58476,11 @@ impl Document {
         )
     }
 
+    fn drawing_position_is_in_comments(&self, position: &StoryRunPosition) -> bool {
+        position.location.story.kind == StoryKind::Comment
+            || self.comments_part_name.as_deref() == Some(position.location.story.part_name())
+    }
+
     /// Atomically insert a picture with explicit dimensions at a checked story boundary.
     pub fn insert_styled_picture_at(
         &mut self,
@@ -57697,9 +58490,7 @@ impl Document {
         options: PictureOptions,
         appearance: PictureAppearance,
     ) -> Result<PictureOccurrence> {
-        if position.location.story.kind == StoryKind::Comment
-            || self.comments_part_name.as_deref() == Some(position.location.story.part_name())
-        {
+        if self.drawing_position_is_in_comments(position) {
             return Err(Error::Other(
                 "styled pictures cannot be inserted in comments".into(),
             ));
@@ -58561,6 +59352,155 @@ impl Document {
             location: ContentLocation::new(story, source.item_kind, source.index_path.clone()),
             run_index: result.run_index,
         })
+    }
+
+    /// Insert a typed Word drawing at a checked story paragraph run boundary.
+    pub fn insert_drawing_at(
+        &mut self,
+        position: &StoryRunPosition,
+        options: DrawingOptions,
+    ) -> Result<()> {
+        let candidate = self.stage_word_drawing(position, options)?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    // Release the parsed and serialized drawing intermediates before the
+    // staged package performs its typed and debug ZIP reopens.
+    fn stage_word_drawing(
+        &self,
+        position: &StoryRunPosition,
+        mut options: DrawingOptions,
+    ) -> Result<Box<Document>> {
+        use std::io::Write;
+
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other(
+                "drawings cannot be inserted in comments".into(),
+            ));
+        }
+        let mut frame = PictureOptions {
+            width: options.width,
+            height: options.height,
+            crop: None,
+            anchor: options.anchor,
+            name: options.name,
+            description: options.description,
+            title: options.title,
+            decorative: options.decorative,
+        };
+        checked_drawing_extent(frame.width, 1)?;
+        checked_drawing_extent(frame.height, 1)?;
+        validate_picture_options(&frame)?;
+        styled_picture_properties(&frame, PictureAppearance::default())?;
+        let root_scale = if let DrawingPayload::Group(group) = &options.payload {
+            group.transform.checked_xml(1)?;
+            (
+                frame.width.to_pt() / group.transform.width.to_pt(),
+                frame.height.to_pt() / group.transform.height.to_pt(),
+            )
+        } else {
+            (1.0, 1.0)
+        };
+        options
+            .payload
+            .validate(&mut HashSet::new(), &HashMap::new(), 0, root_scale)?;
+
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
+        let original = CT_P::from_xml_fragment(snapshot.xml())?;
+        if position.run_index > original.accepted_run_paths().len() {
+            return Err(Error::Other("drawing run boundary is out of range".into()));
+        }
+
+        let identifiers = Arc::make_mut(&mut candidate.identifiers);
+        let id = identifiers.reserve_drawing_id()?;
+        if frame.name.is_none() {
+            frame.name = Some(format!("Drawing {id}"));
+        }
+        let mut payload = Writer::new(Vec::new());
+        options
+            .payload
+            .write_word_payload(&mut payload, identifiers, None, &HashMap::new())?;
+        let mut paragraph = Writer::new(format!("<w:p xmlns:w=\"{W_NS}\"><w:r>").into_bytes());
+        let text_box = match &options.payload {
+            DrawingPayload::TextBox(text_box) => Some(text_box),
+            _ => None,
+        };
+        let is_group = matches!(&options.payload, DrawingPayload::Group(_));
+        let (prefix, namespace) = if is_group {
+            ("wpg", drawing_ns::WPG)
+        } else {
+            ("wps", drawing_ns::WPS)
+        };
+        write!(
+            paragraph.get_mut(),
+            "<mc:AlternateContent xmlns:mc=\"{MC_NS}\" xmlns:w=\"{W_NS}\" xmlns:{prefix}=\"{namespace}\""
+        )?;
+        if text_box.is_some() {
+            paragraph.get_mut().extend_from_slice(
+                b" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"",
+            );
+        }
+        write!(
+            paragraph.get_mut(),
+            "><mc:Choice Requires=\"{prefix}\"><w:drawing>"
+        )?;
+        picture_drawing("", id, &frame).write_authored_word_payload(
+            &mut paragraph,
+            is_group,
+            &payload.into_inner(),
+        )?;
+        paragraph
+            .get_mut()
+            .extend_from_slice(b"</w:drawing></mc:Choice>");
+        if let Some(text_box) = text_box {
+            let body = text_box.paragraph_xml()?;
+            let body =
+                std::str::from_utf8(&body).map_err(|error| Error::Other(error.to_string()))?;
+            paragraph.get_mut().extend(
+                authored_text_box_fallback(
+                    id,
+                    frame.width,
+                    frame.height,
+                    f64::from(text_box.transform.rotation) / 60_000.0,
+                    "layout-flow:horizontal",
+                    "FFFFFF",
+                    body,
+                )
+                .into_bytes(),
+            );
+        }
+        paragraph
+            .get_mut()
+            .extend_from_slice(b"</mc:AlternateContent></w:r></w:p>");
+        let paragraph = paragraph.into_inner();
+        if !xml_relationship_ids_in_order_with_bindings(&paragraph, &[])?.is_empty() {
+            return Err(Error::Other(
+                "a typed Word drawing cannot reference another package relationship".into(),
+            ));
+        }
+        let mut parsed = CT_P::from_xml_fragment_checked(&paragraph)?;
+        let run = parsed
+            .runs
+            .pop()
+            .ok_or_else(|| Error::Other("drawing run did not reopen".into()))?;
+        if run.alt_drawings.is_empty()
+            && !run
+                .content
+                .iter()
+                .any(|item| matches!(item, RunContent::Drawing(_)))
+        {
+            return Err(Error::Other("drawing payload did not reopen".into()));
+        }
+        candidate.insert_story_run_staged(position, run)?;
+        let story = &position.location.story;
+        if story.part_name == candidate.doc_part_name && story.kind != StoryKind::Body {
+            Arc::make_mut(&mut candidate.identifiers).register_nested_story_drawing(story, id);
+        }
+        Ok(Box::new(candidate))
     }
 
     /// Append one modeled DrawingML text box with a VML compatibility fallback.

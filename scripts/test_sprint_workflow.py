@@ -9095,6 +9095,22 @@ class SprintWorkflowTests(unittest.TestCase):
                 spec["package"], self.npm_test_declarations(without_line_fill), expected
             )
 
+    def test_npm_drawing_exports_resolve_on_their_own_classes(self) -> None:
+        spec = workflow.NPM_RELEASE_METADATA["rdocx"]
+        expected = spec["exports"]
+        workflow.validate_wasm_declarations(
+            spec["package"], self.npm_test_declarations(expected), expected
+        )
+        moved = {**expected}
+        moved["WasmDrawingPayload"] = tuple(
+            method for method in moved["WasmDrawingPayload"] if method != "addChild"
+        )
+        moved["WasmDrawingOptions"] += ("addChild",)
+        with self.assertRaisesRegex(ValueError, r"WasmDrawingPayload missing=\['addChild'\]"):
+            workflow.validate_wasm_declarations(
+                spec["package"], self.npm_test_declarations(moved), expected
+            )
+
     def test_stage_and_validate_npm_release_artifacts(self) -> None:
         for distribution, version, tag in (
             ("rdocx", "0.19.0", "v0.19.0"),

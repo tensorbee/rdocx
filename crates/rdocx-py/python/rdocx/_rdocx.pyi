@@ -100,9 +100,62 @@ __all__ = [
     "ParagraphFormat", "Revision", "Row", "RowCollection", "Run", "RunCollection", "RunPosition",
     "RunRange", "Section", "Story", "StoryItem", "StoryRunPosition", "StoryRunRange", "Style",
     "PictureAppearance", "PictureFill", "PictureLine", "PictureOuterShadow",
+    "DrawingTransform", "DrawingShape", "DrawingTextRun", "DrawingTextParagraph", "DrawingTextBox",
+    "DrawingEndpoint", "DrawingConnector", "DrawingGroup", "DrawingOptions",
     "SvgDiagnostic", "SvgRenderResult", "Table", "TableCollection", "TabStop", "TabStops", "TocRebuildReport",
 ]
 
+
+@_final
+class DrawingTransform:
+    def __new__(cls, x: int, y: int, width: int, height: int, *, rotation: int | None = None,
+        flip_horizontal: bool = False, flip_vertical: bool = False) -> DrawingTransform: ...
+
+@_final
+class DrawingShape:
+    def __new__(cls, preset: str, transform: DrawingTransform, *, key: str | None = None,
+        fill: PictureFill | None = None, line: PictureLine | None = None,
+        outer_shadow: PictureOuterShadow | None = None) -> DrawingShape: ...
+
+@_final
+class DrawingTextRun:
+    @_overload
+    def __new__(cls, text: str, *, kind: _Literal["text"] = "text",
+        bold: bool | None = None, italic: bool | None = None, underline: bool | None = None,
+        font: str | None = None, size: int | None = None, color: str | None = None) -> DrawingTextRun: ...
+    @_overload
+    def __new__(cls, text: None = None, *, kind: _Literal["tab", "line_break"],
+        bold: bool | None = None, italic: bool | None = None, underline: bool | None = None,
+        font: str | None = None, size: int | None = None, color: str | None = None) -> DrawingTextRun: ...
+
+@_final
+class DrawingTextParagraph:
+    def __new__(cls, runs: _Sequence[DrawingTextRun], *,
+        alignment: _Literal["left", "center", "right", "justify"] | None = None) -> DrawingTextParagraph: ...
+
+@_final
+class DrawingTextBox:
+    def __new__(cls, transform: DrawingTransform, paragraphs: _Sequence[DrawingTextParagraph]) -> DrawingTextBox: ...
+
+@_final
+class DrawingEndpoint:
+    def __new__(cls, key: str, site: int) -> DrawingEndpoint: ...
+
+@_final
+class DrawingConnector:
+    def __new__(cls, preset: _Literal["line", "straightConnector1", "bentConnector2", "bentConnector3", "bentConnector4", "bentConnector5"],
+        transform: DrawingTransform, *, stroke: PictureLine | None = None, start: DrawingEndpoint | None = None,
+        end: DrawingEndpoint | None = None) -> DrawingConnector: ...
+
+@_final
+class DrawingGroup:
+    def __new__(cls, transform: DrawingTransform, child_x: int, child_y: int, child_width: int, child_height: int,
+        children: _Sequence[DrawingShape | DrawingTextBox | DrawingGroup | DrawingConnector]) -> DrawingGroup: ...
+
+@_final
+class DrawingOptions:
+    def __new__(cls, width: int, height: int, payload: DrawingShape | DrawingTextBox | DrawingGroup | DrawingConnector,
+        *, placement: PictureOptions | None = None) -> DrawingOptions: ...
 
 @_final
 class PictureOptions:
@@ -1647,6 +1700,7 @@ class Document:
         after: StoryItem | Picture | None = None, options: PictureOptions | None = None) -> Picture: ...
     def insert_picture_at(self, position: StoryRunPosition, data: bytes, filename: str, width: int, height: int,
         *, options: PictureOptions | None = None, appearance: PictureAppearance | None = None) -> Picture: ...
+    def insert_drawing_at(self, position: StoryRunPosition, drawing: DrawingOptions) -> None: ...
     def update_all_fields(
         self,
         *,

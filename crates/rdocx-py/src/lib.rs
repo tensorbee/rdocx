@@ -171,6 +171,15 @@ fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
     module.add_class::<document::PyPicture>()?;
     module.add_class::<document::PyPictureOptions>()?;
+    module.add_class::<document::PyDrawingTransform>()?;
+    module.add_class::<document::PyDrawingShape>()?;
+    module.add_class::<document::PyDrawingTextRun>()?;
+    module.add_class::<document::PyDrawingTextParagraph>()?;
+    module.add_class::<document::PyDrawingTextBox>()?;
+    module.add_class::<document::PyDrawingEndpoint>()?;
+    module.add_class::<document::PyDrawingConnector>()?;
+    module.add_class::<document::PyDrawingGroup>()?;
+    module.add_class::<document::PyDrawingOptions>()?;
     module.add_class::<document::PyPictureAppearance>()?;
     module.add_class::<document::PyPictureFill>()?;
     module.add_class::<document::PyPictureLine>()?;

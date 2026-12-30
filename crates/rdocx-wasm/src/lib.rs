@@ -117,6 +117,25 @@ impl WasmDocument {
         Ok(())
     }
 
+    /// Insert a typed Word drawing at an accepted-run boundary in this document.
+    #[wasm_bindgen(js_name = insertDrawingAt)]
+    pub fn insert_drawing_at(
+        &mut self,
+        position: &WasmStoryRunPosition,
+        drawing: &WasmDrawingOptions,
+    ) -> Result<(), JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, &position.generation) {
+            return Err(JsValue::from_str(
+                "drawing position is stale or belongs to another document",
+            ));
+        }
+        self.inner
+            .insert_drawing_at(&position.position, drawing.0.clone())
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
+    }
+
     /// Get the text content of the entire document.
     #[wasm_bindgen(js_name = "getText")]
     pub fn get_text(&self) -> String {
@@ -562,6 +581,279 @@ impl WasmPictureOptions {
             relative_height: unsigned("relativeHeight")? as u32,
             behind_text: picture_bool_member(&anchor, "behindText")?.unwrap_or_default(),
         });
+        Ok(())
+    }
+}
+
+#[wasm_bindgen(typescript_custom_section)]
+const DRAWING_OPTIONS_TYPES: &str = r#"
+export interface WasmDrawingTransformOptions {
+  rotation?: number;
+  flipHorizontal?: boolean;
+  flipVertical?: boolean;
+}
+export interface WasmDrawingRunOptions {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  font?: string;
+  size?: number;
+  color?: string;
+}
+"#;
+
+fn drawing_emu(value: &JsValue, minimum: i64, name: &str) -> Result<rdocx::Length, JsValue> {
+    checked_picture_integer(value, minimum, i64::from(i32::MAX), name).map(rdocx::Length::emu)
+}
+
+#[wasm_bindgen]
+pub struct WasmDrawingTransform(rdocx::DrawingTransform);
+
+#[wasm_bindgen]
+impl WasmDrawingTransform {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "number")] x: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] y: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] width: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] height: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingTransformOptions")] options: Option<
+            JsValue,
+        >,
+    ) -> Result<Self, JsValue> {
+        let mut transform = rdocx::DrawingTransform::new(
+            drawing_emu(&x, i64::from(i32::MIN), "drawing x")?,
+            drawing_emu(&y, i64::from(i32::MIN), "drawing y")?,
+            drawing_emu(&width, 0, "drawing width")?,
+            drawing_emu(&height, 0, "drawing height")?,
+        );
+        if let Some(options) = options {
+            transform.rotation = picture_integer_member(&options, "rotation", 0, 21_599_999)?
+                .unwrap_or_default() as i32;
+            transform.flip_horizontal =
+                picture_bool_member(&options, "flipHorizontal")?.unwrap_or_default();
+            transform.flip_vertical =
+                picture_bool_member(&options, "flipVertical")?.unwrap_or_default();
+        }
+        Ok(Self(transform))
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDrawingTextRun(rdocx::DrawingTextRun);
+
+#[wasm_bindgen]
+impl WasmDrawingTextRun {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        text: String,
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingRunOptions")] options: Option<JsValue>,
+    ) -> Result<Self, JsValue> {
+        Self::with_content(rdocx::DrawingText::Text(text), options)
+    }
+
+    pub fn tab(
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingRunOptions")] options: Option<JsValue>,
+    ) -> Result<Self, JsValue> {
+        Self::with_content(rdocx::DrawingText::Tab, options)
+    }
+
+    #[wasm_bindgen(js_name = lineBreak)]
+    pub fn line_break(
+        #[wasm_bindgen(unchecked_param_type = "WasmDrawingRunOptions")] options: Option<JsValue>,
+    ) -> Result<Self, JsValue> {
+        Self::with_content(rdocx::DrawingText::LineBreak, options)
+    }
+}
+
+impl WasmDrawingTextRun {
+    fn with_content(
+        content: rdocx::DrawingText,
+        options: Option<JsValue>,
+    ) -> Result<Self, JsValue> {
+        let mut run = rdocx::DrawingTextRun::new(content);
+        if let Some(options) = options {
+            run.bold = picture_bool_member(&options, "bold")?;
+            run.italic = picture_bool_member(&options, "italic")?;
+            run.underline = picture_bool_member(&options, "underline")?;
+            run.font = picture_string_member(&options, "font")?;
+            run.size = picture_integer_member(&options, "size", 1, i64::from(i32::MAX))?
+                .map(rdocx::Length::emu);
+            run.color = picture_string_member(&options, "color")?;
+        }
+        Ok(Self(run))
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDrawingTextParagraph(rdocx::DrawingTextParagraph);
+
+#[wasm_bindgen]
+impl WasmDrawingTextParagraph {
+    #[wasm_bindgen(constructor)]
+    pub fn new(alignment: Option<String>) -> Result<Self, JsValue> {
+        let alignment = match alignment.as_deref() {
+            None => None,
+            Some("left") => Some(rdocx::Alignment::Left),
+            Some("center") => Some(rdocx::Alignment::Center),
+            Some("right") => Some(rdocx::Alignment::Right),
+            Some("justify") => Some(rdocx::Alignment::Justify),
+            _ => return Err(JsValue::from_str("invalid drawing paragraph alignment")),
+        };
+        Ok(Self(rdocx::DrawingTextParagraph {
+            alignment,
+            runs: Vec::new(),
+        }))
+    }
+
+    #[wasm_bindgen(js_name = addRun)]
+    pub fn add_run(&mut self, run: &WasmDrawingTextRun) {
+        self.0.runs.push(run.0.clone());
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDrawingEndpoint(rdocx::DrawingEndpoint);
+
+#[wasm_bindgen]
+impl WasmDrawingEndpoint {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        key: String,
+        #[wasm_bindgen(unchecked_param_type = "number")] site: JsValue,
+    ) -> Result<Self, JsValue> {
+        let site =
+            checked_picture_integer(&site, 0, i64::from(u32::MAX), "drawing connection site")?
+                as u32;
+        Ok(Self(rdocx::DrawingEndpoint::new(key, site)))
+    }
+}
+
+/// Typed constructors for every supported Word drawing payload.
+#[wasm_bindgen]
+pub struct WasmDrawingPayload(rdocx::DrawingPayload);
+
+#[wasm_bindgen]
+impl WasmDrawingPayload {
+    pub fn shape(
+        preset: &str,
+        transform: &WasmDrawingTransform,
+        key: Option<String>,
+        appearance: Option<WasmPictureAppearance>,
+    ) -> Result<Self, JsValue> {
+        let preset = rdocx::DrawingPreset::new(preset)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        let mut shape = rdocx::DrawingShape::new(preset, transform.0);
+        shape.key = key;
+        if let Some(appearance) = appearance {
+            if appearance.0.rotation.is_some()
+                || appearance.0.flip_horizontal
+                || appearance.0.flip_vertical
+                || appearance.0.allow_overlap.is_some()
+                || appearance.0.layout_in_cell.is_some()
+            {
+                return Err(JsValue::from_str(
+                    "drawing shape appearance accepts paint and effects",
+                ));
+            }
+            shape.fill = appearance.0.fill;
+            shape.line = appearance.0.line;
+            shape.outer_shadow = appearance.0.outer_shadow;
+        }
+        Ok(Self(rdocx::DrawingPayload::shape(shape)))
+    }
+
+    #[wasm_bindgen(js_name = textBox)]
+    pub fn text_box(transform: &WasmDrawingTransform) -> Self {
+        Self(rdocx::DrawingPayload::TextBox(rdocx::DrawingTextBox {
+            transform: transform.0,
+            paragraphs: Vec::new(),
+        }))
+    }
+
+    #[wasm_bindgen(js_name = addParagraph)]
+    pub fn add_paragraph(&mut self, paragraph: &WasmDrawingTextParagraph) -> Result<(), JsValue> {
+        let rdocx::DrawingPayload::TextBox(text_box) = &mut self.0 else {
+            return Err(JsValue::from_str("drawing payload is not a text box"));
+        };
+        text_box.paragraphs.push(paragraph.0.clone());
+        Ok(())
+    }
+
+    pub fn group(
+        transform: &WasmDrawingTransform,
+        #[wasm_bindgen(unchecked_param_type = "number")] child_x: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] child_y: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] child_width: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] child_height: JsValue,
+    ) -> Result<Self, JsValue> {
+        Ok(Self(rdocx::DrawingPayload::Group(rdocx::DrawingGroup {
+            transform: transform.0,
+            child_x: drawing_emu(&child_x, i64::from(i32::MIN), "drawing child x")?,
+            child_y: drawing_emu(&child_y, i64::from(i32::MIN), "drawing child y")?,
+            child_width: drawing_emu(&child_width, 1, "drawing child width")?,
+            child_height: drawing_emu(&child_height, 1, "drawing child height")?,
+            children: Vec::new(),
+        })))
+    }
+
+    #[wasm_bindgen(js_name = addChild)]
+    pub fn add_child(&mut self, child: &WasmDrawingPayload) -> Result<(), JsValue> {
+        let rdocx::DrawingPayload::Group(group) = &mut self.0 else {
+            return Err(JsValue::from_str("drawing payload is not a group"));
+        };
+        group.children.push(child.0.clone());
+        Ok(())
+    }
+
+    pub fn connector(
+        preset: &str,
+        transform: &WasmDrawingTransform,
+        stroke: Option<WasmPictureLine>,
+        start: Option<WasmDrawingEndpoint>,
+        end: Option<WasmDrawingEndpoint>,
+    ) -> Result<Self, JsValue> {
+        let preset = rdocx::DrawingConnectorPreset::parse(preset)
+            .ok_or_else(|| JsValue::from_str("invalid drawing connector preset"))?;
+        let mut connector = rdocx::DrawingConnector::new(preset, transform.0);
+        connector.stroke = stroke.map(|value| value.0);
+        connector.start = start.map(|value| value.0);
+        connector.end = end.map(|value| value.0);
+        Ok(Self(rdocx::DrawingPayload::connector(connector)))
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmDrawingOptions(rdocx::DrawingOptions);
+
+#[wasm_bindgen]
+impl WasmDrawingOptions {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "number")] width: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "number")] height: JsValue,
+        payload: &WasmDrawingPayload,
+    ) -> Result<Self, JsValue> {
+        let dimensions = WasmPictureOptions::new(width, height)?.0;
+        Ok(Self(rdocx::DrawingOptions::new(
+            dimensions.width,
+            dimensions.height,
+            payload.0.clone(),
+        )))
+    }
+
+    #[wasm_bindgen(js_name = setPlacement)]
+    pub fn set_placement(&mut self, placement: &WasmPictureOptions) -> Result<(), JsValue> {
+        if placement.0.crop.is_some() {
+            return Err(JsValue::from_str(
+                "drawing placement does not accept picture crop",
+            ));
+        }
+        self.0.anchor = placement.0.anchor;
+        self.0.name = placement.0.name.clone();
+        self.0.description = placement.0.description.clone();
+        self.0.title = placement.0.title.clone();
+        self.0.decorative = placement.0.decorative;
         Ok(())
     }
 }
@@ -1018,6 +1310,177 @@ mod tests {
             .expect("WASM document should serialize");
 
         assert_complete_package_round_trip(&source, &output);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_drawing_binding_owns_group_and_rejects_stale_positions() {
+        use js_sys::{Function, Reflect};
+        use wasm_bindgen::JsCast;
+
+        let emu = |value| JsValue::from_f64(value);
+        let transform =
+            WasmDrawingTransform::new(emu(0.0), emu(0.0), emu(406_400.0), emu(406_400.0), None)
+                .unwrap();
+        assert!(
+            WasmDrawingTransform::new(
+                JsValue::from_str("0"),
+                emu(0.0),
+                emu(406_400.0),
+                emu(406_400.0),
+                None,
+            )
+            .is_err()
+        );
+        assert!(
+            WasmDrawingTransform::new(emu(2_147_483_648.0), emu(0.0), emu(1.0), emu(1.0), None,)
+                .is_err()
+        );
+        assert!(
+            WasmDrawingTransform::new(emu(0.0), emu(-2_147_483_649.0), emu(1.0), emu(1.0), None,)
+                .is_err()
+        );
+        assert!(
+            WasmDrawingTransform::new(
+                emu(-2_147_483_648.0),
+                emu(2_147_483_647.0),
+                emu(1.0),
+                emu(2_147_483_647.0),
+                None,
+            )
+            .is_ok()
+        );
+        let mut paragraph = WasmDrawingTextParagraph::new(None).unwrap();
+        paragraph.add_run(&WasmDrawingTextRun::new("box story".into(), None).unwrap());
+        let mut text_box = WasmDrawingPayload::text_box(&transform);
+        text_box.add_paragraph(&paragraph).unwrap();
+        let shape =
+            WasmDrawingPayload::shape("rect", &transform, Some("right-29".into()), None).unwrap();
+        let connector = WasmDrawingPayload::connector(
+            "line",
+            &transform,
+            None,
+            None,
+            Some(WasmDrawingEndpoint::new("right-29".into(), emu(1.0)).unwrap()),
+        )
+        .unwrap();
+        let mut group = WasmDrawingPayload::group(
+            &transform,
+            emu(-1000.0),
+            emu(0.0),
+            emu(406_400.0),
+            emu(406_400.0),
+        )
+        .unwrap();
+        group.add_child(&text_box).unwrap();
+        group.add_child(&connector).unwrap();
+        for (width, height) in [(100_000.0, 0.0), (0.0, 90_000.0)] {
+            let line_transform =
+                WasmDrawingTransform::new(emu(0.0), emu(0.0), emu(width), emu(height), None)
+                    .unwrap();
+            let line =
+                WasmDrawingPayload::connector("line", &line_transform, None, None, None).unwrap();
+            group.add_child(&line).unwrap();
+        }
+        group.add_child(&shape).unwrap();
+        let valid = WasmDrawingOptions::new(emu(406_400.0), emu(406_400.0), &group).unwrap();
+        let unattached =
+            WasmDrawingOptions::new(emu(406_400.0), emu(406_400.0), &connector).unwrap();
+
+        fn seeded() -> JsValue {
+            let mut doc = WasmDocument::new();
+            doc.add_paragraph("body visible");
+            doc.add_table(1, 1);
+            JsValue::from(doc)
+        }
+
+        fn verify(bytes: &[u8]) {
+            let reopened = rdocx::Document::from_bytes(bytes).unwrap();
+            let story = reopened
+                .stories()
+                .unwrap()
+                .into_iter()
+                .find(|story| story.kind() == rdocx::StoryKind::TextBox)
+                .unwrap();
+            assert!(
+                reopened
+                    .story_items(&story)
+                    .unwrap()
+                    .iter()
+                    .any(|item| { item.text().unwrap().as_deref() == Some("box story") })
+            );
+        }
+
+        let method = |owner: &JsValue, name: &str| {
+            Reflect::get(owner, &JsValue::from_str(name))
+                .unwrap()
+                .dyn_into::<Function>()
+                .unwrap()
+        };
+        let serialized = |owner: &JsValue| {
+            js_sys::Uint8Array::new(&method(owner, "toDocxBytes").call0(owner).unwrap()).to_vec()
+        };
+        let receiver = seeded();
+        let paragraphs = js_sys::Array::from(
+            &method(&receiver, "storyParagraphs")
+                .call0(&receiver)
+                .unwrap(),
+        );
+        let cell = paragraphs
+            .iter()
+            .find(|value| {
+                Reflect::get(value, &JsValue::from_str("storyKind"))
+                    .unwrap()
+                    .as_string()
+                    .as_deref()
+                    == Some("table_cell")
+            })
+            .unwrap();
+        let position = method(&cell, "atRun").call1(&cell, &emu(0.0)).unwrap();
+        let drawing = JsValue::from(valid);
+        let foreign = seeded();
+        let before = serialized(&foreign);
+        assert!(
+            method(&foreign, "insertDrawingAt")
+                .call2(&foreign, &position, &drawing)
+                .is_err()
+        );
+        assert_eq!(serialized(&foreign), before);
+
+        let operation = method(&receiver, "insertDrawingAt");
+        let before = serialized(&receiver);
+        assert!(
+            operation
+                .call2(&receiver, &position, &JsValue::from(unattached))
+                .is_err()
+        );
+        assert!(
+            operation
+                .call2(&receiver, &position, &JsValue::NULL)
+                .is_err()
+        );
+        assert_eq!(serialized(&receiver), before);
+        operation.call2(&receiver, &position, &drawing).unwrap();
+        assert!(operation.call2(&receiver, &position, &drawing).is_err());
+        let bytes = serialized(&receiver);
+        verify(&bytes);
+        let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        let cell = xml
+            .split_once("<w:tc>")
+            .unwrap()
+            .1
+            .split_once("</w:tc>")
+            .unwrap()
+            .0;
+        assert!(cell.contains("box story") && !cell.contains("body visible"));
+        assert!(cell.contains(r#"<a:ext cx="100000" cy="0""#));
+        assert!(cell.contains(r#"<a:ext cx="0" cy="90000""#));
+        let connector = cell.find("<wps:cNvCnPr").unwrap();
+        assert!(cell.find("<wps:txbx>").unwrap() < connector);
+        let shape = cell[connector..].rfind("<wps:cNvPr id=\"").unwrap() + connector;
+        let shape_id = cell[shape..].split('"').nth(1).unwrap();
+        assert!(cell.contains(&format!("<a:endCxn id=\"{shape_id}\" idx=\"1\"")));
     }
 
     #[cfg(target_arch = "wasm32")]

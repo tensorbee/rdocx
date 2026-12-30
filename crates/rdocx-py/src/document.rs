@@ -748,6 +748,281 @@ impl PyPictureAppearance {
     }
 }
 
+fn drawing_length(value: &Bound<'_, PyAny>, minimum: i64, name: &str) -> PyResult<rdocx::Length> {
+    let value = checked_picture_integer(value, name)?;
+    if !(minimum..=i64::from(i32::MAX)).contains(&value) {
+        return Err(PyValueError::new_err(format!(
+            "{name} must fit in {minimum}..=2147483647 EMUs"
+        )));
+    }
+    Ok(rdocx::Length::emu(value))
+}
+
+#[pyclass(name = "DrawingTransform", frozen, skip_from_py_object)]
+pub struct PyDrawingTransform(rdocx::DrawingTransform);
+
+#[pymethods]
+impl PyDrawingTransform {
+    #[new]
+    #[pyo3(signature = (x, y, width, height, *, rotation=None, flip_horizontal=false, flip_vertical=false))]
+    fn new(
+        x: &Bound<'_, PyAny>,
+        y: &Bound<'_, PyAny>,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        rotation: Option<&Bound<'_, PyAny>>,
+        flip_horizontal: bool,
+        flip_vertical: bool,
+    ) -> PyResult<Self> {
+        let mut transform = rdocx::DrawingTransform::new(
+            drawing_length(x, i64::from(i32::MIN), "drawing x")?,
+            drawing_length(y, i64::from(i32::MIN), "drawing y")?,
+            drawing_length(width, 0, "drawing width")?,
+            drawing_length(height, 0, "drawing height")?,
+        );
+        if let Some(rotation) = rotation {
+            transform.rotation =
+                i32::try_from(checked_picture_integer(rotation, "drawing rotation")?)
+                    .map_err(|_| PyValueError::new_err("drawing rotation is out of range"))?;
+        }
+        transform.flip_horizontal = flip_horizontal;
+        transform.flip_vertical = flip_vertical;
+        Ok(Self(transform))
+    }
+}
+
+#[pyclass(name = "DrawingShape", frozen, skip_from_py_object)]
+pub struct PyDrawingShape(rdocx::DrawingShape);
+
+#[pymethods]
+impl PyDrawingShape {
+    #[new]
+    #[pyo3(signature = (preset, transform, *, key=None, fill=None, line=None, outer_shadow=None))]
+    fn new(
+        preset: &str,
+        transform: PyRef<'_, PyDrawingTransform>,
+        key: Option<String>,
+        fill: Option<PyRef<'_, PyPictureFill>>,
+        line: Option<PyRef<'_, PyPictureLine>>,
+        outer_shadow: Option<PyRef<'_, PyPictureOuterShadow>>,
+    ) -> PyResult<Self> {
+        let preset = rdocx::DrawingPreset::new(preset)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        let mut shape = rdocx::DrawingShape::new(preset, transform.0);
+        shape.key = key;
+        shape.fill = fill.map(|value| value.0.clone());
+        shape.line = line.map(|value| value.0.clone());
+        shape.outer_shadow = outer_shadow.map(|value| value.0.clone());
+        Ok(Self(shape))
+    }
+}
+
+#[pyclass(name = "DrawingTextRun", frozen, skip_from_py_object)]
+pub struct PyDrawingTextRun(rdocx::DrawingTextRun);
+
+#[pymethods]
+impl PyDrawingTextRun {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (text=None, *, kind="text", bold=None, italic=None, underline=None, font=None, size=None, color=None))]
+    fn new(
+        text: Option<String>,
+        kind: &str,
+        bold: Option<bool>,
+        italic: Option<bool>,
+        underline: Option<bool>,
+        font: Option<String>,
+        size: Option<&Bound<'_, PyAny>>,
+        color: Option<String>,
+    ) -> PyResult<Self> {
+        let content = match (kind, text) {
+            ("text", Some(text)) => rdocx::DrawingText::Text(text),
+            ("tab", None) => rdocx::DrawingText::Tab,
+            ("line_break", None) => rdocx::DrawingText::LineBreak,
+            _ => {
+                return Err(PyValueError::new_err(
+                    "drawing runs require text, a tab, or a line break",
+                ));
+            }
+        };
+        Ok(Self(rdocx::DrawingTextRun {
+            content,
+            bold,
+            italic,
+            underline,
+            font,
+            size: size
+                .map(|value| {
+                    checked_picture_integer(value, "drawing font size").map(rdocx::Length::emu)
+                })
+                .transpose()?,
+            color,
+        }))
+    }
+}
+
+#[pyclass(name = "DrawingTextParagraph", frozen, skip_from_py_object)]
+pub struct PyDrawingTextParagraph(rdocx::DrawingTextParagraph);
+
+#[pymethods]
+impl PyDrawingTextParagraph {
+    #[new]
+    #[pyo3(signature = (runs, *, alignment=None))]
+    fn new(runs: Vec<PyRef<'_, PyDrawingTextRun>>, alignment: Option<&str>) -> PyResult<Self> {
+        let alignment = match alignment {
+            None => None,
+            Some("left") => Some(rdocx::Alignment::Left),
+            Some("center") => Some(rdocx::Alignment::Center),
+            Some("right") => Some(rdocx::Alignment::Right),
+            Some("justify") => Some(rdocx::Alignment::Justify),
+            _ => return Err(PyValueError::new_err("unknown drawing paragraph alignment")),
+        };
+        Ok(Self(rdocx::DrawingTextParagraph {
+            alignment,
+            runs: runs.into_iter().map(|value| value.0.clone()).collect(),
+        }))
+    }
+}
+
+#[pyclass(name = "DrawingTextBox", frozen, skip_from_py_object)]
+pub struct PyDrawingTextBox(rdocx::DrawingTextBox);
+
+#[pymethods]
+impl PyDrawingTextBox {
+    #[new]
+    fn new(
+        transform: PyRef<'_, PyDrawingTransform>,
+        paragraphs: Vec<PyRef<'_, PyDrawingTextParagraph>>,
+    ) -> Self {
+        Self(rdocx::DrawingTextBox {
+            transform: transform.0,
+            paragraphs: paragraphs
+                .into_iter()
+                .map(|value| value.0.clone())
+                .collect(),
+        })
+    }
+}
+
+#[pyclass(name = "DrawingEndpoint", frozen, skip_from_py_object)]
+pub struct PyDrawingEndpoint(rdocx::DrawingEndpoint);
+
+#[pymethods]
+impl PyDrawingEndpoint {
+    #[new]
+    fn new(key: String, site: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let site = u32::try_from(checked_picture_integer(site, "drawing connection site")?)
+            .map_err(|_| PyValueError::new_err("drawing connection site is out of range"))?;
+        Ok(Self(rdocx::DrawingEndpoint::new(key, site)))
+    }
+}
+
+#[pyclass(name = "DrawingConnector", frozen, skip_from_py_object)]
+pub struct PyDrawingConnector(rdocx::DrawingConnector);
+
+#[pymethods]
+impl PyDrawingConnector {
+    #[new]
+    #[pyo3(signature = (preset, transform, *, stroke=None, start=None, end=None))]
+    fn new(
+        preset: &str,
+        transform: PyRef<'_, PyDrawingTransform>,
+        stroke: Option<PyRef<'_, PyPictureLine>>,
+        start: Option<PyRef<'_, PyDrawingEndpoint>>,
+        end: Option<PyRef<'_, PyDrawingEndpoint>>,
+    ) -> PyResult<Self> {
+        let preset = rdocx::DrawingConnectorPreset::parse(preset)
+            .ok_or_else(|| PyValueError::new_err("unknown drawing connector preset"))?;
+        let mut connector = rdocx::DrawingConnector::new(preset, transform.0);
+        connector.stroke = stroke.map(|value| value.0.clone());
+        connector.start = start.map(|value| value.0.clone());
+        connector.end = end.map(|value| value.0.clone());
+        Ok(Self(connector))
+    }
+}
+
+fn drawing_payload(value: &Bound<'_, PyAny>) -> PyResult<rdocx::DrawingPayload> {
+    if let Ok(shape) = value.cast::<PyDrawingShape>() {
+        return Ok(rdocx::DrawingPayload::shape(shape.borrow().0.clone()));
+    }
+    if let Ok(text_box) = value.cast::<PyDrawingTextBox>() {
+        return Ok(rdocx::DrawingPayload::TextBox(text_box.borrow().0.clone()));
+    }
+    if let Ok(group) = value.cast::<PyDrawingGroup>() {
+        return Ok(rdocx::DrawingPayload::Group(group.borrow().0.clone()));
+    }
+    if let Ok(connector) = value.cast::<PyDrawingConnector>() {
+        return Ok(rdocx::DrawingPayload::connector(
+            connector.borrow().0.clone(),
+        ));
+    }
+    Err(PyTypeError::new_err(
+        "expected a drawing shape, text box, group, or connector",
+    ))
+}
+
+#[pyclass(name = "DrawingGroup", frozen, skip_from_py_object)]
+pub struct PyDrawingGroup(rdocx::DrawingGroup);
+
+#[pymethods]
+impl PyDrawingGroup {
+    #[new]
+    fn new(
+        transform: PyRef<'_, PyDrawingTransform>,
+        child_x: &Bound<'_, PyAny>,
+        child_y: &Bound<'_, PyAny>,
+        child_width: &Bound<'_, PyAny>,
+        child_height: &Bound<'_, PyAny>,
+        children: Vec<Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        Ok(Self(rdocx::DrawingGroup {
+            transform: transform.0,
+            child_x: drawing_length(child_x, i64::from(i32::MIN), "drawing child x")?,
+            child_y: drawing_length(child_y, i64::from(i32::MIN), "drawing child y")?,
+            child_width: drawing_length(child_width, 1, "drawing child width")?,
+            child_height: drawing_length(child_height, 1, "drawing child height")?,
+            children: children
+                .iter()
+                .map(drawing_payload)
+                .collect::<PyResult<Vec<_>>>()?,
+        }))
+    }
+}
+
+#[pyclass(name = "DrawingOptions", frozen, skip_from_py_object)]
+pub struct PyDrawingOptions(rdocx::DrawingOptions);
+
+#[pymethods]
+impl PyDrawingOptions {
+    #[new]
+    #[pyo3(signature = (width, height, payload, *, placement=None))]
+    fn new(
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        payload: &Bound<'_, PyAny>,
+        placement: Option<PyRef<'_, PyPictureOptions>>,
+    ) -> PyResult<Self> {
+        let mut options = rdocx::DrawingOptions::new(
+            drawing_length(width, 1, "drawing width")?,
+            drawing_length(height, 1, "drawing height")?,
+            drawing_payload(payload)?,
+        );
+        if let Some(placement) = placement {
+            if placement.authored_axis_conflict || placement.inner.crop.is_some() {
+                return Err(PyValueError::new_err(
+                    "drawing placement has a conflicting axis or picture crop",
+                ));
+            }
+            options.anchor = placement.inner.anchor;
+            options.name = placement.inner.name.clone();
+            options.description = placement.inner.description.clone();
+            options.title = placement.inner.title.clone();
+            options.decorative = placement.inner.decorative;
+        }
+        Ok(Self(options))
+    }
+}
+
 #[pyclass(name = "PictureOptions", frozen, skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyPictureOptions {
@@ -20594,6 +20869,24 @@ impl PyDocument {
         self.commit_word_revision(prepared)?;
         self.install_inner(candidate);
         Ok(result)
+    }
+
+    /// Insert a typed drawing at the accepted-run boundary of its checked story.
+    fn insert_drawing_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        drawing: PyRef<'_, PyDrawingOptions>,
+    ) -> PyResult<()> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .insert_drawing_at(&position, drawing.0.clone())
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_api_candidate(py, candidate, "Document.insert_drawing_at")
     }
 
     #[pyo3(signature = (range, *, author, text, initials = None, date = None))]

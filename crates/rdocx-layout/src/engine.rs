@@ -23463,6 +23463,7 @@ fn layout_inline_drawing(
             group,
             width,
             height,
+            (1.0, 1.0),
             styles,
             input,
             media,
@@ -24537,11 +24538,48 @@ fn group_box_transform(
     transform
 }
 
+fn scaled_word_group_box_transform(
+    rect: Rect,
+    xfrm: &rdocx_oxml::drawing::GroupTransform,
+    (sx, sy): (f64, f64),
+) -> Transform {
+    if xfrm.rot_60k == 0 || sx == sy {
+        return group_box_transform(
+            rect.x,
+            rect.y,
+            rect.width,
+            rect.height,
+            xfrm.rot_60k,
+            xfrm.flip_h,
+            xfrm.flip_v,
+        );
+    }
+    // Child geometry is already sized for layout in the target frame. Undo
+    // that scale for its local rotation, then map the result to the parent.
+    let local = group_box_transform(
+        0.0,
+        0.0,
+        rect.width / sx,
+        rect.height / sy,
+        xfrm.rot_60k,
+        xfrm.flip_h,
+        xfrm.flip_v,
+    );
+    Transform {
+        b: local.b * sy / sx,
+        c: local.c * sx / sy,
+        e: rect.x + local.e * sx,
+        f: rect.y + local.f * sy,
+        ..local
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_word_group_shape(
     group: &rdocx_oxml::drawing::CT_GroupShape,
     target_width: f64,
     target_height: f64,
+    parent_scale: (f64, f64),
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -24618,8 +24656,16 @@ fn render_word_group_shape(
                 media.record_picture_draw_owner(embed_id);
                 let media_id = media.id_for_relationship_with_diagnostic(embed_id, diagnostics);
                 let crop_rect = source_rect.and_then(|crop| cropped_image_rect(w, h, crop));
-                let transform =
-                    group_box_transform(x, y, w, h, xfrm.rot_60k, xfrm.flip_h, xfrm.flip_v);
+                let transform = scaled_word_group_box_transform(
+                    Rect {
+                        x,
+                        y,
+                        width: w,
+                        height: h,
+                    },
+                    xfrm,
+                    (sx, sy),
+                );
                 let (group, _) = build_styled_picture_group(
                     media,
                     media_id,
@@ -24673,14 +24719,15 @@ fn render_word_group_shape(
                 if shape_painted.len() == 0 {
                     continue;
                 }
-                let transform = group_box_transform(
-                    x,
-                    y,
-                    w,
-                    effective_h,
-                    xfrm.rot_60k,
-                    xfrm.flip_h,
-                    xfrm.flip_v,
+                let transform = scaled_word_group_box_transform(
+                    Rect {
+                        x,
+                        y,
+                        width: w,
+                        height: effective_h,
+                    },
+                    xfrm,
+                    (sx, sy),
                 );
                 let mut wrapped = shape_painted.wrap(PositionedElement::Group(GroupElement {
                     transform,
@@ -24720,6 +24767,7 @@ fn render_word_group_shape(
                     nested,
                     w,
                     h,
+                    (sx, sy),
                     styles,
                     input,
                     media,
@@ -24747,14 +24795,15 @@ fn render_word_group_shape(
         }
     }
 
-    let outer_transform = group_box_transform(
-        0.0,
-        0.0,
-        target_width,
-        target_height,
-        group.xfrm.rot_60k,
-        group.xfrm.flip_h,
-        group.xfrm.flip_v,
+    let outer_transform = scaled_word_group_box_transform(
+        Rect {
+            x: 0.0,
+            y: 0.0,
+            width: target_width,
+            height: target_height,
+        },
+        &group.xfrm,
+        parent_scale,
     );
     let (children, policies) = produced.into_parts()?;
     Ok((
@@ -25249,6 +25298,7 @@ fn collect_anchored_drawings_with_break_group(
                 group,
                 anchor_width,
                 anchor_height,
+                (1.0, 1.0),
                 styles,
                 input,
                 media,

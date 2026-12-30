@@ -3956,6 +3956,12 @@ The standalone checked section-fragment reader carries its actual complete decod
 
 ## Picture extraction and one-shot publication
 
+A typed Word drawing is staged at a checked paragraph run in the owning
+story and reopened before publication. Shapes, rich text boxes, groups,
+and connectors in this authoring route add no media relationship. A
+connector's key resolves within its submitted sibling group. It cannot
+qualify a reference from another group or package part.
+
 Word picture occurrences retain physical story ownership separately from
 shared media identity. Case aliases resolve to the actual owning package key.
 External IMAGE relationships retain URL metadata and have no embedded bytes,
