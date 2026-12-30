@@ -30,7 +30,7 @@ new Word authoring in Rust, Python and WASM in this sprint.
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-297 | Complete Word drawing anchor and effect authoring | L | pending | - |
+| F-297 | Complete Word drawing anchor and effect authoring | L | in-progress | codex |
 | F-298 | Shapes, text boxes, groups, and connectors in Word | L | pending | - |
 | F-299 | AlternateContent, VML, and SVG compatibility authoring | L | pending | - |
 | F-300 | Charts at arbitrary Word insertion points | M | pending | - |
