@@ -39,9 +39,9 @@ regenerated, never hand-edited.
 | M21, Presentation depth | 15 | 15 | 0 | 0 |
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
-| M24, Modern DOCX authoring completeness | 54 | 43 | 0 | 11 |
+| M24, Modern DOCX authoring completeness | 54 | 43 | 1 | 10 |
 | X, Cross-cutting | 481 | 455 | 2 | 20 |
-| **Total** | 812 | 748 | 2 | 58 |
+| **Total** | 812 | 748 | 3 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -532,7 +532,7 @@ regenerated, never hand-edited.
 | F-299 | AlternateContent, VML, and SVG compatibility authoring | S100 | L | done |
 | F-300 | Charts at arbitrary Word insertion points | S100 | M | done |
 | F-301 | SmartArt and diagram authoring in Word | S100 | L | done |
-| F-302 | Embedded objects, icons, and alternative-format parts | S100 | M | pending |
+| F-302 | Embedded objects, icons, and alternative-format parts | S100 | M | in-progress |
 | F-303 | Drawing and embedded-content layout completion | S100 | L | pending |
 | F-304 | Typed package extensibility facade | S101 | L | pending |
 | F-305 | Attached templates, web extensions, and task panes | S101 | L | pending |

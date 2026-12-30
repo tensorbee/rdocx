@@ -35,7 +35,7 @@ new Word authoring in Rust, Python and WASM in this sprint.
 | F-299 | AlternateContent, VML, and SVG compatibility authoring | L | done | - |
 | F-300 | Charts at arbitrary Word insertion points | M | done | - |
 | F-301 | SmartArt and diagram authoring in Word | L | done | - |
-| F-302 | Embedded objects, icons, and alternative-format parts | M | pending | - |
+| F-302 | Embedded objects, icons, and alternative-format parts | M | in-progress | codex |
 | F-X438 | Qualify direct RGB page rendering for native previews | M | in-progress | codex |
 | F-303 | Drawing and embedded-content layout completion | L | pending | - |
 | F-X593 | Scope the README CI badge to main pushes | S | in-progress | codex |
