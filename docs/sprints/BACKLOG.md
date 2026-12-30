@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 44 | 1 | 9 |
-| X, Cross-cutting | 481 | 455 | 2 | 20 |
-| **Total** | 812 | 749 | 3 | 56 |
+| X, Cross-cutting | 482 | 455 | 2 | 21 |
+| **Total** | 813 | 749 | 3 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1062,6 +1062,7 @@ HLD14 contract before adopting contributor changes.
 | F-X592 | Prepare corrected unified Word and PowerPoint releases | S99.3 | M | done |
 | F-X593 | Scope the README CI badge to main pushes | S100 | S | in-progress |
 | F-X594 | Diagnose and recover cancelled native SemVer checks | S101 | M | pending |
+| F-X595 | Match Word picture placement in table cells and overlap cases | S101 | L | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

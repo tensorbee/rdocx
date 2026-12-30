@@ -57,6 +57,15 @@ required for release qualification. Schedule changes to
 shared Python wrappers and stubs, the WASM export module, and the installed
 package CI checks in separate waves when their files overlap.
 
+## S100 F-297 scope decision
+
+The maintainer approved completing F-297 on the verified authoring scope
+on December 30, 2026. The pinned Word fixture confirmed page-relative and
+paragraph-relative placement with crop and rotation, physical owners, and
+the authored overlap and in-cell flags. Existing rendering differences in
+cell origins and overlap displacement are tracked separately as F-X595 in S101.
+The rest of the S100 verification contract applies in full.
+
 ## Definition of done for this sprint
 
 - Source-built Word fixtures reopen with the expected geometry, story and part

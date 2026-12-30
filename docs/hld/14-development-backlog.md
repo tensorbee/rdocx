@@ -3224,8 +3224,12 @@ Author inline and anchored pictures with page, margin, column, paragraph, and
 character-relative positioning, wrap modes, distances, overlap, crop, rotation,
 transform, fill, line, and supported effects.
 **Depends on**: F-255, F-262.
-**Test gate**: golden. A source-built drawing matrix matches the pinned Word
-geometry and deterministic raster output.
+**Test gate**: golden. A source-built picture matrix matches pinned Word
+for cropped and rotated page-relative and paragraph-relative placements.
+Verify the authored overlap and in-cell flags in Word and retain the
+observed geometry. Repeated product rendering is deterministic. F-X595
+owns exact cell and overlap renderer placement under the approved S100
+scope decision.
 
 ### F-298, Shapes, text boxes, groups, and connectors in Word (L)
 Expose shared DrawingML shapes, connectors, groups, and rich text boxes through
@@ -19660,6 +19664,24 @@ evidence.
 **Test gate**: regression. Confirm that cancellation is visible and the
 documented recovery obtains the required verification. Completed failure
 and absent evidence continue to block publication.
+
+### S101 floating picture placement
+
+#### F-X595, Match Word picture placement in table cells and overlap cases (L)
+
+Qualify floating picture origins and following text in body table cells
+against pinned Word. Isolate the horizontal and vertical reference frames,
+the in-cell flag, wrap policy, the cell and row dimensions, and the no-overlap
+placement rule. Preserve F-297 authoring and the existing qualified
+fixed-row anchor controls. Apply any correction to both layout obstacles and
+paint when the Word evidence requires it.
+
+**Depends on**: F-297.
+
+**Test gate**: golden. Compare independently exported Word and product
+geometry for one and two pictures, both in-cell flag values, fixed and
+automatic rows, square and no wrapping, and overlap allowed and prevented.
+Check relationship ownership and anchor XML before and after render.
 
 ### S113 original-file qualification carried from S98
 

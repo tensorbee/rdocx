@@ -249,7 +249,10 @@ Scoped RED and GREEN cases
 - `invalid_picture_options_leave_owner_unchanged` in the existing `rdocx` `regression_test` suite.
 - `picture_effects_retain_unmodeled_xml` in the existing `rdocx` `regression_test` suite.
 
-Golden. A source-built drawing matrix must match pinned Word geometry and deterministic raster output.
+Golden. Compare the source-built matrix against pinned Word for cropped
+and rotated page-relative and paragraph-relative placements. Verify the
+authored overlap and in-cell flags in Word and retain the observed geometry.
+The product's authored package and raster must be deterministic.
 
 Prepare scoped local evidence before any dependency consumer starts.
 Native oracle results and the full workspace gate remain integrated.
@@ -308,6 +311,11 @@ Hold existing baselines unless an independently reviewed raster regression demon
 - Q-S100-01, answered by the maintainer. Include new Python and WASM
   bindings for S100 Word authoring. F-X438 remains a native raster
   qualification story and F-X593 remains a CI policy story.
+
+- December 30, 2026, answered by the maintainer. Complete F-297 on the
+  verified authoring scope. The independent Word comparison established the
+  placement and source facts above. Exact renderer parity for floating
+  pictures in table cells and overlap cases moves to F-X595 in S101.
 
 ## Local provider checkpoint
 

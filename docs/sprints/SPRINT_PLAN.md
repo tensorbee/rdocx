@@ -4109,11 +4109,13 @@ authoring.
 | F-311 | Positioned paragraph frame placement | M |
 | F-312 | Run visual effect render projection | L |
 | F-X594 | Diagnose and recover cancelled native SemVer checks | M |
+| F-X595 | Match Word picture placement in table cells and overlap cases | L |
 
 Package ownership precedes extension and executable-compatibility surfaces.
 F-308 consumes every modeled family, F-309 validates its output, and F-310 is
 the milestone-wide public API and operational gate. F-311 and F-312 close the
-remaining positioned-paragraph and run-effect render checks. A 1.0 decision remains
+remaining positioned-paragraph and run-effect render checks. F-X595
+owns the Word table and overlap placement follow-up from F-297. A 1.0 decision remains
 separate from completing this sprint.
 
 ### M20, Fidelity at scale, external Word benchmark
