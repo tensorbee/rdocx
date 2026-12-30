@@ -19632,23 +19632,34 @@ tests with the pinned tool. Compare time and allocation against PNG rendering
 plus decode on the same layout, keeping layout time outside that measurement.
 Treat the reported Android improvement as an observation until replicated.
 
-### S100 CI status and SemVer cancellation
+### S100 CI status
 
-#### F-X593, Scope the README CI badge and handle cancelled SemVer jobs (M)
+#### F-X593, Scope the README CI badge to main pushes (S)
 
-Scope the README CI badge to push runs on main. Let a confirmed cancelled
-native Rust SemVer job leave release qualification eligible when the other
-applicable checks pass. A completed compatibility failure remains blocking.
-Require verified evidence for successful compatibility checks and keep the
-existing release artifact, publisher, and approval requirements.
+Scope the README CI badge and its Actions link to push runs on main.
 
 **Depends on**: F-X592.
 
-**Test gate**: exercise the badge's branch and event filters, an explicitly
-cancelled native producer, a completed compatibility failure, missing or
-ambiguous evidence, and a failed ordinary release check. Verify the applicable
-outcomes in both CI and release preflight. Run a hosted cancellation control
-and the full integrated gate.
+**Test gate**: regression. The README includes the branch and event
+filters, and the public badge and Actions link select main pushes
+when a newer manual run has a different result.
+
+### S101 native SemVer cancellation recovery
+
+#### F-X594, Diagnose and recover cancelled native SemVer checks (M)
+
+Make a cancelled native compatibility result distinct from a completed
+compatibility failure in operator diagnostics. Document how to obtain a
+fresh verified result after cancellation while retaining all required
+signed native evidence for release qualification. Carried from S100
+with maintainer approval because cancellation does not supply that
+evidence.
+
+**Depends on**: F-X592.
+
+**Test gate**: regression. Confirm that cancellation is visible and the
+documented recovery obtains the required verification. Completed failure
+and absent evidence continue to block publication.
 
 ### S113 original-file qualification carried from S98
 

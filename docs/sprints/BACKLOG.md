@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 38 | 1 | 15 |
-| X, Cross-cutting | 480 | 455 | 2 | 19 |
-| **Total** | 811 | 743 | 3 | 61 |
+| X, Cross-cutting | 481 | 455 | 2 | 20 |
+| **Total** | 812 | 743 | 3 | 62 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1060,7 +1060,8 @@ HLD14 contract before adopting contributor changes.
 | F-X590 | Preserve ordered revision equations and improve Word markup layout | S99.2 | M | done |
 | F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | S99.2 | L | done |
 | F-X592 | Prepare corrected unified Word and PowerPoint releases | S99.3 | M | done |
-| F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | S100 | M | in-progress |
+| F-X593 | Scope the README CI badge to main pushes | S100 | S | in-progress |
+| F-X594 | Diagnose and recover cancelled native SemVer checks | S101 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

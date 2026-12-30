@@ -6,7 +6,7 @@
 content at valid story insertion points. Verify package ownership, preservation,
 and deterministic rendering against the pinned Word references. Qualify packed
 RGB page output for native previews. Align the public CI badge with pushes
-to main and qualify release CI when a native SemVer job is cancelled. Ship
+to main. Ship
 new Word authoring in Rust, Python and WASM in this sprint.
 
 ## Spec references
@@ -38,7 +38,8 @@ new Word authoring in Rust, Python and WASM in this sprint.
 | F-302 | Embedded objects, icons, and alternative-format parts | M | pending | - |
 | F-X438 | Qualify direct RGB page rendering for native previews | M | in-progress | codex |
 | F-303 | Drawing and embedded-content layout completion | L | pending | - |
-| F-X593 | Scope the README CI badge and handle cancelled SemVer jobs | M | in-progress | codex |
+| F-X593 | Scope the README CI badge to main pushes | S | in-progress | codex |
+| F-X594 | Diagnose and recover cancelled native SemVer checks | M | pending | - |
 
 ## Sequencing note
 
@@ -49,8 +50,10 @@ and can start after that provider and their other prerequisites complete. F-303 
 integrated layout. F-X438 qualifies the additive raster path on existing
 laid-out pages independently of that sequence. It is the S100 story for
 [PR #462](https://github.com/tensorbee/rdocx/pull/462). Review the patch
-against the packed RGB and PNG comparison gates below. F-X593 can proceed
-independently of the Word authoring and raster changes. Schedule changes to
+against the packed RGB and PNG comparison gates below. F-X593 covers the
+README main-push CI badge. F-X594 is carried to S101 with maintainer approval
+because cancelled compatibility jobs cannot supply the signed evidence
+required for release qualification. Schedule changes to
 shared Python wrappers and stubs, the WASM export module, and the installed
 package CI checks in separate waves when their files overlap.
 
@@ -64,7 +67,6 @@ package CI checks in separate waves when their files overlap.
 - F-X438 documents the packed RGB contract and reproduces decoded PNG pixels
   at matched settings. It covers invalid input and the pinned Poppler checks
   and records time and allocations separately from document layout.
-- F-X593 verifies the main-push badge and distinguishes cancelled SemVer
-  jobs from completed failures in CI and release qualification.
+- F-X593 verifies the main-push badge and its matching Actions link.
 - The new Word authoring APIs pass public Python and WASM package tests, with
   matching reopened object ownership and deterministic render checks.
