@@ -9,6 +9,10 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::{
+    AlternativeFormat, AlternativeFormatOptions, AttachmentIcon, AttachmentKind, AttachmentOptions,
+    AttachmentRef,
+};
 #[cfg(test)]
 use oxml_chart::ChartSeries;
 use oxml_chart::{CT_ChartSpace, ChartData, ChartKind};
@@ -41,7 +45,7 @@ use rdocx_oxml::font_table::{EmbeddedFontReference, FontFaceKind, FontRecord, Fo
 use rdocx_oxml::header_footer::{
     CT_HdrFtr, HdrFtrRef, HdrFtrType, VmlWatermark, replace_authored_watermark,
 };
-use rdocx_oxml::namespace::{M_NS, MC_NS, W_NS, matches_local_name};
+use rdocx_oxml::namespace::{M_NS, MC_NS, R_NS, W_NS, matches_local_name};
 use rdocx_oxml::numbering::{
     CT_AbstractNum, CT_Lvl, CT_Num, CT_NumLvl, CT_Numbering, ST_LvlSuffix, ST_NumberFormat,
 };
@@ -3656,7 +3660,7 @@ impl DiagramXml {
     }
 }
 
-fn next_diagram_document_id() -> u64 {
+fn next_story_identity() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
@@ -17097,7 +17101,9 @@ pub struct Document {
     pub(crate) embedded_invalidated_signatures: HashSet<(String, String)>,
     /// Whether retained package signature evidence is known invalid.
     pub(crate) package_signatures_invalidated: bool,
-    diagram_document_id: u64,
+    story_document_id: u64,
+    /// Live tokens for attachments issued or changed through the checked API.
+    attachment_incarnations: Option<Arc<HashMap<crate::embedded::AttachmentIncarnationKey, u64>>>,
     /// Relationship-resolved glossary and building-block entries.
     pub(crate) glossary: Option<Arc<rdocx_oxml::glossary::CT_GlossaryDocument>>,
     /// Existing glossary relationship target.
@@ -28421,9 +28427,9 @@ fn modeled_word_child(parent: &[u8], child: &[u8]) -> bool {
         b"endnotes" => child == b"endnote",
         b"comments" => child == b"comment",
         b"body" | b"hdr" | b"ftr" | b"footnote" | b"endnote" | b"comment" | b"txbxContent" => {
-            matches!(child, b"p" | b"tbl" | b"sdt" | b"sectPr")
+            matches!(child, b"p" | b"tbl" | b"sdt" | b"sectPr" | b"altChunk")
         }
-        b"tc" => matches!(child, b"tcPr" | b"p" | b"tbl" | b"sdt"),
+        b"tc" => matches!(child, b"tcPr" | b"p" | b"tbl" | b"sdt" | b"altChunk"),
         b"tbl" => matches!(child, b"tblPr" | b"tblGrid" | b"tr" | b"sdt"),
         b"tr" => matches!(child, b"trPr" | b"tc" | b"sdt"),
         b"p" => matches!(
@@ -35469,7 +35475,14 @@ fn paired_text_box_projection(
                     && namespace == StoryNamespace::Word
                     && matches!(
                         local,
-                        b"txbxContent" | b"p" | b"tbl" | b"tr" | b"tc" | b"sdt" | b"sdtContent"
+                        b"txbxContent"
+                            | b"p"
+                            | b"tbl"
+                            | b"tr"
+                            | b"tc"
+                            | b"sdt"
+                            | b"sdtContent"
+                            | b"altChunk"
                     );
                 let path = if structural {
                     let parent = paths.iter().rposition(Option::is_some);
@@ -45123,7 +45136,8 @@ impl Document {
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated: false,
-            diagram_document_id: next_diagram_document_id(),
+            story_document_id: next_story_identity(),
+            attachment_incarnations: None,
             glossary: None,
             glossary_part_name: None,
             glossary_dirty: false,
@@ -45414,7 +45428,8 @@ impl Document {
             comments_extended_owned: self.comments_extended_owned,
             embedded_invalidated_signatures: self.embedded_invalidated_signatures.clone(),
             package_signatures_invalidated: self.package_signatures_invalidated,
-            diagram_document_id: self.diagram_document_id,
+            story_document_id: self.story_document_id,
+            attachment_incarnations: self.attachment_incarnations.clone(),
             glossary: {
                 #[cfg(debug_assertions)]
                 note_template_comment_work(TemplateCommentWork {
@@ -49502,7 +49517,8 @@ impl Document {
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated,
-            diagram_document_id: next_diagram_document_id(),
+            story_document_id: next_story_identity(),
+            attachment_incarnations: None,
             glossary: glossary.map(Arc::new),
             glossary_part_name,
             glossary_dirty: false,
@@ -51773,7 +51789,8 @@ impl Document {
         reopened.comments_extended_owned = comments_extended_owned;
         reopened.embedded_invalidated_signatures = embedded_invalidated_signatures;
         reopened.package_signatures_invalidated = package_signatures_invalidated;
-        reopened.diagram_document_id = self.diagram_document_id;
+        reopened.story_document_id = self.story_document_id;
+        reopened.attachment_incarnations = self.attachment_incarnations;
         let mut group_copies = self.group_copies;
         group_copies.absorb(reopened.group_copies);
         reopened.group_copies = group_copies;
@@ -55848,11 +55865,16 @@ impl Document {
         rel_type: &str,
         target_part: &str,
     ) -> Result<String> {
-        let id = self.add_internal_relationship_checked(
-            owner,
-            rel_type,
-            &relative_target(owner, target_part),
-        )?;
+        self.add_authored_story_relationship(owner, rel_type, &relative_target(owner, target_part))
+    }
+
+    fn add_authored_story_relationship(
+        &mut self,
+        owner: &str,
+        rel_type: &str,
+        target: &str,
+    ) -> Result<String> {
+        let id = self.add_internal_relationship_checked(owner, rel_type, target)?;
         if owner != self.doc_part_name {
             Arc::make_mut(&mut self.identifiers)
                 .authored_story_relationship_ids
@@ -72824,7 +72846,7 @@ impl Document {
                     relationship_id: data.clone(),
                     nodes: Vec::new(),
                     relationship_ids: diagram_word_role_ids(raw).unwrap_or_default(),
-                    document_id: self.diagram_document_id,
+                    document_id: self.story_document_id,
                     extent,
                     source_stamp: None,
                 };
@@ -72917,7 +72939,7 @@ impl Document {
         &self,
         occurrence: &DiagramOccurrence,
     ) -> Result<([String; 5], DiagramTemplate)> {
-        if occurrence.document_id != self.diagram_document_id {
+        if occurrence.document_id != self.story_document_id {
             return Err(word_diagram_error(
                 "diagram occurrence belongs to another document",
             ));
@@ -159270,6 +159292,1189 @@ fn document_word_value(
         }
     }
     Ok(None)
+}
+
+const ATTACHMENT_HTML: &str = "text/html";
+const ATTACHMENT_TEXT: &str = "text/plain";
+const ATTACHMENT_CHUNK_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk";
+const ATTACHMENT_MAX_CHUNK: usize = 4 * 1024 * 1024;
+const ATTACHMENT_OFFICE_NS: &[u8] = b"urn:schemas-microsoft-com:office:office";
+const ATTACHMENT_VML_NS: &[u8] = b"urn:schemas-microsoft-com:vml";
+
+#[derive(Clone)]
+struct AttachmentSite {
+    object: Range<usize>,
+    relationship: Range<usize>,
+    id: String,
+    icon: Option<String>,
+    label: Option<String>,
+    kind: AttachmentKind,
+}
+
+struct StoryAttachment {
+    info: AttachmentRef,
+    sites: Vec<AttachmentSite>,
+}
+
+fn check_alternative_format(bytes: &[u8]) -> Result<()> {
+    if bytes.is_empty() || bytes.len() > ATTACHMENT_MAX_CHUNK {
+        return Err(Error::Other(
+            "alternative-format payload must be between 1 byte and 4 MiB".into(),
+        ));
+    }
+    std::str::from_utf8(bytes)
+        .map_err(|_| Error::Other("alternative-format payload must be UTF-8".into()))?;
+    Ok(())
+}
+
+fn attachment_label(value: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(Error::Other(
+            "attachment names and targets must not be empty".into(),
+        ));
+    }
+    oxml_core::xml::reject_non_xml_characters("attachment metadata", value)
+        .map_err(|error| Error::Other(error.to_string()))
+}
+
+fn attachment_attribute(element: &BytesStart<'_>, name: &[u8]) -> Result<Option<String>> {
+    element
+        .try_get_attribute(name)
+        .map_err(|error| Error::Other(error.to_string()))?
+        .map(|attribute| {
+            attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .map(|value| value.into_owned())
+                .map_err(|error| Error::Other(error.to_string()))
+        })
+        .transpose()
+}
+
+fn attachment_relationship_attribute(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    xml: &[u8],
+    extent: Range<usize>,
+) -> Result<Option<(String, Range<usize>)>> {
+    let mut selected = None;
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if local.as_ref() != b"id"
+            || !matches!(namespace, ResolveResult::Bound(Namespace(uri)) if oxml_core::xml::is_rel_namespace(uri))
+        {
+            continue;
+        }
+        let value = attribute
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+            .map_err(|error| Error::Other(error.to_string()))?
+            .into_owned();
+        let (start, end) = story_attribute_value_span(&xml[extent.clone()], attribute.key.as_ref())
+            .ok_or_else(|| Error::Other("attachment relationship source is missing".into()))?;
+        if selected
+            .replace((value, extent.start + start..extent.start + end))
+            .is_some()
+        {
+            return Err(Error::Other("ambiguous attachment relationship".into()));
+        }
+    }
+    Ok(selected)
+}
+
+fn read_attachment_site(
+    xml: &[u8],
+    span: Range<usize>,
+    inherited: &BTreeMap<String, String>,
+    block: bool,
+) -> Result<Option<AttachmentSite>> {
+    let closed = close_content_fragment_namespaces(&xml[span.clone()], inherited)?;
+    let extra = closed.len() - span.len();
+    let mut reader = NsReader::from_reader(closed.as_slice());
+    let mut depth = 0;
+    let mut image = None;
+    let mut shape_id = None;
+    let mut label = None;
+    let mut is_shape = false;
+    let mut is_shape_type = false;
+    let mut selected = None;
+    loop {
+        let start = reader.buffer_position() as usize;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let end = reader.buffer_position() as usize;
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let (namespace, local) = reader.resolver().resolve_element(element.name());
+                let local = local.as_ref();
+                if depth == 0 {
+                    if !word_element(&namespace)
+                        || local
+                            != if block {
+                                b"altChunk"
+                            } else {
+                                b"object".as_slice()
+                            }
+                    {
+                        return Ok(None);
+                    }
+                    if block {
+                        let Some((id, relationship)) = attachment_relationship_attribute(
+                            &reader,
+                            &element,
+                            &xml[span.clone()],
+                            0..span.len(),
+                        )?
+                        else {
+                            return Ok(None);
+                        };
+                        selected = Some((
+                            id,
+                            relationship,
+                            AttachmentKind::AlternativeFormat(AlternativeFormat::Text),
+                        ));
+                    }
+                } else if !block && depth == 1 {
+                    let vml = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_VML_NS);
+                    is_shape = vml && local == b"shape";
+                    is_shape_type = vml && local == b"shapetype";
+                    if is_shape {
+                        if shape_id.is_some() {
+                            return Ok(None);
+                        }
+                        shape_id = attachment_attribute(&element, b"id")?;
+                        label = attachment_attribute(&element, b"alt")?;
+                    } else if local == b"OLEObject"
+                        && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_OFFICE_NS)
+                    {
+                        let program = attachment_attribute(&element, b"ProgID")?;
+                        let form = attachment_attribute(&element, b"Type")?;
+                        let update = attachment_attribute(&element, b"UpdateMode")?;
+                        let shape = attachment_attribute(&element, b"ShapeID")?;
+                        if program.as_deref() != Some("Excel.Sheet.12")
+                            || shape.as_deref() != shape_id.as_deref()
+                            || shape.is_none()
+                            || selected.is_some()
+                        {
+                            return Ok(None);
+                        }
+                        let kind = match (form.as_deref(), update.as_deref()) {
+                            (Some("Embed"), None) => AttachmentKind::Embedded,
+                            (Some("Link"), Some("OnCall")) => AttachmentKind::Linked,
+                            _ => return Ok(None),
+                        };
+                        let Some((id, relationship)) = attachment_relationship_attribute(
+                            &reader,
+                            &element,
+                            &closed,
+                            start..end,
+                        )?
+                        else {
+                            return Ok(None);
+                        };
+                        selected = Some((id, relationship, kind));
+                    } else if !is_shape_type {
+                        return Ok(None);
+                    }
+                } else if !block
+                    && depth == 2
+                    && is_shape
+                    && local == b"imagedata"
+                    && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_VML_NS)
+                {
+                    if image.is_some() {
+                        return Ok(None);
+                    }
+                    image =
+                        attachment_relationship_attribute(&reader, &element, &closed, start..end)?
+                            .map(|(id, _)| id);
+                } else if !block && depth >= 2 && !is_shape_type {
+                    return Ok(None);
+                }
+                if !empty {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth -= 1;
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let declaration_bytes = if block { 0 } else { extra };
+    Ok(selected.map(|(id, relationship, kind)| AttachmentSite {
+        relationship: span.start + relationship.start - declaration_bytes
+            ..span.start + relationship.end - declaration_bytes,
+        object: span,
+        id,
+        icon: image,
+        label,
+        kind,
+    }))
+}
+
+impl Document {
+    /// Insert a passive linked object or an inert workbook package in a checked run.
+    pub fn insert_attachment_at(
+        &mut self,
+        position: &StoryRunPosition,
+        options: AttachmentOptions,
+    ) -> Result<AttachmentRef> {
+        let (candidate, owner, id) = self.stage_attachment(position, options)?;
+        self.publish_new_attachment(candidate, &owner, &id, None)
+    }
+
+    fn stage_attachment(
+        &self,
+        position: &StoryRunPosition,
+        options: AttachmentOptions,
+    ) -> Result<(Box<Self>, String, String)> {
+        let snapshot = self.story_range_paragraph_snapshot(&position.location)?;
+        if position.run_index > Self::story_paragraph_run_boundary_count(snapshot.xml())? {
+            return Err(Error::Other(
+                "attachment run boundary is out of range".into(),
+            ));
+        }
+        let owner = position.location.story.part_name.clone();
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (id, label, icon, linked) = match options {
+            AttachmentOptions::Embedded {
+                data,
+                filename,
+                content_type,
+                icon,
+            } => {
+                attachment_label(&filename)?;
+                if data.is_empty() || content_type != content_types::EMBEDDED_WORKBOOK {
+                    return Err(Error::Other(
+                        "embedded attachment requires nonempty XLSX bytes".into(),
+                    ));
+                }
+                let part = candidate.install_attachment_part(
+                    "/word/embeddings",
+                    "attachment",
+                    "xlsx",
+                    &content_type,
+                    data,
+                )?;
+                let id = candidate.add_authored_story_relationship(
+                    &owner,
+                    rel_types::PACKAGE,
+                    &relative_descendant_target(&owner, &part),
+                )?;
+                (id, filename, icon, false)
+            }
+            AttachmentOptions::Linked {
+                target,
+                display_name,
+                icon,
+            } => {
+                attachment_label(&target)?;
+                attachment_label(&display_name)?;
+                let id = candidate.add_external_relationship_checked(
+                    &owner,
+                    rel_types::OLE_OBJECT,
+                    &target,
+                )?;
+                (id, display_name, icon, true)
+            }
+        };
+        let icon_id = icon
+            .as_ref()
+            .map(|icon| candidate.stage_attachment_icon(&owner, icon))
+            .transpose()?;
+        let mut occupied = candidate.attachment_object_identities()?;
+        let pairs = if matches!(
+            position.location.story.kind,
+            StoryKind::TextBox | StoryKind::TableCell
+        ) {
+            let (source, owner, item, _) = candidate
+                .story_range_paragraph_source_with_calculations(
+                    &position.location,
+                    false,
+                    None,
+                    None,
+                    None,
+                )?;
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+                .map(|ranges| (source.xml.into_owned(), ranges))
+        } else {
+            None
+        };
+        if let Some((mut source, ranges)) = pairs {
+            let mut replacements = Vec::with_capacity(ranges.len());
+            for range in ranges {
+                let run =
+                    Self::attachment_run(&mut occupied, &id, &label, icon_id.as_deref(), linked)?;
+                let (inherited, changed) = story_namespace_frames_at(&source, range.start)?;
+                let closed = close_content_fragment_namespaces(
+                    &source[range.clone()],
+                    changed.as_ref().unwrap_or(&inherited),
+                )?;
+                let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+                paragraph
+                    .insert_accepted_run(position.run_index, run)
+                    .map_err(|error| Error::Other(format!("attachment run boundary: {error}")))?;
+                let replacement =
+                    serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
+                let replacement = place_content_fragment_in_frames(
+                    &source,
+                    &replacement,
+                    inherited,
+                    changed.as_ref(),
+                )?;
+                replacements.push((range, replacement));
+            }
+            for (range, replacement) in replacements.into_iter().rev() {
+                source.splice(range, replacement);
+            }
+            set_story_source_xml(&mut candidate, &owner, source)?;
+        } else {
+            let run = Self::attachment_run(&mut occupied, &id, &label, icon_id.as_deref(), linked)?;
+            candidate.insert_story_run_staged(position, run)?;
+        }
+        candidate.invalidate_layout();
+        Ok((Box::new(candidate), owner, id))
+    }
+
+    fn install_attachment_part(
+        &mut self,
+        directory: &str,
+        stem: &str,
+        extension: &str,
+        content_type: &str,
+        data: Vec<u8>,
+    ) -> Result<String> {
+        let part =
+            Arc::make_mut(&mut self.identifiers).reserve_part_name(directory, stem, extension)?;
+        self.package.set_part(&part, data);
+        self.package.content_types.add_override(&part, content_type);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part);
+        Ok(part)
+    }
+
+    fn stage_attachment_icon(&mut self, owner: &str, icon: &AttachmentIcon) -> Result<String> {
+        attachment_label(&icon.filename)?;
+        let format = oxml_media::ImageFormat::sniff(&icon.data).ok_or_else(|| {
+            Error::Other("attachment icon requires recognizable image bytes".into())
+        })?;
+        let content_type = format.content_type();
+        let target = self
+            .package
+            .parts
+            .iter()
+            .filter(|(name, data)| {
+                data.as_slice() == icon.data
+                    && self.package.content_types.content_type_for(name) == Some(content_type)
+            })
+            .filter_map(|(name, _)| {
+                let identity = part_identity(name);
+                identity
+                    .starts_with("/word/media/")
+                    .then_some((identity, name))
+            })
+            .min()
+            .map(|(_, name)| name.clone());
+        if let Some(target) = target {
+            self.add_relative_internal_relationship_checked(owner, rel_types::IMAGE, &target)
+        } else {
+            self.add_image_relationship_checked(owner, &icon.data, &icon.filename)
+        }
+    }
+
+    fn attachment_object_identities(&self) -> Result<HashSet<String>> {
+        let (sources, _, _) = self.spanned_story_sources()?;
+        let mut occupied = HashSet::new();
+        for source in sources {
+            let mut reader = NsReader::from_reader(source.xml.as_ref());
+            loop {
+                let (namespace, event) = reader
+                    .read_resolved_event()
+                    .map_err(|error| Error::Other(error.to_string()))?;
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let local = element.local_name();
+                        let key = match namespace {
+                            ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_VML_NS => {
+                                b"id".as_slice()
+                            }
+                            ResolveResult::Bound(Namespace(uri))
+                                if uri == ATTACHMENT_OFFICE_NS
+                                    && local.as_ref() == b"OLEObject" =>
+                            {
+                                b"ObjectID"
+                            }
+                            _ => continue,
+                        };
+                        if let Some(value) = attachment_attribute(&element, key)? {
+                            occupied.insert(value);
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+        }
+        Ok(occupied)
+    }
+
+    fn attachment_run(
+        occupied: &mut HashSet<String>,
+        id: &str,
+        label: &str,
+        icon: Option<&str>,
+        linked: bool,
+    ) -> Result<CT_R> {
+        let (shape, object) = (1..=u64::from(u32::MAX))
+            .map(|serial| {
+                (
+                    format!("_x0000_i{}", 1024 + serial),
+                    format!("_{}", 1_218_026_000 + serial),
+                )
+            })
+            .find(|(shape, object)| !occupied.contains(shape) && !occupied.contains(object))
+            .ok_or_else(|| Error::Other("attachment object identifiers are exhausted".into()))?;
+        occupied.insert(shape.clone());
+        occupied.insert(object.clone());
+        let label = quick_xml::escape::escape(label);
+        let icon = icon.map_or_else(String::new, |id| {
+            format!(r#"<v:imagedata r:id="{id}" o:title=""/>"#)
+        });
+        let kind = if linked {
+            r#"Type="Link" UpdateMode="OnCall""#
+        } else {
+            r#"Type="Embed""#
+        };
+        let xml = format!(
+            r##"<w:object xmlns:w="{W_NS}" xmlns:r="{R_NS}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" w:dxaOrig="1200" w:dyaOrig="840"><v:shape id="{shape}" type="#_x0000_t75" style="width:60pt;height:42pt" alt="{label}" o:ole="">{icon}</v:shape><o:OLEObject {kind} ProgID="Excel.Sheet.12" ShapeID="{shape}" DrawAspect="Icon" ObjectID="{object}" r:id="{id}"/></w:object>"##
+        );
+        let mut run = CT_R::new("");
+        run.content.clear();
+        run.extra_xml.push(xml.into_bytes());
+        run.extra_xml_positions.push(0);
+        Ok(run)
+    }
+
+    /// Insert a UTF-8 alternative-format part after a checked direct story block.
+    pub fn insert_alternative_format_after(
+        &mut self,
+        location: &ContentLocation,
+        options: AlternativeFormatOptions,
+    ) -> Result<AttachmentRef> {
+        let (candidate, owner, id) = self.stage_alternative_format(location, options)?;
+        self.publish_new_attachment(candidate, &owner, &id, None)
+    }
+
+    fn stage_alternative_format(
+        &self,
+        location: &ContentLocation,
+        options: AlternativeFormatOptions,
+    ) -> Result<(Box<Self>, String, String)> {
+        check_alternative_format(&options.data)?;
+        let (source, owner, layout) =
+            self.story_source_owner_and_layout(&location.story, true, None)?;
+        let item = Self::story_item_span(&source.xml, &owner, layout.as_ref(), location)?;
+        if !item.direct_owner_child
+            || !matches!(item.kind, StoryItemKind::Paragraph | StoryItemKind::Table)
+            || location.is_end
+        {
+            return Err(Error::Other(
+                "alternative-format insertion requires a direct story paragraph or table".into(),
+            ));
+        }
+        let ranges = if matches!(owner.kind, StoryKind::TextBox | StoryKind::TableCell) {
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+        } else {
+            None
+        }
+        .unwrap_or_else(|| vec![item.full]);
+        let name = source.part_name;
+        let mut xml = source.xml.into_owned();
+        let (extension, content_type) = match options.format {
+            AlternativeFormat::Text => ("txt", ATTACHMENT_TEXT),
+            AlternativeFormat::Html => ("html", ATTACHMENT_HTML),
+        };
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let part = candidate.install_attachment_part(
+            "/word",
+            "altChunk",
+            extension,
+            content_type,
+            options.data,
+        )?;
+        let id = candidate.add_relative_internal_relationship_checked(
+            &name,
+            ATTACHMENT_CHUNK_REL,
+            &part,
+        )?;
+        for range in ranges.into_iter().rev() {
+            let scope = story_namespace_scope_at(&xml, range.start)?;
+            let word = scope
+                .values()
+                .find(|uri| oxml_core::xml::is_same_ooxml_namespace_str(uri, W_NS))
+                .map_or(W_NS, String::as_str);
+            let chunk = format!(r#"<w:altChunk xmlns:w="{word}" xmlns:r="{R_NS}" r:id="{id}"/>"#);
+            xml.splice(range.end..range.end, chunk.bytes());
+        }
+        set_story_source_xml(&mut candidate, &name, xml)?;
+        candidate.invalidate_layout();
+        Ok((Box::new(candidate), name, id))
+    }
+
+    fn publish_new_attachment(
+        &mut self,
+        candidate: Box<Self>,
+        owner: &str,
+        id: &str,
+        shifted: Option<&AttachmentRef>,
+    ) -> Result<AttachmentRef> {
+        let attachment = self.commit_attachment_change(candidate, Some((owner, id)), shifted)?;
+        Ok(attachment.expect("selected attachment was validated during reopen"))
+    }
+
+    fn commit_attachment_change(
+        &mut self,
+        candidate: Box<Self>,
+        selected: Option<(&str, &str)>,
+        shifted: Option<&AttachmentRef>,
+    ) -> Result<Option<AttachmentRef>> {
+        let absent = || Error::Other("attachment inventory changed during staged reopen".into());
+        let ordered = |document: &Self| -> Result<Vec<StoryAttachment>> {
+            let mut items = document.story_attachments()?;
+            items.sort_by_cached_key(|entry| {
+                let start = entry
+                    .sites
+                    .iter()
+                    .map(|site| site.object.start)
+                    .min()
+                    .expect("inventory entries include a physical attachment site");
+                (part_identity(&entry.info.source_part), start)
+            });
+            Ok(items)
+        };
+        let staged = ordered(&candidate)?;
+        let selected = if let Some((owner, id)) = selected {
+            let owner = part_identity(owner);
+            Some(
+                staged
+                    .iter()
+                    .position(|entry| {
+                        part_identity(&entry.info.source_part) == owner
+                            && entry.info.relationship_id == id
+                    })
+                    .ok_or_else(absent)?,
+            )
+        } else {
+            None
+        };
+        let mut reopened = (*candidate).prepare_and_reopen_staged()?;
+        let retained = ordered(&reopened)?;
+        if staged.len() != retained.len() {
+            return Err(absent());
+        }
+
+        // Canonicalization can reuse relationship IDs. Match the physical
+        // occurrences in order and rebuild the live tokens together.
+        let shifted = shifted.map(AttachmentRef::incarnation_key);
+        let mut incarnations = HashMap::new();
+        let mut attachment = None;
+        for (index, (before, after)) in staged.into_iter().zip(retained).enumerate() {
+            let old = before.info;
+            let mut new = after.info;
+            let old_key = old.incarnation_key();
+            let new_key = new.incarnation_key();
+            let same_target = if old.kind == AttachmentKind::Linked {
+                old.target == new.target
+            } else {
+                part_identity(&old.target) == part_identity(&new.target)
+            };
+            if old_key.0 != new_key.0
+                || old.kind != new.kind
+                || !same_target
+                || old.content_type != new.content_type
+                || old.display_name != new.display_name
+                || old.byte_len != new.byte_len
+                || old.icon_part.as_deref().map(part_identity)
+                    != new.icon_part.as_deref().map(part_identity)
+                || before.sites.len() != after.sites.len()
+            {
+                return Err(absent());
+            }
+
+            let selected = selected == Some(index);
+            let shifted = shifted.as_ref().is_some_and(|(owner, id, ordinal)| {
+                &old_key.0 == owner && &old_key.1 == id && old_key.2 >= *ordinal
+            });
+            new.incarnation = if selected || shifted || old_key != new_key {
+                next_story_identity()
+            } else {
+                old.incarnation
+            };
+            if new.incarnation != 0 {
+                incarnations.insert(new_key, new.incarnation);
+            }
+            if selected {
+                attachment = Some(new);
+            }
+        }
+        reopened.attachment_incarnations =
+            (!incarnations.is_empty()).then(|| Arc::new(incarnations));
+        self.commit_staged_mutation(reopened);
+        Ok(attachment)
+    }
+}
+
+fn attachment_objects(xml: &[u8], paragraph: Range<usize>) -> Result<Vec<AttachmentSite>> {
+    let scope = story_namespace_scope_at(xml, paragraph.start)?;
+    let raw = &xml[paragraph.clone()];
+    let closed = close_content_fragment_namespaces(raw, &scope)?;
+    let closure = closed.len() - raw.len();
+    let mut reader = NsReader::from_reader(closed.as_slice());
+    let mut path = Vec::<(Vec<u8>, bool)>::new();
+    let mut result = Vec::new();
+    loop {
+        let start = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let local = element.local_name();
+                let local = local.as_ref();
+                let word = word_element(&namespace);
+                if word
+                    && local == b"object"
+                    && path
+                        .last()
+                        .is_some_and(|(name, admitted)| *admitted && name == b"r")
+                {
+                    let end = if empty {
+                        reader.buffer_position() as usize
+                    } else {
+                        story_element_end(&closed, start)?
+                    };
+                    let physical =
+                        paragraph.start + start - closure..paragraph.start + end - closure;
+                    let scope = story_namespace_scope_at(xml, physical.start)?;
+                    if let Some(site) = read_attachment_site(xml, physical, &scope, false)? {
+                        result.push(site);
+                    }
+                }
+                let admitted = word
+                    && !matches!(local, b"del" | b"moveFrom")
+                    && path.last().map_or(local == b"p", |(parent, admitted)| {
+                        *admitted
+                            && (modeled_word_child(parent, local)
+                                || parent == b"sdtContent" && local == b"r")
+                    });
+                if !empty {
+                    path.push((local.to_vec(), admitted));
+                }
+            }
+            Event::End(_) => {
+                path.pop();
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(result)
+}
+
+fn attachment_xml_mentions(xml: &[u8], id: &str) -> Result<bool> {
+    let mut reader = NsReader::from_reader(xml);
+    loop {
+        match reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?
+        {
+            Event::Start(element) | Event::Empty(element) => {
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                    let relationship = matches!(
+                        namespace,
+                        ResolveResult::Bound(Namespace(uri))
+                            if oxml_core::xml::is_rel_namespace(uri)
+                                || uri == ATTACHMENT_OFFICE_NS && local.as_ref() == b"relid"
+                    );
+                    if relationship
+                        && attribute
+                            .decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                element.decoder(),
+                            )
+                            .map_err(|error| Error::Other(error.to_string()))?
+                            == id
+                    {
+                        return Ok(true);
+                    }
+                }
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
+impl Document {
+    /// Enumerate the supported passive attachments in their physical story parts.
+    pub fn attachments(&self) -> Result<Vec<AttachmentRef>> {
+        Ok(self
+            .story_attachments()?
+            .into_iter()
+            .map(|entry| entry.info)
+            .collect())
+    }
+
+    fn story_attachments(&self) -> Result<Vec<StoryAttachment>> {
+        let inventory = self.story_range_paragraph_sources(None)?;
+        let mut output = Vec::new();
+        let mut ordinals = HashMap::<(String, String), usize>::new();
+        for (index, source) in inventory.sources.iter().enumerate() {
+            let xml = source.xml.as_ref();
+            let owners = scan_story_owners(xml, source.root_kind, false, None)?;
+            let mut seen = HashSet::new();
+            for (_, _, span, location, _) in
+                inventory.paragraphs.iter().filter(|row| row.0 == index)
+            {
+                let sites = attachment_objects(xml, span.clone())?;
+                if sites.is_empty() {
+                    continue;
+                }
+                let owner = owners
+                    .iter()
+                    .find(|owner| {
+                        owner.kind == location.story.kind
+                            && owner.owner_index == location.story.owner_index
+                    })
+                    .ok_or_else(|| Error::Other("attachment paragraph owner is absent".into()))?;
+                let ranges = if matches!(owner.kind, StoryKind::TextBox | StoryKind::TableCell) {
+                    let Ok(ranges) = paired_scoped_ranges(xml, owner, span, None, None) else {
+                        continue;
+                    };
+                    ranges
+                } else {
+                    None
+                }
+                .unwrap_or_else(|| vec![span.clone()]);
+                let first = ranges[0].start;
+                if !seen.insert(first) {
+                    continue;
+                }
+                let mut logical: Vec<Vec<AttachmentSite>> =
+                    sites.into_iter().map(|site| vec![site]).collect();
+                for range in ranges.into_iter().filter(|range| range != span) {
+                    let other = attachment_objects(xml, range)?;
+                    if other.len() != logical.len()
+                        || other.iter().zip(&logical).any(|(actual, expected)| {
+                            actual.id != expected[0].id
+                                || actual.kind != expected[0].kind
+                                || actual.icon != expected[0].icon
+                        })
+                    {
+                        logical.clear();
+                        break;
+                    }
+                    for (sites, other) in logical.iter_mut().zip(other) {
+                        sites.push(other);
+                    }
+                }
+                for sites in logical {
+                    self.push_story_attachment(source, sites, &mut ordinals, &mut output)?;
+                }
+            }
+            for owner in &owners {
+                for item in scan_story_items(xml, owner, None, None)? {
+                    if !item.direct_owner_child || item.kind != StoryItemKind::PreservedNode {
+                        continue;
+                    }
+                    let scope = story_namespace_scope_at(xml, item.full.start)?;
+                    let Some(site) = read_attachment_site(xml, item.full.clone(), &scope, true)?
+                    else {
+                        continue;
+                    };
+                    let ranges = if matches!(owner.kind, StoryKind::TextBox | StoryKind::TableCell)
+                    {
+                        let Ok(ranges) = paired_scoped_ranges(xml, owner, &item.full, None, None)
+                        else {
+                            continue;
+                        };
+                        ranges
+                    } else {
+                        None
+                    }
+                    .unwrap_or_else(|| vec![item.full.clone()]);
+                    if !seen.insert(ranges[0].start) {
+                        continue;
+                    }
+                    let mut sites = vec![site];
+                    for range in ranges.into_iter().filter(|range| range != &item.full) {
+                        let scope = story_namespace_scope_at(xml, range.start)?;
+                        let Some(other) = read_attachment_site(xml, range, &scope, true)? else {
+                            sites.clear();
+                            break;
+                        };
+                        if other.id != sites[0].id {
+                            sites.clear();
+                            break;
+                        }
+                        sites.push(other);
+                    }
+                    if !sites.is_empty() {
+                        self.push_story_attachment(source, sites, &mut ordinals, &mut output)?;
+                    }
+                }
+            }
+        }
+        Ok(output)
+    }
+
+    fn attachment_edge(
+        &self,
+        owner: &str,
+        id: &str,
+    ) -> Option<&oxml_opc::relationship::Relationship> {
+        let mut matches = self
+            .package
+            .get_part_rels(owner)?
+            .items
+            .iter()
+            .filter(|edge| edge.id == id);
+        matches.next().filter(|_| matches.next().is_none())
+    }
+
+    fn push_story_attachment(
+        &self,
+        source: &StorySource<'_>,
+        sites: Vec<AttachmentSite>,
+        ordinals: &mut HashMap<(String, String), usize>,
+        output: &mut Vec<StoryAttachment>,
+    ) -> Result<()> {
+        let site = &sites[0];
+        let owner = &source.part_name;
+        let Some(edge) = self.attachment_edge(owner, &site.id) else {
+            return Ok(());
+        };
+        let (kind, target, content_type, data) = if site.kind == AttachmentKind::Linked {
+            if edge.target_mode.as_deref() != Some("External")
+                || !rel_types::is_same_relationship_type(&edge.rel_type, rel_types::OLE_OBJECT)
+            {
+                return Ok(());
+            }
+            (AttachmentKind::Linked, edge.target.clone(), None, None)
+        } else {
+            let expected = match site.kind {
+                AttachmentKind::Embedded => rel_types::PACKAGE,
+                AttachmentKind::AlternativeFormat(_) => ATTACHMENT_CHUNK_REL,
+                AttachmentKind::Linked => unreachable!(),
+            };
+            if !relationship_is_internal(edge)
+                || !rel_types::is_same_relationship_type(&edge.rel_type, expected)
+            {
+                return Ok(());
+            }
+            let target = crate::embedded::safe_internal_target(owner, edge)?;
+            let content_type = self.package.content_types.content_type_for(&target);
+            let kind = match (site.kind, content_type) {
+                (AttachmentKind::Embedded, Some(content_types::EMBEDDED_WORKBOOK)) => {
+                    AttachmentKind::Embedded
+                }
+                (AttachmentKind::AlternativeFormat(_), Some(ATTACHMENT_TEXT)) => {
+                    AttachmentKind::AlternativeFormat(AlternativeFormat::Text)
+                }
+                (AttachmentKind::AlternativeFormat(_), Some(ATTACHMENT_HTML)) => {
+                    AttachmentKind::AlternativeFormat(AlternativeFormat::Html)
+                }
+                _ => return Ok(()),
+            };
+            let Some(data) = self.package.get_part(&target) else {
+                return Ok(());
+            };
+            (kind, target, content_type.map(str::to_owned), Some(data))
+        };
+        let icon_part = if let Some(id) = &site.icon {
+            let Some(edge) = self.attachment_edge(owner, id).filter(|edge| {
+                relationship_is_internal(edge)
+                    && rel_types::is_same_relationship_type(&edge.rel_type, rel_types::IMAGE)
+            }) else {
+                return Ok(());
+            };
+            let target = crate::embedded::safe_internal_target(owner, edge)?;
+            if self.package.get_part(&target).is_none() {
+                return Ok(());
+            }
+            Some(target)
+        } else {
+            None
+        };
+        let ordinal = ordinals
+            .entry((part_identity(owner), site.id.clone()))
+            .or_default();
+        use std::hash::{Hash, Hasher};
+        let mut stamp = std::collections::hash_map::DefaultHasher::new();
+        data.hash(&mut stamp);
+        icon_part
+            .as_deref()
+            .and_then(|part| self.package.get_part(part))
+            .hash(&mut stamp);
+        for site in &sites {
+            source.xml[site.object.clone()].hash(&mut stamp);
+        }
+        let info = AttachmentRef {
+            source_part: owner.clone(),
+            relationship_id: site.id.clone(),
+            kind,
+            target,
+            display_name: site.label.clone(),
+            content_type,
+            byte_len: data.map(<[u8]>::len),
+            icon_part,
+            ordinal: *ordinal,
+            stamp: stamp.finish(),
+            document_id: self.story_document_id,
+            incarnation: self
+                .attachment_incarnations
+                .as_ref()
+                .and_then(|entries| entries.get(&(part_identity(owner), site.id.clone(), *ordinal)))
+                .copied()
+                .unwrap_or_default(),
+        };
+        *ordinal += 1;
+        output.push(StoryAttachment { info, sites });
+        Ok(())
+    }
+
+    fn checked_attachment(&self, selected: &AttachmentRef) -> Result<StoryAttachment> {
+        if selected.document_id != self.story_document_id {
+            return Err(Error::Other(
+                "attachment reference belongs to another document".into(),
+            ));
+        }
+        self.story_attachments()?
+            .into_iter()
+            .find(|entry| &entry.info == selected)
+            .ok_or_else(|| {
+                Error::Other("attachment reference is stale or belongs to a different owner".into())
+            })
+    }
+
+    /// Read the stored bytes without resolving a linked target.
+    pub fn extract_attachment(&self, selected: &AttachmentRef) -> Result<Vec<u8>> {
+        let current = self.checked_attachment(selected)?;
+        if current.info.kind == AttachmentKind::Linked {
+            return Err(Error::Other(
+                "linked attachments have no stored payload bytes".into(),
+            ));
+        }
+        Ok(self
+            .package
+            .get_part(&current.info.target)
+            .expect("resolved attachment part")
+            .to_vec())
+    }
+
+    /// Replace only the selected occurrence's payload, preserving kind and preview.
+    pub fn replace_attachment(
+        &mut self,
+        selected: &AttachmentRef,
+        bytes: &[u8],
+    ) -> Result<AttachmentRef> {
+        let Some((candidate, id)) = self.stage_attachment_replacement(selected, bytes)? else {
+            return Ok(selected.clone());
+        };
+        let shifted = (id != selected.relationship_id).then_some(selected);
+        self.publish_new_attachment(candidate, &selected.source_part, &id, shifted)
+    }
+
+    fn stage_attachment_replacement(
+        &self,
+        selected: &AttachmentRef,
+        bytes: &[u8],
+    ) -> Result<Option<(Box<Self>, String)>> {
+        let physical = self.checked_attachment(selected)?;
+        match selected.kind {
+            AttachmentKind::Linked => {
+                return Err(Error::Other(
+                    "linked attachments have no replaceable payload bytes".into(),
+                ));
+            }
+            AttachmentKind::AlternativeFormat(_) => check_alternative_format(bytes)?,
+            AttachmentKind::Embedded if bytes.is_empty() => {
+                return Err(Error::Other("attachment payload must not be empty".into()));
+            }
+            AttachmentKind::Embedded => {}
+        }
+        if self.package.get_part(&selected.target) == Some(bytes) {
+            return Ok(None);
+        }
+        let (sources, _, _) = self.spanned_story_sources()?;
+        let owner = &selected.source_part;
+        let physical_owner = part_identity(owner);
+        let original = sources
+            .into_iter()
+            .find(|source| part_identity(&source.part_name) == physical_owner)
+            .ok_or_else(|| Error::Other("attachment owner disappeared".into()))?
+            .xml
+            .into_owned();
+        let mut remainder = original.clone();
+        let mut sites = physical.sites;
+        sites.sort_by_key(|site| site.object.start);
+        for site in sites.iter().rev() {
+            remainder.drain(site.object.clone());
+        }
+        let other_use = attachment_xml_mentions(&remainder, &selected.relationship_id)?;
+        let shared_target = attachment_target_is_reachable(
+            &self.package,
+            &selected.target,
+            Some((owner, &selected.relationship_id)),
+        )?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let mut id = selected.relationship_id.clone();
+        if other_use || shared_target {
+            let content_type = selected
+                .content_type
+                .as_deref()
+                .expect("internal attachment type");
+            let (directory, extension) = match content_type {
+                ATTACHMENT_HTML => ("/word", "html"),
+                ATTACHMENT_TEXT => ("/word", "txt"),
+                _ => ("/word/embeddings", "xlsx"),
+            };
+            let part = candidate.install_attachment_part(
+                directory,
+                "attachment",
+                extension,
+                content_type,
+                bytes.to_vec(),
+            )?;
+            if other_use {
+                let rel_type = self
+                    .attachment_edge(owner, &id)
+                    .expect("resolved attachment edge")
+                    .rel_type
+                    .clone();
+                id = candidate.add_authored_story_relationship(
+                    owner,
+                    &rel_type,
+                    &relative_descendant_target(owner, &part),
+                )?;
+                let mut changed = original;
+                for site in sites.iter().rev() {
+                    changed.splice(site.relationship.clone(), id.bytes());
+                }
+                set_story_source_xml(&mut candidate, owner, changed)?;
+            } else {
+                let relationship = candidate
+                    .package
+                    .get_or_create_part_rels(owner)
+                    .items
+                    .iter_mut()
+                    .find(|edge| edge.id == id)
+                    .expect("resolved attachment edge");
+                relationship.target = relative_descendant_target(owner, &part);
+            }
+        } else {
+            candidate.package.set_part(&selected.target, bytes.to_vec());
+        }
+        candidate.invalidate_layout();
+        Ok(Some((Box::new(candidate), id)))
+    }
+
+    /// Remove one attachment and any parts that become unreachable.
+    pub fn remove_attachment(&mut self, selected: &AttachmentRef) -> Result<()> {
+        let candidate = self.stage_attachment_removal(selected)?;
+        self.commit_attachment_change(candidate, None, Some(selected))?;
+        Ok(())
+    }
+
+    fn stage_attachment_removal(&self, selected: &AttachmentRef) -> Result<Box<Self>> {
+        let physical = self.checked_attachment(selected)?;
+        let (sources, _, _) = self.spanned_story_sources()?;
+        let owner = &selected.source_part;
+        let physical_owner = part_identity(owner);
+        let mut xml = sources
+            .into_iter()
+            .find(|source| part_identity(&source.part_name) == physical_owner)
+            .ok_or_else(|| Error::Other("attachment owner disappeared".into()))?
+            .xml
+            .into_owned();
+        let mut sites = physical.sites;
+        sites.sort_by_key(|site| site.object.start);
+        for site in sites.iter().rev() {
+            xml.drain(site.object.clone());
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let mut remove = HashSet::new();
+        for id in std::iter::once(selected.relationship_id.as_str())
+            .chain(sites.iter().filter_map(|site| site.icon.as_deref()))
+        {
+            if !attachment_xml_mentions(&xml, id)? {
+                remove.insert(id);
+            }
+        }
+        candidate
+            .package
+            .get_or_create_part_rels(owner)
+            .items
+            .retain(|edge| !remove.contains(edge.id.as_str()));
+        set_story_source_xml(&mut candidate, owner, xml)?;
+        let internal =
+            (selected.kind != AttachmentKind::Linked).then_some(selected.target.as_str());
+        for part in internal.into_iter().chain(selected.icon_part.as_deref()) {
+            if !attachment_target_is_reachable(&candidate.package, part, None)? {
+                candidate.package.remove_part(part);
+                candidate.package.remove_part_rels(part);
+                candidate.package.content_types.remove_override(part);
+            }
+        }
+        candidate.invalidate_layout();
+        Ok(Box::new(candidate))
+    }
+}
+
+fn attachment_target_is_reachable(
+    package: &OpcPackage,
+    target: &str,
+    excluded: Option<(&str, &str)>,
+) -> Result<bool> {
+    let target = part_identity(target);
+    let excluded = excluded.map(|(owner, id)| (part_identity(owner), id));
+    let owners = std::iter::once(("/", &package.package_rels)).chain(
+        package
+            .part_rels
+            .iter()
+            .map(|(owner, rels)| (owner.as_str(), rels)),
+    );
+    for (owner, rels) in owners {
+        let owner_identity = part_identity(owner);
+        for edge in rels
+            .items
+            .iter()
+            .filter(|edge| relationship_is_internal(edge))
+        {
+            if excluded.as_ref().is_some_and(|(excluded_owner, id)| {
+                excluded_owner == &owner_identity && *id == edge.id
+            }) {
+                continue;
+            }
+            let resolved = crate::embedded::safe_internal_target(owner, edge)?;
+            if part_identity(&resolved) == target {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 // Finite validator-only tables, matching the transitional body/p/r child

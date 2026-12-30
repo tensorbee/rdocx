@@ -38,6 +38,80 @@ const PACKAGE_SIGNATURE_XML_CONTENT_TYPE: &str =
 const INVALIDATED_PACKAGE_SIGNATURE: &str = "urn:rdocx:relationships/invalidated-package-signature";
 const INVALIDATED_VBA_SIGNATURE: &str = "urn:rdocx:relationships/invalidated-vba-project-signature";
 
+/// Image bytes and media filename for an optional attachment preview.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttachmentIcon {
+    pub data: Vec<u8>,
+    pub filename: String,
+}
+
+/// An inert run-level package or passive linked object.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AttachmentOptions {
+    Embedded {
+        data: Vec<u8>,
+        filename: String,
+        content_type: String,
+        icon: Option<AttachmentIcon>,
+    },
+    Linked {
+        target: String,
+        display_name: String,
+        icon: Option<AttachmentIcon>,
+    },
+}
+
+/// A supported alternative-format block payload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AlternativeFormat {
+    Text,
+    Html,
+}
+
+/// Text or HTML to preserve for later import by a consuming application.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AlternativeFormatOptions {
+    pub format: AlternativeFormat,
+    pub data: Vec<u8>,
+}
+
+/// Physical form of one checked attachment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttachmentKind {
+    Embedded,
+    Linked,
+    AlternativeFormat(AlternativeFormat),
+}
+
+pub(crate) type AttachmentIncarnationKey = (String, String, usize);
+
+/// Read-only snapshot of one attachment owned by a physical story part.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttachmentRef {
+    pub source_part: String,
+    pub relationship_id: String,
+    pub kind: AttachmentKind,
+    pub target: String,
+    pub display_name: Option<String>,
+    pub content_type: Option<String>,
+    pub byte_len: Option<usize>,
+    pub icon_part: Option<String>,
+    pub(crate) ordinal: usize,
+    pub(crate) stamp: u64,
+    pub(crate) document_id: u64,
+    pub(crate) incarnation: u64,
+}
+
+impl AttachmentRef {
+    pub(crate) fn incarnation_key(&self) -> AttachmentIncarnationKey {
+        (
+            oxml_opc::part_identity(&self.source_part),
+            self.relationship_id.clone(),
+            self.ordinal,
+        )
+    }
+}
+
 /// Executable or host-activated content owned by a Word package.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EmbeddedContentKind {
@@ -915,7 +989,10 @@ fn require_relationship_kind(
     }
 }
 
-fn safe_internal_target(source_part: &str, relationship: &Relationship) -> Result<String> {
+pub(crate) fn safe_internal_target(
+    source_part: &str,
+    relationship: &Relationship,
+) -> Result<String> {
     if !crate::document::relationship_is_internal(relationship) {
         return Err(invalid(
             "resolve embedded content",

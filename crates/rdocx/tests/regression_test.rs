@@ -446315,3 +446315,589 @@ fn word_diagram_refuses_case_aliased_shared_data_and_cache() {
         assert_eq!(reopened.to_bytes().unwrap(), bytes, "{role}");
     }
 }
+
+fn f302_workbook(value: f64) -> Vec<u8> {
+    oxml_sml::Workbook::new(
+        "Sheet1",
+        vec![oxml_sml::Column::Number {
+            header: "Value".into(),
+            values: vec![value],
+            number_format: None,
+        }],
+    )
+    .unwrap()
+    .to_xlsx_bytes()
+    .unwrap()
+}
+
+fn f302_package(data: Vec<u8>) -> rdocx::AttachmentOptions {
+    rdocx::AttachmentOptions::Embedded {
+        data,
+        filename: "source.xlsx".into(),
+        content_type: oxml_opc::content_types::EMBEDDED_WORKBOOK.into(),
+        icon: Some(rdocx::AttachmentIcon {
+            data: fx374_minimal_png(),
+            filename: "preview.png".into(),
+        }),
+    }
+}
+
+#[test]
+fn word_attach_inert_package_retains_bytes() {
+    use rdocx::StoryKind;
+    let mut document = Document::new();
+    document.add_table(1, 1);
+    document.try_set_header("Header object").unwrap();
+    let cell = document
+        .insert_attachment_at(
+            &f300_story_position(&document, StoryKind::TableCell),
+            f302_package(f302_workbook(12.0)),
+        )
+        .unwrap();
+    let header = document
+        .insert_attachment_at(
+            &f300_story_position(&document, StoryKind::Header),
+            f302_package(f302_workbook(29.0)),
+        )
+        .unwrap();
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert!(reopened.extract_attachment(&cell).is_err());
+    assert!(
+        reopened
+            .replace_attachment(&cell, &f302_workbook(41.0))
+            .is_err()
+    );
+    assert!(reopened.remove_attachment(&cell).is_err());
+    assert_eq!(reopened.to_bytes().unwrap(), bytes);
+    let attachments = reopened.attachments().unwrap();
+    assert_eq!(attachments.len(), 2);
+    assert_ne!(cell.source_part, header.source_part);
+    assert_eq!(cell.icon_part, header.icon_part);
+    assert_ne!(cell.target, header.target);
+    for (previous, expected) in [(&cell, 12.0), (&header, 29.0)] {
+        let fresh = attachments
+            .iter()
+            .find(|item| item.source_part == previous.source_part)
+            .unwrap();
+        assert_eq!(
+            reopened.extract_attachment(fresh).unwrap(),
+            f302_workbook(expected)
+        );
+    }
+    let opc = f249_package(&bytes);
+    let mut shape_ids = std::collections::HashSet::new();
+    let mut object_ids = std::collections::HashSet::new();
+    for item in attachments {
+        let edge = opc
+            .get_part_rels(&item.source_part)
+            .unwrap()
+            .get_by_id(&item.relationship_id)
+            .unwrap();
+        assert_eq!(edge.rel_type, oxml_opc::relationship::rel_types::PACKAGE);
+        assert!(edge.target.starts_with("embeddings/"));
+        let xml = std::str::from_utf8(opc.get_part(&item.source_part).unwrap()).unwrap();
+        let (_, shape_id) = xml.split_once("ShapeID=\"").unwrap();
+        let (_, object_id) = xml.split_once("ObjectID=\"").unwrap();
+        assert!(shape_ids.insert(shape_id.split_once('"').unwrap().0));
+        assert!(object_ids.insert(object_id.split_once('"').unwrap().0));
+        assert_eq!(
+            opc.get_part(item.icon_part.as_deref().unwrap()).unwrap(),
+            fx374_minimal_png()
+        );
+    }
+}
+
+#[test]
+fn word_remove_attachment_preserves_shared_icon() {
+    let mut document = Document::new();
+    document.add_paragraph("Two attached workbooks");
+    let first = document
+        .insert_attachment_at(
+            &f300_story_position(&document, rdocx::StoryKind::Body),
+            f302_package(f302_workbook(1.0)),
+        )
+        .unwrap();
+    let second = document
+        .insert_attachment_at(
+            &f300_story_position(&document, rdocx::StoryKind::Body),
+            f302_package(f302_workbook(2.0)),
+        )
+        .unwrap();
+    assert_eq!(first.icon_part, second.icon_part);
+    let same = document
+        .replace_attachment(&second, &f302_workbook(2.0))
+        .unwrap();
+    assert_eq!(same, second);
+    let mut opc = f249_package(&document.to_bytes().unwrap());
+    let owner = &first.source_part;
+    let rels = opc.get_or_create_part_rels(owner);
+    let shared = rels
+        .get_by_id(&first.relationship_id)
+        .unwrap()
+        .target
+        .to_ascii_uppercase();
+    rels.items
+        .iter_mut()
+        .find(|edge| edge.id == second.relationship_id)
+        .unwrap()
+        .target = shared;
+    let icon = first.icon_part.as_deref().unwrap();
+    let mut images = rels
+        .items
+        .iter_mut()
+        .filter(|edge| edge.rel_type == oxml_opc::relationship::rel_types::IMAGE);
+    let icon_edge = images.next().unwrap();
+    assert_eq!(
+        oxml_opc::OpcPackage::resolve_rel_target(owner, &icon_edge.target),
+        icon
+    );
+    let second_icon_edge = images.next().unwrap();
+    second_icon_edge.target.make_ascii_uppercase();
+    let aliased = f236_package_bytes(opc);
+
+    let mut disjoint = Document::from_bytes(&aliased).unwrap();
+    let current = disjoint.attachments().unwrap();
+    assert_eq!(current.len(), 2);
+    let remove = current
+        .iter()
+        .find(|item| item.relationship_id == first.relationship_id)
+        .unwrap();
+    disjoint.remove_attachment(remove).unwrap();
+    let retained = disjoint.attachments().unwrap();
+    assert_eq!(retained.len(), 1);
+    assert_eq!(retained[0].relationship_id, second.relationship_id);
+    assert!(retained[0].icon_part.is_some());
+    assert_eq!(
+        disjoint.extract_attachment(&retained[0]).unwrap(),
+        f302_workbook(1.0)
+    );
+    let remaining = f249_package(&disjoint.to_bytes().unwrap());
+    assert_eq!(remaining.get_part(icon).unwrap(), fx374_minimal_png());
+
+    let mut document = Document::from_bytes(&aliased).unwrap();
+    let current = document.attachments().unwrap();
+    let first = current
+        .iter()
+        .find(|item| item.relationship_id == first.relationship_id)
+        .unwrap()
+        .clone();
+    let second = current
+        .iter()
+        .find(|item| item.relationship_id == second.relationship_id)
+        .unwrap()
+        .clone();
+    let edited = document
+        .replace_attachment(&second, &f302_workbook(3.0))
+        .unwrap();
+    assert_ne!(edited.target, first.target);
+    assert_eq!(
+        document.extract_attachment(&first).unwrap(),
+        f302_workbook(1.0)
+    );
+    assert_eq!(
+        document.extract_attachment(&edited).unwrap(),
+        f302_workbook(3.0)
+    );
+    document.remove_attachment(&edited).unwrap();
+    let bytes = document.to_bytes().unwrap();
+    let after = f249_package(&bytes);
+    let icon = first.icon_part.as_deref().unwrap();
+    assert_eq!(after.get_part(icon).unwrap(), fx374_minimal_png());
+    assert!(after.get_part(&edited.target).is_none());
+    assert!(
+        after
+            .content_types
+            .content_type_for(&edited.target)
+            .is_none()
+    );
+    assert!(
+        after
+            .get_part_rels(&edited.source_part)
+            .unwrap()
+            .get_by_id(&edited.relationship_id)
+            .is_none()
+    );
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let current = reopened.attachments().unwrap().remove(0);
+    reopened.remove_attachment(&current).unwrap();
+    assert!(reopened.attachments().unwrap().is_empty());
+    let after = f249_package(&reopened.to_bytes().unwrap());
+    assert!(after.get_part(icon).is_none());
+    assert!(after.get_part(&first.target).is_none());
+}
+
+#[test]
+fn word_attachment_preview_chooses_stable_existing_media() {
+    let mut document = Document::new();
+    document.add_paragraph("Stable preview");
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    package.content_types.add_default("png", "image/png");
+    for part in ["/word/media/z-preview.png", "/word/media/A-preview.png"] {
+        package.set_part(part, fx374_minimal_png());
+    }
+    let seed = f236_package_bytes(package);
+    let mut expected = None;
+    for _ in 0..8 {
+        let mut reopened = Document::from_bytes(&seed).unwrap();
+        let position = f300_story_position(&reopened, rdocx::StoryKind::Body);
+        let item = reopened
+            .insert_attachment_at(&position, f302_package(f302_workbook(17.0)))
+            .unwrap();
+        assert_eq!(item.icon_part.as_deref(), Some("/word/media/A-preview.png"));
+        let bytes = reopened.to_bytes().unwrap();
+        let previous = expected.get_or_insert_with(|| bytes.clone());
+        assert_eq!(previous, &bytes);
+    }
+}
+
+#[test]
+fn word_alternative_format_stays_at_block_boundary() {
+    use rdocx::{AlternativeFormat, AlternativeFormatOptions, StoryKind};
+    let html = b"<p>Chunk inside the box</p>";
+    let mut document = fx202_pair_branches(&["original paragraph"], &["original paragraph"]);
+    let location = f300_story_position(&document, StoryKind::TextBox).location;
+    let chunk = document
+        .insert_alternative_format_after(
+            &location,
+            AlternativeFormatOptions {
+                format: AlternativeFormat::Html,
+                data: html.to_vec(),
+            },
+        )
+        .unwrap();
+    let xml = document_xml(&mut document);
+    let (choice, fallback) = xml.split_once("<mc:Fallback").unwrap();
+    for branch in [choice, fallback] {
+        let block = branch.find("<w:altChunk").unwrap();
+        assert!(branch[..block].ends_with("</w:p>"));
+    }
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert!(reopened.extract_attachment(&chunk).is_err());
+    let reopened_chunks = reopened.attachments().unwrap();
+    assert_eq!(reopened_chunks.len(), 1);
+    assert_eq!(
+        reopened.extract_attachment(&reopened_chunks[0]).unwrap(),
+        html
+    );
+    reopened.remove_attachment(&reopened_chunks[0]).unwrap();
+    assert!(!document_xml(&mut reopened).contains("<w:altChunk"));
+    assert!(reopened.attachments().unwrap().is_empty());
+
+    let mut body = Document::new();
+    body.add_paragraph("First import boundary");
+    let location = f300_story_position(&body, StoryKind::Body).location;
+    let original = body
+        .insert_alternative_format_after(
+            &location,
+            AlternativeFormatOptions {
+                format: AlternativeFormat::Html,
+                data: html.to_vec(),
+            },
+        )
+        .unwrap();
+    let mut package = f249_package(&body.to_bytes().unwrap());
+    let main = std::str::from_utf8(package.get_part(&original.source_part).unwrap()).unwrap();
+    let start = main.find("<w:altChunk").unwrap();
+    let end = start + main[start..].find("/>").unwrap() + 2;
+    let branch = format!("<w:altChunk r:id=\"{}\"/>", original.relationship_id);
+    let two = format!("{}{branch}{branch}{}", &main[..start], &main[end..]);
+    package.set_part(&original.source_part, two.into_bytes());
+    let mut imported = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let two = imported.attachments().unwrap();
+    assert_eq!(two.len(), 2);
+    let changed = imported
+        .replace_attachment(&two[1], b"<p>Second chunk</p>")
+        .unwrap();
+    assert_ne!(changed.relationship_id, two[0].relationship_id);
+    assert_eq!(imported.extract_attachment(&two[0]).unwrap(), html);
+    assert_eq!(
+        imported.extract_attachment(&changed).unwrap(),
+        b"<p>Second chunk</p>"
+    );
+}
+
+#[test]
+fn word_attachment_retired_refs_stay_stale_after_equivalent_edits() {
+    use rdocx::{AlternativeFormat, AlternativeFormatOptions, AttachmentOptions, StoryKind};
+    let mut document = Document::new();
+    document.add_paragraph("Attachment host");
+    let passive_link = AttachmentOptions::Linked {
+        target: "benign.xlsx".into(),
+        display_name: "Local workbook".into(),
+        icon: None,
+    };
+    let first = document
+        .insert_attachment_at(
+            &f300_story_position(&document, StoryKind::Body),
+            passive_link.clone(),
+        )
+        .unwrap();
+    document.remove_attachment(&first).unwrap();
+    let second = document
+        .insert_attachment_at(
+            &f300_story_position(&document, StoryKind::Body),
+            passive_link,
+        )
+        .unwrap();
+    assert_eq!(second.relationship_id, first.relationship_id);
+    assert_eq!(second.target, first.target);
+    let before = document.to_bytes().unwrap();
+    assert!(document.remove_attachment(&first).is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    let chunk_options = || AlternativeFormatOptions {
+        format: AlternativeFormat::Text,
+        data: b"First chunk value".to_vec(),
+    };
+    let location = f300_story_position(&document, StoryKind::Body).location;
+    let first_chunk = document
+        .insert_alternative_format_after(&location, chunk_options())
+        .unwrap();
+    document.remove_attachment(&first_chunk).unwrap();
+    let location = f300_story_position(&document, StoryKind::Body).location;
+    let fresh = document
+        .insert_alternative_format_after(&location, chunk_options())
+        .unwrap();
+    assert_eq!(fresh.relationship_id, first_chunk.relationship_id);
+    assert_eq!(fresh.target, first_chunk.target);
+    let before = document.to_bytes().unwrap();
+    assert!(document.extract_attachment(&first_chunk).is_err());
+    assert!(document.remove_attachment(&first_chunk).is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    let bytes = b"First chunk value";
+    assert_eq!(document.replace_attachment(&fresh, bytes).unwrap(), fresh);
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let changed = document
+        .replace_attachment(&fresh, b"Updated chunk value")
+        .unwrap();
+    let reverted = document.replace_attachment(&changed, bytes).unwrap();
+    assert_eq!(reverted.relationship_id, fresh.relationship_id);
+    assert_eq!(reverted.target, fresh.target);
+    let before = document.to_bytes().unwrap();
+    assert!(document.extract_attachment(&fresh).is_err());
+    assert!(document.replace_attachment(&fresh, b"Other value").is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+    assert_eq!(document.extract_attachment(&reverted).unwrap(), bytes);
+
+    // The original live link in the same physical story survives edits to the block.
+    document.remove_attachment(&second).unwrap();
+    assert_eq!(document.extract_attachment(&reverted).unwrap(), bytes);
+    document.remove_attachment(&reverted).unwrap();
+    assert!(document.attachments().unwrap().is_empty());
+}
+
+#[test]
+fn word_attachment_shared_edge_edits_retire_only_shifted_ordinals() {
+    use rdocx::{AlternativeFormat, AlternativeFormatOptions, StoryKind};
+    let text = |data: &[u8]| AlternativeFormatOptions {
+        format: AlternativeFormat::Text,
+        data: data.to_vec(),
+    };
+    let original = b"Three identical chunks";
+    let updated = b"Selected chunk changed";
+    let mut document = Document::new();
+    document.add_paragraph("Attachment host");
+    document.try_set_header("Header host").unwrap();
+    for (owner, data) in [
+        (StoryKind::Header, b"Independent header".as_slice()),
+        (StoryKind::Body, b"Independent body".as_slice()),
+    ] {
+        let location = f300_story_position(&document, owner).location;
+        document
+            .insert_alternative_format_after(&location, text(data))
+            .unwrap();
+    }
+    let location = f300_story_position(&document, StoryKind::Body).location;
+    let attachment = document
+        .insert_alternative_format_after(&location, text(original))
+        .unwrap();
+    let mut package = f249_package(&document.to_bytes().unwrap());
+    let xml = std::str::from_utf8(package.get_part(&attachment.source_part).unwrap()).unwrap();
+    let start = xml.find("<w:altChunk").unwrap();
+    let end = start + xml[start..].find("/>").unwrap() + 2;
+    let block = &xml[start..end];
+    let slots = [
+        "Attachment slot one",
+        "Attachment slot two",
+        "Attachment slot three",
+        "Attachment slot end",
+    ];
+    let mut authored = xml[..start].to_owned();
+    for (index, slot) in slots.iter().enumerate() {
+        authored.push_str(&format!("<w:p><w:r><w:t>{slot}</w:t></w:r></w:p>"));
+        if index < 3 {
+            authored.push_str(block);
+        }
+    }
+    authored.push_str(&xml[end..]);
+    package.set_part(&attachment.source_part, authored.into_bytes());
+    let bytes = f236_package_bytes(package);
+
+    for (selected, split) in [(0, false), (1, false), (0, true), (1, true)] {
+        let mut document = Document::from_bytes(&bytes).unwrap();
+        let (shared, unrelated): (Vec<_>, Vec<_>) = document
+            .attachments()
+            .unwrap()
+            .into_iter()
+            .partition(|item| {
+                item.source_part == attachment.source_part
+                    && item.relationship_id == attachment.relationship_id
+            });
+        assert_eq!(shared.len(), 3);
+        assert_eq!(unrelated.len(), 2);
+        let before = document.to_bytes().unwrap();
+        assert_eq!(
+            document
+                .replace_attachment(&shared[selected], original)
+                .unwrap(),
+            shared[selected]
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let new = if split {
+            let item = document
+                .replace_attachment(&shared[selected], updated)
+                .unwrap();
+            assert_ne!(item.relationship_id, shared[selected].relationship_id);
+            assert_eq!(document.extract_attachment(&item).unwrap(), updated);
+            Some(item)
+        } else {
+            document.remove_attachment(&shared[selected]).unwrap();
+            None
+        };
+        let before = document.to_bytes().unwrap();
+        for retired in &shared[selected..] {
+            assert!(
+                document.extract_attachment(retired).is_err(),
+                "selected {selected}, split {split}"
+            );
+            assert!(document.remove_attachment(retired).is_err());
+        }
+        assert_eq!(document.to_bytes().unwrap(), before);
+        for retained in &shared[..selected] {
+            assert_eq!(document.extract_attachment(retained).unwrap(), original);
+        }
+        for retained in &unrelated {
+            let expected = if retained.source_part == attachment.source_part {
+                b"Independent body".as_slice()
+            } else {
+                b"Independent header".as_slice()
+            };
+            assert_eq!(document.extract_attachment(retained).unwrap(), expected);
+        }
+        let reopened = document.attachments().unwrap();
+        let survivors: Vec<_> = reopened
+            .iter()
+            .filter(|item| {
+                item.source_part == attachment.source_part
+                    && item.relationship_id == attachment.relationship_id
+            })
+            .collect();
+        assert_eq!(survivors.len(), 2);
+        for survivor in survivors {
+            assert_eq!(document.extract_attachment(survivor).unwrap(), original);
+        }
+        let xml = document_xml(&mut document);
+        for (index, pair) in slots.windows(2).enumerate() {
+            let source = xml
+                .split_once(pair[0])
+                .unwrap()
+                .1
+                .split_once(pair[1])
+                .unwrap()
+                .0;
+            let edge = if index == selected {
+                new.as_ref().map(|item| item.relationship_id.as_str())
+            } else {
+                Some(attachment.relationship_id.as_str())
+            };
+            if let Some(edge) = edge {
+                assert!(source.contains(&format!("r:id=\"{edge}\"")), "slot {index}");
+            } else {
+                assert!(!source.contains("<w:altChunk"), "slot {index}");
+            }
+        }
+    }
+}
+
+#[test]
+fn word_alternative_format_and_link_metadata_boundary() {
+    use rdocx::{
+        AlternativeFormat, AlternativeFormatOptions, AttachmentKind, AttachmentOptions, StoryKind,
+    };
+    let mut document = document_with_comparison_stories("chunk control");
+    document.add_table(1, 1);
+    let note = f300_story_position(&document, StoryKind::Footnote).location;
+    let before = document.to_bytes().unwrap();
+    for bytes in [vec![], vec![0xff], vec![b'x'; 4 * 1024 * 1024 + 1]] {
+        assert!(
+            document
+                .insert_alternative_format_after(
+                    &note,
+                    AlternativeFormatOptions {
+                        format: AlternativeFormat::Text,
+                        data: bytes,
+                    }
+                )
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    let position = f300_story_position(&document, StoryKind::Body);
+    let link = document
+        .insert_attachment_at(
+            &position,
+            AttachmentOptions::Linked {
+                target: "benign.xlsx".into(),
+                display_name: "Local workbook".into(),
+                icon: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(link.kind, AttachmentKind::Linked);
+    assert_eq!(link.target, "benign.xlsx");
+    assert_eq!(link.display_name.as_deref(), Some("Local workbook"));
+    assert_eq!(link.byte_len, None);
+    let before = document.to_bytes().unwrap();
+    assert!(document.extract_attachment(&link).is_err());
+    assert!(
+        document
+            .replace_attachment(&link, b"cannot replace a link")
+            .is_err()
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let expected = b"Named UTF-8 text chunk";
+    for owner in [
+        StoryKind::Body,
+        StoryKind::TableCell,
+        StoryKind::Header,
+        StoryKind::Footer,
+        StoryKind::Footnote,
+        StoryKind::Endnote,
+        StoryKind::Comment,
+    ] {
+        let location = f300_story_position(&document, owner).location;
+        let chunk = document
+            .insert_alternative_format_after(
+                &location,
+                AlternativeFormatOptions {
+                    format: AlternativeFormat::Text,
+                    data: expected.to_vec(),
+                },
+            )
+            .unwrap_or_else(|error| panic!("{owner:?}: {error}"));
+        assert_eq!(chunk.source_part, location.story().part_name());
+        assert_eq!(document.extract_attachment(&chunk).unwrap(), expected);
+    }
+    let package = f249_package(&document.to_bytes().unwrap());
+    let edge = package
+        .get_part_rels(&link.source_part)
+        .unwrap()
+        .get_by_id(&link.relationship_id)
+        .unwrap();
+    assert_eq!(edge.target_mode.as_deref(), Some("External"));
+    assert_eq!(edge.target, "benign.xlsx");
+    assert!(document_xml(&mut document).contains("UpdateMode=\"OnCall\""));
+}

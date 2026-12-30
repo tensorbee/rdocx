@@ -164,6 +164,8 @@ NPM_RELEASE_METADATA = {
                 "storyCharts",
                 "setStoryChartData",
                 "insertDiagramAt", "diagrams", "diagramTemplate", "setDiagramNodeText",
+                "insertAttachmentAt", "insertAlternativeFormatAfter", "attachments",
+                "extractAttachment", "replaceAttachment", "removeAttachment",
             ),
             "WasmDiagramTemplate": ("static fromParts", "readonly nodeCount"),
             "WasmDiagramOptions": ("constructor",),
@@ -174,6 +176,13 @@ NPM_RELEASE_METADATA = {
             "WasmChartOccurrence": (
                 "readonly storyKind", "readonly partName", "readonly drawingId",
                 "readonly relationshipId", "readonly chartPartName", "readonly chartType",
+            ),
+            "WasmAttachmentIcon": ("constructor",),
+            "WasmAttachmentOptions": ("static embedded", "static linked"),
+            "WasmAlternativeFormatOptions": ("constructor",),
+            "WasmAttachmentRef": (
+                "readonly sourcePart", "readonly relationshipId", "readonly kind", "readonly target",
+                "readonly displayName", "readonly contentType", "readonly byteLen", "readonly iconPart",
             ),
             "WasmStoryParagraph": ("atRun", "readonly storyKind", "readonly partName", "readonly ownerIndex", "readonly indexPath"),
             "WasmStoryRunPosition": (),

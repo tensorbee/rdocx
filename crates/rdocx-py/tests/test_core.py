@@ -30562,6 +30562,126 @@ def test_word_story_chart_checks_owner_and_updates_workbook():
         assert [node.text for node in xml.findall(".//{*}numCache/{*}pt/{*}v")] == ["43", "46"]
 
 
+def test_word_attachment_binding_preserves_owner_and_preview():
+    import posixpath
+    from xml.etree import ElementTree
+
+    import rdocx
+
+    with pytest.raises(TypeError):
+        rdocx.AttachmentRef()
+    with pytest.raises(TypeError):
+        rdocx.AttachmentOptions()
+
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    seed = rdocx.Document()
+    seed.add_paragraph("Workbook seed")
+    chart_data = rdocx.CategoryChartData()
+    chart_data.categories = ["A"]
+    chart_data.add_series("Value", (29,))
+    seed.insert_chart_at(rdocx.StoryRunPosition(item=seed.story_items[0], run_index=0),
+                         51, chart_data, 1841500, 927100)
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as package:
+        workbook = package.read(next(name for name in package.namelist() if name.endswith(".xlsx")))
+
+    document = rdocx.Document()
+    document.add_paragraph("Body after chunk")
+    document.set_header("Header object")
+    document.add_table(1, 1)
+
+    def paragraph(owner):
+        return next(item for item in document.story_items
+                    if item.story.kind == owner and item.kind == "paragraph")
+
+    def position(owner):
+        return rdocx.StoryRunPosition(item=paragraph(owner), run_index=0)
+
+    icon = rdocx.AttachmentIcon(_one_pixel_png(b"\xff\x22\x22"), "preview.png")
+    options = rdocx.AttachmentOptions.embedded(workbook, "data.xlsx", mime, icon)
+    block = rdocx.AlternativeFormatOptions("html", b"<p>benign marker</p>")
+    cell_position = position("table_cell")
+    body_item = paragraph("body")
+    before = document.to_bytes()
+    foreign = rdocx.Document.from_bytes(before)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        foreign.insert_attachment_at(cell_position, options)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        foreign.insert_alternative_format_after(body_item, block)
+    assert foreign.to_bytes() == before
+
+    cell = document.insert_attachment_at(cell_position, options)
+    header = document.insert_attachment_at(position("header"), options)
+    assert cell.source_part != header.source_part
+    assert cell.icon_part and cell.icon_part == header.icon_part
+    after = document.to_bytes()
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        document.insert_alternative_format_after(body_item, block)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        document.insert_attachment_at(cell_position, options)
+    assert document.to_bytes() == after
+
+    chunk = document.insert_alternative_format_after(paragraph("body"), block)
+    assert chunk.kind == "alternative_format"
+    assert document.extract_attachment(chunk) == b"<p>benign marker</p>"
+    authored = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(authored)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        reopened.extract_attachment(chunk)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        reopened.replace_attachment(chunk, b"<p>Replacement</p>")
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        reopened.remove_attachment(chunk)
+    assert reopened.to_bytes() == authored
+    attachments = {item.source_part: item for item in reopened.attachments() if item.kind == "embedded"}
+    assert set(attachments) == {cell.source_part, header.source_part}
+    assert all(reopened.extract_attachment(item) == workbook for item in attachments.values())
+    reopened.remove_attachment(attachments[cell.source_part])
+    remaining = next(item for item in reopened.attachments() if item.kind == "embedded")
+    assert remaining.source_part == header.source_part
+    assert remaining.icon_part == header.icon_part
+    assert reopened.extract_attachment(remaining) == workbook
+
+
+    with zipfile.ZipFile(io.BytesIO(authored)) as package:
+        parts = {name: package.read(name) for name in package.namelist()}
+    folder, source_name = posixpath.split(header.source_part.lstrip("/"))
+    header_relations = posixpath.join(folder, "_rels", source_name + ".rels")
+    relations = ElementTree.fromstring(parts[header_relations])
+    for relation in relations:
+        kind = relation.get("Type").rsplit("/", 1)[-1]
+        target = cell.target if kind == "package" else cell.icon_part if kind == "image" else None
+        if target:
+            relation.set("Target", posixpath.relpath(target, "/" + folder).upper())
+    parts[header_relations] = ElementTree.tostring(relations)
+    for name in ("word/media/z-proof.png", "word/media/A-proof.png"):
+        parts[name] = parts[cell.icon_part.lstrip("/")]
+    content_types = ElementTree.fromstring(parts["[Content_Types].xml"])
+    for name in ("word/media/z-proof.png", "word/media/A-proof.png"):
+        ElementTree.SubElement(content_types, "{http://schemas.openxmlformats.org/package/2006/content-types}Override",
+                               PartName="/" + name, ContentType="image/png")
+    parts["[Content_Types].xml"] = ElementTree.tostring(content_types)
+    aliased_seed = io.BytesIO()
+    with zipfile.ZipFile(aliased_seed, "w") as package:
+        for name, data in parts.items():
+            package.writestr(name, data)
+
+    aliased = rdocx.Document.from_bytes(aliased_seed.getvalue())
+    embedded = {item.source_part: item for item in aliased.attachments() if item.kind == "embedded"}
+    aliased.remove_attachment(embedded[cell.source_part])
+    retained = next(item for item in aliased.attachments() if item.kind == "embedded")
+    assert retained.source_part == header.source_part
+    assert retained.icon_part.lower() == cell.icon_part.lower()
+    assert aliased.extract_attachment(retained) == workbook
+    outputs = []
+    for _ in range(6):
+        equivalent = rdocx.Document.from_bytes(aliased_seed.getvalue())
+        host = next(item for item in equivalent.story_items if item.story.kind == "body" and item.kind == "paragraph")
+        authored = equivalent.insert_attachment_at(rdocx.StoryRunPosition(item=host, run_index=0), options)
+        assert authored.icon_part == "/word/media/A-proof.png"
+        outputs.append(equivalent.to_bytes())
+    assert all(output == outputs[0] for output in outputs[1:])
+
+
 def test_word_diagram_binding_owns_template_and_stales_occurrence():
     import os
     from pathlib import Path

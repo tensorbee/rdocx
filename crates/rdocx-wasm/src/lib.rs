@@ -330,6 +330,81 @@ impl WasmDocument {
         })
     }
 
+    #[wasm_bindgen(js_name = insertAttachmentAt)]
+    pub fn insert_attachment_at(
+        &mut self,
+        position: &WasmStoryRunPosition,
+        attachment: &WasmAttachmentOptions,
+    ) -> Result<WasmAttachmentRef, JsValue> {
+        self.validate_attachment_generation(&position.generation)?;
+        let inner = self
+            .inner
+            .insert_attachment_at(&position.position, attachment.0.clone())
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(self.attachment_ref(inner))
+    }
+
+    #[wasm_bindgen(js_name = insertAlternativeFormatAfter)]
+    pub fn insert_alternative_format_after(
+        &mut self,
+        paragraph: &WasmStoryParagraph,
+        options: &WasmAlternativeFormatOptions,
+    ) -> Result<WasmAttachmentRef, JsValue> {
+        self.validate_attachment_generation(&paragraph.generation)?;
+        let inner = self
+            .inner
+            .insert_alternative_format_after(&paragraph.location, options.0.clone())
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(self.attachment_ref(inner))
+    }
+
+    pub fn attachments(&self) -> Result<Vec<WasmAttachmentRef>, JsValue> {
+        Ok(self
+            .inner
+            .attachments()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|inner| self.attachment_ref(inner))
+            .collect())
+    }
+
+    #[wasm_bindgen(js_name = extractAttachment)]
+    pub fn extract_attachment(&self, attachment: &WasmAttachmentRef) -> Result<Vec<u8>, JsValue> {
+        self.validate_attachment_generation(&attachment.generation)?;
+        self.inner
+            .extract_attachment(&attachment.inner)
+            .map_err(to_js_error)
+    }
+
+    #[wasm_bindgen(js_name = replaceAttachment)]
+    pub fn replace_attachment(
+        &mut self,
+        attachment: &WasmAttachmentRef,
+        data: &[u8],
+    ) -> Result<WasmAttachmentRef, JsValue> {
+        self.validate_attachment_generation(&attachment.generation)?;
+        let inner = self
+            .inner
+            .replace_attachment(&attachment.inner, data)
+            .map_err(to_js_error)?;
+        if inner != attachment.inner {
+            self.story_generation = Rc::new(());
+        }
+        Ok(self.attachment_ref(inner))
+    }
+
+    #[wasm_bindgen(js_name = removeAttachment)]
+    pub fn remove_attachment(&mut self, attachment: &WasmAttachmentRef) -> Result<(), JsValue> {
+        self.validate_attachment_generation(&attachment.generation)?;
+        self.inner
+            .remove_attachment(&attachment.inner)
+            .map_err(to_js_error)?;
+        self.story_generation = Rc::new(());
+        Ok(())
+    }
+
     #[wasm_bindgen(js_name = insertDiagramAt)]
     pub fn insert_diagram_at(
         &mut self,
@@ -1016,6 +1091,143 @@ fn read_wasm_chart_series(item: JsValue) -> Result<rdocx::ChartSeries, JsValue> 
         style: (style != rdocx::SeriesStyle::default()).then_some(style),
         trendline,
     })
+}
+
+impl WasmDocument {
+    fn validate_attachment_generation(&self, generation: &Rc<()>) -> Result<(), JsValue> {
+        if !Rc::ptr_eq(&self.story_generation, generation) {
+            return Err(JsValue::from_str(
+                "attachment selector is stale or belongs to another document",
+            ));
+        }
+        Ok(())
+    }
+
+    fn attachment_ref(&self, inner: rdocx::AttachmentRef) -> WasmAttachmentRef {
+        WasmAttachmentRef {
+            inner,
+            generation: Rc::clone(&self.story_generation),
+        }
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmAttachmentIcon(rdocx::AttachmentIcon);
+
+#[wasm_bindgen]
+impl WasmAttachmentIcon {
+    #[wasm_bindgen(constructor)]
+    pub fn new(data: &[u8], filename: String) -> Self {
+        Self(rdocx::AttachmentIcon {
+            data: data.to_vec(),
+            filename,
+        })
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmAttachmentOptions(rdocx::AttachmentOptions);
+
+#[wasm_bindgen]
+impl WasmAttachmentOptions {
+    pub fn embedded(
+        data: &[u8],
+        filename: String,
+        content_type: String,
+        icon: Option<WasmAttachmentIcon>,
+    ) -> Self {
+        Self(rdocx::AttachmentOptions::Embedded {
+            data: data.to_vec(),
+            filename,
+            content_type,
+            icon: icon.map(|icon| icon.0),
+        })
+    }
+
+    pub fn linked(target: String, display_name: String, icon: Option<WasmAttachmentIcon>) -> Self {
+        Self(rdocx::AttachmentOptions::Linked {
+            target,
+            display_name,
+            icon: icon.map(|icon| icon.0),
+        })
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmAlternativeFormatOptions(rdocx::AlternativeFormatOptions);
+
+#[wasm_bindgen]
+impl WasmAlternativeFormatOptions {
+    #[wasm_bindgen(constructor)]
+    pub fn new(format: &str, data: &[u8]) -> Result<WasmAlternativeFormatOptions, JsValue> {
+        let format = match format {
+            "text" => rdocx::AlternativeFormat::Text,
+            "html" => rdocx::AlternativeFormat::Html,
+            _ => {
+                return Err(JsValue::from_str(
+                    "alternative format must be 'text' or 'html'",
+                ));
+            }
+        };
+        Ok(Self(rdocx::AlternativeFormatOptions {
+            format,
+            data: data.to_vec(),
+        }))
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmAttachmentRef {
+    inner: rdocx::AttachmentRef,
+    generation: Rc<()>,
+}
+
+#[wasm_bindgen]
+impl WasmAttachmentRef {
+    #[wasm_bindgen(getter, js_name = sourcePart)]
+    pub fn source_part(&self) -> String {
+        self.inner.source_part.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = relationshipId)]
+    pub fn relationship_id(&self) -> String {
+        self.inner.relationship_id.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn kind(&self) -> String {
+        match self.inner.kind {
+            rdocx::AttachmentKind::Embedded => "embedded",
+            rdocx::AttachmentKind::Linked => "linked",
+            rdocx::AttachmentKind::AlternativeFormat(_) => "alternative_format",
+        }
+        .to_owned()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn target(&self) -> String {
+        self.inner.target.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = displayName)]
+    pub fn display_name(&self) -> Option<String> {
+        self.inner.display_name.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = contentType)]
+    pub fn content_type(&self) -> Option<String> {
+        self.inner.content_type.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = byteLen)]
+    pub fn byte_len(&self) -> Option<usize> {
+        self.inner.byte_len
+    }
+
+    #[wasm_bindgen(getter, js_name = iconPart)]
+    pub fn icon_part(&self) -> Option<String> {
+        self.inner.icon_part.clone()
+    }
 }
 
 #[wasm_bindgen]
@@ -2355,6 +2567,108 @@ mod tests {
         let (modern, legacy) = xml.split_once("<mc:Fallback").unwrap();
         assert!(modern.contains("modern branch") && !modern.contains("legacy branch"));
         assert!(legacy.contains("legacy branch"));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn word_attachment_binding_preserves_owner_and_preview() {
+        fn fixture() -> Vec<u8> {
+            let mut native = rdocx::Document::new();
+            native.add_paragraph("Body marker");
+            native.try_set_header("Header object").unwrap();
+            native.add_table(1, 1);
+            native.to_bytes().unwrap()
+        }
+
+        fn item(document: &WasmDocument, kind: &str) -> WasmStoryParagraph {
+            document
+                .story_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|paragraph| paragraph.story_kind() == kind)
+                .unwrap()
+        }
+
+        let bytes = fixture();
+        let mut document = Box::new(WasmDocument::from_bytes(&bytes).unwrap());
+        let mut foreign = Box::new(WasmDocument::from_bytes(&bytes).unwrap());
+        let cell = item(&document, "table_cell")
+            .at_run(JsValue::from_f64(0.0))
+            .unwrap();
+        let block = item(&document, "body");
+        let chunk = WasmAlternativeFormatOptions::new("html", b"<p>benign marker</p>").unwrap();
+        let png: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207,
+            192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66,
+            96, 130,
+        ];
+        let mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        let opaque_payload = b"exact stored attachment bytes";
+        let options = WasmAttachmentOptions::embedded(
+            opaque_payload,
+            "data.xlsx".into(),
+            mime.into(),
+            Some(WasmAttachmentIcon::new(png, "preview.png".into())),
+        );
+        assert!(foreign.insert_attachment_at(&cell, &options).is_err());
+        assert!(
+            foreign
+                .insert_alternative_format_after(&block, &chunk)
+                .is_err()
+        );
+        assert_eq!(foreign.to_docx_bytes().unwrap(), bytes);
+        let cell_attachment = document.insert_attachment_at(&cell, &options).unwrap();
+        assert!(document.insert_attachment_at(&cell, &options).is_err());
+        assert!(
+            document
+                .insert_alternative_format_after(&block, &chunk)
+                .is_err()
+        );
+        let header = item(&document, "header")
+            .at_run(JsValue::from_f64(0.0))
+            .unwrap();
+        let header_attachment = document.insert_attachment_at(&header, &options).unwrap();
+        assert_ne!(
+            cell_attachment.source_part(),
+            header_attachment.source_part()
+        );
+        assert!(header_attachment.icon_part().is_some());
+        assert_eq!(cell_attachment.icon_part(), header_attachment.icon_part());
+        assert!(document.extract_attachment(&cell_attachment).is_err());
+
+        let attached_chunk = document
+            .insert_alternative_format_after(&item(&document, "body"), &chunk)
+            .unwrap();
+        assert_eq!(attached_chunk.kind(), "alternative_format");
+        let bytes = document.to_docx_bytes().unwrap();
+        let mut reopened = Box::new(WasmDocument::from_bytes(&bytes).unwrap());
+        let attachments = reopened.attachments().unwrap();
+        assert_eq!(attachments.len(), 3);
+        let cell = attachments
+            .iter()
+            .find(|item| item.target() == cell_attachment.target())
+            .unwrap();
+        let header = attachments
+            .iter()
+            .find(|item| item.target() == header_attachment.target())
+            .unwrap();
+        assert_eq!(reopened.extract_attachment(cell).unwrap(), opaque_payload);
+        assert_eq!(reopened.extract_attachment(header).unwrap(), opaque_payload);
+        let updated = reopened.replace_attachment(cell, b"replacement").unwrap();
+        assert_eq!(
+            reopened.extract_attachment(&updated).unwrap(),
+            b"replacement"
+        );
+        reopened.remove_attachment(&updated).unwrap();
+        let retained = reopened.attachments().unwrap();
+        assert_eq!(retained.len(), 2);
+        let header = retained
+            .iter()
+            .find(|item| item.target() == header_attachment.target())
+            .unwrap();
+        assert_eq!(header.icon_part(), header_attachment.icon_part());
+        assert_eq!(reopened.extract_attachment(header).unwrap(), opaque_payload);
     }
 
     #[cfg(target_arch = "wasm32")]

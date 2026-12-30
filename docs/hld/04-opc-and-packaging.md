@@ -731,6 +731,29 @@ targets remain resolved when a new chart part is allocated. Two qualified
 branches of one compatibility text box can refer to one logical chart
 through the same containing part.
 
+### Word inert attachments and alternative-format parts
+
+A run-owned `w:object` can refer to an opaque XLSX part through an internal
+`package` relationship, or carry a passive Excel link through an external
+`oleObject` relationship with `UpdateMode="OnCall"`. An optional VML preview
+owns a separate internal image relationship. Each relationship is resolved
+against the containing story part, including for a table cell or text box.
+Equal image bytes and content type can share a media part across owners.
+If several existing parts match, the first in normalized OPC identity order
+supplies the preview. Reachability compares resolved OPC part identities,
+including case-equivalent relationship targets.
+
+A checked `w:altChunk` is a sibling of the selected direct paragraph or table,
+with an internal `aFChunk` relationship. The stored part is nonempty UTF-8
+text or HTML up to 4 MiB. Qualified paired text-box branches use one payload
+relationship inside their physical containing part.
+
+Inventory identifies supported XML and relationship forms together. A byte
+replacement retains the kind and isolates a shared target or relationship
+before changing it. Removing an occurrence leaves unrelated story XML and
+deletes its relationship or part only after checking the remaining references.
+The staged package reopens before publication.
+
 ## Relationship types
 
 `rel_types` stays one flat module, grouped by comment. The existing thirteen

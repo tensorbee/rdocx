@@ -261,6 +261,10 @@ fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyListLevel>()?;
     module.add_class::<PyChart>()?;
     module.add_class::<document::PyChartOccurrence>()?;
+    module.add_class::<document::PyAttachmentIcon>()?;
+    module.add_class::<document::PyAttachmentOptions>()?;
+    module.add_class::<document::PyAttachmentRef>()?;
+    module.add_class::<document::PyAlternativeFormatOptions>()?;
     module.add_class::<document::PyDiagramTemplate>()?;
     module.add_class::<document::PyDiagramOptions>()?;
     module.add_class::<document::PyDiagramOccurrence>()?;

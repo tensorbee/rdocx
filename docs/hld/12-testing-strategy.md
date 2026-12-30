@@ -461,6 +461,36 @@ Text-box controls bind opposite-owner graph negatives to actual qualified inner 
 
 The identity-only text-box regression exercises real prepared main graphs and same-current-frame source/model/role ownership. Two resolved drawing-ID value holes leave every other literal byte deciding, followed by complete temporary model equality. Source/frame/role/held/leaf, opaque/layout/format/Field, MIME/media and malformed/duplicate partners decline the optional proof. They preserve the old publisher Result rather than promise a new general formatting or equivalent-resplitting domain. Both public formatting modes retain zero-revision repeats and the existing F298 clone controls. Extra bounded XML scans, closure temporaries, media comparisons and selected nested COW copies are real work under unchanged resource limits. A genuine resolved seven/six TextBox pair must take the actual attributed rooted-borrow handoff and existing projector before a seven/seven outer-ID-only no-op. Whole-source selection, clone/owner/frame, graph and content/opaque negatives retain their actual old paths. The earlier six-run and single-direct controls remain separate, with no generic equivalent-resplitting claim. The same substantive whole-origin predicate drives the attributed handoff and its private partial, scalar, repeated, generated, multiorigin, dropped and ignored-unit controls. Complete-context negatives preserve literal output and matched frame-parent authority, separating unused inherited bindings from root closure.
 
+## Word inert attachment qualification
+
+The native attachment matrix compares bytes and physical story relationships
+after package reopen. A header and table cell use different payloads and a
+shared preview. Shared payload replacement isolates the selected occurrence.
+Removal observes the remaining preview and then verifies part and content-type
+cleanup when its final reference is removed. Case-equivalent relationship targets
+exercise both isolation and removal. Independent reopens require a new attachment
+reference. Removal and reinsertion of an identical link or block, and replacement
+that restores the original bytes, keep retired references stale. An exact no-op
+and a peer edit retain the unchanged native references. When byte-identical
+blocks share a relationship, removal and isolation retire the shifted
+ordinals while preserving earlier references and independent edges. Repeated insertion on
+the same package with two preexisting identical previews checks that the
+selected target and complete package bytes stay stable.
+Qualified compatibility branches
+retain one logical alternative-format payload. The direct-block controls cover
+body, cell, header, footer, footnote, endnote and comment locations, with byte
+equality after refusals for invalid UTF-8, oversized content and link byte
+operations.
+
+The Python and WASM binding tests cover a foreign selector, a stale selector,
+exact payload extraction after reopening, and shared preview retention after
+removal. Installed-wheel, installed npm and Word Save As checks exercise the
+matching package structure and the visible static preview. Native Word import
+uses a complete HTML document with a UTF-8 charset declaration. It records
+the story that receives the materialized content and checks the old
+relationship and chunk consumption. Library round-trip cases also check
+that raw HTML fragments preserve the supplied bytes.
+
 ## Paired paragraph move qualification
 
 The four private Word fixture tests are explicitly ignored in ordinary suites.

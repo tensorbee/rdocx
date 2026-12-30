@@ -86,13 +86,16 @@ Use `AttachmentOptions::Embedded { data, filename, content_type, icon }`
 and `AttachmentOptions::Linked { target, display_name, icon }`.
 The icon is optional embedded image bytes and a media filename. An empty
 payload, filename or target fails before publication. The internal route
-stores bytes as an opaque package with its declared supported content
-type. The linked route writes an external relationship and retains the
-target as metadata. It takes no bytes and performs no network lookup.
+stores bytes as an opaque package with its declared XLSX content type.
+The workbook and passive Excel link forms match the in-scope Word receipts.
+The linked route writes an external relationship and retains the target as
+metadata. It takes no bytes and performs no network lookup.
 For raw text and HTML use `AlternativeFormatOptions { format, data }`
 with `Text` or `Html` and a nonempty bounded byte array. Encode UTF-8 text
-and HTML as supplied, refusing invalid UTF-8. The new API preserves payload bytes and leaves execution and format
-import to the consuming application.
+and HTML as supplied, refusing invalid UTF-8. The API preserves the exact
+payload for the consuming application. Native Word acceptance uses a
+complete HTML document with a UTF-8 charset declaration. Library round-trip
+checks also cover raw HTML fragments.
 
 Add `Document::attachments(&self) -> Result<Vec<AttachmentRef>>`,
 `extract_attachment(&self, &AttachmentRef) -> Result<Vec<u8>>`,
@@ -173,6 +176,9 @@ Scoped RED and GREEN cases
 - `word_remove_attachment_preserves_shared_icon` in the existing `rdocx` `regression_test` suite.
 - `word_alternative_format_stays_at_block_boundary` in the existing `rdocx` `regression_test` suite.
 - `word_alternative_format_and_link_metadata_boundary` in the existing `rdocx` `regression_test` suite.
+- `word_attachment_preview_chooses_stable_existing_media` checks byte-identical publication when several previews match.
+- `word_attachment_retired_refs_stay_stale_after_equivalent_edits` covers removal and reinsertion for both run objects and blocks, replacement and restoration, and continued use of the unaffected occurrence.
+- `word_attachment_shared_edge_edits_retire_only_shifted_ordinals` covers removal and isolation from a shared edge with byte-identical blocks, exact physical positions, and current references before the edit or on independent edges.
 
 Round-trip. Each supported safe object retains exact bytes and ownership and removal leaves no orphan relationship or content-type override.
 
@@ -206,6 +212,9 @@ the affected source and metadata boundaries.
 
 Public API, opaque source bytes, XML story placement and multi-part cleanup. Exercise benign owner isolation, shared dependency reachability and package inventory across save and reopen.
 
+The WASM class inventory in `scripts/sprint_workflow.py` includes the new
+exports and the existing package contract verifier checks them.
+
 The binding scope earns the WASM and PyO3 rider. Exercise the existing
 full workspace binding exclusions and verify both package surfaces through
 their own installed artifact gates.
@@ -220,9 +229,9 @@ Existing render fixtures are unchanged. New icon cases stay scoped to the story 
 
 ## Implementation checklist
 
-- [ ] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
-- [ ] Add named scoped regressions for successful cases and refusal without partial writes.
-- [ ] Record native evidence obligations for the integrated gate.
+- [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
+- [x] Add named scoped regressions for successful cases and refusal without partial writes.
+- [x] Record native evidence obligations for the integrated gate.
 
 ## Decisions
 
@@ -232,5 +241,5 @@ Existing render fixtures are unchanged. New icon cases stay scoped to the story 
 
 ## Open questions
 
-No open scope decision. Exact-byte and reachability checks remain due
-on library-authored output.
+No open scope decision. The local exact-byte and reachability checks passed.
+The approved integrated sprint checks remain pending.

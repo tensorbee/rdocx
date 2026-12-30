@@ -4725,6 +4725,28 @@ preserve these payloads through the existing presentation owner. No feature,
 trait, generic parameter, dynamic dispatch, wrapper identifier, crate, or
 binary fixture is added.
 
+## Checked Word attachments
+
+Python `AttachmentOptions.embedded(data, filename, content_type, icon=None)`
+preserves XLSX bytes and `AttachmentOptions.linked(target, display_name, icon=None)`
+records a passive target. `AttachmentIcon(data, filename)` carries image bytes
+for an optional static preview. `AlternativeFormatOptions(format, data)`
+accepts `"text"` or `"html"`. Use `insert_attachment_at` with a checked
+`StoryRunPosition` or `insert_alternative_format_after` with a checked direct
+`StoryItem`. WASM provides matching types and camelCase methods with
+`WasmStoryRunPosition` or `WasmStoryParagraph` as the selector. A WASM options
+factory takes ownership of the optional icon value. Its result can be reused.
+
+The factories return a read-only, document-bound `AttachmentRef` or
+`WasmAttachmentRef` with the source part, relationship ID, kind, target and
+optional content type, byte length, display name and icon part. The kind is
+`embedded`, `linked` or `alternative_format`. Python `attachments()` returns
+a tuple. WASM `attachments()` returns an array. Extract returns `bytes` or
+`Uint8Array`, respectively. Replace accepts exact bytes and returns the
+current occurrence. Remove returns `None` or void. The same native mutation
+validates scope and publishes atomically in both bindings. A changed
+publication invalidates previously captured binding selectors.
+
 ## Native Word executable-content inventory
 
 The published pre-1.0 `rdocx` facade exposes the concrete

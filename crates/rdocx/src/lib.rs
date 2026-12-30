@@ -100,7 +100,9 @@ pub use document::{NoteMainStoryRead, SaveComparisonDocument, WarmFootnoteCreate
 #[cfg(debug_assertions)]
 pub use document::{take_staging_work, without_staging_work};
 pub use embedded::{
-    EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy, EmbeddedSignatureState,
+    AlternativeFormat, AlternativeFormatOptions, AttachmentIcon, AttachmentKind, AttachmentOptions,
+    AttachmentRef, EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy,
+    EmbeddedSignatureState,
 };
 pub use epub::{EpubDiagnostic, EpubWriteResult};
 pub use error::{Error, Result};

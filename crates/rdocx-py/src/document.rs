@@ -3830,6 +3830,128 @@ impl PyChartOccurrence {
     }
 }
 
+#[pyclass(name = "AttachmentIcon", frozen, skip_from_py_object)]
+pub struct PyAttachmentIcon(rdocx::AttachmentIcon);
+
+#[pymethods]
+impl PyAttachmentIcon {
+    #[new]
+    fn new(data: &[u8], filename: String) -> Self {
+        Self(rdocx::AttachmentIcon {
+            data: data.to_vec(),
+            filename,
+        })
+    }
+}
+
+#[pyclass(name = "AttachmentOptions", frozen, skip_from_py_object)]
+pub struct PyAttachmentOptions(rdocx::AttachmentOptions);
+
+#[pymethods]
+impl PyAttachmentOptions {
+    #[staticmethod]
+    #[pyo3(signature = (data, filename, content_type, icon = None))]
+    fn embedded(
+        data: &[u8],
+        filename: String,
+        content_type: String,
+        icon: Option<&PyAttachmentIcon>,
+    ) -> Self {
+        Self(rdocx::AttachmentOptions::Embedded {
+            data: data.to_vec(),
+            filename,
+            content_type,
+            icon: icon.map(|icon| icon.0.clone()),
+        })
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (target, display_name, icon = None))]
+    fn linked(target: String, display_name: String, icon: Option<&PyAttachmentIcon>) -> Self {
+        Self(rdocx::AttachmentOptions::Linked {
+            target,
+            display_name,
+            icon: icon.map(|icon| icon.0.clone()),
+        })
+    }
+}
+
+#[pyclass(name = "AlternativeFormatOptions", frozen, skip_from_py_object)]
+pub struct PyAlternativeFormatOptions(rdocx::AlternativeFormatOptions);
+
+#[pymethods]
+impl PyAlternativeFormatOptions {
+    #[new]
+    fn new(format: &str, data: &[u8]) -> PyResult<Self> {
+        let format = match format {
+            "text" => rdocx::AlternativeFormat::Text,
+            "html" => rdocx::AlternativeFormat::Html,
+            _ => {
+                return Err(PyValueError::new_err(
+                    "alternative format must be 'text' or 'html'",
+                ));
+            }
+        };
+        Ok(Self(rdocx::AlternativeFormatOptions {
+            format,
+            data: data.to_vec(),
+        }))
+    }
+}
+
+#[pyclass(name = "AttachmentRef", frozen, skip_from_py_object)]
+pub struct PyAttachmentRef {
+    inner: rdocx::AttachmentRef,
+    binding: oxml_py_support::ContentPath,
+}
+
+#[pymethods]
+impl PyAttachmentRef {
+    #[getter]
+    fn source_part(&self) -> &str {
+        &self.inner.source_part
+    }
+
+    #[getter]
+    fn relationship_id(&self) -> &str {
+        &self.inner.relationship_id
+    }
+
+    #[getter]
+    fn kind(&self) -> &'static str {
+        match self.inner.kind {
+            rdocx::AttachmentKind::Embedded => "embedded",
+            rdocx::AttachmentKind::Linked => "linked",
+            rdocx::AttachmentKind::AlternativeFormat(_) => "alternative_format",
+        }
+    }
+
+    #[getter]
+    fn target(&self) -> &str {
+        &self.inner.target
+    }
+
+    #[getter]
+    fn display_name(&self) -> Option<&str> {
+        self.inner.display_name.as_deref()
+    }
+
+    #[getter]
+    fn content_type(&self) -> Option<&str> {
+        self.inner.content_type.as_deref()
+    }
+
+    #[getter]
+    fn byte_len(&self) -> Option<usize> {
+        self.inner.byte_len
+    }
+
+    #[getter]
+    fn icon_part(&self) -> Option<&str> {
+        self.inner.icon_part.as_deref()
+    }
+}
+
 #[pyclass(name = "DiagramTemplate", frozen, skip_from_py_object)]
 pub struct PyDiagramTemplate(rdocx::DiagramTemplate);
 
@@ -20471,6 +20593,121 @@ impl PyDocument {
         Ok(result)
     }
 
+    fn insert_attachment_at(
+        &mut self,
+        py: Python<'_>,
+        position: &PyStoryRunPosition,
+        attachment: &PyAttachmentOptions,
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        let position = self.native_tracked_run_position(py, position)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .insert_attachment_at(&position, attachment.0.clone())
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_attachment(py, candidate, inner, "Document.insert_attachment_at")
+    }
+
+    fn insert_alternative_format_after(
+        &mut self,
+        py: Python<'_>,
+        item: &PyStoryItem,
+        options: &PyAlternativeFormatOptions,
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        self.ensure_word_authority(py)?;
+        let binding = item.binding.as_ref().ok_or_else(|| {
+            PyValueError::new_err("alternative format requires a checked story item")
+        })?;
+        let location = self.native_location(py, item)?;
+        if binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "story item".into(),
+                    captured_revision: binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.story_items.".into(),
+                },
+            ));
+        }
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .insert_alternative_format_after(&location, options.0.clone())
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_attachment(
+            py,
+            candidate,
+            inner,
+            "Document.insert_alternative_format_after",
+        )
+    }
+
+    fn attachments<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.ensure_word_authority(py)?;
+        let items = self
+            .inner
+            .attachments()
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let binding = self.capture_snapshot(smallvec![])?;
+        let items = items
+            .into_iter()
+            .map(|inner| {
+                Py::new(
+                    py,
+                    PyAttachmentRef {
+                        inner,
+                        binding: binding.clone(),
+                    },
+                )
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, items)
+    }
+
+    fn extract_attachment<'py>(
+        &mut self,
+        py: Python<'py>,
+        attachment: &PyAttachmentRef,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        self.validate_attachment(py, attachment)?;
+        let data = self
+            .inner
+            .extract_attachment(&attachment.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        Ok(PyBytes::new(py, &data))
+    }
+
+    fn replace_attachment(
+        &mut self,
+        py: Python<'_>,
+        attachment: &PyAttachmentRef,
+        data: &[u8],
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        self.validate_attachment(py, attachment)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .replace_attachment(&attachment.inner, data)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if inner == attachment.inner {
+            return Py::new(
+                py,
+                PyAttachmentRef {
+                    inner,
+                    binding: attachment.binding.clone(),
+                },
+            );
+        }
+        self.publish_attachment(py, candidate, inner, "Document.replace_attachment")
+    }
+
+    fn remove_attachment(&mut self, py: Python<'_>, attachment: &PyAttachmentRef) -> PyResult<()> {
+        self.validate_attachment(py, attachment)?;
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .remove_attachment(&attachment.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_api_candidate(py, candidate, "Document.remove_attachment")
+    }
+
     fn insert_diagram_at(
         &mut self,
         py: Python<'_>,
@@ -23585,6 +23822,55 @@ impl PyDocument {
             ));
         }
         Ok(())
+    }
+
+    fn validate_attachment(
+        &mut self,
+        py: Python<'_>,
+        attachment: &PyAttachmentRef,
+    ) -> PyResult<()> {
+        self.ensure_word_authority(py)?;
+        attachment
+            .binding
+            .validate_scopes(
+                &self.revisions,
+                "attachment",
+                "Re-fetch it with document.attachments().",
+            )
+            .map_err(|error| crate::stale_to_pyerr(py, error))?;
+        if attachment.binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "attachment".into(),
+                    captured_revision: attachment.binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.attachments().".into(),
+                },
+            ));
+        }
+        Ok(())
+    }
+
+    fn publish_attachment(
+        &mut self,
+        py: Python<'_>,
+        candidate: rdocx::Document,
+        inner: rdocx::AttachmentRef,
+        operation: &'static str,
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        let prepared =
+            self.prepare_word_revision(py, &candidate, operation, WordPublication::Conservative)?;
+        let result = Py::new(
+            py,
+            PyAttachmentRef {
+                inner,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
     }
 
     fn validate_owned_item(&self, py: Python<'_>, item: &PyStoryItem) -> PyResult<()> {

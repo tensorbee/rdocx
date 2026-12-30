@@ -3228,6 +3228,14 @@ when a header image exceeds the nominal top margin. The run's original picture
 or object XML stays verbatim in the document. Other shape directives and
 unresolved or non-image references produce no inline picture.
 
+### Word attachment previews
+
+A supported Word attachment can carry a static VML image preview through a
+relationship in the physical story part. Existing VML paint uses the
+object's authored bounds. A passive link contributes metadata, and layout
+does not resolve its target. A saved alternative-format part remains a
+separate package payload until a consuming application imports it.
+
 ### Word DrawingML picture cropping
 
 The picture painter works in local coordinates. It paints an authored
