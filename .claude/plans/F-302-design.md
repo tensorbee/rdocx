@@ -259,5 +259,5 @@ qualification remain pending.
 
 ## Open questions
 
-No open scope decision. The local exact-byte and reachability checks passed.
-The approved integrated sprint checks remain pending.
+The exact-byte and reachability checks passed. The integrated Word and
+installed binding checks verified physical ownership and payload bytes.

@@ -153,5 +153,6 @@ Any existing baseline delta requires a separately reviewed, attributed behavior 
 
 ## Open questions
 
-No open design choice. Authoring provider checkpoints and the combined
-Word oracle remain pending implementation and verification evidence.
+The authoring provider checkpoints and composed Word oracle passed. Rust,
+installed Python, and the packaged WASM consumers in Node and Chrome
+agreed on the authored package and deterministic render.
