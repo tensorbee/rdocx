@@ -16,7 +16,7 @@ use rdocx_oxml::document::{
     BodyContent, CT_Body, CT_DocGrid, CT_Document, CT_SectPr, ST_DocGrid, ST_LineNumberRestart,
     ST_PageBorderDisplay, ST_PageBorderOffset, ST_PageBorderZOrder,
 };
-use rdocx_oxml::drawing::WrapType;
+use rdocx_oxml::drawing::{PictureShadowTransform, PictureSourceStyle, WrapType};
 use rdocx_oxml::header_footer::{HdrFtrType, VmlWatermark};
 use rdocx_oxml::numbering::{ST_LvlSuffix, ST_NumberFormat};
 use rdocx_oxml::properties::{CT_EastAsianLayout, CT_PPr, CT_RPr, CT_Shd, ST_Em};
@@ -18922,6 +18922,8 @@ fn layout_paragraph_with_source_and_table(
                     if let Some(ref inline) = drawing.inline
                         && let Some((item, group_policies)) = layout_inline_drawing(
                             inline,
+                            run,
+                            None,
                             owner,
                             shape_source,
                             styles,
@@ -19597,6 +19599,8 @@ fn layout_paragraph_with_source_and_table(
                     && let Some(ref inline) = drawing.inline
                     && let Some((item, group_policies)) = layout_inline_drawing(
                         inline,
+                        run,
+                        None,
                         owner,
                         None,
                         styles,
@@ -19625,6 +19629,8 @@ fn layout_paragraph_with_source_and_table(
             if let Some(ref inline) = drawing.inline
                 && let Some((item, group_policies)) = layout_inline_drawing(
                     inline,
+                    run,
+                    Some(alt_idx),
                     owner,
                     source_node.map(|node| (node, local_index, drawing_index + alt_idx)),
                     styles,
@@ -23244,6 +23250,7 @@ fn build_styled_picture_group(
     transform: Transform,
     opacity: f64,
     picture_style: Option<&rdocx_oxml::drawing::CT_Shape>,
+    source_style: Option<&PictureSourceStyle>,
 ) -> (GroupElement, bool) {
     let local_rect = Rect {
         x: 0.0,
@@ -23258,7 +23265,7 @@ fn build_styled_picture_group(
     let custom_paths =
         block::evaluate_shape_paths(preset, adjust_values, custom_geom_xml, width, height);
     let preset_clip = block::shape_clip_path(shape_preset, &custom_paths, local_rect);
-    let picture_line = picture_style.and_then(|shape| shape.picture_line.as_deref());
+    let picture_line = source_style.and_then(|style| style.line.as_deref());
     let stroke_els = if explicit_no_stroke {
         Vec::new()
     } else {
@@ -23340,16 +23347,24 @@ fn build_styled_picture_group(
                     .map(oxml_layout::Paint::Solid)
             })
         });
-    let shadow = picture_style.and_then(|shape| shape.outer_shadow.as_ref());
-    let fixed_shadow = shadow.is_some_and(|shadow| !shadow.rotate_with_shape);
+    let shadow = if let Some(source) = source_style {
+        source.shadow.as_ref()
+    } else {
+        picture_style.and_then(|shape| shape.outer_shadow.as_ref())
+    };
+    let shadow_transform = source_style.map_or_else(PictureShadowTransform::default, |source| {
+        source.shadow_transform
+    });
+    let fixed_shadow = shadow.is_some() && !shadow_transform.rotate_with_shape;
     let shadow_bounds = if fixed_shadow {
         transform.transform_rect_bbox(local_rect)
     } else {
         local_rect
     };
-    let effects: Vec<_> = resolve_picture_outer_shadow(shadow, shadow_bounds, theme)
-        .into_iter()
-        .collect();
+    let effects: Vec<_> =
+        resolve_picture_outer_shadow(shadow, shadow_transform, shadow_bounds, theme)
+            .into_iter()
+            .collect();
     let needs_group =
         preset_clip.is_some() || !stroke_els.is_empty() || fill.is_some() || !effects.is_empty();
     let clip = preset_clip.or_else(|| crop_rect.map(|_| oxml_layout::Path::rect(local_rect)));
@@ -23455,6 +23470,8 @@ fn rotated_inline_box_and_transform(
 #[allow(clippy::too_many_arguments)]
 fn layout_inline_drawing(
     inline: &rdocx_oxml::drawing::CT_Inline,
+    run: &rdocx_oxml::text::CT_R,
+    alternate_index: Option<usize>,
     owner: ParagraphOwner,
     shape_source: Option<(SourceNodeId, usize, usize)>,
     styles: &CT_Styles,
@@ -23522,6 +23539,7 @@ fn layout_inline_drawing(
             transform,
             1.0,
             pic_shape,
+            inline.picture_source_style(run, alternate_index).as_ref(),
         );
         let item = if has_clip_or_stroke || rotation != 0.0 || flip_h || flip_v {
             InlineItem::Group {
@@ -23575,11 +23593,13 @@ fn layout_inline_drawing(
                 owner,
                 ParagraphOwner::Body { direct: true } | ParagraphOwner::HeaderFooter
             )
-            && inline.diagram_layout_rel_id.as_deref().is_some_and(|id| {
-                input
-                    .basic_block_diagram_layouts
-                    .contains(diagram_lookup_key(media.scope(), id).as_ref())
-            }) {
+            && inline
+                .diagram_layout_relationship(run, alternate_index)
+                .is_some_and(|id| {
+                    input
+                        .basic_block_diagram_layouts
+                        .contains(diagram_lookup_key(media.scope(), &id).as_ref())
+                }) {
             3.0
         } else {
             0.0
@@ -24928,6 +24948,7 @@ fn render_word_group_shape(
                     transform,
                     1.0,
                     None,
+                    None,
                 );
                 produced.push_non_field(PositionedElement::Group(group))?;
             }
@@ -25906,6 +25927,7 @@ fn collect_anchored_drawings_with_break_group(
                         transform,
                         opacity,
                         pic_shape,
+                        anchor.picture_source_style().as_ref(),
                     );
                     if effects.is_some()
                         || crop_rect.is_some()
@@ -29787,6 +29809,7 @@ fn resolve_shape_outer_shadow(
 
 fn resolve_picture_outer_shadow(
     shadow: Option<&rdocx_oxml::drawing::CT_OuterShadow>,
+    transform: PictureShadowTransform,
     bounds: Rect,
     theme: Option<&rdocx_oxml::theme::Theme>,
 ) -> Option<oxml_layout::Effect> {
@@ -29804,7 +29827,7 @@ fn resolve_picture_outer_shadow(
     else {
         return None;
     };
-    let (px, py) = match shadow.alignment {
+    let (px, py) = match transform.alignment {
         RectAlignment::TopLeft => (0.0, 0.0),
         RectAlignment::Top => (0.5, 0.0),
         RectAlignment::TopRight => (1.0, 0.0),
@@ -29817,10 +29840,10 @@ fn resolve_picture_outer_shadow(
     };
     let x = bounds.x + px * bounds.width;
     let y = bounds.y + py * bounds.height;
-    let a = shadow.scale_x as f64 / 100_000.0;
-    let d = shadow.scale_y as f64 / 100_000.0;
-    let c = (shadow.skew_x_60k as f64 / 60_000.0).to_radians().tan();
-    let b = (shadow.skew_y_60k as f64 / 60_000.0).to_radians().tan();
+    let a = transform.scale_x as f64 / 100_000.0;
+    let d = transform.scale_y as f64 / 100_000.0;
+    let c = (transform.skew_x_60k as f64 / 60_000.0).to_radians().tan();
+    let b = (transform.skew_y_60k as f64 / 60_000.0).to_radians().tan();
     Some(Effect::TransformedOuterShadow {
         transform: Transform {
             a,

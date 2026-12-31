@@ -743,16 +743,40 @@ pub struct CT_OuterShadow {
     pub dir_60k: i64,
     /// Shadow color and optional alpha opacity.
     pub color: CT_ShapeColor,
-    /// Signed horizontal and vertical scale in thousandths of a percent.
+}
+
+#[doc(hidden)]
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PictureShadowTransform {
     pub scale_x: i64,
     pub scale_y: i64,
-    /// Horizontal and vertical skew in 1/60,000 degrees.
     pub skew_x_60k: i64,
     pub skew_y_60k: i64,
-    /// Pivot for scaling and skewing the source alpha.
     pub alignment: oxml_drawing::effect::RectAlignment,
-    /// Whether the effect follows the shape's rotation and flips.
     pub rotate_with_shape: bool,
+}
+
+impl Default for PictureShadowTransform {
+    fn default() -> Self {
+        Self {
+            scale_x: 100_000,
+            scale_y: 100_000,
+            skew_x_60k: 0,
+            skew_y_60k: 0,
+            alignment: oxml_drawing::effect::RectAlignment::Bottom,
+            rotate_with_shape: true,
+        }
+    }
+}
+
+#[doc(hidden)]
+#[non_exhaustive]
+#[derive(Debug)]
+pub struct PictureSourceStyle {
+    pub line: Option<Box<PictureLineStyle>>,
+    pub shadow: Option<CT_OuterShadow>,
+    pub shadow_transform: PictureShadowTransform,
 }
 
 impl CT_ShapeColor {
@@ -839,8 +863,6 @@ pub struct CT_Shape {
     /// Rich DrawingML outline colour (scheme colour or colour with transforms,
     /// from `wps:spPr/a:ln/a:solidFill` or `wps:style/a:lnRef`).
     pub stroke_color_spec: Option<CT_ShapeColor>,
-    /// Additional paint and segment properties for a direct picture outline.
-    pub picture_line: Option<Box<PictureLineStyle>>,
     /// Whether `wps:spPr/a:ln` explicitly declared `<a:noFill/>`.
     pub explicit_no_stroke: bool,
     /// Outline stroke width in EMUs from `a:ln/@w` (default 9525 = 0.75 pt when
@@ -1365,16 +1387,22 @@ pub(crate) fn parse_alternate_content_admitted(
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Option<CT_Drawing> {
     parse_alternate_content_admitted_depth(raw, inherited_prefixes, capture, 0)
+        .map(|branch| branch.drawing)
 }
 
 const MAX_ALT_CONTENT_DEPTH: usize = 4;
+
+struct AlternateDrawingBranch {
+    drawing: CT_Drawing,
+    bindings: Vec<(String, String)>,
+}
 
 fn parse_alternate_content_admitted_depth(
     raw: &[u8],
     inherited_prefixes: &[String],
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
     alt_depth: usize,
-) -> Option<CT_Drawing> {
+) -> Option<AlternateDrawingBranch> {
     if alt_depth > MAX_ALT_CONTENT_DEPTH {
         return None;
     }
@@ -1394,7 +1422,7 @@ fn parse_alternate_content_admitted_depth(
     let mut in_choice = false;
     let mut in_fallback = false;
     let mut branch_prefixes = Vec::new();
-    let mut fallback_drawing: Option<CT_Drawing> = None;
+    let mut fallback_drawing = None;
     loop {
         let offset = reader.buffer_position() as usize;
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer).ok()?;
@@ -1559,11 +1587,12 @@ fn parse_alternate_content_admitted_depth(
                         capture,
                     ) && (drawing.anchor.is_some() || drawing.inline.is_some())
                     {
+                        let branch = AlternateDrawingBranch { drawing, bindings };
                         if in_choice {
-                            return Some(drawing);
+                            return Some(branch);
                         }
                         if fallback_drawing.is_none() {
-                            fallback_drawing = Some(drawing);
+                            fallback_drawing = Some(branch);
                         }
                     }
                     buffer.clear();
@@ -2926,6 +2955,7 @@ struct ParsedShapeProps {
     head_end: Option<CT_LineEnd>,
     tail_end: Option<CT_LineEnd>,
     outer_shadow: Option<CT_OuterShadow>,
+    shadow_transform: PictureShadowTransform,
     xfrm: Option<GroupTransform>,
 }
 
@@ -3005,11 +3035,13 @@ fn parse_pattern_fill(
     }))
 }
 
-fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<CT_OuterShadow>> {
-    let mut shadow: Option<CT_OuterShadow> = None;
+fn parse_effect_lst_outer_shadow(
+    reader: &mut NsReader<&[u8]>,
+) -> Result<Option<(CT_OuterShadow, PictureShadowTransform)>> {
+    let mut shadow = None;
     let mut buf = Vec::new();
     let mut depth = 0usize;
-    let mut pending_shadow: Option<CT_OuterShadow> = None;
+    let mut pending_shadow = None;
     loop {
         let (ns, event) = reader.read_resolved_event_into(&mut buf)?;
         match event {
@@ -3021,7 +3053,7 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                     && namespace_matches(&ns, drawing_ns::A, b"a")
                     && local.as_ref() == b"outerShdw"
                 {
-                    let mut parsed = CT_OuterShadow {
+                    let parsed = CT_OuterShadow {
                         blur_rad_emu: parse_i64_attr(e, b"blurRad").unwrap_or(0).max(0),
                         dist_emu: parse_i64_attr(e, b"dist").unwrap_or(0).max(0),
                         dir_60k: parse_i64_attr(e, b"dir").unwrap_or(0),
@@ -3029,12 +3061,11 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                             srgb: Some("000000".to_owned()),
                             ..CT_ShapeColor::default()
                         },
-                        scale_x: 100_000,
-                        scale_y: 100_000,
+                    };
+                    let mut transform = PictureShadowTransform {
                         skew_x_60k: parse_i64_attr(e, b"kx").unwrap_or(0),
                         skew_y_60k: parse_i64_attr(e, b"ky").unwrap_or(0),
-                        alignment: oxml_drawing::effect::RectAlignment::Bottom,
-                        rotate_with_shape: true,
+                        ..PictureShadowTransform::default()
                     };
                     for attr in e.attributes().flatten() {
                         let Ok(value) = std::str::from_utf8(&attr.value) else {
@@ -3054,9 +3085,9 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                                 };
                                 if let Some(scale) = scale {
                                     if attr.key.as_ref() == b"sx" {
-                                        parsed.scale_x = scale;
+                                        transform.scale_x = scale;
                                     } else {
-                                        parsed.scale_y = scale;
+                                        transform.scale_y = scale;
                                     }
                                 }
                             }
@@ -3064,19 +3095,19 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                                 if let Some(alignment) =
                                     oxml_drawing::effect::RectAlignment::parse(value)
                                 {
-                                    parsed.alignment = alignment;
+                                    transform.alignment = alignment;
                                 }
                             }
                             b"rotWithShape" => {
-                                parsed.rotate_with_shape = !matches!(value, "0" | "false")
+                                transform.rotate_with_shape = !matches!(value, "0" | "false")
                             }
                             _ => {}
                         }
                     }
                     if is_start {
-                        pending_shadow = Some(parsed);
+                        pending_shadow = Some((parsed, transform));
                     } else {
-                        shadow = Some(parsed);
+                        shadow = Some((parsed, transform));
                     }
                 } else if depth == 1
                     && pending_shadow.is_some()
@@ -3088,10 +3119,10 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                     )
                 {
                     if let Some(color) = parse_drawingml_color(reader, e, is_start)?
-                        && let Some(mut parsed) = pending_shadow.take()
+                        && let Some((mut parsed, transform)) = pending_shadow.take()
                     {
                         parsed.color = color;
-                        shadow = Some(parsed);
+                        shadow = Some((parsed, transform));
                     }
                     buf.clear();
                     continue;
@@ -3945,10 +3976,11 @@ fn parse_shape_props_ns(
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(local, b"effectLst")
                 {
-                    if let Some(shdw) = parse_effect_lst_outer_shadow(reader)?
+                    if let Some((shadow, transform)) = parse_effect_lst_outer_shadow(reader)?
                         && props.outer_shadow.is_none()
                     {
-                        props.outer_shadow = Some(shdw);
+                        props.outer_shadow = Some(shadow);
+                        props.shadow_transform = transform;
                     }
                     buf.clear();
                     continue;
@@ -4240,7 +4272,64 @@ fn parse_wrap_polygon_from_wrap(reader: &mut NsReader<&[u8]>) -> Result<Option<V
     Ok((points.len() >= 3).then_some(points))
 }
 
+// Shape effects are a rendering projection of the physical picture. Keeping
+// them here leaves the public, exhaustively constructible shape model stable.
+fn picture_source_style(xml: &[u8], owner: &[u8]) -> Result<Option<PictureSourceStyle>> {
+    let path = [
+        (drawing_ns::WP, b"wp".as_slice(), owner),
+        (drawing_ns::A, b"a".as_slice(), b"graphic".as_slice()),
+        (drawing_ns::A, b"a".as_slice(), b"graphicData".as_slice()),
+        (drawing_ns::PIC, b"pic".as_slice(), b"pic".as_slice()),
+        (drawing_ns::PIC, b"pic".as_slice(), b"spPr".as_slice()),
+    ];
+    let mut reader = NsReader::from_reader(xml);
+    let mut depth = 0;
+    let mut matched = 0;
+    let mut style = None;
+    loop {
+        let (namespace, event) = reader.read_resolved_event()?;
+        match event {
+            Event::Start(element) => {
+                if depth == matched
+                    && let Some(&(expected_namespace, prefix, local)) = path.get(depth)
+                    && element.local_name().as_ref() == local
+                    && namespace_matches(&namespace, expected_namespace, prefix)
+                    && (local != b"graphicData" || graphic_data_uri_is_picture(&element)?)
+                {
+                    if depth + 1 == path.len() {
+                        let props = parse_shape_props_ns(&mut reader, false)?;
+                        style = Some(PictureSourceStyle {
+                            line: props.picture_line,
+                            shadow: props.outer_shadow,
+                            shadow_transform: props.shadow_transform,
+                        });
+                        continue;
+                    }
+                    matched += 1;
+                }
+                depth += 1;
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                matched = matched.min(depth);
+            }
+            Event::Eof => return Ok(style),
+            _ => {}
+        }
+    }
+}
+
 impl CT_Anchor {
+    #[doc(hidden)]
+    pub fn picture_source_style(&self) -> Option<PictureSourceStyle> {
+        let xml = crate::text::raw_with_external_bindings(
+            self.raw_xml.as_deref()?,
+            &self.source_namespace_bindings,
+        )
+        .ok()?;
+        picture_source_style(&xml, b"anchor").ok()?
+    }
+
     /// Read only the selected qualified WPS shape transform, without guessing
     /// rotations from extension or picture payloads.
     pub fn shape_rotation_degrees(&self) -> Option<f64> {
@@ -4840,7 +4929,6 @@ impl CT_Anchor {
                         s.image_fill_source_rect = props.image_fill_source_rect;
                         s.stroke_color = props.stroke_color;
                         s.stroke_color_spec = props.stroke_color_spec;
-                        s.picture_line = props.picture_line;
                         s.explicit_no_stroke = props.explicit_no_stroke;
                         s.stroke_width_emu = props.stroke_width_emu;
                         s.stroke_dash = props.stroke_dash;
@@ -5175,8 +5263,6 @@ pub struct CT_Inline {
     pub chart_rel_id: Option<String>,
     /// Relationship ID referencing a SmartArt diagram data part (`dgm:relIds/@r:dm`).
     pub diagram_data_rel_id: Option<String>,
-    /// Qualified layout relationship of this inline SmartArt occurrence.
-    pub diagram_layout_rel_id: Option<String>,
     /// Optional description/alt text
     pub description: Option<String>,
     /// Optional accessibility title.
@@ -5197,6 +5283,55 @@ pub struct CT_Inline {
 }
 
 impl CT_Inline {
+    fn scoped_source(
+        &self,
+        run: &crate::text::CT_R,
+        alternate_index: Option<usize>,
+    ) -> Option<Vec<u8>> {
+        let raw = self.raw_xml.as_deref()?;
+        let mut bindings = run.drawing_source_namespace_bindings().ok()?;
+        if let Some(index) = alternate_index
+            && let Some(alternate) = run.alternate_drawing_source(index)
+        {
+            // The selected Choice may shadow a binding from the run. Recover
+            // that branch's scope from its published XML before using raw bytes.
+            // Run records omit canonical w because the writer supplies it.
+            if !bindings.iter().any(|(prefix, _)| prefix == "w") {
+                bindings.push(("w".to_owned(), crate::namespace::W_NS.to_owned()));
+            }
+            let prefixes: Vec<_> = bindings
+                .iter()
+                .map(|(prefix, namespace)| crate::numbering::namespace_binding(prefix, namespace))
+                .collect();
+            let branch = parse_alternate_content_admitted_depth(alternate, &prefixes, None, 0)?;
+            let selected_raw = branch.drawing.inline.as_ref()?.raw_xml.as_deref()?;
+            if selected_raw != raw {
+                return None;
+            }
+            bindings = branch.bindings;
+        }
+        crate::text::raw_with_external_bindings(raw, &bindings).ok()
+    }
+
+    #[doc(hidden)]
+    pub fn picture_source_style(
+        &self,
+        run: &crate::text::CT_R,
+        alternate_index: Option<usize>,
+    ) -> Option<PictureSourceStyle> {
+        picture_source_style(&self.scoped_source(run, alternate_index)?, b"inline").ok()?
+    }
+
+    #[doc(hidden)]
+    pub fn diagram_layout_relationship(
+        &self,
+        run: &crate::text::CT_R,
+        alternate_index: Option<usize>,
+    ) -> Option<String> {
+        self.diagram_data_rel_id.as_ref()?;
+        diagram_relationship_id(&self.scoped_source(run, alternate_index)?, b"lo").ok()?
+    }
+
     pub fn new(embed_id: &str, width_emu: i64, height_emu: i64) -> Self {
         CT_Inline {
             doc_pr_id: 1,
@@ -5206,7 +5341,6 @@ impl CT_Inline {
             link_id: None,
             chart_rel_id: None,
             diagram_data_rel_id: None,
-            diagram_layout_rel_id: None,
             description: None,
             title: None,
             decorative: false,
@@ -5228,7 +5362,6 @@ impl CT_Inline {
             link_id: None,
             chart_rel_id: Some(chart_rel_id.to_owned()),
             diagram_data_rel_id: None,
-            diagram_layout_rel_id: None,
             description: None,
             title: None,
             decorative: false,
@@ -5398,7 +5531,6 @@ impl CT_Inline {
                         s.image_fill_source_rect = props.image_fill_source_rect;
                         s.stroke_color = props.stroke_color;
                         s.stroke_color_spec = props.stroke_color_spec;
-                        s.picture_line = props.picture_line;
                         s.explicit_no_stroke = props.explicit_no_stroke;
                         s.stroke_width_emu = props.stroke_width_emu;
                         s.stroke_dash = props.stroke_dash;
@@ -5507,7 +5639,6 @@ impl CT_Inline {
             link_id: None,
             chart_rel_id: None,
             diagram_data_rel_id: None,
-            diagram_layout_rel_id: None,
             description,
             title,
             decorative,
@@ -6706,12 +6837,6 @@ impl CT_Drawing {
                                     inl.chart_rel_id = chart_relationship_id(&scoped_raw)?;
                                     inl.diagram_data_rel_id =
                                         diagram_relationship_id(&scoped_raw, b"dm")?;
-                                    if inl.diagram_data_rel_id.is_some() {
-                                        inl.diagram_layout_rel_id =
-                                            diagram_relationship_id(&scoped_raw, b"lo")
-                                                .ok()
-                                                .flatten();
-                                    }
                                     let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
@@ -7237,6 +7362,101 @@ mod tests {
     }
 
     #[test]
+    fn picture_and_diagram_projections_use_retained_owner_namespaces() {
+        use crate::text::{CT_R, RunContent};
+
+        let picture = format!(
+            r#"<wp:{{frame}}><wp:extent cx="12700" cy="12700"/><wp:docPr id="1" name="Picture"/><a:graphic>
+                <a:graphicData uri="{pic}"><p:pic><p:blipFill><a:blip r:embed="rId1"/></p:blipFill>
+                    <p:spPr><a:ln cap="rnd"><a:bevel/></a:ln>
+                        <x:effectLst><a:outerShdw rotWithShape="1"/></x:effectLst>
+                        <a:effectLst><a:outerShdw sx="120%" sy="80000" kx="60000"
+                            ky="-60000" algn="ctr" rotWithShape="0"/></a:effectLst>
+                    </p:spPr>
+                </p:pic></a:graphicData></a:graphic></wp:{{frame}}>"#,
+            pic = drawing_ns::PIC,
+        );
+        for frame in ["inline", "anchor"] {
+            let raw_owner = picture.replace("{frame}", frame);
+            let source = format!(
+                r#"<w:r xmlns:w="{w}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:r="{r}" xmlns:p="{p}" xmlns:x="urn:producer">
+                    <w:drawing>{raw_owner}</w:drawing></w:r>"#,
+                w = crate::namespace::W_NS,
+                wp = drawing_ns::WP,
+                a = drawing_ns::A,
+                r = drawing_ns::R,
+                p = drawing_ns::PIC,
+            );
+            let run = CT_R::from_xml_fragment_checked(source.as_bytes()).unwrap();
+            let RunContent::Drawing(drawing) = &run.content[0] else {
+                panic!("expected a direct drawing");
+            };
+            let (style, raw) = if let Some(inline) = &drawing.inline {
+                (
+                    inline.picture_source_style(&run, None),
+                    inline.raw_xml.as_deref(),
+                )
+            } else {
+                let anchor = drawing.anchor.as_ref().unwrap();
+                (anchor.picture_source_style(), anchor.raw_xml.as_deref())
+            };
+            assert_eq!(raw.unwrap(), raw_owner.as_bytes());
+            let style = style.unwrap();
+            let line = style.line.unwrap();
+            assert_eq!(line.cap.as_deref(), Some("rnd"));
+            assert_eq!(line.join.as_deref(), Some("bevel"));
+            assert_eq!(
+                style.shadow_transform,
+                PictureShadowTransform {
+                    scale_x: 120_000,
+                    scale_y: 80_000,
+                    skew_x_60k: 60_000,
+                    skew_y_60k: -60_000,
+                    alignment: oxml_drawing::effect::RectAlignment::Center,
+                    rotate_with_shape: false,
+                }
+            );
+        }
+
+        let diagram = format!(
+            r#"<wp:inline><wp:docPr id="1" name="Diagram"/><a:graphic><a:graphicData uri="{DGM_NS}">
+                <d:relIds rel:dm="rId2" rel:lo="rId3"/>
+            </a:graphicData></a:graphic></wp:inline>"#,
+        );
+        let choice = format!(
+            r#"<mc:AlternateContent xmlns:mc="{mc}">
+                <mc:Choice Requires="d" xmlns:d="{DGM_NS}" xmlns:rel="{r}">
+                    <w:drawing>{diagram}</w:drawing>
+                </mc:Choice>
+                <mc:Fallback/>
+            </mc:AlternateContent>"#,
+            mc = crate::namespace::MC_NS,
+            r = drawing_ns::R,
+        );
+        let source = format!(
+            r#"<w:r xmlns:w="{w}" xmlns:wp="{wp}" xmlns:a="{a}">{choice}</w:r>"#,
+            w = crate::namespace::W_NS,
+            wp = drawing_ns::WP,
+            a = drawing_ns::A,
+        );
+        let run = CT_R::from_xml_fragment_checked(source.as_bytes()).unwrap();
+        let inline = run.alt_drawings[0].inline.as_ref().unwrap();
+        assert_eq!(inline.raw_xml.as_deref(), Some(diagram.as_bytes()));
+        assert_eq!(
+            inline.diagram_layout_relationship(&run, Some(0)).as_deref(),
+            Some("rId3")
+        );
+        let mut writer = Writer::new(Vec::new());
+        run.to_xml(&mut writer).unwrap();
+        let emitted = writer.into_inner();
+        assert!(
+            emitted
+                .windows(choice.len())
+                .any(|window| window == choice.as_bytes())
+        );
+    }
+
+    #[test]
     fn round_trip_inline_drawing() {
         let inline = CT_Inline {
             doc_pr_id: 1,
@@ -7246,7 +7466,6 @@ mod tests {
             link_id: None,
             chart_rel_id: None,
             diagram_data_rel_id: None,
-            diagram_layout_rel_id: None,
             description: Some("A test image".to_string()),
             title: None,
             decorative: false,
@@ -9759,8 +9978,8 @@ mod tests {
         assert_eq!(
             d1.inline
                 .as_ref()
-                .and_then(|i| i.diagram_layout_rel_id.as_deref()),
-            Some("rId28")
+                .and_then(|i| i.diagram_layout_relationship(&crate::text::CT_R::new(""), None)),
+            Some("rId28".to_owned())
         );
 
         let rel_ids = r#"<dgm:relIds r:dm="rId27" r:lo="rId28" r:qs="rId29" r:cs="rId30"/>"#;
@@ -9771,7 +9990,10 @@ mod tests {
         assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
         let parsed = CT_Drawing::from_xml(&mut reader).unwrap().inline.unwrap();
         assert_eq!(parsed.diagram_data_rel_id.as_deref(), Some("rId27"));
-        assert_eq!(parsed.diagram_layout_rel_id.as_deref(), Some("rId28"));
+        assert_eq!(
+            parsed.diagram_layout_relationship(&crate::text::CT_R::new(""), None),
+            Some("rId28".to_owned())
+        );
         for changed in [
             format!(r#"{rel_ids}<dgm:relIds r:lo="rId31"/>"#),
             rel_ids.replace("r:lo=", r#"xmlns:x="urn:producer" x:lo="#),
@@ -9785,7 +10007,10 @@ mod tests {
             assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
             let parsed = CT_Drawing::from_xml(&mut reader).unwrap().inline.unwrap();
             assert_eq!(parsed.diagram_data_rel_id.as_deref(), Some("rId27"));
-            assert_eq!(parsed.diagram_layout_rel_id, None);
+            assert_eq!(
+                parsed.diagram_layout_relationship(&crate::text::CT_R::new(""), None),
+                None
+            );
         }
 
         let strict_anchor_xml = r#"<w:drawing xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">

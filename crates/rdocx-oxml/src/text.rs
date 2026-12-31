@@ -21407,6 +21407,44 @@ impl CT_R {
         encoded & RAW_LEGACY_HORIZONTAL_RULE_FLAG != 0
     }
 
+    pub(crate) fn drawing_source_namespace_bindings(&self) -> Result<Vec<(String, String)>> {
+        let mut bindings = Vec::new();
+        for (encoded, raw) in self.extra_xml_positions.iter().zip(&self.extra_xml) {
+            if !Self::raw_child_is_root_attributes(*encoded) {
+                continue;
+            }
+            let mut reader = Reader::from_reader(raw.as_slice());
+            let Event::Empty(record) = reader.read_event()? else {
+                return Err(OxmlError::InvalidValue(
+                    "invalid run root attributes".into(),
+                ));
+            };
+            for (prefix, uri) in raw_namespace_declarations(&record, None)? {
+                if let Some((_, previous)) =
+                    bindings.iter().find(|(existing, _)| *existing == prefix)
+                {
+                    if *previous != uri {
+                        return Err(OxmlError::InvalidValue(
+                            "inconsistent drawing source namespace binding".into(),
+                        ));
+                    }
+                } else {
+                    bindings.push((prefix, uri));
+                }
+            }
+        }
+        Ok(bindings)
+    }
+
+    pub(crate) fn alternate_drawing_source(&self, index: usize) -> Option<&[u8]> {
+        self.extra_xml_positions
+            .iter()
+            .zip(&self.extra_xml)
+            .filter(|(encoded, _)| Self::raw_child_has_alternate_content_drawing(**encoded))
+            .nth(index)
+            .map(|(_, raw)| raw.as_slice())
+    }
+
     /// Report whether a raw carrier retains attributes from the run root.
     #[doc(hidden)]
     pub fn raw_child_is_root_attributes(encoded: usize) -> bool {

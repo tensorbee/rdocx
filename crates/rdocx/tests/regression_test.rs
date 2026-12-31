@@ -443027,9 +443027,26 @@ fn styled_picture_line_paint_and_shadow_transform_survive_layout() {
             appearance.clone(),
         )
         .unwrap();
+    document.add_paragraph("Inline shadow owner");
+    let inline_position = rdocx::StoryRunPosition {
+        location: document.paragraph_story_location(1).unwrap().unwrap(),
+        run_index: 0,
+    };
+    document
+        .insert_styled_picture_at(
+            &inline_position,
+            &png,
+            "inline-fixed.png",
+            rdocx::PictureOptions {
+                anchor: None,
+                ..options.clone()
+            },
+            appearance.clone(),
+        )
+        .unwrap();
     document.add_paragraph("Rotating shadow owner");
     let position = rdocx::StoryRunPosition {
-        location: document.paragraph_story_location(1).unwrap().unwrap(),
+        location: document.paragraph_story_location(2).unwrap().unwrap(),
         run_index: 0,
     };
     shadow.rotate_with_shape = Some(true);
@@ -443063,15 +443080,17 @@ fn styled_picture_line_paint_and_shadow_transform_survive_layout() {
             }
         });
     }
-    let has_fixed_shadow = offsets
+    let fixed_shadows = offsets
         .iter()
-        .any(|p| (p.x - 2.0).abs() < 0.01 && p.y.abs() < 0.01);
-    let has_rotating_shadow = offsets
+        .filter(|p| (p.x - 2.0).abs() < 0.01 && p.y.abs() < 0.01)
+        .count();
+    let rotating_shadows = offsets
         .iter()
-        .any(|p| p.x.abs() < 0.01 && (p.y - 2.0).abs() < 0.01);
+        .filter(|p| p.x.abs() < 0.01 && (p.y - 2.0).abs() < 0.01)
+        .count();
     assert_eq!(
-        (painted_stroke, has_fixed_shadow, has_rotating_shadow),
-        (true, true, true),
+        (painted_stroke, fixed_shadows, rotating_shadows),
+        (true, 2, 1),
         "{offsets:?}"
     );
 }
@@ -446570,6 +446589,27 @@ fn word_basic_block_diagram_inline_advance_follows_the_selected_layout_and_owner
         package.set_part(footer, xml.replace(&footer_role, &replacement).into_bytes());
         package
     };
+    let alternate_alias = |relationships: &str| {
+        let xml = word_part_xml(&original, footer);
+        let role = xml.find(&footer_role).unwrap();
+        let start = xml[..role].rfind("<w:drawing").unwrap();
+        let end = role + xml[role..].find("</w:drawing>").unwrap() + "</w:drawing>".len();
+        let drawing =
+            xml[start..end].replace(&footer_role, &footer_role.replace("r:lo", "selected:lo"));
+        let wrapper = format!(
+            r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:support="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="support" xmlns:selected="{relationships}">{drawing}</mc:Choice><mc:Fallback/></mc:AlternateContent>"#
+        );
+        let mut package = original.clone();
+        package.set_part(
+            footer,
+            format!("{}{wrapper}{}", &xml[..start], &xml[end..]).into_bytes(),
+        );
+        package
+    };
+    let selected_relationships =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let wrapped_alias = alternate_alias(selected_relationships);
+    let wrapped_foreign_alias = alternate_alias("urn:producer");
     let literal_alias =
         alias("http://schemas.openxmlformats.org/officeDocument/2006/relationships");
     let escaped_alias =
@@ -446617,11 +446657,11 @@ fn word_basic_block_diagram_inline_advance_follows_the_selected_layout_and_owner
     };
     let (base_bounds, base_labels) = observe(unqualified);
     let (paint_bounds, labels) = observe(original);
-    for package in [literal_alias, escaped_alias] {
+    for package in [literal_alias, escaped_alias, wrapped_alias] {
         assert_eq!(observe(package), (paint_bounds.clone(), labels.clone()));
     }
     let (mixed_bounds, mixed_labels) = observe(footer_unqualified);
-    for package in [footer_unrelated, foreign_alias] {
+    for package in [footer_unrelated, foreign_alias, wrapped_foreign_alias] {
         assert_eq!(
             observe(package),
             (mixed_bounds.clone(), mixed_labels.clone())
