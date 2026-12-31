@@ -617,7 +617,9 @@ impl<'a> SvgState<'a> {
                             );
                         }
                     }
-                    Effect::LinearOpacityMask { .. } | Effect::GaussianRectShadow { .. } => {}
+                    Effect::LinearOpacityMask { .. }
+                    | Effect::GaussianRectShadow { .. }
+                    | Effect::TransformedOuterShadow { .. } => {}
                     _ => self.diagnose(
                         &format!("{path}.effects[{index}]"),
                         "unsupported group effect was omitted while its children were preserved",
@@ -664,7 +666,58 @@ impl<'a> SvgState<'a> {
         if !mask_wrappers.is_empty() && !effect_attributes.is_empty() {
             write!(output, "<g{effect_attributes}>").unwrap();
         }
-        if let Some(clip_id) = clip_id {
+        let mut source_id = None;
+        for effect in &group.effects {
+            let Effect::TransformedOuterShadow {
+                transform,
+                dx,
+                dy,
+                blur,
+                color,
+            } = effect
+            else {
+                continue;
+            };
+            let Ok(Some(region)) = self.filter_region(group, group_to_page) else {
+                self.diagnose(path, "transformed shadow source bounds could not be proven");
+                continue;
+            };
+            // Transform the source into final shadow coordinates before the filter
+            // bounds can clip it. Preserve outside alpha that contributes to blur.
+            let margin = blur.max(0.0) * 2.0 + 1.0;
+            let region = Rect {
+                x: region.x - margin,
+                y: region.y - margin,
+                width: region.width + margin * 2.0,
+                height: region.height + margin * 2.0,
+            };
+            if !rect_is_finite(&region) {
+                self.diagnose(path, "transformed shadow blur bounds could not be proven");
+                continue;
+            }
+            let source = source_id.get_or_insert_with(|| self.definition_id());
+            let filter = self.definition_id();
+            write!(
+                self.defs,
+                "<filter id=\"{filter}\" filterUnits=\"userSpaceOnUse\" primitiveUnits=\"userSpaceOnUse\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" color-interpolation-filters=\"sRGB\"><feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"{}\" result=\"blurred\"/><feFlood flood-color=\"{}\" flood-opacity=\"{}\"/><feComposite in2=\"blurred\" operator=\"in\"/></filter>",
+                number(region.x), number(region.y), number(region.width), number(region.height),
+                number(blur.max(0.0) / 2.0),
+                color_hex(*color), number(color.a.clamp(0.0, 1.0)),
+            ).unwrap();
+            write!(
+                output,
+                "<g filter=\"url(#{filter})\" aria-hidden=\"true\" pointer-events=\"none\"><use href=\"#{source}\" transform=\"matrix({} {} {} {} {} {})\"/></g>",
+                number(transform.a), number(transform.b), number(transform.c),
+                number(transform.d), number(transform.e + dx), number(transform.f + dy),
+            ).unwrap();
+        }
+        if let Some(source) = &source_id {
+            write!(output, "<g id=\"{source}\"").unwrap();
+            if let Some(clip_id) = &clip_id {
+                write!(output, " clip-path=\"url(#{clip_id})\"").unwrap();
+            }
+            output.push('>');
+        } else if let Some(clip_id) = &clip_id {
             write!(output, "<g clip-path=\"url(#{clip_id})\">").unwrap();
         }
         for (index, effect) in group.effects.iter().enumerate() {
@@ -698,7 +751,7 @@ impl<'a> SvgState<'a> {
             output,
             group_to_page,
         );
-        if group.clip.is_some() {
+        if clip_id.is_some() || source_id.is_some() {
             output.push_str("</g>");
         }
         if !mask_wrappers.is_empty() && !effect_attributes.is_empty() {
@@ -1351,16 +1404,25 @@ fn group_effect_bounds(group: &GroupElement, fonts: &[FontData]) -> Result<Optio
     }
     let mut bounds = source;
     for effect in &group.effects {
-        if let Effect::OuterShadow { dx, dy, blur, .. } = effect {
-            let margin = blur.max(0.0) * 2.0 + 1.0;
-            let shadow = Rect {
-                x: source.x + dx - margin,
-                y: source.y + dy - margin,
-                width: source.width + margin * 2.0,
-                height: source.height + margin * 2.0,
-            };
-            bounds = union_rect(bounds, shadow);
-        }
+        let (projected, dx, dy, blur) = match effect {
+            Effect::OuterShadow { dx, dy, blur, .. } => (source, dx, dy, blur),
+            Effect::TransformedOuterShadow {
+                transform,
+                dx,
+                dy,
+                blur,
+                ..
+            } => (transform.transform_rect_bbox(source), dx, dy, blur),
+            _ => continue,
+        };
+        let margin = blur.max(0.0) * 2.0 + 1.0;
+        let shadow = Rect {
+            x: projected.x + dx - margin,
+            y: projected.y + dy - margin,
+            width: projected.width + margin * 2.0,
+            height: projected.height + margin * 2.0,
+        };
+        bounds = union_rect(bounds, shadow);
     }
     rect_is_finite(&bounds).then_some(Some(bounds)).ok_or(())
 }
@@ -4485,6 +4547,50 @@ mod tests {
         assert!(invalid.svg.contains("<g opacity=\"0\">"));
         assert!(!invalid.svg.contains("NaN"));
         assert_eq!(invalid.svg.matches(">Once</text>").count(), 1);
+    }
+
+    #[test]
+    fn svg_affine_shadow_keeps_source_and_blur_beyond_the_viewport() {
+        let group = PositionedElement::Group(GroupElement {
+            transform: Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![Effect::TransformedOuterShadow {
+                transform: Transform::IDENTITY,
+                dx: -50.0,
+                dy: 0.0,
+                blur: 48.0,
+                color: Color::from_hex("FF0000"),
+            }],
+            children: vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 2.0,
+                    y: 6.0,
+                    width: 15.0,
+                    height: 20.0,
+                },
+                color: Color::BLACK,
+            }],
+        });
+        let mut scene = layout(vec![group]);
+        let page = Arc::make_mut(&mut scene.pages[0]);
+        page.width = 32.0;
+        page.height = 32.0;
+        page.background = Some(Paint::Solid(Color::WHITE));
+        let svg = render_page(&scene, 0).unwrap();
+        assert!(svg.diagnostics.is_empty(), "{:?}", svg.diagnostics);
+        assert!(svg.svg.contains("matrix(1 0 0 1 -50 0)"));
+        assert!(svg.svg.contains("stdDeviation=\"24\""));
+        assert!(
+            svg.svg
+                .contains("x=\"-97\" y=\"-97\" width=\"226\" height=\"226\"")
+        );
+
+        let bitmap = rasterise_with_resvg(&svg.svg, 32, 32, &[]);
+        let edge = &bitmap[16 * 32 * 4..][..4];
+        assert_eq!(edge[0], 255);
+        assert!(edge[1] < 255 && edge[1] == edge[2], "{edge:?}");
+        assert_eq!(edge[3], 255);
     }
 
     #[test]

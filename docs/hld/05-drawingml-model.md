@@ -36,6 +36,13 @@ The document facade also authors pictures through `PictureOptions`.
 `CT_Inline` and `CT_Anchor` own a typed `SourceRect`, and anchored pictures emit
 schema-ordered relative positioning plus none, square, tight, through, top and
 bottom wrapping. Tight and through output includes the required wrap polygon.
+Styled picture insertion adds `PictureAppearance` at a checked
+`StoryRunPosition`. The facade stages the drawing, media and owner
+relationship together. The writer uses the shared DrawingML property
+sequence under `pic:spPr` for the transform, rectangle geometry, fill,
+line, and outer shadow. Independent anchor flags control overlap and
+layout in a cell. Omission keeps the existing picture defaults. Unrelated
+producer picture properties retain their original bytes.
 Text boxes use a WPS DrawingML primary branch with exact rotation and vertical
 direction, plus a self-contained VML fallback whose shape type, text spacing,
 and vertical flow agree with the selected option. A Word text box in a
@@ -43,6 +50,30 @@ run's producer `AlternateContent` is read as a story from its first text-box
 Choice. Replacement edits every copy of it. Other unsupported producer branches remain
 opaque unless the facade authors the complete fragment. See
 `03-architecture.md` and `10-bindings-spec.md`.
+
+The typed Word drawing entry point writes `wps:wsp` for a shape, rich
+text box or connector, and `wpg:wgp` for a group. The run carries a
+namespace-resolvable `mc:Choice` inside `mc:AlternateContent`. Rich
+root text boxes keep their modeled VML fallback. Shapes, connectors
+and groups carry the modern choice alone. Nested groups use `wpg:grpSp` and preserve the child frame and input order. The outer
+`wp:docPr` owns the root identity. Grouped shapes carry their own
+`wps:cNvPr` ahead of the shape or connector branch. Connector ends
+name a sibling shape ID and a valid site in its qualified preset.
+A free end emits no reference. Rich text boxes keep their ordered Word
+paragraphs and runs in `w:txbxContent`. An empty box writes one empty
+paragraph. The root text-box compatibility choice and fallback carry
+the same authored paragraphs.
+
+Explicit modeled Word fallbacks retain a run-owned AlternateContent choice
+and follow it with VML. The supported rectangle requires explicit solid
+sRGB fill and outline and an unaligned page-relative frame. A rich horizontal
+text box shares its authored paragraphs with a VML text box. Explicitly
+requiring a fallback on a group or connector refuses the candidate. Omission
+preserves the existing F-298 wrapper and rich text-box fallback behavior.
+An explicit text watermark pair uses the Word VML `_x0000_t136` type in
+its physical header. Conflicting producer definitions block publication.
+An explicit PNG image watermark pair uses a derived legacy PNG with
+scaled alpha alongside the original modern image.
 
 Cross-document body-fragment import treats each selected picture or chart
 drawing as the root of a part-local relationship closure. It assigns fresh
@@ -550,3 +581,18 @@ East Asian and complex-script faces remain independent typed font slots.
 Bullet scheme/start, colour, fractional size and font edit their own choices.
 An imported absolute point bullet size is preserved and is not reported as a
 fractional size or as a follows-text choice.
+
+
+## Shared SmartArt part models
+
+`oxml-drawing::diagram` defines the shared DrawingML data, layout, quick-style,
+color and cached drawing schema. Word uses the types defined there.
+`rpptx_oxml::diagram` defines its released types from the same implementation,
+preserving their nominal identity and import paths. The two sets of types use
+the same XML schema and preserve source markup in the same way. The PowerPoint
+schema facade owns its graphic-payload relationship parser and remapper.
+Word qualifies an editable Basic Block List from the layout program,
+resource roles, node connections and cache mapping. A presentation point's
+`presAssocID` and the corresponding connection identify the data point.
+Use that mapping to locate cached text shapes without discarding their
+geometry or formatting.

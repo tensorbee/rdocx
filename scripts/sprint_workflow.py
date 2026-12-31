@@ -136,26 +136,68 @@ NPM_RELEASE_METADATA = {
             "comparison, and deterministic PDF/HTML/Markdown export"
         ),
         "keywords": ("docx", "word", "pdf", "ooxml", "wasm", "webassembly", "document"),
-        "exports": (
-            "constructor",
-            "fromBytes",
-            "addParagraph",
-            "addHeading",
-            "addBoldParagraph",
-            "addTable",
-            "getText",
-            "paragraphCount",
-            "toDocxBytes",
-            "toPdf",
-            "toPdfWithOptions",
-            "compareToDocxBytes",
-            "acceptAllRevisions",
-            "rejectAllRevisions",
-            "toHtml",
-            "toHtmlFragment",
-            "toMarkdown",
-            "replacePlaceholder",
-        ),
+        "exports": {
+            "WasmDocument": (
+                "constructor",
+                "static fromBytes",
+                "addParagraph",
+                "addHeading",
+                "addBoldParagraph",
+                "addTable",
+                "getText",
+                "paragraphCount",
+                "toDocxBytes",
+                "toPdf",
+                "toPdfWithOptions",
+                "compareToDocxBytes",
+                "acceptAllRevisions",
+                "rejectAllRevisions",
+                "toHtml",
+                "toHtmlFragment",
+                "toMarkdown",
+                "replacePlaceholder",
+                "storyParagraphs",
+                "insertPictureAt",
+                "insertDrawingAt", "insertSvgPictureAt", "setDrawingFallbackAt",
+                "setCompatibleTextWatermarkFor", "setCompatibleImageWatermarkFor",
+                "insertChartAt",
+                "storyCharts",
+                "setStoryChartData",
+                "insertDiagramAt", "diagrams", "diagramTemplate", "setDiagramNodeText",
+                "insertAttachmentAt", "insertAlternativeFormatAfter", "attachments",
+                "extractAttachment", "replaceAttachment", "removeAttachment",
+            ),
+            "WasmDiagramTemplate": ("static fromParts", "readonly nodeCount"),
+            "WasmDiagramOptions": ("constructor",),
+            "WasmDiagramOccurrence": ("readonly storyKind", "readonly partName", "readonly drawingId",
+                                      "readonly relationshipId", "readonly nodes"),
+            "WasmChartOptions": ("constructor",),
+            "WasmChartData": ("constructor",),
+            "WasmChartOccurrence": (
+                "readonly storyKind", "readonly partName", "readonly drawingId",
+                "readonly relationshipId", "readonly chartPartName", "readonly chartType",
+            ),
+            "WasmAttachmentIcon": ("constructor",),
+            "WasmAttachmentOptions": ("static embedded", "static linked"),
+            "WasmAlternativeFormatOptions": ("constructor",),
+            "WasmAttachmentRef": (
+                "readonly sourcePart", "readonly relationshipId", "readonly kind", "readonly target",
+                "readonly displayName", "readonly contentType", "readonly byteLen", "readonly iconPart",
+            ),
+            "WasmStoryParagraph": ("atRun", "readonly storyKind", "readonly partName", "readonly ownerIndex", "readonly indexPath"),
+            "WasmStoryRunPosition": (),
+            "WasmPictureOptions": ("constructor", "setCrop", "setMetadata", "setAnchor"),
+            "WasmPictureAppearance": ("constructor", "setFill", "setLine", "setOuterShadow"),
+            "WasmPictureFill": ("static noFill", "static solid", "static pattern", "static gradient"),
+            "WasmPictureLine": ("constructor", "setFill"),
+            "WasmPictureOuterShadow": ("constructor",),
+            "WasmDrawingTransform": ("constructor",),
+            "WasmDrawingTextRun": ("constructor", "static tab", "static lineBreak"),
+            "WasmDrawingTextParagraph": ("constructor", "addRun"),
+            "WasmDrawingEndpoint": ("constructor",),
+            "WasmDrawingPayload": ("static shape", "static textBox", "static group", "static connector", "addParagraph", "addChild"),
+            "WasmDrawingOptions": ("constructor", "setPlacement", "setCompatibility"),
+        },
     },
     "rpptx": {
         "package": "@tensorbee-io/rpptx-wasm",
@@ -167,13 +209,9 @@ NPM_RELEASE_METADATA = {
             "lossless package round trips"
         ),
         "keywords": ("pptx", "powerpoint", "ooxml", "wasm", "webassembly", "presentation"),
-        "exports": (
-            "constructor",
-            "fromBytes",
-            "toBytes",
-            "slideCount",
-            "addSlide",
-        ),
+        "exports": {
+            "WasmPresentation": ("constructor", "static fromBytes", "toBytes", "slideCount", "addSlide"),
+        },
     },
 }
 PYTHON_RELEASE_CLASSIFIERS = {
@@ -4115,6 +4153,39 @@ def cmd_stage_npm_package(args: argparse.Namespace) -> int:
     return 0
 
 
+def validate_wasm_declarations(
+    package: str, declarations: str, expected: dict[str, tuple[str, ...]]
+) -> None:
+    """Check each generated public class and its method and property names."""
+    found: dict[str, set[str]] = {}
+    for match in re.finditer(r"^export class (\w+) \{([\s\S]*?)^\}", declarations, re.MULTILINE):
+        name, body = match.groups()
+        members = re.finditer(
+            r"^[ \t]+(?:(static |readonly ))?([A-Za-z_]\w*)(?:\(|:)",
+            body,
+            re.MULTILINE,
+        )
+        found[name] = {
+            f"{prefix or ''}{member}"
+            for prefix, member in (match.groups() for match in members)
+            if member != "free"
+        }
+    differences = []
+    for name in sorted(expected.keys() | found.keys()):
+        if name not in expected:
+            differences.append(f"extra class {name}")
+        elif name not in found:
+            differences.append(f"missing class {name}")
+        elif set(expected[name]) != found[name]:
+            members = set(expected[name])
+            differences.append(
+                f"{name} missing={sorted(members - found[name])}, "
+                f"extra={sorted(found[name] - members)}"
+            )
+    if differences:
+        raise ValueError(f"{package} TypeScript exports differ: {', '.join(differences)}")
+
+
 def validate_npm_release_artifacts(tag: str, directory: Path) -> dict[str, object]:
     """Validate the exact selected npm WASM tarball for a unified release tag."""
     match = PYTHON_RELEASE_TAG_RE.fullmatch(tag)
@@ -4232,19 +4303,7 @@ def validate_npm_release_artifacts(tag: str, directory: Path) -> dict[str, objec
         raise ValueError(f"{expected_name} {stem}_bg.wasm lacks WASM magic header")
 
     dts_text = payloads[f"package/{stem}.d.ts"].decode("utf-8", errors="strict")
-    found_methods: set[str] = set()
-    for class_match in re.finditer(r"export class \w+ \{([\s\S]*?)\n\}", dts_text):
-        for method_match in re.finditer(r"^\s+(?:static\s+)?([A-Za-z_]\w*)\(", class_match.group(1), re.MULTILINE):
-            name = method_match.group(1)
-            if name != "free":
-                found_methods.add(name)
-    expected_exports = set(spec["exports"])
-    if found_methods != expected_exports:
-        raise ValueError(
-            f"{expected_name} TypeScript exports differ: "
-            f"missing={sorted(expected_exports - found_methods)}, "
-            f"extra={sorted(found_methods - expected_exports)}"
-        )
+    validate_wasm_declarations(expected_name, dts_text, spec["exports"])
 
     return {
         "tag": tag,

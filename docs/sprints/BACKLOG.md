@@ -39,9 +39,9 @@ regenerated, never hand-edited.
 | M21, Presentation depth | 15 | 15 | 0 | 0 |
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
-| M24, Modern DOCX authoring completeness | 54 | 38 | 0 | 16 |
-| X, Cross-cutting | 479 | 455 | 0 | 20 |
-| **Total** | 810 | 743 | 0 | 63 |
+| M24, Modern DOCX authoring completeness | 54 | 45 | 0 | 9 |
+| X, Cross-cutting | 482 | 457 | 0 | 21 |
+| **Total** | 813 | 752 | 0 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -527,13 +527,13 @@ regenerated, never hand-edited.
 | F-294 | Permission ranges and protection integration | S99 | M | done |
 | F-295 | Comparison output as complete revisions | S99 | L | done |
 | F-296 | Collaboration identity and deterministic time policy | S99 | M | done |
-| F-297 | Complete Word drawing anchor and effect authoring | S100 | L | pending |
-| F-298 | Shapes, text boxes, groups, and connectors in Word | S100 | L | pending |
-| F-299 | AlternateContent, VML, and SVG compatibility authoring | S100 | L | pending |
-| F-300 | Charts at arbitrary Word insertion points | S100 | M | pending |
-| F-301 | SmartArt and diagram authoring in Word | S100 | L | pending |
-| F-302 | Embedded objects, icons, and alternative-format parts | S100 | M | pending |
-| F-303 | Drawing and embedded-content layout completion | S100 | L | pending |
+| F-297 | Complete Word drawing anchor and effect authoring | S100 | L | done |
+| F-298 | Shapes, text boxes, groups, and connectors in Word | S100 | L | done |
+| F-299 | AlternateContent, VML, and SVG compatibility authoring | S100 | L | done |
+| F-300 | Charts at arbitrary Word insertion points | S100 | M | done |
+| F-301 | SmartArt and diagram authoring in Word | S100 | L | done |
+| F-302 | Embedded objects, icons, and alternative-format parts | S100 | M | done |
+| F-303 | Drawing and embedded-content layout completion | S100 | L | done |
 | F-304 | Typed package extensibility facade | S101 | L | pending |
 | F-305 | Attached templates, web extensions, and task panes | S101 | L | pending |
 | F-306 | Executable compatibility attachment and signature rules | S101 | M | pending |
@@ -1047,7 +1047,7 @@ HLD14 contract before adopting contributor changes.
 | F-X435 | Produce redlines that reopen in Word | S102 | L | pending |
 | F-X436 | Expand comparison coverage with verified custody | S102 | L | pending |
 | F-X437 | Qualify the integrated benchmark candidate and leaderboard rank | S102 | M | pending |
-| F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | pending |
+| F-X438 | Qualify direct RGB page rendering for native previews | S100 | M | done |
 | F-X439 | Replay the Windows Word baseline and qualify Office font selection | S114 | L | pending |
 | F-X440 | Qualify Windows conversion, pagination and tracked PDF markup | S114 | L | pending |
 | F-X441 | Qualify Windows redline reopening and revision projections | S114 | L | pending |
@@ -1060,6 +1060,9 @@ HLD14 contract before adopting contributor changes.
 | F-X590 | Preserve ordered revision equations and improve Word markup layout | S99.2 | M | done |
 | F-X591 | Prepare Word and PowerPoint release candidates with npm WASM packages | S99.2 | L | done |
 | F-X592 | Prepare corrected unified Word and PowerPoint releases | S99.3 | M | done |
+| F-X593 | Scope the README CI badge to main pushes | S100 | S | done |
+| F-X594 | Diagnose and recover cancelled native SemVer checks | S101 | M | pending |
+| F-X595 | Match Word picture placement in table cells and overlap cases | S101 | L | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

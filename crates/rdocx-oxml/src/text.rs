@@ -21247,6 +21247,18 @@ impl CT_R {
         &self,
         skip_alt: &[bool],
     ) -> Vec<(usize, crate::drawing::CT_Drawing)> {
+        self.legacy_drawings_with_source_slots_excluding_alt(skip_alt)
+            .into_iter()
+            .map(|(_, boundary, drawing)| (boundary, drawing))
+            .collect()
+    }
+
+    /// Retain the exact raw-child slot even when multiple children share a boundary.
+    #[doc(hidden)]
+    pub fn legacy_drawings_with_source_slots_excluding_alt(
+        &self,
+        skip_alt: &[bool],
+    ) -> Vec<(usize, usize, crate::drawing::CT_Drawing)> {
         if self.extra_xml.is_empty() || self.extra_xml_positions.len() != self.extra_xml.len() {
             return Vec::new();
         }
@@ -21305,7 +21317,7 @@ impl CT_R {
                 let mut slot_drawings = Vec::new();
                 read_legacy_drawings_from_xml(&xml, &mut shared_types, &mut slot_drawings);
                 for drawing in slot_drawings {
-                    out.push((pos, drawing));
+                    out.push((slot_idx, pos, drawing));
                 }
             }
         }
@@ -21393,6 +21405,44 @@ impl CT_R {
     #[doc(hidden)]
     pub fn raw_child_is_legacy_horizontal_rule(encoded: usize) -> bool {
         encoded & RAW_LEGACY_HORIZONTAL_RULE_FLAG != 0
+    }
+
+    pub(crate) fn drawing_source_namespace_bindings(&self) -> Result<Vec<(String, String)>> {
+        let mut bindings = Vec::new();
+        for (encoded, raw) in self.extra_xml_positions.iter().zip(&self.extra_xml) {
+            if !Self::raw_child_is_root_attributes(*encoded) {
+                continue;
+            }
+            let mut reader = Reader::from_reader(raw.as_slice());
+            let Event::Empty(record) = reader.read_event()? else {
+                return Err(OxmlError::InvalidValue(
+                    "invalid run root attributes".into(),
+                ));
+            };
+            for (prefix, uri) in raw_namespace_declarations(&record, None)? {
+                if let Some((_, previous)) =
+                    bindings.iter().find(|(existing, _)| *existing == prefix)
+                {
+                    if *previous != uri {
+                        return Err(OxmlError::InvalidValue(
+                            "inconsistent drawing source namespace binding".into(),
+                        ));
+                    }
+                } else {
+                    bindings.push((prefix, uri));
+                }
+            }
+        }
+        Ok(bindings)
+    }
+
+    pub(crate) fn alternate_drawing_source(&self, index: usize) -> Option<&[u8]> {
+        self.extra_xml_positions
+            .iter()
+            .zip(&self.extra_xml)
+            .filter(|(encoded, _)| Self::raw_child_has_alternate_content_drawing(**encoded))
+            .nth(index)
+            .map(|(_, raw)| raw.as_slice())
     }
 
     /// Report whether a raw carrier retains attributes from the run root.
@@ -77965,7 +78015,7 @@ mod tests {
         // 3. mc:AlternateContent with DrawingML mc:Choice must NOT duplicate via legacy_drawings,
         // while non-DrawingML mc:Choice falls back to mc:Fallback <w:pict>.
         let choice_drawing_xml = format!(
-            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}"><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Pic"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdChoice"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:72pt"><v:imagedata r:id="rIdFallback"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}"><w:r><mc:AlternateContent><mc:Choice Requires="pic"><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Pic"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdChoice"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:72pt"><v:imagedata r:id="rIdFallback"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
         );
         let choice_para = CT_P::from_xml_fragment(choice_drawing_xml.as_bytes()).unwrap();
         assert_eq!(choice_para.runs[0].alt_drawings.len(), 1);
@@ -77975,7 +78025,7 @@ mod tests {
         );
 
         let fallback_only_xml = format!(
-            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}"><w:r><mc:AlternateContent><mc:Choice Requires="w14"><w:custom/></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rIdFallbackOnly"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
+            r##"<w:p xmlns:w="{word}" xmlns:r="{rels}" xmlns:mc="{mc}" xmlns:v="{vml}"><w:r><mc:AlternateContent><mc:Choice xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" Requires="w14"><w:custom/></mc:Choice><mc:Fallback><w:pict><v:shape type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rIdFallbackOnly"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"##
         );
         let fallback_para = CT_P::from_xml_fragment(fallback_only_xml.as_bytes()).unwrap();
         assert!(fallback_para.runs[0].alt_drawings.is_empty());

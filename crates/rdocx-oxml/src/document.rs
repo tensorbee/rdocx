@@ -40381,7 +40381,7 @@ mod tests {
                     xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body>{gap}
                     <w:p w14:paraId="32F4AE83" w:rsidR="0A312938">
                     <w:r><mc:AlternateContent xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-                    <mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>
+                    <mc:Choice xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>
                     <wp:docPr id="1" name="drawing"/><q:payload/><a:graphic><a:graphicData uri="urn:drawing"/>
                     </a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p>
                     {after}</w:body></w:document>"#,

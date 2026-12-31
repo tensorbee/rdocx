@@ -113,12 +113,16 @@ The backend validates finite positive DPI, non-empty selections, duplicate
 indices, bounds and JPEG quality before encoding. Caller order is preserved.
 PNG can keep unpainted pixels transparent, although an authored page background
 still paints normally. The default opaque PNG wrappers remain byte-identical to
-the historical entry points. `render_page_to_rgb` reuses the shared raster
-pipeline to emit packed row-major RGB888 pixels (`width * height * 3`, stride
-`width * 3`) flattened over white without PNG encoding, returning `None` for
-out-of-range page indexes, non-finite or non-positive DPI or page dimensions,
-or pixel counts exceeding 64 megapixels. JPEG composites alpha over white. TIFF is one
-opaque, deterministic and lossless multi-page stream.
+the historical entry points. `render_page_to_rgb` takes a zero-based page
+index and a DPI. The shared raster pipeline rounds each page dimension in
+points up after scaling by `dpi / 72`. It composites over white and returns
+packed RGB888 bytes without PNG encoding. Pixels run left to right in each
+row, rows run from top to bottom, and there is no padding. The stride is
+`width * 3` bytes and the buffer length is `width * height * 3` bytes.
+The function returns `None` for out-of-range page indexes, non-finite or
+non-positive DPI or page dimensions, or more than `64 * 1024 * 1024` pixels.
+JPEG composites alpha over white. TIFF is one opaque, deterministic and
+lossless multi-page stream.
 
 **A slide is a page with a fixed size.** Font subsetting, ToUnicode CMaps, JPEG
 passthrough, PNG inflate, soft masks, PDF assembly and the tiny-skia rasteriser
@@ -3224,8 +3228,21 @@ when a header image exceeds the nominal top margin. The run's original picture
 or object XML stays verbatim in the document. Other shape directives and
 unresolved or non-image references produce no inline picture.
 
+### Word attachment previews
+
+A supported Word attachment can carry a static VML image preview through a
+relationship in the physical story part. Existing VML paint uses the
+object's authored bounds. A passive link contributes metadata, and layout
+does not resolve its target. A saved alternative-format part remains a
+separate package payload until a consuming application imports it.
+
 ### Word DrawingML picture cropping
 
+The picture painter works in local coordinates. It paints an authored
+shape fill behind the image, applies the local crop clip, and transforms
+the composed picture and clip together. A modeled line paints above the
+image and a supported outer shadow applies to the resulting picture group.
+An explicit no-fill or no-line does not add paint for that property.
 Inline and anchored Word DrawingML pictures honor `pic:blipFill/a:srcRect`
 (`l`, `t`, `r`, `b` in 1/100,000ths) whenever at least one edge is non-zero
 and both visible fractions (`1 - l - r` and `1 - t - b`) are strictly
@@ -3907,6 +3924,32 @@ painted supported record means unsupported format. This is a raster
 subset, not vector output or exact GDI parity. Continuous mapping, affine
 stroke width, pixel-centre crop sampling and edge coverage are approximations.
 
+New Word shapes, text boxes, groups and connectors use the same qualified
+layout projections as imported drawings. A group preserves child order
+and scales its child coordinate frame. The root wrapper controls inline
+or anchored placement and outer extent. The root DrawingML offset is
+retained, and nested DrawingML offsets place their groups within their
+parent frame. Child flips and rotation precede the parent scale on each
+axis, including on imported groups with unequal parent scales. A connector
+retains its declared line or bent preset. An attached
+end uses the preset site evaluated at the cumulative displayed aspect
+ratio, then mapped back to child coordinates for the sibling's flips and
+rotation. A free end keeps its point from the submitted connector
+transform. A grouped straight connector can span one collapsed axis. A
+point connector is refused. The bent preset path evaluator requires positive
+width and height. Text boxes
+project their own rich paragraph story under the drawing owner.
+
+The ordinary Word picture projection renders the PNG preview of a paired
+SVG drawing. Office and LibreOffice can select the SVG extension.
+The compatibility rectangle and text box project into the same checked
+frame as the modern shape within the supported placement and paint subset.
+An explicit text watermark pair uses the Word textpath type to retain
+visible glyphs at the supported opacity. Image fallback opacity is encoded
+in the PNG alpha samples so that legacy renderers can paint it without
+relying on a VML fill opacity for imagedata. Default drawing and imported
+rendering paths retain their earlier selection.
+
 Word picture diagnostics use actual inline, anchor and resolved VML emission
 owners. `WordLayoutResult::picture_draw_owners` retains image relationship and
 optional related-story relationship ids. Media hashes and unused image-map
@@ -3965,13 +4008,40 @@ Imported format spellings are not rewritten.
 
 ## Word chart pagination
 
-The Word layout input owns document-scoped parsed chart targets, the effective
-DrawingML theme, and the standard DrawingML colour map. The paragraph engine
+The Word layout input owns parsed chart targets scoped to the relationship
+source, the effective DrawingML theme, and the standard DrawingML colour map.
+Header, footer and note layout carry the related part scope through table and
+text-box layout. A local relationship ID can denote different charts in two
+stories. The paragraph engine
 renders a chart into a local `Group` with the same `FontManager` used for the
 surrounding document. `InlineItem::Group` and `LineItem::Group` carry the
 result through shared line breaking with the same width, height, ascent, and
 descent rules as an image. Pagination translates the local group to the
-resolved line position without changing its children.
+resolved line position without changing its children. Checked measurement of
+footnote and endnote items uses the same chart owner and retains existing
+note image and grid measurement behavior.
+
+For a single Cartesian Word chart, a qualified positive finite
+`majorUnit` on a linear value axis with explicit ordered bounds spaces
+gridlines, marks and labels at intervals from the minimum, up to the
+maximum. The original domain still positions and clips plot data.
+Malformed, ambiguous or unrepresentable intervals use the existing
+scale policy, as do automatic and logarithmic axes. PowerPoint keeps its
+established chart scale policy. Rendering leaves the source chart part intact.
+
+A qualifying clustered-column Word chart uses a measured plot frame
+for a single series and visible bottom category and left value axes.
+The value scale is explicit and zero-based, with whole-number ticks
+through the declared upper bound. The plot insets use the shaped Carlito tick and category labels and their
+line metrics. Marks, clipping, gridlines and axis annotations share
+that plot frame. The default rectangular chart background and outline
+apply to this qualified route when the chart-space appearance is
+omitted. The shared renderer serves other chart layouts and slides.
+Retained manual layout, unsupported axis controls, and unmodeled text
+formatting use the established projection. The measured frame admits
+ordinary chart-space metadata from the verified native controls. Explicit
+style, color-map overrides, alternate content, and opaque ChartSpace or
+Chart controls retain the established projection.
 
 An informative inline image or chart uses the additive `Figure` variant in
 the same non-exhaustive inline and line enums. The variant carries alternate
@@ -4310,7 +4380,11 @@ centre. Authored text watermarks use the standard `textPlain` text warp in
 DrawingML body properties while retaining real styled text and the VML
 fallback. A declared Word2018 capability choice retains solid text fill, with a
 native Word-compatible type136 textpath VML fallback in the same physical owner.
-Only the selected branch projects paint. The complete source owner is fingerprinted
+The run-level selector recognizes the exact live Word2018 and WPS
+capability pair for the authored anchored plain-text watermark. It
+qualifies the complete choice, its single graphics and text-box path,
+and its modeled namespaces before paint selection. The inactive branch and the capability declarations remain
+in the retained source. The complete source owner is fingerprinted
 before publication. Text watermark authoring admits only opacity 0.5, with a named
 atomic unsupported error for other valid-range values before any owner allocation.
 Legacy VML authoring and image opacity retain their separate contracts. Full-range
@@ -5143,6 +5217,52 @@ DrawingML text through the grouped-shape pipeline, `w:rPr/w:fitText` scales
 contiguous runs to their declared width via `horizontal_scale`, and
 `w:tcPr/w:tcFitText` compresses overflowing cell text via `horizontal_scale`
 without stretching short text.
+
+Word SmartArt cache selection uses the physical story relationship
+scope at layout. A main-story relationship ID can equal a header's
+diagram cache ID and resolve to an entirely different part. Resolving
+one owner never supplies a cached group to a different owner. For a
+qualified authored template, the explicit child canvas and Word drawing
+extent scale the cached shapes through the existing grouped-shape route.
+Native Word can reflow its live diagram for a different aspect ratio.
+The deterministic cache rendering and live layout have separate controls.
+
+In direct body, header and footer paragraphs, a Basic Block List selected
+by the inline drawing's qualified `r:lo` receives three points of space
+before and after its cached canvas. Its logical advance includes both
+spaces. The physical owner's layout relationship qualifies the program.
+The cached canvas keeps its declared dimensions. Table cells, anchored
+drawings and other diagram layouts use their existing placement rules.
+
+An explicitly downscaled Word cache with simple rectangular labels
+measures the complete lines in the selected rendering font and fits
+their text and insets to the displayed shape frames with one shared
+scale. The cached markup remains available for exact round-trip. Ordinary
+Word groups keep their existing text layout.
+
+Resolve note pictures and static embedded previews through the same
+physical footnote or endnote relationship scope used for charts and
+diagrams. The body may use an equal relationship ID for different
+media. Image measurement and page paint use the same owner.
+
+Inline rich text-box glyphs resolve through the exact selected drawing
+and physical story owner. A text-box source path is distinct from its
+containing body, header, footer or note paragraph. The inline owner
+does not occupy an anchored drawing's source slot.
+
+An inline image in a text box follows the same content origin and insets
+as the surrounding text. The text-box frame translates the image once
+inside its existing marked-content wrapper. This route retains the source
+description and leaves the nested image's PDF structure ID unset.
+
+Test every namespace named by a drawing Choice's Requires attribute
+against the live branch scope, using the decoded namespace URI.
+Unsupported URI bindings leave modeled legacy fallback available
+while both source branches remain intact.
+Decorative DrawingML retains its existing visible paint. It is projected
+as a PDF artifact even when its document property also carries a retained
+description.
+
 Contiguous on-page table chunks (flowed, floating, nested, and header/footer
 tables) paint in three passes: all cell shadings first, then deduplicated
 orthogonal borders resolved by ECMA-376 section 17.4.39 precedence (band width,

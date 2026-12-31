@@ -20,7 +20,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: oxml-chart | 140,859 compressed bytes, 864,923 member bytes, 6 members | 0.17.1 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `oxml-chart` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-28 |
+| Crates.io archive: oxml-chart | 159,735 compressed bytes, 958,706 member bytes, 6 members | 0.17.1 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `oxml-chart` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-30 |
 
 ## Use it when
 

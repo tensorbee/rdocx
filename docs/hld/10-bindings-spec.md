@@ -1,6 +1,5 @@
 # 10, Bindings spec
 
-Word Python opening retains eager fallible story-owner validation. Valid related story signatures use the Native physical-coordinate adapter without changing signatures, defaults, exceptions or collection ownership. StoryItem.xml is the namespace-closed projection of its selected original range, while Native raw snapshots retain the exact subslice. A document-owned TableCell paragraph in a header is selected through its actual part, owner and index path, then edited through StoryItem.paragraph.text. Nested control interval support does not invent a Python nested-control paragraph facade. Publication, held-handle validity, revisions and refused-operation atomicity keep the existing paired no-signature policy. Body Markdown remains separate from related-story text.
 
 Comment anchor and reply factories retain fresh source, namespace, marker, ordering and flow preparation. Their fixed standalone paragraph value reads may use positive exact-input, immutable-root and valid-selector certificates, with actual first reads and unchanged first errors. Direct paragraphs retain one key, while eligible simple model tables retain one key per direct paragraph selector under one active Weak root. Factory-local ordinal hints never identify a physical owner or source ancestry, including incidental equal-value matches. The finite value language and cold invariance grammar stay unchanged. Held and fresh handles, atomic refusal and saved/reopened values remain independent acceptance requirements. A native reply, including reply_to_with_date, reply_to_with_initials, staged_reply_with_initials, the CLI comment reply and the reply replay of document comparison, validates typed paragraph values and namespace closures only inside its parent's range, including every flow nested in it such as a text box, and in every footnote, endnote and comments part, which are read whole. It validates structural items only inside the owners overlapping the range of its markers, the owners of the flows nested in its range, and every footnote, endnote and comments part. So a header, footer or main body text box paragraph outside that range that a complete read would refuse, for any reason, no longer stops it. In document comparison, a replay beside such a paragraph now succeeds when ignored_stories names the story that holds it, Header or Footer, or TextBox for a text box both documents hold. The guarantees and the full-read fallbacks are described in docs/hld/03-architecture.md (Q4351). Python opening validates story owners eagerly and refuses these files, so Python reply_to, which calls staged_reply_with_initials, and Python compare are unchanged.
 
@@ -1530,6 +1529,47 @@ replies, or one reply. Both use the native staged operations of
 collaboration operation publishes its affected owner scopes once. Constructor
 or native validation failure publishes no candidate and leaves existing
 handles valid.
+
+Python `Document.insert_picture_at` takes a checked `StoryRunPosition`,
+bytes, filename, and positive integer EMU dimensions, with optional
+`PictureOptions` and `PictureAppearance`. A cell position uses a
+paragraph item returned by `Document.story_items`. The `paragraph=`
+convenience route keeps its existing body-only scope.
+
+WASM `storyParagraphs()` enumerates native story paragraphs with
+read-only story kind, part name, owner index and index path. Its
+`atRun(index)` accepts a finite integer from zero through the final
+accepted-run boundary. A position belongs to one document generation.
+Successful structural edits invalidate saved positions and failed or
+zero-change operations keep them valid. `insertPictureAt` stages the
+picture through the same native owner transaction.
+
+The bindings expose typed picture options, fill, line and outer-shadow
+constructors. Position and length units are EMUs. Angles use 1/60,000
+degrees and crop values in WASM use 1/100,000ths. Python keeps its
+existing crop fraction inputs. Omitted anchor options create an inline
+picture. Present anchored controls select an offset or alignment per axis.
+Explicit no-fill and no-line remain distinct from omission.
+
+Python `Document.insert_drawing_at(position, drawing)` and WASM
+`WasmDocument.insertDrawingAt(position, drawing)` take the same checked
+story positions as picture insertion. Their typed drawing values support
+preset shapes, rich paragraph and run text boxes, ordered groups with
+local coordinate frames, and free or sibling-attached connectors. The
+bindings use integer EMUs for geometry and sizes, and reject unsupported
+children, foreign positions, and invalid endpoints before publication.
+An empty rich text box writes one paragraph. Existing text box append
+behavior remains available.
+
+Python and WASM expose `modern_only` and `modern_with_fallback` on the
+checked compatibility routes. The paired SVG call requires SVG bytes and
+PNG preview bytes in both modes. A paragraph locator and accepted drawing
+ordinal scope typed fallback replacement. The replacement value matches the
+existing transform and only the requested paint or text changes.
+Text and image watermark calls
+address a section index and a header variant. The bindings delegate
+publication and unsupported fallback refusal to the same native publisher.
+Word Python opening retains eager fallible story-owner validation. Valid related story signatures use the Native physical-coordinate adapter without changing signatures, defaults, exceptions or collection ownership. StoryItem.xml is the namespace-closed projection of its selected original range, while Native raw snapshots retain the exact subslice. A document-owned TableCell paragraph in a header is selected through its actual part, owner and index path, then edited through StoryItem.paragraph.text. Nested control interval support does not invent a Python nested-control paragraph facade. Publication, held-handle validity, revisions and refused-operation atomicity keep the existing paired no-signature policy. Body Markdown remains separate from related-story text.
 
 ### Checked presentation surfaces
 
@@ -4685,6 +4725,28 @@ preserve these payloads through the existing presentation owner. No feature,
 trait, generic parameter, dynamic dispatch, wrapper identifier, crate, or
 binary fixture is added.
 
+## Checked Word attachments
+
+Python `AttachmentOptions.embedded(data, filename, content_type, icon=None)`
+preserves XLSX bytes and `AttachmentOptions.linked(target, display_name, icon=None)`
+records a passive target. `AttachmentIcon(data, filename)` carries image bytes
+for an optional static preview. `AlternativeFormatOptions(format, data)`
+accepts `"text"` or `"html"`. Use `insert_attachment_at` with a checked
+`StoryRunPosition` or `insert_alternative_format_after` with a checked direct
+`StoryItem`. WASM provides matching types and camelCase methods with
+`WasmStoryRunPosition` or `WasmStoryParagraph` as the selector. A WASM options
+factory takes ownership of the optional icon value. Its result can be reused.
+
+The factories return a read-only, document-bound `AttachmentRef` or
+`WasmAttachmentRef` with the source part, relationship ID, kind, target and
+optional content type, byte length, display name and icon part. The kind is
+`embedded`, `linked` or `alternative_format`. Python `attachments()` returns
+a tuple. WASM `attachments()` returns an array. Extract returns `bytes` or
+`Uint8Array`, respectively. Replace accepts exact bytes and returns the
+current occurrence. Remove returns `None` or void. The same native mutation
+validates scope and publishes atomically in both bindings. A changed
+publication invalidates previously captured binding selectors.
+
 ## Native Word executable-content inventory
 
 The published pre-1.0 `rdocx` facade exposes the concrete
@@ -5064,11 +5126,11 @@ Presentation wheel adds `html-import` to its existing full recipe. The
 Presentation CLI and WASM recipes are unchanged. No Python method, stub or
 command disappears.
 
-`rdocx-wasm` gains a default-on `render` feature forwarding to `rdocx/render`
-and `dep:js-sys`. Ordinary Word WASM therefore exports exactly its 18 methods,
-including `toPdf`, `toPdfWithOptions`, `compareToDocxBytes`,
-`acceptAllRevisions` and `rejectAllRevisions`, and it no longer compiles the
-unused HTML importer. `toPdfWithOptions` accepts optional `revisionView`
+`rdocx-wasm` uses `js-sys` for checked story positions and picture options
+in both feature configurations. Its default-on `render` feature forwards to
+`rdocx/render` and enables `toPdf` and `toPdfWithOptions`. The package
+also exports `compareToDocxBytes`, `acceptAllRevisions` and `rejectAllRevisions`
+without compiling the unused HTML importer. `toPdfWithOptions` accepts optional `revisionView`
 (`"accepted"` or `"tracked"`), `revisionStyle` (`"plain"`, `"legal"`, or
 `"word"`), and caller-supplied `[familyName, Uint8Array]` font pairs routed
 through `Document::to_pdf_with_fonts_deterministic_and_options`, keeping host
@@ -5082,8 +5144,9 @@ declarations, with no stub that returns an error. It lives in a distinct
 package identity. Ordinary Presentation WASM keeps its 5 methods, and its
 optional `render` still adds `toPdf`.
 The CI WASM package step compares the class methods in each ordinary package's
-generated declarations with these exact 18 and 5 method lists, so a default
-feature edit that drops an export fails before any package is installed.
+generated declarations with the respective method inventories, including
+Word's picture and story authoring methods. A default feature edit that
+drops an export fails before any package is installed.
 The crate-local sRGB2014 profile is compiled into `oxml-pdf` and introduces no
 host API or runtime dependency. The native PDF/A methods are not exported by
 either WASM wrapper.
@@ -6125,6 +6188,28 @@ It needs no family alias, new API or rewrite of the run's document semantics.
 API inputs, exact license authorization, immutable snapshots and own-renderer
 face selection retain their contracts.
 
+## Checked Word chart insertion and editing
+
+Python `Document.insert_chart_at(position, chart_type, chart_data, width,
+height)` uses the body chart type and data conversion with explicit EMU
+dimensions. It returns a frozen `ChartOccurrence`. `Document.story_charts()`
+returns a tuple of fresh occurrences, and `set_story_chart_data` edits the
+worksheet-backed data of the selected occurrence and returns its successor.
+The existing direct-body `charts()` inventory and `add_chart(..., after=...)`
+keep their selection rules.
+
+WASM `insertChartAt(position, chart)` accepts a checked story position and
+`WasmChartOptions` with a chart kind, dimensions in EMUs, and a typed
+`WasmChartData` value. `storyCharts()` returns opaque
+`WasmChartOccurrence` values with the owning part, drawing identity and chart
+type. `setStoryChartData(occurrence, data)` uses the same data conversion.
+Both Word setters apply explicit supported appearance fields and retain
+omitted formatting. An ambiguous imported property refuses before either
+the chart or workbook changes. Python chart occurrence values are final
+and issued by document operations.
+Both bindings refuse positions and occurrences from another document or a
+stale generation and preserve the current snapshot on refusal.
+
 ## Word chart text export
 
 Rust `Document::to_html_with_diagnostics`,
@@ -6944,3 +7029,33 @@ path. When `WordPieces` is omitted in private qualification builds, `PyDocument`
 rebuilds owner inventories on demand with identical owner routes, revision
 scopes, error order and saved package bytes while retaining `BindingPieces` in
 ordinary releases avoids full-inventory rebuild RSS overhead across warm edits.
+
+
+## Composed Word drawing rendering
+
+Python and WASM compose existing checked story authors with the existing
+DOCX and PDF APIs. Start from identical owner scaffolds when an owner is
+already present in the document. Obtain fresh checked positions after
+each authoring operation and reopen the emitted package to inspect its
+physical owner graph. The default PDF path applies the same cache, note
+preview, compatibility selection and decorative paint rules as Rust.
+F-303 adds no binding signature.
+
+## Word diagram bindings
+
+Python exposes `DiagramTemplate.from_parts`, `DiagramOptions`,
+`DiagramOccurrence` and the document methods `diagrams`,
+`diagram_template`, `insert_diagram_at` and `set_diagram_node_text`.
+The WASM names are `WasmDiagramTemplate.fromParts`, `WasmDiagramOptions`,
+`WasmDiagramOccurrence`, `diagrams`, `diagramTemplate`, `insertDiagramAt`
+and `setDiagramNodeText`. Construct a template with five complete XML
+parts, ordered as data, layout, quick style, colors and cached drawing.
+An owned template can be adopted by another document. Insertion
+takes checked run placement, positive integer EMU dimensions and an
+ordered sequence of unique nonempty key and text pairs. The returned
+occurrence exposes those pairs in order. An imported editable diagram
+with no caller keys exposes its model identifiers.
+
+Occurrences belong to the issuing document and generation. Fetch a fresh
+occurrence after a change. A text edit returns the updated occurrence,
+and equivalent text retains the current generation.

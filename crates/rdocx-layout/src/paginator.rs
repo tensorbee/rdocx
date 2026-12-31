@@ -10157,7 +10157,16 @@ pub(crate) fn render_shape_text(
     let dy = target_rect.y + local_top + vertical_offset - geometry.margin_top;
     let mut local = local.flatten()?;
     for element in local.coordinate_elements_mut() {
-        translate_element_shallow(element, dx, dy);
+        let positioned = match element {
+            // Inline figures wrap their image without introducing a frame of
+            // their own. Shift that image with the other text-box contents.
+            PositionedElement::MarkedContent { children, .. } => match children.as_mut_slice() {
+                [image @ PositionedElement::Image { .. }] => image,
+                _ => continue,
+            },
+            other => other,
+        };
+        translate_element_shallow(positioned, dx, dy);
     }
     if !anchored_specs.is_empty() {
         let textbox_origin_x = target_rect.x + local_left;
@@ -18032,6 +18041,120 @@ mod tests {
     }
 
     #[test]
+    fn shape_text_offsets_an_already_tagged_figure_image_once() {
+        use oxml_layout::{DocumentStructure, StructureId, StructureNode, StructureRole};
+
+        let root = StructureId::new(1).unwrap();
+        let figure = StructureId::new(2).unwrap();
+        let alternate_text = "Positioned text-box figure";
+        let structure = DocumentStructure {
+            root,
+            nodes: vec![
+                StructureNode {
+                    id: root,
+                    role: StructureRole::Document,
+                    children: vec![figure],
+                    alternate_text: None,
+                },
+                StructureNode {
+                    id: figure,
+                    role: StructureRole::Figure,
+                    children: Vec::new(),
+                    alternate_text: Some(alternate_text.to_owned()),
+                },
+            ],
+        };
+        let bytes: Arc<[u8]> = Arc::from(&b"figure image payload"[..]);
+        let media_id = MediaId::from_bytes(&bytes);
+        let mut paragraph = make_para(1, 16.0);
+        paragraph.lines[0].items.push(LineItem::Figure {
+            item: Box::new(LineItem::Image {
+                width: 18.0,
+                height: 12.0,
+                media_id,
+            }),
+            alternate_text: alternate_text.to_owned(),
+            structure_id: Some(figure),
+        });
+        let media = HashMap::from([(
+            media_id,
+            ImageData {
+                data: bytes.clone(),
+                content_type: "image/png".to_owned(),
+            },
+        )]);
+        let geometry = PageGeometry::default();
+        let frame = Rect {
+            x: geometry.margin_left,
+            y: geometry.margin_top,
+            width: 120.0,
+            height: 80.0,
+        };
+        let render = |rect, insets| {
+            let (paint, _) = render_shape_text(
+                std::slice::from_ref(&paragraph),
+                None,
+                &geometry,
+                rect,
+                insets,
+                ShapeTextAnchor::Top,
+                None,
+                &media,
+                None,
+            )
+            .unwrap()
+            .into_parts()
+            .unwrap();
+            let [
+                PositionedElement::MarkedContent {
+                    structure: Some(id),
+                    children,
+                },
+            ] = paint.as_slice()
+            else {
+                panic!("expected a single registered figure wrapper")
+            };
+            assert_eq!(*id, figure);
+            assert_eq!(
+                structure.node(*id).unwrap().alternate_text.as_deref(),
+                Some(alternate_text)
+            );
+            let [
+                PositionedElement::Image {
+                    rect,
+                    data,
+                    content_type,
+                    media_id: actual_id,
+                },
+            ] = children.as_slice()
+            else {
+                panic!("expected the original single-image payload")
+            };
+            assert_eq!(*actual_id, media_id);
+            assert_eq!(*content_type, "image/png");
+            assert!(Arc::ptr_eq(data, &bytes));
+            *rect
+        };
+        let original = render(frame, [0.0; 4]);
+        let moved = render(
+            Rect {
+                x: frame.x + 15.0,
+                y: frame.y + 25.0,
+                ..frame
+            },
+            [7.0, 4.0, 0.0, 0.0],
+        );
+        assert_eq!(
+            moved,
+            Rect {
+                x: original.x + 22.0,
+                y: original.y + 29.0,
+                ..original
+            }
+        );
+    }
+
+    #[test]
     fn fx453_short_keep_pair_excludes_notes_and_lookahead_wraps() {
         let fm = FontManager::new_deterministic().unwrap();
         let notes = NoteRegistry::default();
@@ -21113,6 +21236,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -24201,6 +24325,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             }
@@ -25314,6 +25439,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
         };
@@ -25772,6 +25898,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: crate::RevisionView::Accepted,
@@ -26227,6 +26354,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: crate::RevisionView::Accepted,
@@ -27091,6 +27219,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             };
@@ -27347,6 +27476,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             };
@@ -27454,6 +27584,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
         };
@@ -27555,6 +27686,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
         };
@@ -27727,6 +27859,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
         }
@@ -33485,6 +33618,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             };
@@ -33723,6 +33857,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             };
@@ -34116,6 +34251,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             }
@@ -34441,6 +34577,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
             }
@@ -34711,6 +34848,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
         };

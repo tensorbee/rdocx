@@ -39,6 +39,7 @@ oxml-media = { workspace = true }
 oxml-opc = { workspace = true }
 oxml-pdf = { workspace = true, default-features = false }
 oxml-sml = { workspace = true }
+png = "=0.18.1"
 quick-xml = { workspace = true }
 pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"], optional = true }
 rdocx-oxml = { workspace = true }

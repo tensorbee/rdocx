@@ -1,0 +1,9 @@
+# F-297 installed Python integration gate microscope pass 1
+
+**Reviewed** one test file with one insertion and one deletion against `cea0b3648bc1cd41029786ac35367873536df9b1`. The tracked binary diff SHA-256 at entry and exit was `726d1f60f80d6ea2fefbc2c9788ae5f57f2606ce92dff4fe585117d6ba40c478`.
+
+**Verdict** 0 defects, 0 spec or HLD mismatches, 0 smells, and 0 nitpicks.
+
+The F-X202 refusal matrix now uses `placement="unknown"`. F-297 explicitly adds through wrapping to the existing Python `PictureOptions`, and the installed constructor maps `"through"` to `DrawingWrap::Through`. The replacement exercises the unmatched placement branch. I independently called the same installed constructor and confirmed that `"through"` succeeds and `"unknown"` raises `ValueError("unsupported picture placement")`. The other five input values, the public call, and the exception assertion are unchanged. `.claude/plans/F-297-design.md:71`, `docs/hld/10-bindings-spec.md:1533`, `crates/rdocx-py/src/document.rs:1239`, and `crates/rdocx-py/tests/test_core.py:6869`
+
+The original integrated test failed because the supported through placement did not raise. The focused successor passed all six refusal cases, the F-297 checked picture insertion, and the unchanged F-301 template consumer on the same wheel, SHA-256 `d5f08e871c569b7ab5a21b9b6336217692b09154aeb395d136a4288934396361`. The positive F-297 test saves the checked cell picture, asserts `wp:wrapThrough` inside that cell, and reopens one picture. This preserves a direct check of the approved behavior. The full installed successor suite was still running at review. `/private/tmp/rdocx-s100-f297-test-evidence/canonical-red-excerpt.log:3`, `/private/tmp/rdocx-s100-f297-test-evidence/focused-green.log:2`, and `crates/rdocx-py/tests/test_core.py:30248`, `crates/rdocx-py/tests/test_core.py:30281`

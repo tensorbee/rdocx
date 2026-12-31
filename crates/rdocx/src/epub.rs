@@ -3932,7 +3932,7 @@ fn validated_epub_image(data: &[u8]) -> Option<oxml_media::ImageFormat> {
     }
 }
 
-fn valid_png_structure(data: &[u8]) -> bool {
+pub(crate) fn valid_png_structure(data: &[u8]) -> bool {
     if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
         return false;
     }

@@ -3224,8 +3224,12 @@ Author inline and anchored pictures with page, margin, column, paragraph, and
 character-relative positioning, wrap modes, distances, overlap, crop, rotation,
 transform, fill, line, and supported effects.
 **Depends on**: F-255, F-262.
-**Test gate**: golden. A source-built drawing matrix matches the pinned Word
-geometry and deterministic raster output.
+**Test gate**: golden. A source-built picture matrix matches pinned Word
+for cropped and rotated page-relative and paragraph-relative placements.
+Verify the authored overlap and in-cell flags in Word and retain the
+observed geometry. Repeated product rendering is deterministic. F-X595
+owns exact cell and overlap renderer placement under the approved S100
+scope decision.
 
 ### F-298, Shapes, text boxes, groups, and connectors in Word (L)
 Expose shared DrawingML shapes, connectors, groups, and rich text boxes through
@@ -3247,7 +3251,7 @@ oracles.
 Insert and edit charts in body, cells, headers, footers, notes, and text boxes
 where WordprocessingML permits them, with part-scoped embedded workbooks and
 deterministic relationships.
-**Depends on**: F-158, F-255, F-253.
+**Depends on**: F-158, F-255, F-253, F-297.
 **Test gate**: differential. Equivalent charts at every valid insertion point
 match Word package ownership and rendering.
 
@@ -3255,7 +3259,7 @@ match Word package ownership and rendering.
 Create and edit Word SmartArt and diagram parts through the shared typed model,
 including data, layout, colors, styles, relationships, and deterministic
 fallback rendering.
-**Depends on**: F-219, F-220, F-255.
+**Depends on**: F-219, F-220, F-255, F-297.
 **Test gate**: differential. A source-built Word diagram reopens, renders, and
 retains unsupported extension data like the pinned Word reference.
 
@@ -3263,7 +3267,7 @@ retains unsupported extension data like the pinned Word reference.
 Attach, replace, extract, and remove embedded packages, object icons, linked
 objects, and bounded alternative-format import parts without executing their
 payloads.
-**Depends on**: F-236, F-255.
+**Depends on**: F-236, F-255, F-297.
 **Test gate**: round-trip. Each safe object retains exact bytes and ownership,
 and removal leaves no orphan relationship or content-type override.
 
@@ -19631,6 +19635,53 @@ invalid-input boundary. Run the two previously unqualified Poppler-dependent
 tests with the pinned tool. Compare time and allocation against PNG rendering
 plus decode on the same layout, keeping layout time outside that measurement.
 Treat the reported Android improvement as an observation until replicated.
+
+### S100 CI status
+
+#### F-X593, Scope the README CI badge to main pushes (S)
+
+Scope the README CI badge and its Actions link to push runs on main.
+
+**Depends on**: F-X592.
+
+**Test gate**: regression. The README includes the branch and event
+filters, and the public badge and Actions link select main pushes
+when a newer manual run has a different result.
+
+### S101 native SemVer cancellation recovery
+
+#### F-X594, Diagnose and recover cancelled native SemVer checks (M)
+
+Make a cancelled native compatibility result distinct from a completed
+compatibility failure in operator diagnostics. Document how to obtain a
+fresh verified result after cancellation while retaining all required
+signed native evidence for release qualification. Carried from S100
+with maintainer approval because cancellation does not supply that
+evidence.
+
+**Depends on**: F-X592.
+
+**Test gate**: regression. Confirm that cancellation is visible and the
+documented recovery obtains the required verification. Completed failure
+and absent evidence continue to block publication.
+
+### S101 floating picture placement
+
+#### F-X595, Match Word picture placement in table cells and overlap cases (L)
+
+Qualify floating picture origins and following text in body table cells
+against pinned Word. Isolate the horizontal and vertical reference frames,
+the in-cell flag, wrap policy, the cell and row dimensions, and the no-overlap
+placement rule. Preserve F-297 authoring and the existing qualified
+fixed-row anchor controls. Apply any correction to both layout obstacles and
+paint when the Word evidence requires it.
+
+**Depends on**: F-297.
+
+**Test gate**: golden. Compare independently exported Word and product
+geometry for one and two pictures, both in-cell flag values, fixed and
+automatic rows, square and no wrapping, and overlap allowed and prevented.
+Check relationship ownership and anchor XML before and after render.
 
 ### S113 original-file qualification carried from S98
 

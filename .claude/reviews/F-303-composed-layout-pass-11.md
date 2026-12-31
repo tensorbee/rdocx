@@ -1,0 +1,21 @@
+# F-303 composed Word layout microscope pass 11
+
+**Reviewed** the localized Word chart projection against `2d17676c4ecd262a4290501b4cadb168de73bd02`. The four-file tracked binary diff SHA-256 was `586d5fe3d1096b343b63b2b88a096501b612e6836626bd496bbf378e045e6d6f`.
+
+**Verdict** 2 defects, 0 additional spec or HLD mismatches, 0 smells, and 0 nitpicks. Both defects admit inputs outside the documented projection.
+
+## Defects
+
+### D1. The measured projection accepts an upper bound off the major-unit grid
+
+The admission checks require a zero minimum and an explicit maximum, then check only that the generated tick values are whole numbers. Tick generation returns the prefix at or below the maximum by design. With minimum 0, maximum 11, and major unit 5, the ticks 0, 5, and 10 therefore pass admission. The chart gets the measured plot bounds and can receive the synthetic frame, contrary to the documented fallback for off-grid scales. The existing off-grid regression changes the minimum and exits before testing upper-bound admission. Keep the established Word explicit-interval rendering for such inputs. Add a zero-based upper-off-grid control that checks the existing plot and frame behavior with the explicit tick interval still in effect. `crates/oxml-chart/src/lib.rs:3288`, `crates/oxml-chart/src/lib.rs:4197`, `crates/oxml-chart/src/lib.rs:4410`, `crates/oxml-chart/src/lib.rs:4433`, `crates/oxml-chart/src/lib.rs:18771`, and `docs/hld/12-testing-strategy.md:6376`
+
+### D2. Explicit chart-space style can receive the omitted-appearance frame
+
+The qualifier checks modeled chart-space text and shape properties and inspects only raw slot 2 for rounded corners. A qualified chart-space `c:style` is an explicit style selection preserved in slot 3. The adjacent `c:clrMapOvr` appearance override is preserved in slot 4. Either can reach the specialized projection with no `spPr`, triggering a white full-chart fill and gray outline reserved for omitted chart-space appearance. For example, adding only a qualified `c:style val="2"` to the positive test before `c:chart` leaves every predicate for the synthetic frame satisfied. Bound the observed projection with an expanded-name check and add explicit appearance controls. This review does not infer how Word paints the unsupported styles. `crates/oxml-chart/src/lib.rs:3293`, `crates/oxml-chart/src/lib.rs:3354`, `crates/oxml-chart/src/lib.rs:3372`, `crates/oxml-chart/src/lib.rs:4336`, `crates/oxml-chart/src/lib.rs:15969`, `crates/oxml-chart/src/lib.rs:18685`, and `docs/hld/08-rendering-spec.md:4032`
+
+## Verified scope
+
+The Word owner passes its parsed chart space. The PowerPoint caller still uses the shared entry point, which supplies no Word chart space. For admitted charts, the measured rectangle drives plot geometry, clipping, and annotations together. The existing tests cover the shared plot bounds, explicit Word ticks, and fallback for manual layout, absent explicit scaling, unfamiliar fonts, series labels, and unsupported axis controls. The two findings above were established by source inspection. The focused test log predates regression cases for them. `crates/rdocx-layout/src/engine.rs:23083`, `crates/rpptx-layout/src/context.rs:1325`, `crates/oxml-chart/src/lib.rs:3247`, `crates/oxml-chart/src/lib.rs:3295`, `crates/oxml-chart/src/lib.rs:3361`, and `crates/oxml-chart/src/lib.rs:18749`
+
+The frozen chart tests, scoped native regression tests, Clippy, and WASM checks passed. The exact renderer SHA-256 `90d1e8183e91ddf39e9b82f6d341efb4434cc5bafd14c82183535ac8cacee6b3` passed the declared whole-page Word comparison in receipt `fae3dfc2112e173db9cfcd338eb3b3a12eceabc8569b37b9980a1fefed882fc7`. The verification log records eight held-out chart instances across the nested chart, frame, and isolated font controls. Those positive controls do not establish fallback for the two findings. The separate integrated A-B1 gate remains outside this pass. `/private/tmp/rdocx-s100-f303-evidence/word-column-qualified-chart-tests.log:7`, `/private/tmp/rdocx-s100-f303-evidence/word-column-qualified-rdocx.log:29`, `/private/tmp/rdocx-s100-f303-evidence/word-column-qualified-clippy.log:7`, `/private/tmp/rdocx-s100-f303-evidence/word-column-qualified-wasm.log:7`, `/private/tmp/rdocx-s100-f303-evidence/word-column-held-qualified.log:12`, and `.claude/plans/F-303-design.md:81`

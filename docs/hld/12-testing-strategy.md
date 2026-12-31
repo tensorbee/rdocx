@@ -434,6 +434,25 @@ rebuild refusal, including source-stamped failure freshness.
 
 ## Drawing and Field source-correlation controls
 
+F-299 checks the owner-local PNG and SVG targets against distinct input
+bytes, scoped fallback replacement amid unknown producer choices, and
+atomic refusal of unmodeled projections and PNG previews with undecodable
+pixels. Source order controls combine retained VML, a recognized choice
+and a direct drawing within one run. A paired PNG watermark checks partial
+source alpha and independent same-owner targets. Installed binding checks exercise
+the same pair and fallback edit. Integrated Word and compatibility-renderer
+checks compare authored modern and legacy output in the owning story.
+
+F-301 separates the SmartArt model move from the Word authoring change.
+The extraction gate applies PowerPoint alias, opaque source and exact
+relationship remap controls and the deterministic hash harness. The Word
+tests cover five checked physical relationships, exact data/cache text
+replacement, refusal of missing or wrong roles, and opaque XML
+preservation. A visible header diagram and a body chart share a
+relationship ID to distinguish physical cache ownership. Native Word and
+installed Python and WASM comparisons use two qualified nodes, an explicit
+logical canvas, and a variant with distinct layout order and fill.
+
 The drawing/complex-Field regression uses real inline/anchored image graphs, normal package admission and a drawing sharing Begin's physical run. It records the faithful first snapshot, shared source group, normalized analysis values and private guard/public Results before each required-success assertion. Unchanged public positives remain distinct from changed-input failures. Setup/compiler failures supply no semantic RED.
 
 The complete matrix also covers End/separate/nested/incomplete shells, drawing-free and VML controls, actual related owner/opposite graphs, sparse property/ignore traversal, wrong-source/late-error atomicity and both independently reopened literal destinations. Existing marked-only cleaning and guard-inspection clone controls stay exact. Related source retention and drawing-bearing root detachment have real measured cost, with no invented Field-constructor counter, free-clone or per-paragraph containing-owner claim. Installed/native/schema/Word, immutable49/seven samples and final resource evidence remain separate from local correspondence.
@@ -441,6 +460,36 @@ The complete matrix also covers End/separate/nested/incomplete shells, drawing-f
 Text-box controls bind opposite-owner graph negatives to actual qualified inner guards, rather than content-only Field alignment. Both formatting modes cover public enabled and ignored stories, literal resolved text/media and independent graph custody. The F298 inspection control keeps link-only default slots shared, while source-qualified host writes retain both mandatory source reads and independent recursive equality.
 
 The identity-only text-box regression exercises real prepared main graphs and same-current-frame source/model/role ownership. Two resolved drawing-ID value holes leave every other literal byte deciding, followed by complete temporary model equality. Source/frame/role/held/leaf, opaque/layout/format/Field, MIME/media and malformed/duplicate partners decline the optional proof. They preserve the old publisher Result rather than promise a new general formatting or equivalent-resplitting domain. Both public formatting modes retain zero-revision repeats and the existing F298 clone controls. Extra bounded XML scans, closure temporaries, media comparisons and selected nested COW copies are real work under unchanged resource limits. A genuine resolved seven/six TextBox pair must take the actual attributed rooted-borrow handoff and existing projector before a seven/seven outer-ID-only no-op. Whole-source selection, clone/owner/frame, graph and content/opaque negatives retain their actual old paths. The earlier six-run and single-direct controls remain separate, with no generic equivalent-resplitting claim. The same substantive whole-origin predicate drives the attributed handoff and its private partial, scalar, repeated, generated, multiorigin, dropped and ignored-unit controls. Complete-context negatives preserve literal output and matched frame-parent authority, separating unused inherited bindings from root closure.
+
+## Word inert attachment qualification
+
+The native attachment matrix compares bytes and physical story relationships
+after package reopen. A header and table cell use different payloads and a
+shared preview. Shared payload replacement isolates the selected occurrence.
+Removal observes the remaining preview and then verifies part and content-type
+cleanup when its final reference is removed. Case-equivalent relationship targets
+exercise both isolation and removal. Independent reopens require a new attachment
+reference. Removal and reinsertion of an identical link or block, and replacement
+that restores the original bytes, keep retired references stale. An exact no-op
+and a peer edit retain the unchanged native references. When byte-identical
+blocks share a relationship, removal and isolation retire the shifted
+ordinals while preserving earlier references and independent edges. Repeated insertion on
+the same package with two preexisting identical previews checks that the
+selected target and complete package bytes stay stable.
+Qualified compatibility branches
+retain one logical alternative-format payload. The direct-block controls cover
+body, cell, header, footer, footnote, endnote and comment locations, with byte
+equality after refusals for invalid UTF-8, oversized content and link byte
+operations.
+
+The Python and WASM binding tests cover a foreign selector, a stale selector,
+exact payload extraction after reopening, and shared preview retention after
+removal. Installed-wheel, installed npm and Word Save As checks exercise the
+matching package structure and the visible static preview. Native Word import
+uses a complete HTML document with a UTF-8 charset declaration. It records
+the story that receives the materialized content and checks the old
+relationship and chunk consumption. Library round-trip cases also check
+that raw HTML fragments preserve the supplied bytes.
 
 ## Paired paragraph move qualification
 
@@ -5970,6 +6019,12 @@ substituted into deterministic expectations.
 
 Text watermark opacity coverage includes exact named refusals for zero, one and a non-half interior value on absent and existing owners, with byte-identical package and settings. Qualified half-opacity controls select one WPS paint or one fallback-only type136 textpath paint, retain the inactive physical source and refuse foreign or rebound projection. Native endpoint failures remain evidence for the explicit limitation, not passed acceptance.
 
+The Word2018 capability control reopens both the paired and modern-only
+authoring paths, verifies escaped font attributes, and compares output
+through the alpha and fallback controls. Equivalent decoded namespace
+bindings select the modern watermark. A shadowed capability, an unrelated
+anchor or unknown Word2018 payload leaves the modern choice inactive.
+
 Comparison reference-leaf regressions cover mixed Text and GeneralRef events,
 all predefined references, decimal and hexadecimal equivalents, astral scalars,
 empty slices and newly exposed whitespace edges. Checked lexical errors precede
@@ -6280,6 +6335,74 @@ so complete-inventory scaling does not imply global linearity. Current-source
 wheels, strict typing, WASM, deterministic hashes and verified Word archives
 are separate gates.
 
+## Word story chart controls
+
+A cell and a header use contrasting chart bars and intentionally share a
+relationship ID spelling. Reopened tests follow both the physical chart
+relationship and the chart's embedded workbook relationship, compare cached
+values with worksheet cells, and require both positioned bar colours. Other
+controls insert in body, nested cells, header, footer, notes and paired text
+boxes. Invalid data, stale positions and comment insertion must leave the
+whole package unchanged. The shared chart and shared workbook cases compare
+the untouched neighbour's XML and workbook bytes after the selected edit.
+Checked note measurements also resolve chart IDs from their physical part.
+A different main-part chart with the same spelling supplies a distinct
+diagnostic. Appearance-only edits verify the selected formatting, preserved
+omitted and opaque properties, and an unchanged worksheet. Strict and
+Transitional chart controls check expanded child names after adding styles,
+replacing caches, adding a series and repeating a text formatting edit.
+Conflicting imported appearance verifies exact rollback. The scoped binding fixtures use
+the same checked cell and header contract. Pinned Word layout and final
+installed binding acceptance remain sprint gates.
+
+## Composed Word drawing layout controls
+
+Exercise actual shape, text box, chart, diagram, picture and inert preview
+authoring in distinct physical stories. On reopen, compare the chart
+workbook and attachment bytes, layout source paths, group paint order,
+and figure versus artifact projection. A forced compatibility control
+adds an unsupported qualified Requires namespace while preserving the
+modern and legacy branch payloads. Check each selection for exclusive paint
+and its own deterministic raster result.
+
+A native Word value-axis control declares explicit bounds and a major unit
+on an off-grid minimum. Decimal controls check inclusion of the upper
+endpoint on the lattice, exclusion of a nearby off-lattice bound and a
+zero crossing without floating-point residue. Assert the exact rendered
+tick labels, shared positions of ticks and gridlines, and byte
+preservation of the chart and workbook after save. A shared-renderer control verifies that PowerPoint
+and Word automatic axes keep their established output.
+
+The qualified column projection checks physical plot bounds, the
+default Word frame, separate category and value fonts and the width
+of formatted numbers against held-out native charts. Automatic axes,
+off-grid bounds, an independent manual layout, unfamiliar fonts, raw
+axis overrides, series data labels, and unsupported raw chart or chart-space
+metadata retain their established output. Controls include direct and
+Word-authored alternate style selection, color-map overrides, and ordinary
+workbook metadata. The upper-off-grid control keeps the explicit tick interval.
+The shared PowerPoint route keeps its original geometry.
+
+The inline Basic Block List control measures canvas translation and
+following text advance at several sizes in direct body, header and
+footer paragraphs. A table-cell control, a missing selected layout
+relationship, an ambiguous selector and an unrelated layout preserve their
+ordinary spacing. The relationship and cached source parts remain intact.
+
+A text-box image control compares default and explicit zero insets at
+a nonzero page origin. The inline image moves with the text. Check its
+physical dimensions, ordinary body image placement, retained source
+description and the marked wrapper with its unset PDF structure ID.
+The paired Word raster verifies image geometry.
+
+Native comparison uses paired Word and product exports with the same
+source package, declared object windows, distinct labels, matched font
+sources, and a pinned 150 DPI rasterizer. Require equal page counts, the
+declared physical and logical owner assertions, object edge differences
+within one point, and per-page luminance SSIM of at least 0.99. Verify
+installed Python and browser WASM against the same normalized package
+and oracle. The integrated comparison remains an acceptance gate.
+
 ## Word table, picture and paired-owner controls
 
 Table controls distinguish logical grid columns from physical cell vectors, reference-before and reference-after insertion, omitted boundaries, unequal widths, rectangular merges, empty vertical-merge rows and unmerged split no-ops. Invalid topology, opaque formatting cloning and late owner failures require exact whole-package rollback. Native and installed controls preserve source properties, bookmarks, related owners and reopen behavior.
@@ -6307,6 +6430,37 @@ type failures are not semantic RED. Local controls do not replace final full,
 schema, Word, binding, hash, performance or integrated acceptance gates.
 
 Physical picture controls distinguish two occurrences sharing one relationship, preserve actual bytes and content type, and prove owner-local import and extent changes in body, cells, headers and text boxes. Options, aliases, foreign namespace lookalikes, source fingerprints, crop and anchors have positive and refusal controls. Internal links inspect actual anchors, tooltips, bookmark uniqueness, related source parts and absence of external link relationships. Current installed wheels require strict typing and stubtest with unchanged PowerPoint provenance. Native Word and pinned unattended LibreOffice captures remain independent evidence.
+
+F-297 exercises native checked insertion in the body and a table cell, rejects
+comment insertion and invalid extents or shadow coordinates atomically, and
+checks the reopened anchor, crop, and ordered picture properties. A rotated
+picture distinguishes fixed-axis and rotating shadows. Affine shadow controls
+check the fixed pivot after reopen, alpha gaps in raster and PDF output, and
+SVG reuse of the clipped foreground. Page-edge controls place the offset after
+an affine projection that crosses the viewport, recover an originally off-page
+source, and check that a declared blur wider than the page can contribute to an
+on-page pixel. A reduced sampling control checks the workspace bound and
+physical support. The line control checks gradient paint,
+dashes, round caps, and bevel joins. The original anchor and crop path and
+byte retention of opaque imported effects have separate controls.
+
+The Python and WASM fixtures use the same authored cell placement. WASM
+checks an empty paragraph and an insertion between two runs inside a content
+control, retains the position after a failed edit and checks that a committed
+edit requires a fresh position. The npm validator compares each generated
+class and its public members, including the position getters. The final
+integrated gates are installed wheel and Node and browser package checks plus
+the pinned Word geometry and deterministic raster comparison.
+
+F-298 checks the checked story drawing entry point through native, Python,
+and WASM APIs. Two differently shaped children and an intervening connector
+distinguish local endpoint ID lookup from vector order. Rich text in a
+header keeps two separate styled paragraphs. The binding fixtures use actual
+cell paragraph owners and check the internal text-box story after reopening.
+Foreign owners, a detached connector reference, malformed values, and stale
+WASM positions exercise refusal without changing document bytes. The final
+integrated gates cover installed wheels and npm, exact package exports, and
+the pinned Word geometry, ownership, and rendering comparisons.
 
 Paired text-box controls inspect every physical counterpart, unequal typed run formatting, descendant cells, unselected owners and comment closure. Genuine logical counts, zero matches, asymmetric mapping, foreign MC and late failure determine atomicity. Passing a substring assertion or one selected branch never substitutes for complete physical-copy evidence.
 
@@ -7103,17 +7257,26 @@ precedence and deterministic-mode and non-Word `FontManager::new()`
 isolation.
 
 The direct RGB888 preview raster gate cross-checks `render_page_to_rgb`
-pixel-for-pixel against `render_page_to_png` decoded through the
-independent PNG decoder (`crate::image::decode_image`) at matched page, DPI and deterministic
-font settings across shaped text, embedded images, antialiased strokes,
-semi-transparent drawing over white, blank-white pages and non-square
-row-major pages. Boundary tests verify `None` returns for out-of-range
-page indexes, non-finite or non-positive DPI and page dimensions, and
-pixel counts exceeding the 64-megapixel cap. Qualification runs the
-Poppler-dependent `oxml-pdf` tests with the pinned tool, compares
-render time and allocation against PNG render plus decode excluding
-layout time, keeps `wasm32-unknown-unknown` builds clean and preserves
-all 49 deterministic hashes.
+pixel-for-pixel against `render_page_to_png` decoded through the independent
+PNG decoder (`crate::image::decode_image`). Use the same layout, page, DPI
+and deterministic fonts. The controls cover shaped text, embedded images,
+antialiased strokes, translucent drawing over white, blank-white pages and
+non-square images that expose row order. Boundary tests check `None` for
+out-of-range page indexes, non-finite or non-positive DPI or page dimensions,
+and counts above `64 * 1024 * 1024` pixels. Run the painted rectangle and
+rotated gradient PDF controls with the Poppler version pinned in CI. Retain
+the `wasm32-unknown-unknown` build and the deterministic hash gate.
+
+Measure direct RGB and PNG render plus decode on both prelaid pages from
+`rgb_entry_matches_png_decoded_rgb` at 72 and 150 DPI. Use matching release
+builds and record their identities with the fixture and tool versions. For
+each page and DPI, warm up both paths five times, then collect at least
+thirty pairs with alternating execution order. Consume the output bytes in
+both paths. Exclude fixture construction, layout, worker startup and
+measurement setup from both paths. Collect elapsed time separately from
+allocation instrumentation. Report median and p95 elapsed time and count
+allocation requests and requested bytes per call. Keep local observations
+private and separate from Android results.
 
 The empty section-boundary controls compare an ordinary section end,
 a mode-14 paragraph-mark insertion, and a genuine trailing blank

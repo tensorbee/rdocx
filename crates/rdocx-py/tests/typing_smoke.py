@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, assert_type
 
+import rdocx
 from rdocx.enum.dml import MSO_COLOR_TYPE
 
 from rdocx import (
@@ -38,6 +39,10 @@ from rdocx import (
     Paragraph,
     Picture,
     PictureOptions,
+    PictureAppearance,
+    PictureFill,
+    PictureLine,
+    PictureOuterShadow,
     ParagraphCollection,
     ParagraphFormat,
     Revision,
@@ -269,6 +274,24 @@ def exercise_rdocx_types(path: Path) -> None:
     assert_type(document.paragraphs[0].add_internal_hyperlink("jump", "Target", tooltip="tip"), Run)
     assert_type(document.add_heading_hyperlink(document.paragraphs[0], document.paragraphs[1], "jump"), Run)
     story_position = StoryRunPosition(item=story_items[0], run_index=0)
+    preview = rdocx.AttachmentIcon(b"png", "preview.png")
+    attachment_options = rdocx.AttachmentOptions.linked("metrics.xlsx", "Metrics", preview)
+    attachment = assert_type(document.insert_attachment_at(story_position, attachment_options), rdocx.AttachmentRef)
+    format_options = rdocx.AlternativeFormatOptions("text", b"Note")
+    assert_type(document.insert_alternative_format_after(story_items[0], format_options), rdocx.AttachmentRef)
+    assert_type(document.attachments(), tuple[rdocx.AttachmentRef, ...])
+    assert_type(document.extract_attachment(attachment), bytes)
+    assert_type(document.replace_attachment(attachment, b"data"), rdocx.AttachmentRef)
+    assert_type(document.remove_attachment(attachment), None)
+    assert_type(PictureFill.no_fill(), PictureFill)
+    assert_type(PictureFill.solid("FF0000"), PictureFill)
+    assert_type(PictureFill.gradient(0, [(0, "FF0000"), (100000, "000000")]), PictureFill)
+    assert_type(PictureFill.pattern("pct50", "FF0000", "000000"), PictureFill)
+    line = PictureLine(fill=PictureFill.no_fill())
+    shadow = PictureOuterShadow("000000", distance=12700)
+    appearance = PictureAppearance(fill=PictureFill.no_fill(), line=line, outer_shadow=shadow)
+    assert_type(document.insert_picture_at(story_position, b"", "picture.png", 1000, 1000,
+        options=options, appearance=appearance), Picture)
     handle_position = StoryRunPosition(paragraph=document.paragraphs[0], run_index=0)
     story_range = StoryRunRange(start=story_position, end=handle_position)
     assert_type(document.move_comment(comment_id, story_range), None)
@@ -821,3 +844,89 @@ def mail_merge_package_signatures() -> None:
     assert_type(kind, Literal["embedded", "external"])
     assert_type(snapshot, MailMergePackageOptions | None)
     assert_type(removed, bool)
+
+
+def word_drawing_authoring_contract(owner: Document, position: StoryRunPosition) -> None:
+    from rdocx import (
+        DrawingConnector,
+        DrawingEndpoint,
+        DrawingGroup,
+        DrawingOptions,
+        DrawingShape,
+        DrawingTextBox,
+        DrawingTextParagraph,
+        DrawingTextRun,
+        DrawingTransform,
+    )
+
+    transform = DrawingTransform(0, 0, 406_400, 406_400)
+    text_box = DrawingTextBox(transform, [DrawingTextParagraph([
+        DrawingTextRun("Word", bold=True),
+        DrawingTextRun(kind="tab", italic=True),
+        DrawingTextRun(None, kind="line_break"),
+    ])])
+    shape = DrawingShape("rect", transform, key="target")
+    connector = DrawingConnector("line", transform, end=DrawingEndpoint("target", 1))
+    group = DrawingGroup(transform, 0, 0, 406_400, 406_400, [text_box, connector, shape])
+    owner.insert_drawing_at(position, DrawingOptions(406_400, 406_400, group))
+
+
+def _word_compatibility_authoring(
+    owner: Document, item: StoryItem, position: StoryRunPosition, svg: bytes, png: bytes,
+) -> None:
+    from rdocx import (
+        DrawingOptions, DrawingTextBox, DrawingTextParagraph, DrawingTextRun,
+        DrawingTransform, Picture, PictureAppearance,
+    )
+
+    extent = 406_400
+    mode: Literal["modern_with_fallback"] = "modern_with_fallback"
+    box = DrawingTextBox(
+        DrawingTransform(0, 0, extent, extent), [DrawingTextParagraph([DrawingTextRun("typed")])],
+    )
+    owner.insert_drawing_at(position, DrawingOptions(extent, extent, box, compatibility=mode))
+    owner.set_drawing_fallback_at(item, 0, box)
+    assert_type(owner.insert_svg_picture_at(
+        position, svg, png, extent, extent, appearance=PictureAppearance(compatibility=mode),
+    ), Picture)
+    owner.set_compatible_text_watermark_for(
+        0, "text watermark", mode, width=extent, height=extent, font_size=127_000, variant="first",
+    )
+    owner.set_compatible_image_watermark_for(
+        0, png, "preview.png", "modern_only", width=extent, height=extent,
+    )
+
+
+def _story_chart_owners(
+    document: rdocx.Document, position: rdocx.StoryRunPosition,
+) -> tuple[rdocx.ChartOccurrence, ...]:
+    data = rdocx.CategoryChartData()
+    data.categories = ["A", "B"]
+    data.add_series("Market", (1, 2))
+    chart = document.insert_chart_at(position, 51, data, 1841500, 927100)
+    _: int | None = chart.chart_type
+    document.set_story_chart_data(chart, data)
+    return document.story_charts()
+
+
+
+def _chart_snapshots_remain_factory_only() -> None:
+    rdocx.ChartOccurrence()  # type: ignore[call-arg]
+
+    class _ChartSubclass(rdocx.Chart):  # type: ignore[misc]
+        pass
+
+    class _OccurrenceSubclass(rdocx.ChartOccurrence):  # type: ignore[misc]
+        pass
+
+
+def _word_diagram_contract(
+    document: rdocx.Document, position: rdocx.StoryRunPosition, raw: bytes
+) -> tuple[tuple[str, str], ...]:
+    template = rdocx.DiagramTemplate.from_parts(raw, raw, raw, raw, raw)
+    options = rdocx.DiagramOptions(template, 4_114_800, 2_400_300, [("a", "Alpha"), ("b", "Beta")])
+    occurrence = document.insert_diagram_at(position, options)
+    refreshed = document.diagrams()[0]
+    reopened_template = document.diagram_template(refreshed)
+    assert reopened_template.node_count == template.node_count
+    return document.set_diagram_node_text(occurrence, "a", "Gamma").nodes

@@ -24897,3 +24897,145 @@ The partial PowerPoint 0.17.0 tag and its crates.io and PyPI uploads remain in
 place. No npm or GitHub release was created for that attempt. The new families
 remain unpublished until sprint close and separate release approval. Issue
 #456 remains open for the score-free benchmark rerun after publication.
+
+## Sprint S100
+
+### F-297, Complete Word drawing anchor and effect authoring
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Added checked picture insertion, owner-local relationships, crop, rotation, outline, and shadow authoring in Rust, Python, and WASM.
+
+**Tests and review.** The pinned Word page and paragraph picture controls passed. The approved authoring scope includes preserved physical owners and flags. F-X595 owns the observed renderer placement differences in S101. Independent feature review record
+`F-297-picture-authoring-pass-4.md`. Integration `80031b68b`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-298, Shapes, text boxes, groups, and connectors in Word
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Added typed Word shapes, reusable text box content, nested groups, and connector endpoints at checked story positions.
+
+**Tests and review.** The integrated Word and installed binding controls preserve physical story identity, transforms, and native stacking. Independent feature review record
+`F-298-word-drawings-pass-3.md`. Integration `95861993d`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-299, AlternateContent, VML, and SVG compatibility authoring
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Added checked modern and legacy drawing choices, SVG previews, and text watermark authoring.
+
+**Tests and review.** The final watermark projection qualifies its actual Word payload and preserves the fallback and source markup when the choice is ambiguous. Independent feature review record
+`F-299-word-compatibility-pass-4.md`. Integration `13e78c817`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-300, Charts at arbitrary Word insertion points
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** M, estimated 2 to 3 days. Individual effort was unrecorded.
+
+**What was built.** Added native ChartML and editable workbook authoring with chart occurrence selection by physical story.
+
+**Tests and review.** The native Word chart controls, workbook and relationship checks, and the integrated chart text consumer tests passed. Independent feature review record
+`F-300-word-charts-pass-6.md`. Integration `7ac04a7f1`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-301, SmartArt and diagram authoring in Word
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Shared the DrawingML diagram schema, preserved the released PowerPoint types, and added Word SmartArt authoring and owned diagram updates.
+
+**Tests and review.** The pinned Word header and diagram controls and the PowerPoint compatibility checks passed. Both formats use the same schema implementation. Independent feature review record
+`F-301-word-smartart-pass-3.md`. Integration `2a983c470`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-302, Embedded objects, icons, and alternative-format parts
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** M, estimated 2 to 3 days. Individual effort was unrecorded.
+
+**What was built.** Added checked attachment, icon, and complete HTML authoring with owner-local package custody and passive preview behavior.
+
+**Tests and review.** The native Word import and physical owner controls passed. Installed bindings preserved the authored OPC members and deterministic preview. Independent feature review record
+`F-302-word-attachments-pass-5.md`. Integration `45b9564ce`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-303, Drawing and embedded-content layout completion
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** L, estimated 4 to 5 days. Individual effort was unrecorded.
+
+**What was built.** Composed the six authoring families across Word physical stories, retaining paint and source ownership through layout.
+
+**Tests and review.** The pinned whole-page Word comparison and held-out chart controls passed at the original tolerances. Rust, installed Python, and packed WASM in Node and Chrome reproduced the same package members and deterministic renders. Independent feature review record
+`F-303-composed-layout-pass-13.md`. Integration `0bd86b8b0`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-X438, Qualify direct RGB page rendering for native previews
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** M, estimated 2 to 3 days. Individual effort was unrecorded.
+
+**What was built.** Qualified the direct packed RGB API on prelaid pages from contributed PR #462.
+
+**Tests and review.** Packed RGB agrees pixel for pixel with decoded PNG at matched settings. Invalid inputs and the pinned Poppler controls passed. Paired timing and allocation evidence remains in local custody. Independent feature review record
+`F-X438-raster-qualification-pass-1.md`. Integration `74c1b313e`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### F-X593, Scope the README CI badge to main pushes
+
+**Sprint.** S100
+**Completed.** 2026-12-31
+**Size.** S, estimated 1 day. Individual effort was unrecorded.
+
+**What was built.** Scoped the public README CI badge and Actions link to pushes on main.
+
+**Tests and review.** Confirmed both selectors against the hosted run ordering. F-X594 carries cancellation diagnostics and recovery to S101 through the approved scope separation. Independent feature review record
+`F-X593-readme-badge-pass-2.md`. Integration `00c79559a`.
+
+**Hash harness.** Unchanged on the final integrated graph.
+
+### Final integrated acceptance
+
+Final acceptance record `231c54bb55dbae9c8273d34018b97e3af6c303b1`. Product and hosted CI producer
+`b25ab5f4b57cc7731df1691e5758af00367a1da4`. The completion capability
+reconciliation changed the capability record and its policy test.
+The live-owner and classification checks passed after that update.
+The workspace and no-default Rust
+configurations, strict Clippy, repository policy, documentation, archive
+inventory, Cargo dry run, both installed Python suites, and the Node and
+Chrome npm consumers passed. The deterministic hash harness matched every
+entry. The pinned Word comparison and installed Word artifact parity
+passed. The scheduled S101 floating picture follow-up is F-X595.
+F-X594 carries native SemVer cancellation recovery to S101.
+
+The compatibility follow-up preserved the released layout effect order,
+Word drawing struct fields, and nominal PowerPoint diagram types. Follow-up
+microscope records are `S100-oxml-layout-semver-remediation-pass-1.md`,
+`S100-word-semver-remediation-pass-1.md`, and
+`F-301-semver-remediation-pass-2.md`.
+
+[Standard GitHub CI](https://github.com/tensorbee/rdocx/actions/runs/52883263405) supplied the exact-source signed native
+compatibility union.

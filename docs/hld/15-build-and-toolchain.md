@@ -348,7 +348,7 @@ weight400-versus700 discrimination. It establishes no general browser result.
 | `rpptx` | `html-import` | on | The bounded HTML importer and `scraper`. Enables `default-template` |
 | `rdocx` | `render` | on | The 29 PDF, PNG and raster output methods. Layout, SVG and the layout image classifier stay unconditional |
 | `rdocx` | `html-import` | on | The `html` module, `scraper` and `pulldown-cmark`: HTML, Markdown and MHTML import, MHTML export and `insert_html_fragment` |
-| `rdocx-wasm` | `render` | on | `toPdf` and `toPdfWithOptions` (enables `rdocx/render` and `dep:js-sys`). A local reduced artifact built without it omits only `toPdf` and `toPdfWithOptions` |
+| `rdocx-wasm` | `render` | on | `toPdf` and `toPdfWithOptions` (enables `rdocx/render`). A local reduced artifact built without it omits only `toPdf` and `toPdfWithOptions`. Both configurations use `js-sys` for checked picture and story authoring |
 | `rpptx` | `render` | on | Pulls in `rpptx-render`, `oxml-pdf`, and the private bounded PDF importer |
 | `rpptx-wasm` | `render` | off | Adds `toPdf` through the deterministic facade renderer |
 | `rdocx-py`, `rpptx-py` | `extension-module` | off | Must stay off for `cargo test` |
@@ -958,6 +958,9 @@ is `^s[0-9]+(\.[0-9]+)?$`. Exactly-one, annotated-object and main-SHA checks
 remain mandatory before publication archive validation.
 
 ## CI job matrix
+
+The root README badge and its Actions link show CI runs triggered by pushes
+to `main`.
 
 Listed in `12-testing-strategy.md`. The matrix carries these
 repository-specific gates:

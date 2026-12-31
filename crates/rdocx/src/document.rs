@@ -9,13 +9,17 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::{
+    AlternativeFormat, AlternativeFormatOptions, AttachmentIcon, AttachmentKind, AttachmentOptions,
+    AttachmentRef,
+};
 #[cfg(test)]
 use oxml_chart::ChartSeries;
 use oxml_chart::{CT_ChartSpace, ChartData, ChartKind};
 use oxml_core::app_properties::AppProperties;
 use oxml_opc::content_types;
 use oxml_opc::relationship::rel_types;
-use oxml_opc::{OpcPackage, PackageReadLimits, write_atomic_file};
+use oxml_opc::{OpcPackage, PackageReadLimits, part_identity, write_atomic_file};
 use oxml_sml::Workbook;
 use quick_xml::Writer;
 use quick_xml::XmlVersion;
@@ -41,7 +45,7 @@ use rdocx_oxml::font_table::{EmbeddedFontReference, FontFaceKind, FontRecord, Fo
 use rdocx_oxml::header_footer::{
     CT_HdrFtr, HdrFtrRef, HdrFtrType, VmlWatermark, replace_authored_watermark,
 };
-use rdocx_oxml::namespace::{M_NS, MC_NS, W_NS, matches_local_name};
+use rdocx_oxml::namespace::{M_NS, MC_NS, R_NS, W_NS, matches_local_name};
 use rdocx_oxml::numbering::{
     CT_AbstractNum, CT_Lvl, CT_Num, CT_NumLvl, CT_Numbering, ST_LvlSuffix, ST_NumberFormat,
 };
@@ -719,6 +723,336 @@ pub struct PictureOptions {
     pub decorative: bool,
 }
 
+/// Select the legacy representation of a newly authored Word drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawingCompatibility {
+    ModernOnly,
+    ModernWithFallback,
+}
+
+/// Visual properties and layout flags for one newly authored picture.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PictureAppearance {
+    /// Clockwise rotation in 1/60,000 degree units.
+    pub rotation: Option<i32>,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
+    pub fill: Option<oxml_drawing::fill::Fill>,
+    pub line: Option<oxml_drawing::line::CT_LineProperties>,
+    pub outer_shadow: Option<oxml_drawing::effect::CT_OuterShadowEffect>,
+    pub allow_overlap: Option<bool>,
+    pub layout_in_cell: Option<bool>,
+    pub compatibility: Option<DrawingCompatibility>,
+}
+
+/// A checked Word drawing, including its physical inline or floating frame.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingOptions {
+    pub width: Length,
+    pub height: Length,
+    pub anchor: Option<PictureAnchor>,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub title: Option<String>,
+    pub decorative: bool,
+    pub payload: DrawingPayload,
+    pub compatibility: Option<DrawingCompatibility>,
+}
+
+impl DrawingOptions {
+    pub fn new(width: Length, height: Length, payload: DrawingPayload) -> Self {
+        Self {
+            width,
+            height,
+            anchor: None,
+            name: None,
+            description: None,
+            title: None,
+            decorative: false,
+            payload,
+            compatibility: None,
+        }
+    }
+}
+
+/// Ordered child geometry in the coordinates of its parent drawing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DrawingTransform {
+    pub x: Length,
+    pub y: Length,
+    pub width: Length,
+    pub height: Length,
+    /// Clockwise rotation in 1/60,000 degree units.
+    pub rotation: i32,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
+}
+
+impl DrawingTransform {
+    pub fn new(x: Length, y: Length, width: Length, height: Length) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+            rotation: 0,
+            flip_horizontal: false,
+            flip_vertical: false,
+        }
+    }
+}
+
+/// Qualified preset geometry with optional DrawingML adjustment values.
+pub use oxml_drawing::geometry::CT_PresetGeometry2D as DrawingPreset;
+
+/// Word payload allowed at a story run boundary or as a group child.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingPayload {
+    Shape(Box<DrawingShape>),
+    TextBox(DrawingTextBox),
+    Group(DrawingGroup),
+    Connector(Box<DrawingConnector>),
+}
+
+/// Typed replacement for the legacy branch of a checked Word drawing.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingFallback {
+    Shape(Box<DrawingShape>),
+    TextBox(DrawingTextBox),
+}
+
+/// An ordinary shape. Its key is for connector lookup and stays out of XML.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingShape {
+    pub preset: DrawingPreset,
+    pub transform: DrawingTransform,
+    pub key: Option<String>,
+    pub fill: Option<oxml_drawing::fill::Fill>,
+    pub line: Option<oxml_drawing::line::CT_LineProperties>,
+    pub outer_shadow: Option<oxml_drawing::effect::CT_OuterShadowEffect>,
+}
+
+impl DrawingShape {
+    pub fn new(preset: DrawingPreset, transform: DrawingTransform) -> Self {
+        Self {
+            preset,
+            transform,
+            key: None,
+            fill: None,
+            line: None,
+            outer_shadow: None,
+        }
+    }
+}
+
+/// A rich Word text box with local geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingTextBox {
+    pub transform: DrawingTransform,
+    pub paragraphs: Vec<DrawingTextParagraph>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DrawingTextParagraph {
+    pub alignment: Option<crate::Alignment>,
+    pub runs: Vec<DrawingTextRun>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingTextRun {
+    pub content: DrawingText,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<bool>,
+    pub font: Option<String>,
+    pub size: Option<Length>,
+    pub color: Option<String>,
+}
+
+impl DrawingTextRun {
+    pub fn new(content: DrawingText) -> Self {
+        Self {
+            content,
+            bold: None,
+            italic: None,
+            underline: None,
+            font: None,
+            size: None,
+            color: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingText {
+    Text(String),
+    Tab,
+    LineBreak,
+}
+
+/// A group with independent outer and child coordinate frames.
+///
+/// The root group's inline or anchored wrapper supplies placement and extent.
+/// Its DrawingML offset is retained. A nested group's offset places it in its
+/// parent's child frame.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingGroup {
+    pub transform: DrawingTransform,
+    pub child_x: Length,
+    pub child_y: Length,
+    pub child_width: Length,
+    pub child_height: Length,
+    pub children: Vec<DrawingPayload>,
+}
+
+/// The admitted line and bent DrawingML connector geometries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawingConnectorPreset {
+    Line,
+    Straight,
+    Bent2,
+    Bent3,
+    Bent4,
+    Bent5,
+}
+
+impl DrawingConnectorPreset {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "line" => Some(Self::Line),
+            "straightConnector1" => Some(Self::Straight),
+            "bentConnector2" => Some(Self::Bent2),
+            "bentConnector3" => Some(Self::Bent3),
+            "bentConnector4" => Some(Self::Bent4),
+            "bentConnector5" => Some(Self::Bent5),
+            _ => None,
+        }
+    }
+
+    fn minimum_extent(self) -> i64 {
+        if matches!(self, Self::Line | Self::Straight) {
+            0
+        } else {
+            1
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Line => "line",
+            Self::Straight => "straightConnector1",
+            Self::Bent2 => "bentConnector2",
+            Self::Bent3 => "bentConnector3",
+            Self::Bent4 => "bentConnector4",
+            Self::Bent5 => "bentConnector5",
+        }
+    }
+}
+
+/// A connector with free or sibling-attached ends.
+///
+/// An attached end uses the sibling site after its local flips and rotation.
+/// A free end keeps its point from the submitted transform. A grouped
+/// straight connector can span one collapsed axis. Root connectors and bent
+/// presets require positive extents on both axes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingConnector {
+    pub preset: DrawingConnectorPreset,
+    pub transform: DrawingTransform,
+    pub stroke: Option<oxml_drawing::line::CT_LineProperties>,
+    pub start: Option<DrawingEndpoint>,
+    pub end: Option<DrawingEndpoint>,
+}
+
+impl DrawingConnector {
+    pub fn new(preset: DrawingConnectorPreset, transform: DrawingTransform) -> Self {
+        Self {
+            preset,
+            transform,
+            stroke: None,
+            start: None,
+            end: None,
+        }
+    }
+}
+
+impl DrawingConnector {
+    fn resolve_attachment_points(
+        &mut self,
+        sites: &HashMap<String, Vec<oxml_layout::Point>>,
+    ) -> Result<()> {
+        let transform = self.transform;
+        let endpoint = |end: Option<&DrawingEndpoint>, fallback: oxml_layout::Point| match end {
+            None => Ok(fallback),
+            Some(end) => sites
+                .get(&end.key)
+                .and_then(|points| points.get(end.site as usize))
+                .copied()
+                .ok_or_else(|| {
+                    Error::Other(
+                        "drawing connector requires a valid site on a sibling shape".into(),
+                    )
+                }),
+        };
+        let start = endpoint(self.start.as_ref(), transform.map_point(0.0, 0.0))?;
+        let finish = endpoint(
+            self.end.as_ref(),
+            transform.map_point(
+                transform.width.to_emu() as f64,
+                transform.height.to_emu() as f64,
+            ),
+        )?;
+        let round = |value: f64| -> Result<i64> {
+            let rounded = value.round();
+            if !(f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&rounded) {
+                return Err(Error::Other(
+                    "drawing connector endpoint is outside the Word range".into(),
+                ));
+            }
+            Ok(rounded as i64)
+        };
+        let (x1, y1) = (round(start.x)?, round(start.y)?);
+        let (x2, y2) = (round(finish.x)?, round(finish.y)?);
+        if x1 == x2 && y1 == y2 {
+            return Err(Error::Other("drawing connector endpoints coincide".into()));
+        }
+        let mut transformed = DrawingTransform::new(
+            Length::emu(x1.min(x2)),
+            Length::emu(y1.min(y2)),
+            Length::emu((x2 - x1).abs()),
+            Length::emu((y2 - y1).abs()),
+        );
+        transformed.flip_horizontal = x1 > x2;
+        transformed.flip_vertical = y1 > y2;
+        transformed.checked_xml(self.preset.minimum_extent())?;
+        self.transform = transformed;
+        Ok(())
+    }
+}
+
+/// An attached connection end on a sibling shape in the same group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawingEndpoint {
+    pub key: String,
+    pub site: u32,
+}
+
+impl DrawingEndpoint {
+    pub fn new(key: impl Into<String>, site: u32) -> Self {
+        Self {
+            key: key.into(),
+            site,
+        }
+    }
+}
+
+struct StagedPictureInsertion {
+    candidate: Box<Document>,
+    relationship: String,
+    drawing_id: u32,
+    legacy_ordinal: Option<usize>,
+}
+
 /// Text flow direction inside an authored Word text box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextBoxDirection {
@@ -957,6 +1291,309 @@ fn picture_drawing(relationship_id: &str, drawing_id: u32, options: &PictureOpti
     }
 }
 
+fn styled_picture_properties(
+    options: &PictureOptions,
+    appearance: PictureAppearance,
+) -> Result<Option<oxml_drawing::shape_props::CT_ShapeProperties>> {
+    use oxml_drawing::xfrm::{CT_Point2D, CT_PositiveSize2D, CT_Transform2D};
+    use oxml_drawing::{effect::CT_EffectList, fill::Fill, geometry::CT_PresetGeometry2D};
+
+    if [options.width, options.height]
+        .into_iter()
+        .any(|length| !(1..=i64::from(i32::MAX)).contains(&length.to_emu()))
+    {
+        return Err(Error::Other(
+            "picture extents must be in 1..=2147483647 EMUs".into(),
+        ));
+    }
+    if appearance
+        .rotation
+        .is_some_and(|angle| !(0..21_600_000).contains(&angle))
+    {
+        return Err(Error::Other(
+            "picture rotation must be in 0..=21599999".into(),
+        ));
+    }
+    if let Some(anchor) = options.anchor {
+        let horizontal = anchor.horizontal_offset.to_emu();
+        let vertical = anchor.vertical_offset.to_emu();
+        if i32::try_from(horizontal).is_err() || i32::try_from(vertical).is_err() {
+            return Err(Error::Other(
+                "picture offsets must fit in a signed 32-bit EMU".into(),
+            ));
+        }
+        if (anchor.horizontal_alignment.is_some() && horizontal != 0)
+            || (anchor.vertical_alignment.is_some() && vertical != 0)
+        {
+            return Err(Error::Other("picture alignment and offset conflict".into()));
+        }
+        if [
+            anchor.distance_top,
+            anchor.distance_bottom,
+            anchor.distance_left,
+            anchor.distance_right,
+        ]
+        .into_iter()
+        .any(|distance| u32::try_from(distance.to_emu()).is_err())
+        {
+            return Err(Error::Other(
+                "picture wrap distances must fit in an unsigned 32-bit EMU".into(),
+            ));
+        }
+    } else if appearance.allow_overlap.is_some() || appearance.layout_in_cell.is_some() {
+        return Err(Error::Other(
+            "inline pictures cannot have anchor layout flags".into(),
+        ));
+    }
+
+    for fill in [
+        appearance.fill.as_ref(),
+        appearance.line.as_ref().and_then(|line| line.fill.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        match fill {
+            Fill::Blip(_) => {
+                return Err(Error::Other(
+                    "picture fill and line cannot reference another image".into(),
+                ));
+            }
+            Fill::Pattern(pattern)
+                if pattern.preset.as_deref().is_some_and(|name| {
+                    !oxml_drawing::fill::PatternFill::supports_preset(name)
+                }) =>
+            {
+                return Err(Error::Other("unknown picture fill pattern".into()));
+            }
+            _ => {}
+        }
+    }
+    if let Some(shadow) = &appearance.outer_shadow {
+        if shadow.color.is_none() {
+            return Err(Error::Other("picture outer shadow requires a color".into()));
+        }
+        if [shadow.blur_radius, shadow.distance]
+            .into_iter()
+            .flatten()
+            .any(|value| !(0..=i64::from(i32::MAX)).contains(&value))
+        {
+            return Err(Error::Other(
+                "picture shadow radius and distance must be in 0..=2147483647 EMUs".into(),
+            ));
+        }
+    }
+    if appearance.rotation.is_none()
+        && !appearance.flip_horizontal
+        && !appearance.flip_vertical
+        && appearance.fill.is_none()
+        && appearance.line.is_none()
+        && appearance.outer_shadow.is_none()
+    {
+        return Ok(None);
+    }
+    let mut transform = CT_Transform2D::default();
+    transform.offset = Some(CT_Point2D::default());
+    transform.extent = Some(CT_PositiveSize2D {
+        cx: oxml_core::units::Emu(options.width.to_emu()),
+        cy: oxml_core::units::Emu(options.height.to_emu()),
+    });
+    transform.rotation = oxml_core::units::Angle(appearance.rotation.unwrap_or_default());
+    transform.flip_horizontal = appearance.flip_horizontal;
+    transform.flip_vertical = appearance.flip_vertical;
+
+    let mut properties = oxml_drawing::shape_props::CT_ShapeProperties::default();
+    properties.transform = Some(transform);
+    properties.preset_geometry =
+        Some(CT_PresetGeometry2D::new("rect").map_err(|error| Error::Other(error.to_string()))?);
+    properties.fill = appearance.fill;
+    properties.line = appearance.line;
+    if let Some(shadow) = appearance.outer_shadow {
+        let mut effects = CT_EffectList::default();
+        effects.outer_shadow = Some(shadow);
+        properties.effects = Some(effects);
+    }
+    let serialized = properties
+        .to_xml()
+        .map_err(|error| Error::Other(error.to_string()))?;
+    if !xml_relationship_ids_in_order_with_bindings(
+        &serialized,
+        &[("r".to_owned(), drawing_ns::R.to_owned())],
+    )?
+    .is_empty()
+    {
+        return Err(Error::Other(
+            "picture appearance cannot reference another relationship".into(),
+        ));
+    }
+    Ok(Some(properties))
+}
+
+fn decode_compatibility_png(data: &[u8]) -> Result<(png::Info<'static>, Vec<u8>)> {
+    const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
+    let invalid = || Error::Other("compatibility requires a decodable single-frame PNG".into());
+    if !crate::epub::valid_png_structure(data) {
+        return Err(invalid());
+    }
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(data));
+    decoder.set_transformations(png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().map_err(|_| invalid())?;
+    if reader.info().animation_control.is_some() {
+        return Err(invalid());
+    }
+    let length = reader
+        .output_buffer_size()
+        .filter(|&size| size <= MAX_FRAME_BYTES)
+        .ok_or_else(invalid)?;
+    let mut pixels = vec![0; length];
+    let info = reader.next_frame(&mut pixels).map_err(|_| invalid())?;
+    reader.finish().map_err(|_| invalid())?;
+    pixels.truncate(info.buffer_size());
+    let mut output = png::Info::with_size(info.width, info.height);
+    output.color_type = info.color_type;
+    output.bit_depth = info.bit_depth;
+    let source = reader.info();
+    output.source_gamma = source.source_gamma;
+    output.source_chromaticities = source.source_chromaticities;
+    output.srgb = source.srgb;
+    output.icc_profile = source
+        .icc_profile
+        .clone()
+        .map(|profile| Cow::Owned(profile.into_owned()));
+    output.exif_metadata = source
+        .exif_metadata
+        .clone()
+        .map(|metadata| Cow::Owned(metadata.into_owned()));
+    output.pixel_dims = source.pixel_dims;
+    Ok((output, pixels))
+}
+
+fn alpha_png_watermark(data: &[u8], opacity: f64) -> Result<Vec<u8>> {
+    let (info, mut pixels) = decode_compatibility_png(data)?;
+    if !matches!(
+        info.color_type,
+        png::ColorType::Rgba | png::ColorType::GrayscaleAlpha
+    ) {
+        return Err(Error::Other(
+            "watermark PNG does not provide a qualified alpha channel".into(),
+        ));
+    }
+    if opacity == 1.0 {
+        return Ok(data.to_vec());
+    }
+    let sample_size = if info.bit_depth == png::BitDepth::Sixteen {
+        2
+    } else {
+        1
+    };
+    let bytes_per_pixel = info.color_type.samples() * sample_size;
+    for pixel in pixels.chunks_exact_mut(bytes_per_pixel) {
+        match &mut pixel[bytes_per_pixel - sample_size..] {
+            [alpha] => *alpha = (f64::from(*alpha) * opacity).round() as u8,
+            [high, low] => {
+                let alpha = u16::from_be_bytes([*high, *low]);
+                [*high, *low] = ((f64::from(alpha) * opacity).round() as u16).to_be_bytes();
+            }
+            _ => {
+                return Err(Error::Other(
+                    "watermark PNG alpha size is unsupported".into(),
+                ));
+            }
+        }
+    }
+    let encode_error = |error: png::EncodingError| {
+        Error::Other(format!("cannot encode watermark fallback PNG: {error}"))
+    };
+    let mut output = Vec::new();
+    let mut writer = png::Encoder::with_info(&mut output, info)
+        .map_err(encode_error)?
+        .write_header()
+        .map_err(encode_error)?;
+    writer.write_image_data(&pixels).map_err(encode_error)?;
+    writer.finish().map_err(encode_error)?;
+    Ok(output)
+}
+
+fn header_has_vml_text_watermark_type(xml: &[u8], replaced: Option<&Range<usize>>) -> Result<bool> {
+    let mut reader = NsReader::from_reader(xml);
+    loop {
+        let offset = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        match event {
+            Event::Start(element) | Event::Empty(element)
+                if element.local_name().as_ref() == b"shapetype"
+                    && matches!(namespace, ResolveResult::Bound(uri)
+                        if uri.as_ref() == b"urn:schemas-microsoft-com:vml")
+                    && !replaced.is_some_and(|span| span.contains(&offset)) =>
+            {
+                if let Some(id) = element
+                    .try_get_attribute("id")
+                    .map_err(rdocx_oxml::OxmlError::from)?
+                    && id
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                        .map_err(rdocx_oxml::OxmlError::from)?
+                        == "_x0000_t136"
+                {
+                    return Ok(true);
+                }
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
+fn validate_svg_picture_source(svg: &[u8]) -> Result<()> {
+    use quick_xml::events::Event;
+    use quick_xml::name::ResolveResult;
+
+    oxml_core::xml::validate_strict_xml_1_0(svg)
+        .map_err(|error| Error::Other(format!("invalid SVG source: {error:?}")))?;
+    let mut reader = quick_xml::NsReader::from_reader(svg);
+    let mut open = 0usize;
+    let mut root = false;
+    loop {
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        match event {
+            Event::Start(ref tag) | Event::Empty(ref tag) => {
+                if open == 0 {
+                    if root
+                        || tag.local_name().as_ref() != b"svg"
+                        || !matches!(namespace, ResolveResult::Bound(value)
+                            if value.as_ref() == b"http://www.w3.org/2000/svg")
+                    {
+                        return Err(Error::Other(
+                            "SVG picture requires one qualified svg root".into(),
+                        ));
+                    }
+                    root = true;
+                }
+                if matches!(event, Event::Start(_)) {
+                    open += 1;
+                }
+            }
+            Event::End(_) => {
+                open = open
+                    .checked_sub(1)
+                    .ok_or_else(|| Error::Other("invalid SVG source closing tag".into()))?;
+            }
+            Event::Comment(_) | Event::PI(_) | Event::Decl(_) => {}
+            Event::Text(ref text) if open > 0 || text.iter().all(u8::is_ascii_whitespace) => {}
+            Event::CData(_) | Event::GeneralRef(_) if open > 0 => {}
+            Event::Eof if root && open == 0 => return Ok(()),
+            _ => {
+                return Err(Error::Other(
+                    "SVG picture requires a complete SVG document".into(),
+                ));
+            }
+        }
+    }
+}
+
 fn validate_picture_options(options: &PictureOptions) -> Result<()> {
     if options.width.to_emu() <= 0 || options.height.to_emu() <= 0 {
         return Err(Error::Other(
@@ -1084,7 +1721,14 @@ fn apply_picture_anchor(anchor: &mut CT_Anchor, options: PictureAnchor) {
 
 // Locate only the unchanged API-owned alternate representation. Raw unrelated
 // header content and any edits outside this exact owner remain outside the splice.
-fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {
+struct AuthoredDrawingmlWatermark {
+    span: Range<usize>,
+    id: u32,
+    description: Range<usize>,
+    fingerprint: Range<usize>,
+}
+
+fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<AuthoredDrawingmlWatermark>> {
     let mut reader = quick_xml::NsReader::from_reader(xml);
     let mut depth = 0usize;
     struct WatermarkOwner {
@@ -1189,20 +1833,34 @@ fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {
                         let text = std::str::from_utf8(&xml[start..end])
                             .map_err(|error| Error::Other(error.to_string()))?;
                         let attribute = format!(" descr=\"{description}\"");
-                        let checksum = description
+                        let checksum_source = description
                             .strip_prefix("rdocx-watermark-text-v1:")
                             .or_else(|| description.strip_prefix("rdocx-watermark-image-v1:"))
-                            .and_then(|value| value.parse::<u64>().ok())
                             .ok_or_else(|| {
                                 Error::Other("watermark source qualification is invalid".into())
                             })?;
-                        if text.matches(&attribute).count() != 1
-                            || structural_fingerprint(text.replacen(&attribute, "", 1).as_bytes())?
-                                != checksum
-                        {
+                        let checksum = checksum_source.parse::<u64>().map_err(|_| {
+                            Error::Other("watermark source qualification is invalid".into())
+                        })?;
+                        let mut matches = text.match_indices(&attribute);
+                        let description_start = matches
+                            .next()
+                            .map(|(offset, _)| start + offset)
+                            .filter(|_| matches.next().is_none());
+                        let Some(description_start) = description_start.filter(|_| {
+                            structural_fingerprint(text.replacen(&attribute, "", 1).as_bytes()).ok()
+                                == Some(checksum)
+                        }) else {
                             return Err(Error::Other("API watermark has opaque or externally changed source, replacement refused".into()));
-                        }
-                        selected = Some((start..end, id));
+                        };
+                        let description_end = description_start + attribute.len();
+                        selected = Some(AuthoredDrawingmlWatermark {
+                            span: start..end,
+                            id,
+                            description: description_start..description_end,
+                            fingerprint: description_end - 1 - checksum_source.len()
+                                ..description_end - 1,
+                        });
                     }
                 }
             }
@@ -1211,6 +1869,61 @@ fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {
         }
     }
     Ok(selected)
+}
+
+fn qualified_paired_image_watermark(xml: &[u8]) -> Option<&[u8]> {
+    let owner = drawingml_watermark_span(xml).ok()??;
+    let span = &xml[owner.span];
+    (span.starts_with(b"<mc:AlternateContent ")
+        && xml[owner.description].starts_with(b" descr=\"rdocx-watermark-image-v1:"))
+    .then_some(span)
+}
+
+const PAIRED_WATERMARK_EDIT: &str =
+    "use the compatible image watermark setter to edit a paired watermark";
+
+fn refresh_authored_watermark_drawing_id(
+    xml: &[u8],
+    edits: &mut Vec<(usize, usize, Vec<u8>)>,
+) -> Result<()> {
+    if !edits
+        .iter()
+        .any(|(start, end, value)| xml[*start..*end] != *value)
+        || !xml
+            .windows(b"rdocx-watermark-".len())
+            .any(|bytes| bytes == b"rdocx-watermark-")
+    {
+        return Ok(());
+    }
+    // Ordinary canonicalization must continue to preserve externally edited
+    // branches. Only the exact, currently qualified producer may be refreshed
+    // after its own known wp:docPr ID splice.
+    let Ok(Some(owner)) = drawingml_watermark_span(xml) else {
+        return Ok(());
+    };
+    let mut changes = edits.iter().filter(|(start, end, value)| {
+        *start >= owner.span.start && *end <= owner.span.end && xml[*start..*end] != *value
+    });
+    let Some((start, end, value)) = changes.next() else {
+        return Ok(());
+    };
+    if changes.next().is_some()
+        || *end > owner.description.start
+        || xml[*start..*end] != *owner.id.to_string().as_bytes()
+    {
+        return Ok(());
+    }
+    let offset = owner.span.start;
+    let mut normalized = xml[owner.span].to_vec();
+    normalized.drain(owner.description.start - offset..owner.description.end - offset);
+    normalized.splice(*start - offset..*end - offset, value.iter().copied());
+    let fingerprint = structural_fingerprint(&normalized)?;
+    edits.push((
+        owner.fingerprint.start,
+        owner.fingerprint.end,
+        fingerprint.to_string().into_bytes(),
+    ));
+    Ok(())
 }
 
 fn authored_text_box_alternate_content(
@@ -1288,14 +2001,7 @@ fn authored_text_box_alternate_content(
             "<a:ext cx=\"{width}\" cy=\"{height}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}</wps:spPr>",
             "<wps:txbx><w:txbxContent><w:p><w:r><w:t xml:space=\"preserve\">{escaped}</w:t></w:r></w:p></w:txbxContent></wps:txbx>",
             "<wps:bodyPr vert=\"{direction}\"/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>",
-            "<mc:Fallback><w:pict><v:shapetype id=\"rdocx-textbox-type-{drawing_id}\" coordsize=\"21600,21600\" ",
-            "o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/>",
-            "<v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>",
-            "<v:shape id=\"rdocx-textbox-{drawing_id}\" type=\"#rdocx-textbox-type-{drawing_id}\" ",
-            "style=\"position:absolute;width:{width_pt}pt;height:{height_pt}pt;rotation:{rotation_degrees}\" ",
-            "fillcolor=\"#{vml_fill}\"><v:textbox style=\"{vml_direction}\"><w:txbxContent><w:p><w:r>",
-            "<w:t xml:space=\"preserve\">{escaped}</w:t></w:r></w:p>",
-            "</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent>"
+            "{fallback}</mc:AlternateContent>"
         ),
         behind = u8::from(anchor.behind_text),
         horizontal = horizontal,
@@ -1307,7 +2013,6 @@ fn authored_text_box_alternate_content(
         rotation = rotation,
         fill = fill,
         direction = direction,
-        vml_direction = vml_direction,
         escaped = escaped,
         relative_height = anchor.relative_height,
         dist_t = anchor.distance_top.to_emu(),
@@ -1316,12 +2021,1080 @@ fn authored_text_box_alternate_content(
         dist_r = anchor.distance_right.to_emu(),
         relative_h = ST_RelativeFromH::from(anchor.horizontal_relative_from).to_str(),
         relative_v = ST_RelativeFromV::from(anchor.vertical_relative_from).to_str(),
-        width_pt = options.width.to_pt(),
-        height_pt = options.height.to_pt(),
-        rotation_degrees = options.rotation_degrees,
-        vml_fill = options.fill_color.as_deref().unwrap_or("FFFFFF"),
+        fallback = authored_text_box_fallback(
+            drawing_id,
+            options.width,
+            options.height,
+            options.rotation_degrees,
+            vml_direction,
+            options.fill_color.as_deref().unwrap_or("FFFFFF"),
+            &format!("<w:p><w:r><w:t xml:space=\"preserve\">{escaped}</w:t></w:r></w:p>"),
+        ),
     );
     Ok(xml.into_bytes())
+}
+
+fn authored_text_box_fallback(
+    drawing_id: u32,
+    width: Length,
+    height: Length,
+    rotation_degrees: f64,
+    vml_direction: &str,
+    vml_fill: &str,
+    paragraphs: &str,
+) -> String {
+    format!(
+        concat!(
+            "<mc:Fallback><w:pict>",
+            "<v:shapetype id=\"rdocx-textbox-type-{drawing_id}\" coordsize=\"21600,21600\" ",
+            "o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/>",
+            "<v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>",
+            "<v:shape id=\"rdocx-textbox-{drawing_id}\" type=\"#rdocx-textbox-type-{drawing_id}\" ",
+            "style=\"position:absolute;width:{width_pt}pt;height:{height_pt}pt;rotation:{rotation_degrees}\" ",
+            "fillcolor=\"#{vml_fill}\"><v:textbox style=\"{vml_direction}\"><w:txbxContent>{paragraphs}",
+            "</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback>"
+        ),
+        drawing_id = drawing_id,
+        width_pt = width.to_pt(),
+        height_pt = height.to_pt(),
+        rotation_degrees = rotation_degrees,
+        vml_fill = vml_fill,
+        vml_direction = vml_direction,
+        paragraphs = paragraphs,
+    )
+}
+
+fn compatible_vml_position(anchor: PictureAnchor) -> Result<String> {
+    if anchor.horizontal_relative_from != DrawingHorizontalRelativeFrom::Page
+        || anchor.vertical_relative_from != DrawingVerticalRelativeFrom::Page
+        || anchor.horizontal_alignment.is_some()
+        || anchor.vertical_alignment.is_some()
+        || anchor.wrap != DrawingWrap::None
+        || [
+            anchor.distance_top,
+            anchor.distance_bottom,
+            anchor.distance_left,
+            anchor.distance_right,
+        ]
+        .into_iter()
+        .any(|distance| distance.to_emu() != 0)
+        || anchor.behind_text
+        || anchor.relative_height != 0
+    {
+        return Err(Error::Other("compatible drawing requires an unaligned page anchor with no wrap distances or layering overrides".into()));
+    }
+    Ok(format!(
+        "position:absolute;margin-left:{}pt;margin-top:{}pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;mso-wrap-style:none;z-index:1;",
+        anchor.horizontal_offset.to_pt(),
+        anchor.vertical_offset.to_pt(),
+    ))
+}
+
+fn compatible_vml_color(fill: Option<&oxml_drawing::fill::Fill>) -> Result<String> {
+    use oxml_drawing::color::ColorChoice;
+    use oxml_drawing::fill::Fill;
+
+    if let Some(Fill::Solid(solid)) = fill
+        && let Some(ColorChoice::Srgb { value, .. }) = &solid.color
+    {
+        let mut modeled = oxml_drawing::fill::SolidFill::default();
+        modeled.color = Some(ColorChoice::srgb(*value));
+        if *solid == modeled {
+            return Ok(format!("#{value}"));
+        }
+    }
+    Err(Error::Other(
+        "compatible rectangle requires explicit solid sRGB paint".into(),
+    ))
+}
+
+fn compatible_rectangle_paint(shape: &DrawingShape) -> Result<(String, String, f64)> {
+    let xfrm = shape.transform;
+    xfrm.checked_xml(1)?;
+    let Some(line) = &shape.line else {
+        return Err(Error::Other(
+            "compatible rectangle requires an explicit outline".into(),
+        ));
+    };
+    let Some(width) = line.width.filter(|width| *width > 0) else {
+        return Err(Error::Other(
+            "compatible rectangle requires a positive outline width".into(),
+        ));
+    };
+    let mut modeled_line = oxml_drawing::line::CT_LineProperties::default();
+    modeled_line.width = Some(width);
+    modeled_line.fill = line.fill.clone();
+    if shape.preset.preset != "rect"
+        || !shape.preset.adjust_values().is_empty()
+        || shape.outer_shadow.is_some()
+        || xfrm.rotation != 0
+        || xfrm.flip_horizontal
+        || xfrm.flip_vertical
+        || *line != modeled_line
+    {
+        return Err(Error::Other(
+            "compatible rectangle requires an unrotated rectangle and a basic solid outline".into(),
+        ));
+    }
+    let fill = compatible_vml_color(shape.fill.as_ref())?;
+    let stroke = compatible_vml_color(line.fill.as_ref())?;
+    Ok((fill, stroke, Length::emu(i64::from(width)).to_pt()))
+}
+
+fn compatible_rectangle_fallback(
+    shape: &DrawingShape,
+    id: u32,
+    frame: &PictureOptions,
+) -> Result<String> {
+    let anchor = frame
+        .anchor
+        .ok_or_else(|| Error::Other("compatible rectangle requires a page anchor".into()))?;
+    let style = compatible_vml_position(anchor)?;
+    let (fill, stroke, width) = compatible_rectangle_paint(shape)?;
+    Ok(format!(
+        "<mc:Fallback xmlns:mc=\"{MC_NS}\" xmlns:w=\"{W_NS}\" xmlns:v=\"urn:schemas-microsoft-com:vml\"><w:pict><v:rect id=\"rdocx-fallback-{id}\" style=\"{style}width:{}pt;height:{}pt\" fillcolor=\"{fill}\" strokecolor=\"{stroke}\" strokeweight=\"{}pt\"/></w:pict></mc:Fallback>",
+        frame.width.to_pt(),
+        frame.height.to_pt(),
+        width,
+    ))
+}
+
+fn compatible_text_box_fallback(
+    text_box: &DrawingTextBox,
+    id: u32,
+    frame: &PictureOptions,
+) -> Result<String> {
+    text_box.transform.checked_xml(1)?;
+    if text_box.transform.flip_horizontal || text_box.transform.flip_vertical {
+        return Err(Error::Other(
+            "compatible text box does not support flipped text".into(),
+        ));
+    }
+    let position = frame
+        .anchor
+        .map(compatible_vml_position)
+        .transpose()?
+        .unwrap_or_default();
+    let body = text_box.paragraph_xml()?;
+    let body = std::str::from_utf8(&body).map_err(|error| Error::Other(error.to_string()))?;
+    let fallback = authored_text_box_fallback(
+        id,
+        frame.width,
+        frame.height,
+        f64::from(text_box.transform.rotation) / 60_000.0,
+        "layout-flow:horizontal",
+        "FFFFFF",
+        body,
+    );
+    Ok(fallback
+        .replacen(
+            "<mc:Fallback>",
+            &format!("<mc:Fallback xmlns:mc=\"{MC_NS}\" xmlns:w=\"{W_NS}\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">"),
+            1,
+        )
+        .replacen("position:absolute;", &position, 1)
+        .replacen("fillcolor=\"#FFFFFF\"","filled=\"f\" stroked=\"f\"", 1))
+}
+
+fn accepted_drawing_alternate(
+    paragraph: &CT_P,
+    mut ordinal: usize,
+) -> Result<(&[u8], &CT_Drawing)> {
+    for path in paragraph.accepted_run_paths() {
+        let Some(run) = paragraph.accepted_run(&path) else {
+            continue;
+        };
+        let mut occurrences = Vec::new();
+        let mut alternates = run.alt_drawings.iter();
+        let skip_alternates = vec![true; run.alt_drawings.len()];
+        let mut legacy = run
+            .legacy_drawings_with_source_slots_excluding_alt(&skip_alternates)
+            .into_iter()
+            .peekable();
+        for (slot, (position, raw)) in run
+            .extra_xml_positions
+            .iter()
+            .copied()
+            .zip(&run.extra_xml)
+            .enumerate()
+        {
+            if CT_R::raw_child_has_alternate_content_drawing(position) {
+                let drawing = alternates.next().ok_or_else(|| {
+                    Error::Other("drawing alternate source could not be correlated".into())
+                })?;
+                occurrences.push((
+                    CT_R::raw_child_position(position),
+                    Some((raw.as_slice(), drawing)),
+                ));
+            }
+            while legacy
+                .peek()
+                .is_some_and(|(legacy_slot, _, _)| *legacy_slot == slot)
+            {
+                if let Some((_, boundary, _)) = legacy.next() {
+                    occurrences.push((boundary, None));
+                }
+            }
+        }
+        occurrences.extend(
+            run.content
+                .iter()
+                .enumerate()
+                .filter_map(|(index, content)| {
+                    matches!(content, RunContent::Drawing(_))
+                        .then_some((index + usize::from(run.properties.is_some()), None))
+                }),
+        );
+        occurrences.sort_by_key(|(position, _)| *position);
+        if ordinal < occurrences.len() {
+            return occurrences[ordinal].1.ok_or_else(|| {
+                Error::Other("selected drawing does not have a modeled alternate branch".into())
+            });
+        }
+        ordinal -= occurrences.len();
+    }
+    Err(Error::Other(
+        "drawing fallback ordinal is out of range".into(),
+    ))
+}
+
+enum DrawingFallbackSource {
+    Rectangle(Range<usize>),
+    TextStory {
+        interior: Range<usize>,
+        canonical_word_bound: bool,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum FallbackStoryNode {
+    Paragraph,
+    ParagraphProperties,
+    Run,
+    RunProperties,
+    Text,
+    Property,
+}
+
+fn typed_fallback_story_node(
+    parent: Option<FallbackStoryNode>,
+    element: &BytesStart<'_>,
+    resolver: &quick_xml::name::NamespaceResolver,
+) -> Result<FallbackStoryNode> {
+    use FallbackStoryNode::*;
+    let unsupported = || {
+        Error::Other(
+            "fallback text story contains content outside the typed paragraph model".into(),
+        )
+    };
+    let name = element.local_name();
+    let (node, word_attributes): (_, &[&[u8]]) = match (parent, name.as_ref()) {
+        (None, b"p") => (Paragraph, &[]),
+        (Some(Paragraph), b"pPr") => (ParagraphProperties, &[]),
+        (Some(ParagraphProperties), b"jc") => (Property, &[b"val"]),
+        (Some(Paragraph), b"r") => (Run, &[]),
+        (Some(Run), b"rPr") => (RunProperties, &[]),
+        (Some(Run), b"t") => (Text, &[]),
+        (Some(Run), b"tab") => (Property, &[]),
+        (Some(Run), b"br") => (Property, &[b"type"]),
+        (
+            Some(RunProperties),
+            b"b" | b"bCs" | b"i" | b"iCs" | b"u" | b"sz" | b"szCs" | b"color",
+        ) => (Property, &[b"val"]),
+        (Some(RunProperties), b"rFonts") => (Property, &[b"ascii", b"hAnsi", b"eastAsia", b"cs"]),
+        _ => return Err(unsupported()),
+    };
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+        if attribute.key.as_namespace_binding().is_some() {
+            continue;
+        }
+        let (namespace, local) = resolver.resolve_attribute(attribute.key);
+        if matches!(node, Text) && attribute.key.as_ref() == b"xml:space" {
+            if !matches!(attribute.value.as_ref(), b"preserve" | b"default") {
+                return Err(unsupported());
+            }
+        } else if !word_element(&namespace)
+            || !word_attributes.contains(&local.as_ref())
+            || (name.as_ref() == b"br" && attribute.value.as_ref() != b"textWrapping")
+        {
+            return Err(unsupported());
+        }
+    }
+    Ok(node)
+}
+
+fn replace_compatible_rectangle_paint(
+    opening: &[u8],
+    shape: &DrawingShape,
+    frame: &PictureOptions,
+) -> Result<Vec<u8>> {
+    let anchor = frame
+        .anchor
+        .ok_or_else(|| Error::Other("compatible rectangle requires a page anchor".into()))?;
+    compatible_vml_position(anchor)?;
+    let (fill, stroke, width) = compatible_rectangle_paint(shape)?;
+    let mut reader = quick_xml::Reader::from_reader(opening);
+    let event = reader.read_event().map_err(rdocx_oxml::OxmlError::from)?;
+    let (Event::Start(tag) | Event::Empty(tag)) = event else {
+        return Err(Error::Other(
+            "compatible rectangle source opening is missing".into(),
+        ));
+    };
+    for name in ["filled", "stroked"] {
+        if let Some(attribute) = tag
+            .try_get_attribute(name)
+            .map_err(rdocx_oxml::OxmlError::from)?
+            && !matches!(attribute.value.as_ref(), b"t" | b"true" | b"1")
+        {
+            return Err(Error::Other(
+                "compatible rectangle requires enabled fill and outline".into(),
+            ));
+        }
+    }
+    let weight = format!("{width}pt");
+    let edits = [
+        (b"fillcolor".as_slice(), fill.as_bytes()),
+        (b"strokecolor".as_slice(), stroke.as_bytes()),
+        (b"strokeweight".as_slice(), weight.as_bytes()),
+    ];
+    let mut edits = edits.into_iter().map(|(attribute, value)| {
+        story_attribute_value_span(opening, attribute)
+            .map(|(start, end)| (start..end, value))
+            .ok_or_else(|| Error::Other("compatible rectangle requires original explicit fill and outline attributes".into()))
+    }).collect::<Result<Vec<_>>>()?;
+    edits.sort_by_key(|(range, _)| range.start);
+    let mut updated = opening.to_vec();
+    for (range, value) in edits.into_iter().rev() {
+        updated.splice(range, value.iter().copied());
+    }
+    Ok(updated)
+}
+
+fn drawing_fallback_source(
+    alternate: &[u8],
+    inherited: &BTreeMap<String, String>,
+    text_box: bool,
+) -> Result<DrawingFallbackSource> {
+    const VML: &str = "urn:schemas-microsoft-com:vml";
+    let mismatch = || Error::Other("selected drawing lacks a matching modeled VML fallback".into());
+    let mut wrapped = Writer::new(Vec::new());
+    let mut root = BytesStart::new("source");
+    let declarations: Vec<_> = inherited
+        .iter()
+        .map(|(prefix, uri)| {
+            let name = if prefix.is_empty() {
+                "xmlns".to_owned()
+            } else {
+                format!("xmlns:{prefix}")
+            };
+            (name, crate::escape_word_attribute(uri))
+        })
+        .collect();
+    for (name, uri) in &declarations {
+        root.push_attribute((name.as_bytes(), uri.as_bytes()));
+    }
+    wrapped
+        .write_event(Event::Start(root))
+        .map_err(rdocx_oxml::OxmlError::from)?;
+    let prefix = wrapped.get_ref().len();
+    let mut wrapped = wrapped.into_inner();
+    wrapped.extend_from_slice(alternate);
+    wrapped.extend_from_slice(b"</source>");
+    let mut reader = NsReader::from_reader(wrapped.as_slice());
+    let mut depth = 0usize;
+    let mut fallback = false;
+    let mut fallback_seen = false;
+    let mut result = None;
+    let mut pict = false;
+    let mut shape = false;
+    let mut shape_type = false;
+    let mut shape_type_open = false;
+    let mut textbox = false;
+    let mut story = false;
+    let mut story_start = None;
+    let mut story_nodes = Vec::new();
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        let within = |uri: &str| matches!(&namespace, ResolveResult::Bound(bound) if bound.as_ref() == uri.as_bytes());
+        match event {
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let name = element.local_name();
+                let name = name.as_ref();
+                if depth == 1 && !(within(MC_NS) && name == b"AlternateContent") {
+                    return Err(mismatch());
+                }
+                if depth == 2 && within(MC_NS) && name == b"Fallback" {
+                    if fallback_seen || !matches!(event, Event::Start(_)) {
+                        return Err(mismatch());
+                    }
+                    fallback = true;
+                    fallback_seen = true;
+                } else if fallback {
+                    match depth {
+                        3 if within(W_NS)
+                            && name == b"pict"
+                            && !pict
+                            && matches!(event, Event::Start(_)) =>
+                        {
+                            pict = true
+                        }
+                        4 if within(VML)
+                            && text_box
+                            && name == b"shapetype"
+                            && !shape_type
+                            && !shape =>
+                        {
+                            shape_type = true;
+                            shape_type_open = matches!(event, Event::Start(_));
+                        }
+                        4 if within(VML)
+                            && !shape
+                            && (text_box
+                                && name == b"shape"
+                                && matches!(event, Event::Start(_))
+                                || !text_box && name == b"rect") =>
+                        {
+                            shape = true;
+                            if !text_box {
+                                result = Some(DrawingFallbackSource::Rectangle(
+                                    before - prefix..reader.buffer_position() as usize - prefix,
+                                ));
+                            }
+                        }
+                        5.. if shape_type_open => {}
+                        5 if within(VML)
+                            && text_box
+                            && shape
+                            && name == b"textbox"
+                            && !textbox
+                            && matches!(event, Event::Start(_)) =>
+                        {
+                            textbox = true
+                        }
+                        6 if within(W_NS)
+                            && text_box
+                            && textbox
+                            && name == b"txbxContent"
+                            && !story
+                            && matches!(event, Event::Start(_)) =>
+                        {
+                            story = true;
+                            let (word, _) = reader
+                                .resolver()
+                                .resolve_element(quick_xml::name::QName(b"w:p"));
+                            story_start = Some((
+                                reader.buffer_position() as usize - prefix,
+                                matches!(word, ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes()),
+                            ));
+                        }
+                        7.. if story_start.is_some() && within(W_NS) => {
+                            let node = typed_fallback_story_node(
+                                story_nodes.last().copied(),
+                                element,
+                                reader.resolver(),
+                            )?;
+                            if matches!(event, Event::Start(_)) {
+                                story_nodes.push(node);
+                            }
+                        }
+                        _ => return Err(mismatch()),
+                    }
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(tag) => {
+                depth = depth.checked_sub(1).ok_or_else(mismatch)?;
+                let name = tag.local_name();
+                if depth == 4 && within(VML) && name.as_ref() == b"shapetype" {
+                    shape_type_open = false;
+                }
+                if story_start.is_some() && depth >= 7 {
+                    story_nodes.pop();
+                }
+                if depth == 6
+                    && within(W_NS)
+                    && name.as_ref() == b"txbxContent"
+                    && let Some((start, canonical_word_bound)) = story_start.take()
+                {
+                    result = Some(DrawingFallbackSource::TextStory {
+                        interior: start..before - prefix,
+                        canonical_word_bound,
+                    });
+                }
+                if depth == 2 && fallback {
+                    fallback = false;
+                    if !(pict && shape && (!text_box || story)) {
+                        return Err(mismatch());
+                    }
+                }
+            }
+            Event::Text(ref text)
+                if fallback
+                    && !matches!(story_nodes.last(), Some(FallbackStoryNode::Text))
+                    && !text.iter().all(u8::is_ascii_whitespace) =>
+            {
+                return Err(mismatch());
+            }
+            Event::GeneralRef(_) | Event::CData(_)
+                if fallback && !matches!(story_nodes.last(), Some(FallbackStoryNode::Text)) =>
+            {
+                return Err(mismatch());
+            }
+            Event::Comment(_) | Event::PI(_) if story_start.is_some() => return Err(mismatch()),
+            Event::Eof => return result.ok_or_else(mismatch),
+            _ => {}
+        }
+    }
+}
+
+fn existing_compatible_frame(
+    drawing: &CT_Drawing,
+    text_box: bool,
+    requested: DrawingTransform,
+) -> Result<PictureOptions> {
+    use rdocx_oxml::drawing::{ST_RelativeFromH, ST_RelativeFromV, WrapType};
+
+    let mismatch = || {
+        Error::Other(
+            "selected alternate drawing does not match the supported fallback kind and frame"
+                .into(),
+        )
+    };
+    let (id, width, height, anchor, shape) = match (&drawing.inline, &drawing.anchor) {
+        (Some(inline), None) => (
+            inline.doc_pr_id,
+            inline.extent_cx,
+            inline.extent_cy,
+            None,
+            inline.shape.as_ref(),
+        ),
+        (None, Some(anchor)) => {
+            if anchor.pos_h_relative_from != ST_RelativeFromH::Page
+                || anchor.pos_v_relative_from != ST_RelativeFromV::Page
+                || anchor.wrap != WrapType::None
+                || anchor.size_rel_h.is_some()
+                || anchor.size_rel_v.is_some()
+                || anchor.pos_h_pct.is_some()
+                || anchor.pos_v_pct.is_some()
+                || anchor.pos_h_align.is_some()
+                || anchor.pos_v_align.is_some()
+            {
+                return Err(mismatch());
+            }
+            let options = PictureAnchor {
+                horizontal_relative_from: DrawingHorizontalRelativeFrom::Page,
+                horizontal_offset: Length::emu(anchor.pos_h_offset.0),
+                horizontal_alignment: None,
+                vertical_relative_from: DrawingVerticalRelativeFrom::Page,
+                vertical_offset: Length::emu(anchor.pos_v_offset.0),
+                vertical_alignment: None,
+                wrap: DrawingWrap::None,
+                distance_top: Length::emu(anchor.dist_t.0),
+                distance_bottom: Length::emu(anchor.dist_b.0),
+                distance_left: Length::emu(anchor.dist_l.0),
+                distance_right: Length::emu(anchor.dist_r.0),
+                relative_height: anchor.relative_height,
+                behind_text: anchor.behind_doc,
+            };
+            (
+                anchor.doc_pr_id,
+                anchor.extent_cx,
+                anchor.extent_cy,
+                Some(options),
+                anchor.shape.as_ref(),
+            )
+        }
+        _ => return Err(mismatch()),
+    };
+    let shape = shape.ok_or_else(mismatch)?;
+    if shape.preset.as_deref() != Some("rect")
+        || text_box != (shape.text_body.is_some() || !shape.text.is_empty())
+        || id == 0
+    {
+        return Err(mismatch());
+    }
+    let current = shape.xfrm.unwrap_or(rdocx_oxml::drawing::GroupTransform {
+        ext_cx: width,
+        ext_cy: height,
+        ..Default::default()
+    });
+    if requested.x.to_emu() != current.off_x.0
+        || requested.y.to_emu() != current.off_y.0
+        || requested.width.to_emu() != current.ext_cx.0
+        || requested.height.to_emu() != current.ext_cy.0
+        || i64::from(requested.rotation) != current.rot_60k
+        || requested.flip_horizontal != current.flip_h
+        || requested.flip_vertical != current.flip_v
+    {
+        return Err(Error::Other(
+            "fallback replacement must preserve the existing drawing transform".into(),
+        ));
+    }
+    requested.checked_xml(1)?;
+    if let Some(anchor) = anchor {
+        compatible_vml_position(anchor)?;
+    }
+    Ok(PictureOptions {
+        width: Length::emu(width.0),
+        height: Length::emu(height.0),
+        anchor,
+        crop: None,
+        name: None,
+        description: None,
+        title: None,
+        decorative: false,
+    })
+}
+
+impl DrawingTransform {
+    fn checked_xml(self, minimum_extent: i64) -> Result<oxml_drawing::xfrm::CT_Transform2D> {
+        use oxml_drawing::xfrm::{CT_Point2D, CT_PositiveSize2D, CT_Transform2D};
+        let mut transform = CT_Transform2D::default();
+        transform.offset = Some(CT_Point2D {
+            x: checked_drawing_offset(self.x.to_emu())?,
+            y: checked_drawing_offset(self.y.to_emu())?,
+        });
+        if !(0..21_600_000).contains(&self.rotation) {
+            return Err(Error::Other(
+                "drawing rotation must be in 0..=21599999".into(),
+            ));
+        }
+        transform.rotation = oxml_core::units::Angle(self.rotation);
+        transform.flip_horizontal = self.flip_horizontal;
+        transform.flip_vertical = self.flip_vertical;
+        transform.extent = Some(CT_PositiveSize2D {
+            cx: checked_drawing_extent(self.width, minimum_extent)?,
+            cy: checked_drawing_extent(self.height, minimum_extent)?,
+        });
+        Ok(transform)
+    }
+
+    fn map_point(self, x: f64, y: f64) -> oxml_layout::Point {
+        use oxml_layout::{Point, Transform};
+        let w = self.width.to_emu() as f64;
+        let h = self.height.to_emu() as f64;
+        let p = Point {
+            x: if self.flip_horizontal { w - x } else { x },
+            y: if self.flip_vertical { h - y } else { y },
+        };
+        let rotated =
+            Transform::rotate_about(f64::from(self.rotation) / 60_000.0, w / 2.0, h / 2.0).apply(p);
+        Point {
+            x: rotated.x + self.x.to_emu() as f64,
+            y: rotated.y + self.y.to_emu() as f64,
+        }
+    }
+}
+
+fn checked_drawing_extent(length: Length, minimum: i64) -> Result<oxml_core::units::Emu> {
+    let value = length.to_emu();
+    if !(minimum..=i64::from(i32::MAX)).contains(&value) {
+        return Err(Error::Other(format!(
+            "drawing extents must be in {minimum}..=2147483647 EMUs"
+        )));
+    }
+    Ok(oxml_core::units::Emu(value))
+}
+
+fn checked_drawing_offset(value: i64) -> Result<oxml_core::units::Emu> {
+    i32::try_from(value)
+        .map(|value| oxml_core::units::Emu(i64::from(value)))
+        .map_err(|_| Error::Other("drawing offsets must fit in a signed 32-bit EMU".into()))
+}
+
+fn word_drawing_properties(
+    preset: DrawingPreset,
+    transform: DrawingTransform,
+    appearance: PictureAppearance,
+    minimum_extent: i64,
+) -> Result<oxml_drawing::shape_props::CT_ShapeProperties> {
+    // Exercise the existing relationship and appearance admission checks.
+    let checked = styled_picture_properties(
+        &PictureOptions {
+            width: Length::emu(transform.width.to_emu().max(1)),
+            height: Length::emu(transform.height.to_emu().max(1)),
+            crop: None,
+            anchor: None,
+            name: None,
+            description: None,
+            title: None,
+            decorative: false,
+        },
+        appearance,
+    )?;
+    let mut properties = checked.unwrap_or_default();
+    properties.transform = Some(transform.checked_xml(minimum_extent)?);
+    DrawingPreset::new(&preset.preset).map_err(|error| Error::Other(error.to_string()))?;
+    properties.preset_geometry = Some(preset);
+    Ok(properties)
+}
+
+impl DrawingTextBox {
+    fn paragraph_xml(&self) -> Result<Vec<u8>> {
+        let mut writer = Writer::new(Vec::new());
+        if self.paragraphs.is_empty() {
+            CT_P::new().to_xml(&mut writer)?;
+        }
+        for paragraph in &self.paragraphs {
+            let mut block = CT_P::new();
+            let mut target = crate::Paragraph::detached(&mut block);
+            if let Some(alignment) = paragraph.alignment {
+                target.set_alignment(alignment);
+            }
+            for run in &paragraph.runs {
+                let text = match &run.content {
+                    DrawingText::Text(text) => {
+                        oxml_core::xml::reject_non_xml_characters("drawing text", text)?;
+                        if text.contains(['\t', '\r', '\n']) {
+                            return Err(Error::Other(
+                                "drawing text needs an explicit tab or line break".into(),
+                            ));
+                        }
+                        text.as_str()
+                    }
+                    _ => "",
+                };
+                let mut new_run = target.add_run(text);
+                match run.content {
+                    DrawingText::Text(_) => {}
+                    DrawingText::Tab => new_run.add_tab(),
+                    DrawingText::LineBreak => new_run.add_break(crate::BreakKind::Line),
+                }
+                new_run.set_bold_value(run.bold);
+                new_run.set_italic_value(run.italic);
+                if let Some(underline) = run.underline {
+                    new_run.set_underline(underline);
+                }
+                if let Some(font) = &run.font {
+                    oxml_core::xml::reject_non_xml_characters("drawing font", font)?;
+                    new_run.set_font(font);
+                }
+                if let Some(size) = run.size {
+                    if !(0.5..=819.0).contains(&size.to_pt()) {
+                        return Err(Error::Other(
+                            "drawing text size is outside the Word range".into(),
+                        ));
+                    }
+                    new_run.set_size(size.to_pt());
+                }
+                if let Some(color) = &run.color {
+                    if !is_rgb_hex(color) {
+                        return Err(Error::Other(
+                            "drawing text color must have six hexadecimal digits".into(),
+                        ));
+                    }
+                    new_run.set_color(color);
+                }
+            }
+            drop(target);
+            block.to_xml(&mut writer)?;
+        }
+        Ok(writer.into_inner())
+    }
+}
+
+impl DrawingGroup {
+    fn group_transform(&self) -> Result<oxml_drawing::xfrm::CT_Transform2D> {
+        use oxml_drawing::xfrm::{CT_Point2D, CT_PositiveSize2D};
+        let mut transform = self.transform.checked_xml(1)?;
+        transform.child_offset = Some(CT_Point2D {
+            x: checked_drawing_offset(self.child_x.to_emu())?,
+            y: checked_drawing_offset(self.child_y.to_emu())?,
+        });
+        transform.child_extent = Some(CT_PositiveSize2D {
+            cx: checked_drawing_extent(self.child_width, 1)?,
+            cy: checked_drawing_extent(self.child_height, 1)?,
+        });
+        Ok(transform)
+    }
+}
+
+impl DrawingPayload {
+    pub fn shape(shape: DrawingShape) -> Self {
+        Self::Shape(Box::new(shape))
+    }
+
+    pub fn connector(connector: DrawingConnector) -> Self {
+        Self::Connector(Box::new(connector))
+    }
+
+    fn validate(
+        &mut self,
+        keys: &mut HashSet<String>,
+        sites: &HashMap<String, Vec<oxml_layout::Point>>,
+        group_depth: usize,
+        (parent_sx, parent_sy): (f64, f64),
+    ) -> Result<()> {
+        match self {
+            Self::Shape(shape) => {
+                if let Some(key) = &shape.key
+                    && (key.is_empty() || !keys.insert(key.clone()))
+                {
+                    return Err(Error::Other(
+                        "drawing shape key is empty or duplicated".into(),
+                    ));
+                }
+                word_drawing_properties(
+                    shape.preset.clone(),
+                    shape.transform,
+                    PictureAppearance {
+                        fill: shape.fill.clone(),
+                        line: shape.line.clone(),
+                        outer_shadow: shape.outer_shadow.clone(),
+                        ..PictureAppearance::default()
+                    },
+                    1,
+                )?;
+            }
+            Self::TextBox(text_box) => {
+                text_box.transform.checked_xml(1)?;
+                text_box.paragraph_xml()?;
+            }
+            Self::Group(group) => {
+                if group.children.is_empty()
+                    || group_depth >= rdocx_oxml::drawing::MAX_GROUP_SHAPE_DEPTH
+                {
+                    return Err(Error::Other(
+                        "drawing groups require children and allow at most eight nested groups"
+                            .into(),
+                    ));
+                }
+                group.group_transform()?;
+                let sx = group.transform.width.to_pt() * parent_sx / group.child_width.to_pt();
+                let sy = group.transform.height.to_pt() * parent_sy / group.child_height.to_pt();
+                let mut sibling_sites = HashMap::new();
+                for child in &group.children {
+                    if let Self::Shape(shape) = child
+                        && let Some(key) = &shape.key
+                    {
+                        let transform = shape.transform;
+                        transform.checked_xml(1)?;
+                        let points = shape
+                            .preset
+                            .connection_sites((
+                                transform.width.to_emu() as f64 * sx,
+                                transform.height.to_emu() as f64 * sy,
+                            ))
+                            .map_err(|error| Error::Other(error.to_string()))?
+                            .ok_or_else(|| {
+                                Error::Other("drawing shape has an unknown preset".into())
+                            })?;
+                        // Presets are laid out at their displayed aspect ratio. Map
+                        // each evaluated site back to local axes before the flip and
+                        // rotation so the cached attachment uses group coordinates.
+                        let points = points
+                            .into_iter()
+                            .map(|(x, y)| transform.map_point(x / sx, y / sy))
+                            .collect();
+                        sibling_sites.insert(key.clone(), points);
+                    }
+                }
+                for child in &mut group.children {
+                    child.validate(keys, &sibling_sites, group_depth + 1, (sx, sy))?;
+                }
+            }
+            Self::Connector(connector) => {
+                let minimum_extent = if group_depth == 0 {
+                    1
+                } else {
+                    connector.preset.minimum_extent()
+                };
+                connector.transform.checked_xml(minimum_extent)?;
+                if connector.transform.width.to_emu() == 0
+                    && connector.transform.height.to_emu() == 0
+                {
+                    return Err(Error::Other("drawing connector endpoints coincide".into()));
+                }
+                if connector.start.is_some() || connector.end.is_some() {
+                    connector.resolve_attachment_points(sites)?;
+                }
+                word_drawing_properties(
+                    DrawingPreset::new(connector.preset.name())
+                        .map_err(|error| Error::Other(error.to_string()))?,
+                    connector.transform,
+                    PictureAppearance {
+                        line: connector.stroke.clone(),
+                        ..PictureAppearance::default()
+                    },
+                    minimum_extent,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn write_word_payload(
+        &self,
+        writer: &mut Writer<Vec<u8>>,
+        identifiers: &mut DocumentIdentifiers,
+        grouped_id: Option<u32>,
+        siblings: &HashMap<&str, u32>,
+    ) -> Result<()> {
+        use std::io::Write as _;
+        if let Self::Group(group) = self {
+            let tag = if grouped_id.is_some() {
+                "wpg:grpSp"
+            } else {
+                "wpg:wgp"
+            };
+            write!(
+                writer.get_mut(),
+                "<{tag} xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+            )?;
+            if let Some(id) = grouped_id {
+                write!(
+                    writer.get_mut(),
+                    "<wpg:cNvPr id=\"{id}\" name=\"Group {id}\"/>"
+                )?;
+            }
+            writer
+                .get_mut()
+                .extend_from_slice(b"<wpg:cNvGrpSpPr/><wpg:grpSpPr>");
+            group
+                .group_transform()?
+                .write_xml(writer)
+                .map_err(|error| Error::Other(error.to_string()))?;
+            writer.get_mut().extend_from_slice(b"</wpg:grpSpPr>");
+            let children = group
+                .children
+                .iter()
+                .map(|child| Ok((child, identifiers.reserve_drawing_id()?)))
+                .collect::<Result<Vec<_>>>()?;
+            let mut local = HashMap::new();
+            for (child, id) in &children {
+                if let Self::Shape(shape) = child
+                    && let Some(key) = &shape.key
+                {
+                    local.insert(key.as_str(), *id);
+                }
+            }
+            for (child, id) in children {
+                child.write_word_payload(writer, identifiers, Some(id), &local)?;
+            }
+            write!(writer.get_mut(), "</{tag}>")?;
+            return Ok(());
+        }
+
+        write!(
+            writer.get_mut(),
+            "<wps:wsp xmlns:wps=\"{}\" xmlns:w=\"{W_NS}\">",
+            drawing_ns::WPS
+        )?;
+        if let Some(id) = grouped_id {
+            write!(
+                writer.get_mut(),
+                "<wps:cNvPr id=\"{id}\" name=\"Drawing {id}\"/>"
+            )?;
+        }
+        let (properties, body) = match self {
+            Self::Shape(shape) => {
+                writer.get_mut().extend_from_slice(b"<wps:cNvSpPr/>");
+                (
+                    word_drawing_properties(
+                        shape.preset.clone(),
+                        shape.transform,
+                        PictureAppearance {
+                            fill: shape.fill.clone(),
+                            line: shape.line.clone(),
+                            outer_shadow: shape.outer_shadow.clone(),
+                            ..PictureAppearance::default()
+                        },
+                        1,
+                    )?,
+                    None,
+                )
+            }
+            Self::TextBox(text_box) => {
+                writer
+                    .get_mut()
+                    .extend_from_slice(b"<wps:cNvSpPr txBox=\"1\"/>");
+                (
+                    word_drawing_properties(
+                        DrawingPreset::new("rect")
+                            .map_err(|error| Error::Other(error.to_string()))?,
+                        text_box.transform,
+                        PictureAppearance {
+                            fill: Some(oxml_drawing::fill::Fill::NoFill(
+                                oxml_drawing::fill::NoFill::default(),
+                            )),
+                            ..PictureAppearance::default()
+                        },
+                        1,
+                    )?,
+                    Some(text_box.paragraph_xml()?),
+                )
+            }
+            Self::Connector(connector) => {
+                writer.get_mut().extend_from_slice(b"<wps:cNvCnPr>");
+                for (tag, endpoint) in [("stCxn", &connector.start), ("endCxn", &connector.end)] {
+                    if let Some(endpoint) = endpoint {
+                        let id = siblings.get(endpoint.key.as_str()).ok_or_else(|| {
+                            Error::Other("connector target is not a sibling".into())
+                        })?;
+                        write!(
+                            writer.get_mut(),
+                            "<a:{tag} id=\"{id}\" idx=\"{}\"/>",
+                            endpoint.site
+                        )?;
+                    }
+                }
+                writer.get_mut().extend_from_slice(b"</wps:cNvCnPr>");
+                (
+                    word_drawing_properties(
+                        DrawingPreset::new(connector.preset.name())
+                            .map_err(|error| Error::Other(error.to_string()))?,
+                        connector.transform,
+                        PictureAppearance {
+                            line: connector.stroke.clone(),
+                            ..PictureAppearance::default()
+                        },
+                        connector.preset.minimum_extent(),
+                    )?,
+                    None,
+                )
+            }
+            Self::Group(_) => unreachable!("group payload already written"),
+        };
+        properties
+            .write_xml_as(writer, "wps:spPr")
+            .map_err(|error| Error::Other(error.to_string()))?;
+        // The native Word shape and connector defaults use different theme
+        // references. Explicit fill and stroke take precedence over these refs.
+        match self {
+            Self::Shape(_) => writer.get_mut().extend_from_slice(concat!(
+                "<wps:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"15000\"/></a:schemeClr></a:lnRef>",
+                "<a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef>",
+                "<a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef>",
+                "<a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></wps:style>"
+            ).as_bytes()),
+            Self::Connector(_) => writer.get_mut().extend_from_slice(concat!(
+                "<wps:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"/></a:lnRef>",
+                "<a:fillRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:fillRef>",
+                "<a:effectRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:effectRef>",
+                "<a:fontRef idx=\"minor\"><a:schemeClr val=\"tx1\"/></a:fontRef></wps:style>"
+            ).as_bytes()),
+            _ => {}
+        }
+        if let Some(body) = body {
+            writer
+                .get_mut()
+                .extend_from_slice(b"<wps:txbx><w:txbxContent>");
+            writer.get_mut().extend(body);
+            writer
+                .get_mut()
+                .extend_from_slice(b"</w:txbxContent></wps:txbx>");
+        }
+        writer
+            .get_mut()
+            .extend_from_slice(b"<wps:bodyPr/></wps:wsp>");
+        Ok(())
+    }
 }
 
 impl HeaderFooterKind {
@@ -1531,6 +3304,878 @@ pub enum StoryPropertyChange {
     Cell(rdocx_oxml::table::CT_TcPr),
     Numbering(Option<(u32, Option<u32>)>),
     Section(CT_SectPr),
+}
+
+/// Frozen facts for one accepted chart drawing in a checked paragraph.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChartOccurrence {
+    pub location: ContentLocation,
+    pub drawing_id: u32,
+    pub relationship_id: String,
+    pub chart_part_name: String,
+    /// XL_CHART_TYPE value, when the imported plot is supported.
+    pub chart_type: Option<i64>,
+    pub kind: Option<ChartKind>,
+    source_stamp: u64,
+}
+
+const WORD_DIAGRAM_DSP_NS: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
+const WORD_DIAGRAM_KEY_NS: &str = "urn:rdocx:diagram";
+const WORD_DIAGRAM_ROLES: [(&str, &str, &str); 5] = [
+    (
+        "data",
+        rel_types::DIAGRAM_DATA,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml",
+    ),
+    (
+        "layout",
+        rel_types::DIAGRAM_LAYOUT,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml",
+    ),
+    (
+        "quickStyle",
+        rel_types::DIAGRAM_QUICK_STYLE,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml",
+    ),
+    (
+        "colors",
+        rel_types::DIAGRAM_COLORS,
+        "application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml",
+    ),
+    (
+        "drawing",
+        rel_types::DIAGRAM_DRAWING,
+        "application/vnd.ms-office.drawingml.diagramDrawing+xml",
+    ),
+];
+
+/// A checked, owned editable diagram template without package ownership.
+#[derive(Debug, Clone)]
+pub struct DiagramTemplate {
+    data: oxml_drawing::diagram::CT_DiagramData,
+    parts: [Vec<u8>; 5],
+    cache_relationship_value: Range<usize>,
+    slots: Vec<DiagramSlot>,
+    source_canvas: Option<(Range<usize>, Option<usize>, i64, i64)>,
+}
+
+/// A Word diagram template, destination size, and ordered caller keys and text.
+#[derive(Debug, Clone)]
+pub struct DiagramSpec {
+    pub template: DiagramTemplate,
+    pub width: Length,
+    pub height: Length,
+    pub nodes: Vec<(String, String)>,
+}
+
+/// A drawing and its visible nodes in one checked physical Word story.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramOccurrence {
+    pub location: ContentLocation,
+    pub drawing_id: u32,
+    pub relationship_id: String,
+    pub nodes: Vec<(String, String)>,
+    relationship_ids: [Option<String>; 4],
+    document_id: u64,
+    source_stamp: Option<u64>,
+    extent: (i64, i64),
+}
+
+#[derive(Debug, Clone)]
+struct DiagramSlot {
+    id: String,
+    key: String,
+    point_open_end: usize,
+    key_value: Option<Range<usize>>,
+    ignorable: Option<Range<usize>>,
+    data_text: DiagramTextSpan,
+    cached_text: Vec<DiagramTextSpan>,
+}
+
+#[derive(Debug, Clone)]
+enum DiagramTextSpan {
+    Text {
+        interior: Range<usize>,
+        opening: Range<usize>,
+        space_value: Option<Range<usize>>,
+    },
+    Empty {
+        insert: usize,
+    },
+}
+
+impl DiagramTextSpan {
+    fn edits(&self, text: &str, edits: &mut Vec<(Range<usize>, Vec<u8>)>) {
+        let xml = quick_xml::escape::escape(text);
+        match self {
+            Self::Text {
+                interior,
+                opening,
+                space_value,
+            } => {
+                edits.push((interior.clone(), xml.as_bytes().to_vec()));
+                if text.trim() != text {
+                    let at = opening.end - 1;
+                    let edit = space_value.as_ref().map_or_else(
+                        || (at..at, b" xml:space=\"preserve\"".to_vec()),
+                        |range| (range.clone(), b"preserve".to_vec()),
+                    );
+                    edits.push(edit);
+                }
+            }
+            Self::Empty { insert } => edits.push((
+                *insert..*insert,
+                format!(
+                    "<a:r xmlns:a=\"{}\"><a:t xml:space=\"preserve\">{xml}</a:t></a:r>",
+                    drawing_ns::A
+                )
+                .into_bytes(),
+            )),
+        }
+    }
+}
+
+struct DiagramXmlElement {
+    parent: Option<usize>,
+    uri: String,
+    name: Vec<u8>,
+    attributes: Vec<DiagramXmlAttribute>,
+    opening: Range<usize>,
+    closing: Option<usize>,
+    has_non_text_content: bool,
+}
+
+struct DiagramXmlAttribute {
+    uri: String,
+    name: Vec<u8>,
+    value: String,
+    span: Range<usize>,
+}
+
+impl DiagramXmlElement {
+    fn attribute(&self, uri: &str, name: &[u8]) -> Option<&DiagramXmlAttribute> {
+        self.attributes
+            .iter()
+            .find(|attr| attr.uri == uri && attr.name == name)
+    }
+
+    fn attr(&self, uri: &str, name: &[u8]) -> Option<&str> {
+        self.attribute(uri, name).map(|attr| attr.value.as_str())
+    }
+}
+
+struct DiagramXml {
+    nodes: Vec<DiagramXmlElement>,
+}
+
+impl DiagramXml {
+    fn parse(xml: &[u8]) -> Result<Self> {
+        oxml_core::xml::validate_strict_xml_1_0(xml)
+            .map_err(|error| Error::Other(format!("invalid diagram XML: {error:?}")))?;
+        let mut reader = NsReader::from_reader(xml);
+        let mut nodes: Vec<DiagramXmlElement> = Vec::new();
+        let mut stack: Vec<usize> = Vec::new();
+        let mut root_seen = false;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let event = reader.read_event().map_err(rdocx_oxml::OxmlError::from)?;
+            let after = reader.buffer_position() as usize;
+            let opening = matches!(event, Event::Start(_));
+            match event {
+                Event::Start(start) | Event::Empty(start) => {
+                    if nodes.len() == 16_384 || stack.len() == 64 {
+                        return Err(word_diagram_error(
+                            "diagram XML exceeds the modeled element bound",
+                        ));
+                    }
+                    if stack.is_empty() && std::mem::replace(&mut root_seen, true) {
+                        return Err(word_diagram_error("diagram XML has multiple roots"));
+                    }
+                    let (namespace, _) = reader.resolver().resolve_element(start.name());
+                    let uri = match namespace {
+                        ResolveResult::Bound(uri) => std::str::from_utf8(uri.as_ref())
+                            .map_err(rdocx_oxml::OxmlError::from)?
+                            .to_owned(),
+                        _ => String::new(),
+                    };
+                    let mut attributes = Vec::new();
+                    for attr in start.attributes() {
+                        let attr = attr.map_err(rdocx_oxml::OxmlError::from)?;
+                        if attr.key.as_namespace_binding().is_some() {
+                            continue;
+                        }
+                        let (ns, local) = reader.resolver().resolve_attribute(attr.key);
+                        let ns = match ns {
+                            ResolveResult::Bound(uri) => std::str::from_utf8(uri.as_ref())
+                                .map_err(rdocx_oxml::OxmlError::from)?
+                                .to_owned(),
+                            _ => String::new(),
+                        };
+                        let value = attr
+                            .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                            .map_err(rdocx_oxml::OxmlError::from)?
+                            .into_owned();
+                        let raw = attr.value.as_ref();
+                        let offset = (raw.as_ptr() as usize)
+                            .checked_sub(xml.as_ptr() as usize)
+                            .filter(|at| *at <= xml.len() && raw.len() <= xml.len() - at)
+                            .ok_or_else(|| {
+                                word_diagram_error("diagram attribute has no source span")
+                            })?;
+                        attributes.push(DiagramXmlAttribute {
+                            uri: ns,
+                            name: local.as_ref().to_vec(),
+                            value,
+                            span: offset..offset + raw.len(),
+                        });
+                    }
+                    let parent = stack.last().copied();
+                    if let Some(parent) = parent {
+                        nodes[parent].has_non_text_content = true;
+                    }
+                    let index = nodes.len();
+                    nodes.push(DiagramXmlElement {
+                        parent,
+                        uri,
+                        name: start.local_name().as_ref().to_vec(),
+                        attributes,
+                        opening: before..after,
+                        closing: None,
+                        has_non_text_content: false,
+                    });
+                    if opening {
+                        stack.push(index);
+                    }
+                }
+                Event::End(_) => {
+                    let index = stack
+                        .pop()
+                        .ok_or_else(|| word_diagram_error("unbalanced diagram XML"))?;
+                    nodes[index].closing = Some(before);
+                }
+                Event::Decl(_)
+                    if before == 0 || (before == 3 && xml.starts_with(b"\xef\xbb\xbf")) => {}
+                Event::Decl(_) | Event::DocType(_) => {
+                    return Err(word_diagram_error(
+                        "invalid diagram XML declaration or document type",
+                    ));
+                }
+                Event::Text(text)
+                    if stack.is_empty() && !text.iter().all(u8::is_ascii_whitespace) =>
+                {
+                    return Err(word_diagram_error(
+                        "unexpected text outside the diagram root",
+                    ));
+                }
+                Event::GeneralRef(_) | Event::CData(_) if stack.is_empty() => {
+                    return Err(word_diagram_error(
+                        "unexpected content outside the diagram root",
+                    ));
+                }
+                Event::Comment(_) | Event::PI(_) => {
+                    if let Some(index) = stack.last() {
+                        nodes[*index].has_non_text_content = true;
+                    }
+                }
+                Event::Eof if root_seen && stack.is_empty() => return Ok(Self { nodes }),
+                Event::Eof => return Err(word_diagram_error("incomplete diagram XML")),
+                _ => {}
+            }
+        }
+    }
+
+    fn children<'a>(
+        &'a self,
+        parent: usize,
+        uri: &'a str,
+        name: &'a [u8],
+    ) -> impl Iterator<Item = usize> + 'a {
+        self.nodes
+            .iter()
+            .enumerate()
+            .skip(parent + 1)
+            .filter_map(move |(index, node)| {
+                (node.parent == Some(parent) && node.uri == uri && node.name == name)
+                    .then_some(index)
+            })
+    }
+
+    fn unique(&self, parent: usize, uri: &str, name: &[u8]) -> Result<usize> {
+        let mut children = self.children(parent, uri, name);
+        let first = children.next();
+        first.filter(|_| children.next().is_none()).ok_or_else(|| {
+            word_diagram_error(format!(
+                "missing or ambiguous diagram {} slot",
+                String::from_utf8_lossy(name)
+            ))
+        })
+    }
+
+    fn text(&self, body: usize) -> Result<DiagramTextSpan> {
+        let paragraph = self.unique(body, drawing_ns::A, b"p")?;
+        let mut runs = self.children(paragraph, drawing_ns::A, b"r");
+        if let Some(run) = runs.next() {
+            if runs.next().is_some()
+                || self
+                    .children(paragraph, drawing_ns::A, b"br")
+                    .next()
+                    .is_some()
+                || self
+                    .children(paragraph, drawing_ns::A, b"fld")
+                    .next()
+                    .is_some()
+            {
+                return Err(word_diagram_error("diagram text requires one editable run"));
+            }
+            let text = &self.nodes[self.unique(run, drawing_ns::A, b"t")?];
+            let closing = text
+                .closing
+                .filter(|_| !text.has_non_text_content)
+                .ok_or_else(|| word_diagram_error("diagram text has no admitted scalar content"))?;
+            return Ok(DiagramTextSpan::Text {
+                interior: text.opening.end..closing,
+                opening: text.opening.clone(),
+                space_value: text
+                    .attribute("http://www.w3.org/XML/1998/namespace", b"space")
+                    .map(|attr| attr.span.clone()),
+            });
+        }
+        let end = self.unique(paragraph, drawing_ns::A, b"endParaRPr")?;
+        if self
+            .children(paragraph, drawing_ns::A, b"br")
+            .next()
+            .is_some()
+            || self
+                .children(paragraph, drawing_ns::A, b"fld")
+                .next()
+                .is_some()
+        {
+            return Err(word_diagram_error(
+                "diagram text contains an unsupported run",
+            ));
+        }
+        Ok(DiagramTextSpan::Empty {
+            insert: self.nodes[end].opening.start,
+        })
+    }
+}
+
+fn next_story_identity() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+fn word_diagram_error(message: impl Into<String>) -> Error {
+    Error::Other(message.into())
+}
+
+impl DiagramTemplate {
+    /// Parse the five complete parts used by the Word diagram bindings.
+    pub fn from_xml_parts(
+        data: &[u8],
+        layout: &[u8],
+        quick_style: &[u8],
+        colors: &[u8],
+        drawing: &[u8],
+    ) -> Result<Self> {
+        use oxml_drawing::diagram::*;
+        Self::from_parts(
+            CT_DiagramData::from_xml(data)?,
+            CT_DiagramLayoutDefinition::from_xml(layout)?,
+            CT_DiagramStyleDefinition::from_xml(quick_style)?,
+            CT_DiagramColorsDefinition::from_xml(colors)?,
+            CT_DiagramDrawing::from_xml(drawing)?,
+        )
+    }
+
+    /// Qualify a complete template from the supported Word list family.
+    pub fn from_parts(
+        data: oxml_drawing::diagram::CT_DiagramData,
+        layout: oxml_drawing::diagram::CT_DiagramLayoutDefinition,
+        quick_style: oxml_drawing::diagram::CT_DiagramStyleDefinition,
+        colors: oxml_drawing::diagram::CT_DiagramColorsDefinition,
+        drawing: oxml_drawing::diagram::CT_DiagramDrawing,
+    ) -> Result<Self> {
+        Self::qualify(data, layout, quick_style, colors, drawing, None)
+    }
+
+    fn from_story_parts(parts: [&[u8]; 5], extent: (i64, i64)) -> Result<Self> {
+        use oxml_drawing::diagram::*;
+        Self::qualify(
+            CT_DiagramData::from_xml(parts[0])?,
+            CT_DiagramLayoutDefinition::from_xml(parts[1])?,
+            CT_DiagramStyleDefinition::from_xml(parts[2])?,
+            CT_DiagramColorsDefinition::from_xml(parts[3])?,
+            CT_DiagramDrawing::from_xml(parts[4])?,
+            Some(extent),
+        )
+    }
+
+    fn qualify(
+        data: oxml_drawing::diagram::CT_DiagramData,
+        layout: oxml_drawing::diagram::CT_DiagramLayoutDefinition,
+        quick_style: oxml_drawing::diagram::CT_DiagramStyleDefinition,
+        colors: oxml_drawing::diagram::CT_DiagramColorsDefinition,
+        drawing: oxml_drawing::diagram::CT_DiagramDrawing,
+        source_extent: Option<(i64, i64)>,
+    ) -> Result<Self> {
+        use oxml_drawing::diagram::DGM_NS;
+        qualify_word_diagram_layout(&layout)?;
+        let parts = [
+            data.to_xml()?,
+            layout.to_xml(),
+            quick_style.to_xml(),
+            colors.to_xml(),
+            drawing.to_xml(),
+        ];
+        let [data_xml, layout_xml, style_xml, colors_xml, cache] =
+            parts.each_ref().map(|part| DiagramXml::parse(part));
+        let (data_xml, layout_xml, style_xml, colors_xml, cache) =
+            (data_xml?, layout_xml?, style_xml?, colors_xml?, cache?);
+        for part in [&data_xml, &layout_xml, &style_xml, &colors_xml, &cache] {
+            if part.nodes.iter().any(|node| {
+                node.attributes.iter().any(|attr| {
+                    oxml_core::xml::is_rel_namespace(attr.uri.as_bytes()) && !attr.value.is_empty()
+                })
+            }) {
+                return Err(word_diagram_error(
+                    "diagram template requires a part outside the five diagram roles",
+                ));
+            }
+        }
+        let (_, marker) = rdocx_oxml::drawing::diagram_drawing_relationship_marker(&parts[0])
+            .ok_or_else(|| word_diagram_error("diagram cache extension is absent or ambiguous"))?;
+        let (start, end) = story_attribute_value_span(&parts[0][marker.clone()], b"relId")
+            .ok_or_else(|| word_diagram_error("diagram cache relationship has no source span"))?;
+        let cache_relationship_value = marker.start + start..marker.start + end;
+        let point_list = data_xml.unique(0, DGM_NS, b"ptLst")?;
+        let mut point_xml = HashMap::new();
+        for point in data_xml.children(point_list, DGM_NS, b"pt") {
+            let id = data_xml.nodes[point]
+                .attr("", b"modelId")
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| word_diagram_error("diagram point has no model identity"))?;
+            if point_xml.insert(id, point).is_some() {
+                return Err(word_diagram_error("duplicate diagram point identity"));
+            }
+        }
+        let mut root_points = data.points().iter().filter(|point| matches!(&point.kind, oxml_drawing::diagram::DiagramPointKind::Other(kind) if kind == "doc"));
+        let root = root_points
+            .next()
+            .filter(|_| root_points.next().is_none())
+            .ok_or_else(|| word_diagram_error("diagram must have one document point"))?;
+        let root_props = &data_xml.nodes
+            [data_xml.unique(point_xml[root.model_id.as_str()], DGM_NS, b"prSet")?];
+        for (attribute, identity) in [
+            (b"loTypeId".as_slice(), layout.unique_id.as_deref()),
+            (b"qsTypeId", quick_style.unique_id.as_deref()),
+            (b"csTypeId", colors.unique_id.as_deref()),
+        ] {
+            if identity.is_none_or(str::is_empty) || root_props.attr("", attribute) != identity {
+                return Err(word_diagram_error(
+                    "diagram resource identity does not match its role",
+                ));
+            }
+        }
+        if quick_style.labels.is_empty() || colors.labels.is_empty() {
+            return Err(word_diagram_error(
+                "diagram style and colors need modeled labels",
+            ));
+        }
+        let (slots, anchor) =
+            diagram_word_slots(&data, &data_xml, &point_xml, &cache, &root.model_id)?;
+        let group = rdocx_oxml::drawing::parse_diagram_drawing(&parts[4])?;
+        if group.children.is_empty() {
+            return Err(word_diagram_error("diagram has no modeled cached drawing"));
+        }
+        let frame = (group.ch_ext_cx.0, group.ch_ext_cy.0);
+        let source_canvas = if frame.0 <= 0 || frame.1 <= 0 {
+            let (width, height) = source_extent
+                .filter(|(width, height)| *width > 0 && *height > 0)
+                .ok_or_else(|| {
+                    word_diagram_error("diagram cache has no positive logical canvas")
+                })?;
+            let props = &cache.nodes[anchor];
+            if cache
+                .children(anchor, drawing_ns::A, b"xfrm")
+                .next()
+                .is_some()
+                || props.has_non_text_content
+            {
+                return Err(word_diagram_error(
+                    "diagram cache has an unsupported canvas",
+                ));
+            }
+            Some((props.opening.clone(), props.closing, width, height))
+        } else {
+            None
+        };
+        Ok(Self {
+            data,
+            parts,
+            cache_relationship_value,
+            slots,
+            source_canvas,
+        })
+    }
+
+    /// Number of ordered editable nodes in the template.
+    pub fn node_count(&self) -> usize {
+        self.slots.len()
+    }
+
+    fn nodes(&self) -> Vec<(String, String)> {
+        self.slots
+            .iter()
+            .map(|slot| {
+                let text = self
+                    .data
+                    .points()
+                    .iter()
+                    .find(|point| point.model_id == slot.id)
+                    .and_then(|point| point.text.as_ref())
+                    .map_or_else(String::new, |text| text.plain_text());
+                (slot.key.clone(), text)
+            })
+            .collect()
+    }
+
+    fn edited_parts(
+        &self,
+        replacements: &[(usize, &str, Option<&str>)],
+        cache_relationship: Option<&str>,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
+        let mut typed = self.data.clone();
+        let mut data_edits = Vec::new();
+        let mut drawing_edits = Vec::new();
+        if let Some(id) = cache_relationship {
+            data_edits.push((
+                self.cache_relationship_value.clone(),
+                crate::escape_word_attribute(id).into_bytes(),
+            ));
+        }
+        for &(index, text, key) in replacements {
+            let slot = &self.slots[index];
+            oxml_core::xml::reject_non_xml_characters("diagram node text", text)?;
+            typed.set_node_text(&slot.id, text)?;
+            let value = typed
+                .points()
+                .iter()
+                .find(|point| point.model_id == slot.id)
+                .and_then(|point| point.text.as_ref())
+                .ok_or_else(|| word_diagram_error("selected diagram text disappeared"))?
+                .plain_text();
+            slot.data_text.edits(&value, &mut data_edits);
+            for span in &slot.cached_text {
+                span.edits(&value, &mut drawing_edits);
+            }
+            if let Some(key) = key.filter(|key| *key != slot.key) {
+                let value = crate::escape_word_attribute(key);
+                if let Some(range) = &slot.key_value {
+                    data_edits.push((range.clone(), value.into_bytes()));
+                } else {
+                    let mut suffix = 0;
+                    let prefix = loop {
+                        let prefix = format!("rdxdiag{suffix}");
+                        if !self.parts[0]
+                            .windows(prefix.len())
+                            .any(|bytes| bytes == prefix.as_bytes())
+                        {
+                            break prefix;
+                        }
+                        suffix += 1;
+                    };
+                    let at = slot.point_open_end - 1;
+                    let mut declarations = format!(
+                        " xmlns:{prefix}=\"{WORD_DIAGRAM_KEY_NS}\" {prefix}:key=\"{value}\""
+                    );
+                    if let Some(range) = &slot.ignorable {
+                        data_edits.push((range.end..range.end, format!(" {prefix}").into_bytes()));
+                    } else {
+                        let mc = format!("{prefix}mc");
+                        declarations.push_str(&format!(
+                            " xmlns:{mc}=\"{MC_NS}\" {mc}:Ignorable=\"{prefix}\""
+                        ));
+                    }
+                    data_edits.push((at..at, declarations.into_bytes()));
+                }
+            }
+        }
+        if replacements.iter().any(|(_, _, key)| key.is_some())
+            && let Some((opening, closing, width, height)) = &self.source_canvas
+        {
+            let transform = format!(
+                "<a:xfrm xmlns:a=\"{}\"><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{width}\" cy=\"{height}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{width}\" cy=\"{height}\"/></a:xfrm>",
+                drawing_ns::A
+            );
+            if let Some(end) = closing {
+                drawing_edits.push((*end..*end, transform.into_bytes()));
+            } else {
+                let raw = &self.parts[4][opening.clone()];
+                let name = raw[1..]
+                    .split(|byte| byte.is_ascii_whitespace() || *byte == b'/')
+                    .next()
+                    .ok_or_else(|| word_diagram_error("diagram canvas name is absent"))?;
+                let mut expansion = raw[..raw.len() - 2].to_vec();
+                expansion.extend_from_slice(b">");
+                expansion.extend_from_slice(transform.as_bytes());
+                expansion.extend_from_slice(b"</");
+                expansion.extend_from_slice(name);
+                expansion.extend_from_slice(b">");
+                drawing_edits.push((opening.clone(), expansion));
+            }
+        }
+        let splice = |original: &[u8], mut edits: Vec<(Range<usize>, Vec<u8>)>| {
+            let mut bytes = original.to_vec();
+            edits.sort_by_key(|(span, _)| span.start);
+            for (span, replacement) in edits.into_iter().rev() {
+                bytes.splice(span, replacement);
+            }
+            bytes
+        };
+        Ok((
+            splice(&self.parts[0], data_edits),
+            splice(&self.parts[4], drawing_edits),
+        ))
+    }
+}
+
+fn qualify_word_diagram_layout(
+    layout: &oxml_drawing::diagram::CT_DiagramLayoutDefinition,
+) -> Result<()> {
+    use oxml_drawing::diagram::{DiagramRenderInstruction, DiagramRenderInstructionKind as Kind};
+    fn attr<'a>(node: &'a DiagramRenderInstruction, name: &str) -> Option<&'a str> {
+        node.attributes
+            .iter()
+            .find_map(|(key, value)| (key == name).then_some(value.as_str()))
+    }
+    fn admitted(node: &DiagramRenderInstruction) -> bool {
+        match &node.kind {
+            Kind::Algorithm => {
+                if !matches!(attr(node, "type"), Some("snake" | "tx" | "sp")) {
+                    return false;
+                }
+            }
+            Kind::Parameter => {
+                if !matches!(
+                    (attr(node, "type"), attr(node, "val")),
+                    (Some("grDir"), Some("tL" | "tR"))
+                        | (Some("flowDir"), Some("row"))
+                        | (Some("contDir"), Some("sameDir"))
+                        | (Some("off"), Some("ctr"))
+                ) {
+                    return false;
+                }
+            }
+            Kind::Condition => {
+                if (
+                    attr(node, "func"),
+                    attr(node, "arg"),
+                    attr(node, "op"),
+                    attr(node, "val"),
+                ) != (Some("var"), Some("dir"), Some("equ"), Some("norm"))
+                {
+                    return false;
+                }
+            }
+            Kind::Unsupported(_) => return false,
+            Kind::Shape if !matches!(attr(node, "type"), None | Some("rect")) => return false,
+            _ => {}
+        }
+        node.children.iter().all(admitted)
+    }
+    fn contains_algorithm(node: &DiagramRenderInstruction, algorithm: &str) -> bool {
+        (node.kind == Kind::Algorithm && attr(node, "type") == Some(algorithm))
+            || node
+                .children
+                .iter()
+                .any(|child| contains_algorithm(child, algorithm))
+    }
+    let projection = layout.render_projection();
+    if layout.unique_id.as_deref()
+        != Some("urn:microsoft.com/office/officeart/2005/8/layout/default")
+        || !layout.categories.iter().any(|category| category == "list")
+        || !projection.root.as_ref().is_some_and(|root| {
+            root.kind == Kind::LayoutNode
+                && attr(root, "name") == Some("diagram")
+                && admitted(root)
+                && ["snake", "tx", "sp"]
+                    .into_iter()
+                    .all(|algorithm| contains_algorithm(root, algorithm))
+                && root.children.iter().any(|node| node.kind == Kind::Choose)
+                && root.children.iter().any(|node| {
+                    node.kind == Kind::ForEach
+                        && attr(node, "axis") == Some("ch")
+                        && attr(node, "ptType") == Some("node")
+                        && node.children.iter().any(|child| {
+                            child.kind == Kind::LayoutNode && attr(child, "name") == Some("node")
+                        })
+                })
+        })
+    {
+        return Err(word_diagram_error(
+            "unsupported Word diagram layout program",
+        ));
+    }
+    Ok(())
+}
+
+fn diagram_word_slots(
+    data: &oxml_drawing::diagram::CT_DiagramData,
+    data_xml: &DiagramXml,
+    points: &HashMap<&str, usize>,
+    cache: &DiagramXml,
+    root: &str,
+) -> Result<(Vec<DiagramSlot>, usize)> {
+    use oxml_drawing::diagram::{
+        DGM_NS, DiagramConnectionKind as Connection, DiagramPointKind as Point,
+    };
+    let tree = cache.unique(0, WORD_DIAGRAM_DSP_NS, b"spTree")?;
+    let frame = cache.unique(tree, WORD_DIAGRAM_DSP_NS, b"grpSpPr")?;
+    let mut ids = HashSet::new();
+    let mut data_order = data
+        .points()
+        .iter()
+        .filter(|point| point.kind == Point::Node)
+        .peekable();
+    if data_order.peek().is_none() {
+        return Err(word_diagram_error("diagram has no editable list nodes"));
+    }
+    let mut connections = HashMap::new();
+    let mut presentations = HashMap::new();
+    let mut presentation_parents = HashMap::new();
+    let point_has_kind = |id: &str, kind: &[u8]| {
+        data_xml.nodes[points[id]]
+            .attr("", b"type")
+            .unwrap_or("node")
+            .as_bytes()
+            == kind
+    };
+    for edge in data.connections() {
+        let src = edge.source_id.as_str();
+        let dst = edge.destination_id.as_str();
+        if edge.model_id.is_empty()
+            || points.contains_key(edge.model_id.as_str())
+            || !ids.insert(edge.model_id.as_str())
+            || !points.contains_key(src)
+            || !points.contains_key(dst)
+        {
+            return Err(word_diagram_error(
+                "diagram has missing or duplicate connection identities",
+            ));
+        }
+        let owned = match edge.kind {
+            Connection::ParentOf => {
+                src == root
+                    && point_has_kind(dst, b"node")
+                    && connections.insert(dst, edge.source_order).is_none()
+            }
+            Connection::PresentationOf => {
+                !point_has_kind(src, b"pres")
+                    && point_has_kind(dst, b"pres")
+                    && presentations.insert(dst, src).is_none()
+                    && data_xml.nodes[data_xml.unique(points[dst], DGM_NS, b"prSet")?]
+                        .attr("", b"presAssocID")
+                        == Some(src)
+            }
+            Connection::PresentationParentOf => {
+                point_has_kind(src, b"pres")
+                    && point_has_kind(dst, b"pres")
+                    && presentation_parents.insert(dst, src).is_none()
+            }
+            Connection::Other(_) => false,
+        };
+        if !owned {
+            return Err(word_diagram_error(
+                "diagram connection roles are unsupported or ambiguous",
+            ));
+        }
+    }
+    for &start in presentation_parents.keys() {
+        let mut point = start;
+        for _ in 0..presentation_parents.len() {
+            let Some(next) = presentation_parents.get(point) else {
+                break;
+            };
+            if *next == start {
+                return Err(word_diagram_error(
+                    "diagram presentation connections form a cycle",
+                ));
+            }
+            point = next;
+        }
+    }
+    let mut by_point: HashMap<&str, Vec<DiagramTextSpan>> = HashMap::new();
+    for shape in cache.children(tree, WORD_DIAGRAM_DSP_NS, b"sp") {
+        let model = cache.nodes[shape]
+            .attr("", b"modelId")
+            .ok_or_else(|| word_diagram_error("diagram cache shape lacks a presentation point"))?;
+        let owner = *presentations
+            .get(model)
+            .ok_or_else(|| word_diagram_error("diagram cache shape has no data connection"))?;
+        let point = points[model];
+        let props = &data_xml.nodes[data_xml.unique(point, DGM_NS, b"prSet")?];
+        if data_xml.nodes[point].attr("", b"type") != Some("pres")
+            || props.attr("", b"presAssocID") != Some(owner)
+        {
+            return Err(word_diagram_error(
+                "diagram cache presentation ownership does not match",
+            ));
+        }
+        if data_xml
+            .children(points[owner], DGM_NS, b"t")
+            .next()
+            .is_some()
+        {
+            let body = cache.unique(shape, WORD_DIAGRAM_DSP_NS, b"txBody")?;
+            by_point.entry(owner).or_default().push(cache.text(body)?);
+        }
+    }
+    let mut slots = Vec::new();
+    let mut orders = HashSet::new();
+    let mut seen_keys = HashSet::new();
+    for point in data_order {
+        let id = point.model_id.as_str();
+        let node = &data_xml.nodes[points[id]];
+        let key = node
+            .attr(WORD_DIAGRAM_KEY_NS, b"key")
+            .unwrap_or(id)
+            .to_owned();
+        if key.is_empty()
+            || !seen_keys.insert(key.clone())
+            || point.text.is_none()
+            || !connections
+                .get(id)
+                .is_some_and(|order| orders.insert(*order))
+        {
+            return Err(word_diagram_error(
+                "diagram list node is uneditable or has duplicate identity",
+            ));
+        }
+        let text = data_xml.unique(points[id], DGM_NS, b"t")?;
+        slots.push(DiagramSlot {
+            id: point.model_id.clone(),
+            key,
+            point_open_end: node.opening.end,
+            key_value: node
+                .attribute(WORD_DIAGRAM_KEY_NS, b"key")
+                .map(|attr| attr.span.clone()),
+            ignorable: node
+                .attribute(MC_NS, b"Ignorable")
+                .map(|attr| attr.span.clone()),
+            data_text: data_xml.text(text)?,
+            cached_text: by_point
+                .remove(id)
+                .ok_or_else(|| word_diagram_error("diagram list node has no cached text shape"))?,
+        });
+    }
+    if !by_point.is_empty() {
+        return Err(word_diagram_error(
+            "diagram cache has unsupported editable shapes",
+        ));
+    }
+    Ok((slots, frame))
 }
 
 /// Frozen facts for one admitted physical picture in a checked paragraph.
@@ -9420,6 +12065,7 @@ pub(crate) struct DocumentIdentifiers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IdentifierDefinition {
     Drawing(u32),
+    DrawingChild(u32),
     Bookmark(i32),
     Comment(i32),
     AbstractNumbering(u32),
@@ -9677,6 +12323,9 @@ impl DocumentIdentifiers {
             IdentifierDefinition::Drawing(value) => {
                 *part_drawing_ids.entry(value).or_default() += 1;
             }
+            IdentifierDefinition::DrawingChild(value) => {
+                self.drawing_ids.insert(value);
+            }
             IdentifierDefinition::Bookmark(value) => {
                 if !self.bookmark_ids.insert(value) {
                     *self.repeated_bookmark_ids.entry(value).or_insert(1) += 1;
@@ -9723,6 +12372,26 @@ impl DocumentIdentifiers {
                         ResolveResult::Bound(namespace)
                             if namespace.as_ref() == drawing_ns::WP.as_bytes()
                     );
+                    if local.as_ref() == b"cNvPr"
+                        && categories.contains(&IdentifierXmlCategory::Drawing)
+                        && matches!(
+                            &namespace,
+                            ResolveResult::Bound(namespace)
+                                if namespace.as_ref() == drawing_ns::WPS.as_bytes()
+                                    || namespace.as_ref() == drawing_ns::WPG.as_bytes()
+                        )
+                    {
+                        // Group children keep their source IDs and references.
+                        // Reserve their admitted values without treating them as
+                        // editable wp:docPr drawing slots during publication.
+                        if let Ok(Some(IdentifierDefinition::Drawing(id))) =
+                            Self::scan_xml_id(&reader, element, IdentifierXmlCategory::Drawing)
+                        {
+                            definitions.push(IdentifierDefinition::DrawingChild(id));
+                        }
+                        buffer.clear();
+                        continue;
+                    }
                     let is_word = matches!(
                         &namespace,
                         ResolveResult::Bound(namespace)
@@ -11016,6 +13685,7 @@ fn authored_doc_pr_edits(
         }
         buffer.clear();
     }
+    refresh_authored_watermark_drawing_id(xml, &mut edits)?;
     edits.sort_by_key(|(start, _, _)| *start);
     Ok(edits)
 }
@@ -14431,6 +17101,9 @@ pub struct Document {
     pub(crate) embedded_invalidated_signatures: HashSet<(String, String)>,
     /// Whether retained package signature evidence is known invalid.
     pub(crate) package_signatures_invalidated: bool,
+    story_document_id: u64,
+    /// Live tokens for attachments issued or changed through the checked API.
+    attachment_incarnations: Option<Arc<HashMap<crate::embedded::AttachmentIncarnationKey, u64>>>,
     /// Relationship-resolved glossary and building-block entries.
     pub(crate) glossary: Option<Arc<rdocx_oxml::glossary::CT_GlossaryDocument>>,
     /// Existing glossary relationship target.
@@ -25754,9 +28427,9 @@ fn modeled_word_child(parent: &[u8], child: &[u8]) -> bool {
         b"endnotes" => child == b"endnote",
         b"comments" => child == b"comment",
         b"body" | b"hdr" | b"ftr" | b"footnote" | b"endnote" | b"comment" | b"txbxContent" => {
-            matches!(child, b"p" | b"tbl" | b"sdt" | b"sectPr")
+            matches!(child, b"p" | b"tbl" | b"sdt" | b"sectPr" | b"altChunk")
         }
-        b"tc" => matches!(child, b"tcPr" | b"p" | b"tbl" | b"sdt"),
+        b"tc" => matches!(child, b"tcPr" | b"p" | b"tbl" | b"sdt" | b"altChunk"),
         b"tbl" => matches!(child, b"tblPr" | b"tblGrid" | b"tr" | b"sdt"),
         b"tr" => matches!(child, b"trPr" | b"tc" | b"sdt"),
         b"p" => matches!(
@@ -30672,7 +33345,7 @@ fn fx394_rebuilt_marked_boolean_keeps_the_current_model() {
             "<w:t>drawing owner</w:t>",
             concat!(
                 r#"<mc:AlternateContent xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">"#,
-                r#"<mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>"#,
+                r#"<mc:Choice xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>"#,
                 r#"<wp:docPr id="1" name="kept"/><a:graphic><a:graphicData uri="urn:drawing"/>"#,
                 r#"</a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent>"#,
             ),
@@ -32802,7 +35475,14 @@ fn paired_text_box_projection(
                     && namespace == StoryNamespace::Word
                     && matches!(
                         local,
-                        b"txbxContent" | b"p" | b"tbl" | b"tr" | b"tc" | b"sdt" | b"sdtContent"
+                        b"txbxContent"
+                            | b"p"
+                            | b"tbl"
+                            | b"tr"
+                            | b"tc"
+                            | b"sdt"
+                            | b"sdtContent"
+                            | b"altChunk"
                     );
                 let path = if structural {
                     let parent = paths.iter().rposition(Option::is_some);
@@ -34733,7 +37413,7 @@ fn bind_text_box_source_owners(
             .map_err(|error| Error::Other(format!("text-box owner scan failed: {error}")))?;
         if let Event::Start(element) = event {
             if story_namespace(&namespace) == StoryNamespace::WordDrawing
-                && element.local_name().as_ref() == b"anchor"
+                && matches!(element.local_name().as_ref(), b"anchor" | b"inline")
                 && scope.contains(&before)
             {
                 let end = story_element_end(xml, before)?;
@@ -34745,8 +37425,8 @@ fn bind_text_box_source_owners(
                             && owner.full.end <= end
                     })
                     .collect::<Vec<_>>();
-                // Nested anchors own their own boxes. This anchor's direct box
-                // is the first selected owner in its captured source span.
+                // A nested drawing can own another text box. Match the
+                // outer drawing to the first owner in its captured span.
                 anchors.push((
                     drawing_capture_key(&xml[before..end])?,
                     contained.first().map(|owner| owner.owner_index),
@@ -34953,7 +37633,7 @@ pub(crate) fn prepare_physical_story_projection(
                 .read_event_into(&mut buffer)
                 .map_err(|error| Error::Other(error.to_string()))?;
             if let Event::Start(element) = &event
-                && element.local_name().as_ref() == b"anchor"
+                && matches!(element.local_name().as_ref(), b"anchor" | b"inline")
             {
                 let end = story_element_end(&captured, before)?;
                 let key = &captured[before..end];
@@ -34971,17 +37651,25 @@ pub(crate) fn prepare_physical_story_projection(
         }
         Ok(())
     }
+    fn shape_and_raw(
+        drawing: &mut rdocx_oxml::drawing::CT_Drawing,
+    ) -> Option<(&mut rdocx_oxml::drawing::CT_Shape, Option<&[u8]>)> {
+        if let Some(anchor) = drawing.anchor.as_mut() {
+            Some((anchor.shape.as_mut()?, anchor.raw_xml.as_deref()))
+        } else {
+            let inline = drawing.inline.as_mut()?;
+            Some((inline.shape.as_mut()?, inline.raw_xml.as_deref()))
+        }
+    }
+
     fn drawing(
         value: &mut rdocx_oxml::drawing::CT_Drawing,
         anchors: &mut [(Vec<u8>, Option<usize>, bool)],
     ) -> Result<()> {
-        let Some(anchor) = value.anchor.as_mut() else {
+        let Some((shape, raw)) = shape_and_raw(value) else {
             return Ok(());
         };
-        let Some(shape) = anchor.shape.as_mut() else {
-            return Ok(());
-        };
-        shape.source_text_box_owner = if let Some(raw) = &anchor.raw_xml {
+        shape.source_text_box_owner = if let Some(raw) = raw {
             let key = drawing_capture_key(raw)?;
             anchors
                 .iter_mut()
@@ -35013,10 +37701,8 @@ pub(crate) fn prepare_physical_story_projection(
         selected: &mut rdocx_oxml::drawing::CT_Drawing,
         anchors: &mut [(Vec<u8>, Option<usize>, bool)],
     ) -> Result<()> {
-        let selected_key = selected
-            .anchor
-            .as_ref()
-            .and_then(|anchor| anchor.raw_xml.as_deref())
+        let selected_key = shape_and_raw(selected)
+            .and_then(|(_, raw)| raw)
             .map(drawing_capture_key)
             .transpose()?;
         let captured = drawing_capture_key(raw)?;
@@ -35029,7 +37715,7 @@ pub(crate) fn prepare_physical_story_projection(
                 .read_event_into(&mut buffer)
                 .map_err(|error| Error::Other(error.to_string()))?;
             if let Event::Start(element) = &event
-                && element.local_name().as_ref() == b"anchor"
+                && matches!(element.local_name().as_ref(), b"anchor" | b"inline")
             {
                 let end = story_element_end(&captured, before)?;
                 let key = &captured[before..end];
@@ -35041,11 +37727,7 @@ pub(crate) fn prepare_physical_story_projection(
                         *owner
                     });
                 if !bound && owner.is_some() && selected_key.as_deref() == Some(key) {
-                    if let Some(shape) = selected
-                        .anchor
-                        .as_mut()
-                        .and_then(|anchor| anchor.shape.as_mut())
-                    {
+                    if let Some((shape, _)) = shape_and_raw(selected) {
                         shape.source_text_box_owner = owner;
                         shape_content(shape, anchors)?;
                     }
@@ -35061,12 +37743,7 @@ pub(crate) fn prepare_physical_story_projection(
             }
             buffer.clear();
         }
-        if !bound
-            && let Some(shape) = selected
-                .anchor
-                .as_mut()
-                .and_then(|anchor| anchor.shape.as_mut())
-        {
+        if !bound && let Some((shape, _)) = shape_and_raw(selected) {
             shape.source_text_box_owner = None;
         }
         Ok(())
@@ -42456,6 +45133,8 @@ impl Document {
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated: false,
+            story_document_id: next_story_identity(),
+            attachment_incarnations: None,
             glossary: None,
             glossary_part_name: None,
             glossary_dirty: false,
@@ -42746,6 +45425,8 @@ impl Document {
             comments_extended_owned: self.comments_extended_owned,
             embedded_invalidated_signatures: self.embedded_invalidated_signatures.clone(),
             package_signatures_invalidated: self.package_signatures_invalidated,
+            story_document_id: self.story_document_id,
+            attachment_incarnations: self.attachment_incarnations.clone(),
             glossary: {
                 #[cfg(debug_assertions)]
                 note_template_comment_work(TemplateCommentWork {
@@ -45158,6 +47839,7 @@ impl Document {
                     let id = reserve_u32(occupied_drawings, 1, "drawing")?;
                     drawing_edits.push((span.start, span.end, id.to_string().into_bytes()));
                 }
+                refresh_authored_watermark_drawing_id(&xml, &mut drawing_edits)?;
             }
             let original_storage = Arc::clone(&xml);
             let mut part_changed = false;
@@ -46832,6 +49514,8 @@ impl Document {
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated,
+            story_document_id: next_story_identity(),
+            attachment_incarnations: None,
             glossary: glossary.map(Arc::new),
             glossary_part_name,
             glossary_dirty: false,
@@ -48774,9 +51458,11 @@ impl Document {
         self,
         body_calculations: Option<&mut BodyItemCalculationFacts>,
     ) -> Result<Self> {
-        let reopened = self.prepare_and_reopen_staged_in(None, body_calculations, None, None)?;
-        reopened.document.finish_namespace_read()?;
-        Ok(reopened)
+        let reopened = self.prepare_and_reopen_staged_in(None, body_calculations, None, None);
+        if let Ok(document) = &reopened {
+            document.document.finish_namespace_read()?;
+        }
+        reopened
     }
 
     fn prepare_and_reopen_staged_in(
@@ -48849,15 +51535,19 @@ impl Document {
     ) -> Result<Self> {
         let in_memory = limits == PackageReadLimits::UNBOUNDED && self.read_package().is_some();
         #[cfg(debug_assertions)]
-        let through_zip = in_memory.then(|| self.clone_for_debug_reference());
+        let through_zip = in_memory.then(|| Box::new(self.clone_for_debug_reference()));
         let reopened = self.reopen_staged(in_memory, limits, capture, table);
         #[cfg(debug_assertions)]
         if let Some(copy) = through_zip {
             let primary_status = capture.map_or(Ok(()), |capture| {
                 capture.check_refusal().map_err(Error::from)
             });
+            // Keep the reference document and result out of the nested observer
+            // frames while the ZIP route parses its complete document body.
             let expected = without_reopen_work(|| {
-                without_staging_work(|| copy.reopen_staged(false, limits, capture, None))
+                without_staging_work(|| {
+                    Box::new((*copy).reopen_staged(false, limits, capture, None))
+                })
             });
             let reference_status = capture.map_or(Ok(()), |capture| {
                 capture.check_refusal().map_err(Error::from)
@@ -49096,6 +51786,8 @@ impl Document {
         reopened.comments_extended_owned = comments_extended_owned;
         reopened.embedded_invalidated_signatures = embedded_invalidated_signatures;
         reopened.package_signatures_invalidated = package_signatures_invalidated;
+        reopened.story_document_id = self.story_document_id;
+        reopened.attachment_incarnations = self.attachment_incarnations;
         let mut group_copies = self.group_copies;
         group_copies.absorb(reopened.group_copies);
         reopened.group_copies = group_copies;
@@ -53170,11 +55862,16 @@ impl Document {
         rel_type: &str,
         target_part: &str,
     ) -> Result<String> {
-        let id = self.add_internal_relationship_checked(
-            owner,
-            rel_type,
-            &relative_target(owner, target_part),
-        )?;
+        self.add_authored_story_relationship(owner, rel_type, &relative_target(owner, target_part))
+    }
+
+    fn add_authored_story_relationship(
+        &mut self,
+        owner: &str,
+        rel_type: &str,
+        target: &str,
+    ) -> Result<String> {
+        let id = self.add_internal_relationship_checked(owner, rel_type, target)?;
         if owner != self.doc_part_name {
             Arc::make_mut(&mut self.identifiers)
                 .authored_story_relationship_ids
@@ -53272,46 +55969,62 @@ impl Document {
         width: Length,
         height: Length,
     ) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        let owner = candidate.doc_part_name.clone();
+        let (run, _, _) = candidate.stage_chart_package(&owner, source, width, height)?;
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(run);
+        candidate
+            .document
+            .body
+            .content
+            .push(Arc::new(BodyContent::Paragraph(Box::new(paragraph))));
+        candidate.document.to_xml()?;
+        candidate.invalidate_layout();
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
+
+    fn stage_chart_package(
+        &mut self,
+        owner: &str,
+        source: ChartPackageSource<'_>,
+        width: Length,
+        height: Length,
+    ) -> Result<(CT_R, u32, String)> {
         if width.to_emu() <= 0 || height.to_emu() <= 0 {
             return Err(Error::Other(
                 "chart width and height must be positive".to_owned(),
             ));
         }
 
-        let mut candidate = self.clone_for_staging();
-        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         if matches!(&source, ChartPackageSource::Authored { .. }) {
-            candidate.ensure_authored_chart_theme()?;
+            self.ensure_authored_chart_theme()?;
         }
-        let chart_part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+        let chart_part = Arc::make_mut(&mut self.identifiers).reserve_part_name(
             "/word/charts",
             "chart",
             "xml",
         )?;
-        let workbook_part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+        let workbook_part = Arc::make_mut(&mut self.identifiers).reserve_part_name(
             "/word/embeddings",
             "Workbook",
             "xlsx",
         )?;
-        let document_part = candidate.doc_part_name.clone();
-        let document_relationship_id = candidate
-            .add_relative_internal_relationship_checked(
-                &document_part,
-                rel_types::CHART,
-                &chart_part,
-            )
+        let relationship_id = self
+            .add_relative_internal_relationship_checked(owner, rel_types::CHART, &chart_part)
             .map_err(|error| {
                 Error::Other(format!("chart relationship allocation failed: {error}"))
             })?;
-        let workbook_relationship_id = Arc::make_mut(&mut candidate.identifiers)
+        let workbook_relationship_id = Arc::make_mut(&mut self.identifiers)
             .reserve_relationship_id_checked(&chart_part)
             .map_err(|error| {
                 Error::Other(format!(
                     "chart workbook relationship allocation failed: {error}"
                 ))
             })?;
-        candidate
-            .package
+        self.package
             .get_or_create_part_rels(&chart_part)
             .add_with_id(
                 &workbook_relationship_id,
@@ -53331,9 +56044,20 @@ impl Document {
             }
         };
 
-        let mut inline =
-            CT_Inline::new_chart(&document_relationship_id, width.to_emu(), height.to_emu());
-        inline.doc_pr_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+        self.package.set_part(&chart_part, chart_xml);
+        self.package.set_part(&workbook_part, workbook_bytes);
+        self.package
+            .content_types
+            .add_override(&chart_part, content_types::CHART);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&chart_part);
+        self.package
+            .content_types
+            .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&workbook_part);
+
+        let mut inline = CT_Inline::new_chart(&relationship_id, width.to_emu(), height.to_emu());
+        let drawing_id = Arc::make_mut(&mut self.identifiers).reserve_drawing_id()?;
+        inline.doc_pr_id = drawing_id;
         let drawing = CT_Drawing::inline(inline);
         let run = CT_R {
             alt_drawings: Vec::new(),
@@ -53342,33 +56066,7 @@ impl Document {
             extra_xml: Vec::new(),
             extra_xml_positions: Vec::new(),
         };
-        let mut paragraph = CT_P::new();
-        paragraph.runs.push(run);
-        candidate
-            .document
-            .body
-            .content
-            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
-                paragraph,
-            ))));
-        candidate.document.to_xml()?;
-
-        candidate.package.set_part(&chart_part, chart_xml);
-        candidate.package.set_part(&workbook_part, workbook_bytes);
-        candidate
-            .package
-            .content_types
-            .add_override(&chart_part, content_types::CHART);
-        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&chart_part);
-        candidate
-            .package
-            .content_types
-            .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
-        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&workbook_part);
-
-        candidate.invalidate_layout();
-        self.commit_staged_mutation(candidate);
-        Ok(())
+        Ok((run, drawing_id, relationship_id))
     }
 
     fn ensure_authored_chart_theme(&mut self) -> Result<()> {
@@ -56872,6 +59570,12 @@ impl Document {
             .collect())
     }
 
+    /// Count accepted run boundaries for a namespace-closed story paragraph.
+    #[doc(hidden)]
+    pub fn story_paragraph_run_boundary_count(xml: &[u8]) -> Result<usize> {
+        Ok(CT_P::from_xml_fragment(xml)?.accepted_run_paths().len())
+    }
+
     /// Owned paragraph projection from one source inventory.
     ///
     /// The private source list stays inside this module. Callers receive the
@@ -57506,6 +60210,147 @@ impl Document {
         height: Option<Length>,
         options: Option<PictureOptions>,
     ) -> Result<PictureOccurrence> {
+        self.insert_picture_at_with_appearance(
+            position,
+            image_data,
+            image_filename,
+            width,
+            height,
+            options,
+            None,
+            None,
+        )
+    }
+
+    fn drawing_position_is_in_comments(&self, position: &StoryRunPosition) -> bool {
+        position.location.story.kind == StoryKind::Comment
+            || self.comments_part_name.as_deref() == Some(position.location.story.part_name())
+    }
+
+    /// Atomically insert a picture with explicit dimensions at a checked story boundary.
+    pub fn insert_styled_picture_at(
+        &mut self,
+        position: &StoryRunPosition,
+        image_data: &[u8],
+        image_filename: &str,
+        options: PictureOptions,
+        appearance: PictureAppearance,
+    ) -> Result<PictureOccurrence> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other(
+                "styled pictures cannot be inserted in comments".into(),
+            ));
+        }
+        self.insert_picture_at_with_appearance(
+            position,
+            image_data,
+            image_filename,
+            Some(options.width),
+            Some(options.height),
+            Some(options),
+            Some(appearance),
+            None,
+        )
+    }
+
+    /// Insert SVG with its mandatory PNG preview in the same physical story.
+    pub fn insert_svg_picture_at(
+        &mut self,
+        position: &StoryRunPosition,
+        svg: &[u8],
+        preview_png: &[u8],
+        options: PictureOptions,
+        appearance: PictureAppearance,
+    ) -> Result<PictureOccurrence> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other(
+                "SVG pictures cannot be inserted in comments".into(),
+            ));
+        }
+        validate_svg_picture_source(svg)?;
+        decode_compatibility_png(preview_png)
+            .map_err(|_| Error::Other("SVG pictures require a decodable PNG preview".into()))?;
+        self.insert_picture_at_with_appearance(
+            position,
+            preview_png,
+            "preview.png",
+            Some(options.width),
+            Some(options.height),
+            Some(options),
+            Some(appearance),
+            Some(svg),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_picture_at_with_appearance(
+        &mut self,
+        position: &StoryRunPosition,
+        image_data: &[u8],
+        image_filename: &str,
+        width: Option<Length>,
+        height: Option<Length>,
+        options: Option<PictureOptions>,
+        appearance: Option<PictureAppearance>,
+        svg: Option<&[u8]>,
+    ) -> Result<PictureOccurrence> {
+        let StagedPictureInsertion {
+            candidate,
+            relationship,
+            drawing_id,
+            legacy_ordinal,
+        } = self.stage_picture_insertion(
+            position,
+            image_data,
+            image_filename,
+            width,
+            height,
+            options,
+            appearance,
+            svg,
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let mut inserted = None;
+        for picture in reopened.pictures()? {
+            if picture.location.story.kind != position.location.story.kind
+                || picture.location.story.part_name != position.location.story.part_name
+                || picture.location.story.owner_index != position.location.story.owner_index
+                || picture.location.index_path != position.location.index_path
+            {
+                continue;
+            }
+            let matches = match legacy_ordinal {
+                Some(ordinal) => picture.ordinal == ordinal,
+                None => {
+                    picture.relationship_id == relationship
+                        && drawing_ids_in_xml(&picture.source)?.contains(&drawing_id)
+                }
+            };
+            if matches {
+                inserted = Some(picture);
+                break;
+            }
+        }
+        let picture = inserted
+            .ok_or_else(|| Error::Other("inserted picture occurrence was not projected".into()))?;
+        self.commit_staged_mutation(reopened);
+        Ok(picture)
+    }
+
+    // Finish the paragraph parse and let its intermediates leave the stack
+    // before the staged package runs the complete typed and debug ZIP reopens.
+    #[allow(clippy::too_many_arguments)]
+    fn stage_picture_insertion(
+        &self,
+        position: &StoryRunPosition,
+        image_data: &[u8],
+        image_filename: &str,
+        width: Option<Length>,
+        height: Option<Length>,
+        options: Option<PictureOptions>,
+        appearance: Option<PictureAppearance>,
+        svg: Option<&[u8]>,
+    ) -> Result<StagedPictureInsertion> {
         let format = oxml_media::ImageFormat::sniff(image_data)
             .ok_or_else(|| Error::Other("picture image bytes are unsupported".to_owned()))?;
         if matches!(
@@ -57552,48 +60397,91 @@ impl Document {
         options.width = width;
         options.height = height;
         validate_picture_options(&options)?;
+        let compatibility = appearance.as_ref().and_then(|value| value.compatibility);
+        if svg.is_none()
+            && (compatibility == Some(DrawingCompatibility::ModernWithFallback)
+                || (compatibility.is_some() && format == oxml_media::ImageFormat::Svg))
+        {
+            return Err(Error::Other(
+                "picture compatibility requires the paired SVG and PNG authoring route for SVG or fallback requests".into(),
+            ));
+        }
+        let styled_insertion = appearance.is_some();
+        let allow_overlap = appearance.as_ref().and_then(|value| value.allow_overlap);
+        let layout_in_cell = appearance.as_ref().and_then(|value| value.layout_in_cell);
+        let properties = appearance
+            .map(|value| styled_picture_properties(&options, value))
+            .transpose()?
+            .flatten();
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
         let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
         let original_paragraph = CT_P::from_xml_fragment(snapshot.xml())?;
-        let original = original_paragraph.accepted_view();
-        if position.run_index > original.runs.len() {
-            return Err(Error::Other("picture run boundary is out of range".into()));
-        }
-        let ordinal = original
-            .runs
-            .iter()
-            .take(position.run_index)
-            .flat_map(|run| {
-                run.content
+        let legacy_ordinal = if styled_insertion {
+            if position.run_index > original_paragraph.accepted_run_paths().len() {
+                return Err(Error::Other("picture run boundary is out of range".into()));
+            }
+            None
+        } else {
+            let original = original_paragraph.accepted_view();
+            if position.run_index > original.runs.len() {
+                return Err(Error::Other("picture run boundary is out of range".into()));
+            }
+            Some(
+                original
+                    .runs
                     .iter()
-                    .filter_map(|content| match content {
-                        RunContent::Drawing(drawing) => Some(drawing),
-                        _ => None,
+                    .take(position.run_index)
+                    .flat_map(|run| {
+                        run.content
+                            .iter()
+                            .filter_map(|content| match content {
+                                RunContent::Drawing(drawing) => Some(drawing),
+                                _ => None,
+                            })
+                            .chain(run.alt_drawings.iter())
                     })
-                    .chain(run.alt_drawings.iter())
-            })
-            .filter(|drawing| {
-                drawing
-                    .inline
-                    .as_ref()
-                    .is_some_and(|i| !i.embed_id.is_empty())
-                    || drawing
-                        .anchor
-                        .as_ref()
-                        .is_some_and(|a| !a.embed_id.is_empty())
-            })
-            .count();
+                    .filter(|drawing| {
+                        drawing
+                            .inline
+                            .as_ref()
+                            .is_some_and(|i| !i.embed_id.is_empty())
+                            || drawing
+                                .anchor
+                                .as_ref()
+                                .is_some_and(|a| !a.embed_id.is_empty())
+                    })
+                    .count(),
+            )
+        };
         let relationship = candidate.add_image_relationship_checked(
             position.location.story.part_name(),
             image_data,
             image_filename,
         )?;
-        let drawing = picture_drawing(
-            &relationship,
-            Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
-            &options,
-        );
+        let svg_relationship = svg
+            .map(|bytes| {
+                candidate.add_image_relationship_checked(
+                    position.location.story.part_name(),
+                    bytes,
+                    "image.svg",
+                )
+            })
+            .transpose()?;
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+        let mut drawing = picture_drawing(&relationship, drawing_id, &options);
+        if let Some(value) = layout_in_cell
+            && let Some(anchor) = &mut drawing.anchor
+        {
+            anchor.layout_in_cell = value;
+        }
+        if properties.is_some() || allow_overlap.is_some() || svg_relationship.is_some() {
+            drawing.apply_authored_picture_style(
+                properties.as_ref(),
+                allow_overlap,
+                svg_relationship.as_deref(),
+            )?;
+        }
         let mut paragraph = CT_P::new();
         paragraph.runs.push(CT_R {
             alt_drawings: Vec::new(),
@@ -57604,20 +60492,12 @@ impl Document {
         });
         close_typed_story_drawing_namespaces(&mut paragraph, None)?;
         candidate.insert_story_run_staged(position, paragraph.runs.remove(0))?;
-        let reopened = candidate.prepare_and_reopen_staged()?;
-        let picture = reopened
-            .pictures()?
-            .into_iter()
-            .find(|picture| {
-                picture.location.story.kind == position.location.story.kind
-                    && picture.location.story.part_name == position.location.story.part_name
-                    && picture.location.story.owner_index == position.location.story.owner_index
-                    && picture.location.index_path == position.location.index_path
-                    && picture.ordinal == ordinal
-            })
-            .ok_or_else(|| Error::Other("inserted picture occurrence was not projected".into()))?;
-        self.commit_staged_mutation(reopened);
-        Ok(picture)
+        Ok(StagedPictureInsertion {
+            candidate: Box::new(candidate),
+            relationship,
+            drawing_id,
+            legacy_ordinal,
+        })
     }
 
     /// Insert an inline picture paragraph after checked story content.
@@ -58275,6 +61155,255 @@ impl Document {
         })
     }
 
+    /// Insert a typed Word drawing at a checked story paragraph run boundary.
+    pub fn insert_drawing_at(
+        &mut self,
+        position: &StoryRunPosition,
+        options: DrawingOptions,
+    ) -> Result<()> {
+        let candidate = self.stage_word_drawing(position, options)?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    // Release the parsed and serialized drawing intermediates before the
+    // staged package performs its typed and debug ZIP reopens.
+    fn stage_word_drawing(
+        &self,
+        position: &StoryRunPosition,
+        mut options: DrawingOptions,
+    ) -> Result<Box<Document>> {
+        use std::io::Write;
+
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other(
+                "drawings cannot be inserted in comments".into(),
+            ));
+        }
+        let mut frame = PictureOptions {
+            width: options.width,
+            height: options.height,
+            crop: None,
+            anchor: options.anchor,
+            name: options.name,
+            description: options.description,
+            title: options.title,
+            decorative: options.decorative,
+        };
+        checked_drawing_extent(frame.width, 1)?;
+        checked_drawing_extent(frame.height, 1)?;
+        validate_picture_options(&frame)?;
+        styled_picture_properties(&frame, PictureAppearance::default())?;
+        let root_scale = if let DrawingPayload::Group(group) = &options.payload {
+            group.transform.checked_xml(1)?;
+            (
+                frame.width.to_pt() / group.transform.width.to_pt(),
+                frame.height.to_pt() / group.transform.height.to_pt(),
+            )
+        } else {
+            (1.0, 1.0)
+        };
+        options
+            .payload
+            .validate(&mut HashSet::new(), &HashMap::new(), 0, root_scale)?;
+
+        if options.compatibility == Some(DrawingCompatibility::ModernWithFallback)
+            && !matches!(
+                options.payload,
+                DrawingPayload::Shape(_) | DrawingPayload::TextBox(_)
+            )
+        {
+            return Err(Error::Other("drawing has no modeled VML fallback".into()));
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
+        let original = CT_P::from_xml_fragment(snapshot.xml())?;
+        if position.run_index > original.accepted_run_paths().len() {
+            return Err(Error::Other("drawing run boundary is out of range".into()));
+        }
+
+        let identifiers = Arc::make_mut(&mut candidate.identifiers);
+        let id = identifiers.reserve_drawing_id()?;
+        if frame.name.is_none() {
+            frame.name = Some(format!("Drawing {id}"));
+        }
+        let mut payload = Writer::new(Vec::new());
+        options
+            .payload
+            .write_word_payload(&mut payload, identifiers, None, &HashMap::new())?;
+        let mut paragraph = Writer::new(format!("<w:p xmlns:w=\"{W_NS}\"><w:r>").into_bytes());
+        let text_box = match &options.payload {
+            DrawingPayload::TextBox(text_box) => Some(text_box),
+            _ => None,
+        };
+        let is_group = matches!(&options.payload, DrawingPayload::Group(_));
+        let (prefix, namespace) = if is_group {
+            ("wpg", drawing_ns::WPG)
+        } else {
+            ("wps", drawing_ns::WPS)
+        };
+        write!(
+            paragraph.get_mut(),
+            "<mc:AlternateContent xmlns:mc=\"{MC_NS}\" xmlns:w=\"{W_NS}\" xmlns:{prefix}=\"{namespace}\""
+        )?;
+        if text_box.is_some() {
+            paragraph.get_mut().extend_from_slice(
+                b" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"",
+            );
+        }
+        write!(
+            paragraph.get_mut(),
+            "><mc:Choice Requires=\"{prefix}\"><w:drawing>"
+        )?;
+        picture_drawing("", id, &frame).write_authored_word_payload(
+            &mut paragraph,
+            is_group,
+            &payload.into_inner(),
+        )?;
+        paragraph
+            .get_mut()
+            .extend_from_slice(b"</w:drawing></mc:Choice>");
+        if options.compatibility == Some(DrawingCompatibility::ModernWithFallback) {
+            let fallback = match &options.payload {
+                DrawingPayload::Shape(shape) => compatible_rectangle_fallback(shape, id, &frame)?,
+                DrawingPayload::TextBox(text_box) => {
+                    compatible_text_box_fallback(text_box, id, &frame)?
+                }
+                _ => return Err(Error::Other("drawing has no modeled VML fallback".into())),
+            };
+            paragraph.get_mut().extend(fallback.into_bytes());
+        } else if options.compatibility.is_none()
+            && let Some(text_box) = text_box
+        {
+            let body = text_box.paragraph_xml()?;
+            let body =
+                std::str::from_utf8(&body).map_err(|error| Error::Other(error.to_string()))?;
+            paragraph.get_mut().extend(
+                authored_text_box_fallback(
+                    id,
+                    frame.width,
+                    frame.height,
+                    f64::from(text_box.transform.rotation) / 60_000.0,
+                    "layout-flow:horizontal",
+                    "FFFFFF",
+                    body,
+                )
+                .into_bytes(),
+            );
+        }
+        paragraph
+            .get_mut()
+            .extend_from_slice(b"</mc:AlternateContent></w:r></w:p>");
+        let paragraph = paragraph.into_inner();
+        if !xml_relationship_ids_in_order_with_bindings(&paragraph, &[])?.is_empty() {
+            return Err(Error::Other(
+                "a typed Word drawing cannot reference another package relationship".into(),
+            ));
+        }
+        let mut parsed = CT_P::from_xml_fragment_checked(&paragraph)?;
+        let run = parsed
+            .runs
+            .pop()
+            .ok_or_else(|| Error::Other("drawing run did not reopen".into()))?;
+        if run.alt_drawings.is_empty()
+            && !run
+                .content
+                .iter()
+                .any(|item| matches!(item, RunContent::Drawing(_)))
+        {
+            return Err(Error::Other("drawing payload did not reopen".into()));
+        }
+        candidate.insert_story_run_staged(position, run)?;
+        let story = &position.location.story;
+        if story.part_name == candidate.doc_part_name && story.kind != StoryKind::Body {
+            Arc::make_mut(&mut candidate.identifiers).register_nested_story_drawing(story, id);
+        }
+        Ok(Box::new(candidate))
+    }
+
+    /// Replace the modeled VML branch of one accepted drawing in a physical paragraph.
+    pub fn set_drawing_fallback_at(
+        &mut self,
+        location: &ContentLocation,
+        ordinal: usize,
+        fallback: DrawingFallback,
+    ) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(location)?;
+        let paragraph = CT_P::from_xml_fragment_checked(snapshot.xml())?;
+        let (alternate, drawing) = accepted_drawing_alternate(&paragraph, ordinal)?;
+        let text_box = matches!(fallback, DrawingFallback::TextBox(_));
+        let transform = match &fallback {
+            DrawingFallback::Shape(shape) => shape.transform,
+            DrawingFallback::TextBox(text_box) => text_box.transform,
+        };
+        let frame = existing_compatible_frame(drawing, text_box, transform)?;
+        let (source, _, item, _) = candidate
+            .story_range_paragraph_source_with_calculations(location, false, None, None, None)?;
+        let part = source.part_name.clone();
+        let raw = std::str::from_utf8(&source.xml[item.full.clone()])
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let target =
+            std::str::from_utf8(alternate).map_err(|error| Error::Other(error.to_string()))?;
+        let mut matches = raw.match_indices(target);
+        let offset = matches
+            .next()
+            .map(|(offset, _)| item.full.start + offset)
+            .filter(|_| matches.next().is_none())
+            .ok_or_else(|| {
+                Error::Other("drawing alternate has no unique physical source".into())
+            })?;
+        let inherited = story_namespace_scope_at(&source.xml, offset)?;
+        let (span, replacement) = match (
+            drawing_fallback_source(alternate, &inherited, text_box)?,
+            fallback,
+        ) {
+            (DrawingFallbackSource::Rectangle(span), DrawingFallback::Shape(shape)) => {
+                let opening =
+                    replace_compatible_rectangle_paint(&alternate[span.clone()], &shape, &frame)?;
+                (span, opening)
+            }
+            (
+                DrawingFallbackSource::TextStory {
+                    interior,
+                    canonical_word_bound,
+                },
+                DrawingFallback::TextBox(text_box),
+            ) => {
+                if text_box.transform.flip_horizontal || text_box.transform.flip_vertical {
+                    return Err(Error::Other(
+                        "compatible text box does not support flipped text".into(),
+                    ));
+                }
+                let mut paragraphs = text_box.paragraph_xml()?;
+                if !canonical_word_bound {
+                    let text = std::str::from_utf8(&paragraphs)
+                        .map_err(|error| Error::Other(error.to_string()))?;
+                    paragraphs = text
+                        .replace("<w:p>", &format!("<w:p xmlns:w=\"{W_NS}\">"))
+                        .replace("<w:p/>", &format!("<w:p xmlns:w=\"{W_NS}\"/>"))
+                        .into_bytes();
+                }
+                (interior, paragraphs)
+            }
+            _ => {
+                return Err(Error::Other(
+                    "fallback replacement kind changed during source correlation".into(),
+                ));
+            }
+        };
+        let mut updated = source.xml.to_vec();
+        updated.splice(offset + span.start..offset + span.end, replacement);
+        set_story_source_xml(&mut candidate, &part, updated)?;
+        candidate.invalidate_layout();
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
     /// Append one modeled DrawingML text box with a VML compatibility fallback.
     pub fn add_text_box_to_story(
         &mut self,
@@ -58879,6 +62008,22 @@ impl Document {
         if (width, height) == (picture.width, picture.height) {
             return Ok(());
         }
+        if self
+            .package
+            .content_types
+            .content_type_for(&picture.location.story.part_name)
+            == Some(HeaderFooterKind::Header.content_type())
+            && let Some(watermark) = self
+                .package
+                .get_part(&picture.location.story.part_name)
+                .and_then(qualified_paired_image_watermark)
+            && !picture.source.is_empty()
+            && watermark
+                .windows(picture.source.len())
+                .any(|source| source == picture.source)
+        {
+            return Err(Error::Other(PAIRED_WATERMARK_EDIT.into()));
+        }
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&picture.location.story)?;
@@ -59064,6 +62209,18 @@ impl Document {
         relationship_id: &str,
         image_data: &[u8],
     ) -> Result<()> {
+        if self.package.content_types.content_type_for(owner)
+            == Some(HeaderFooterKind::Header.content_type())
+            && let Some(watermark) = self
+                .package
+                .get_part(owner)
+                .and_then(qualified_paired_image_watermark)
+            && xml_relationship_ids_in_order(watermark)?
+                .iter()
+                .any(|id| id == relationship_id)
+        {
+            return Err(Error::Other(PAIRED_WATERMARK_EDIT.into()));
+        }
         let format = oxml_media::ImageFormat::sniff(image_data).ok_or_else(|| {
             Error::Other("replacement bytes are not a supported image".to_owned())
         })?;
@@ -69320,6 +72477,959 @@ impl Document {
         Ok((location, xml, reference.clone(), part))
     }
 
+    /// Insert an editable chart at a checked accepted-run boundary.
+    pub fn insert_chart_at(
+        &mut self,
+        position: &StoryRunPosition,
+        kind: ChartKind,
+        width: Length,
+        height: Length,
+        data: &ChartData,
+    ) -> Result<ChartOccurrence> {
+        let (candidate, drawing_id, relationship_id) =
+            self.stage_story_chart(position, kind, width, height, data)?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let occurrence =
+            reopened.reopened_story_chart(&position.location, drawing_id, &relationship_id)?;
+        self.commit_staged_mutation(reopened);
+        Ok(occurrence)
+    }
+
+    fn stage_story_chart(
+        &self,
+        position: &StoryRunPosition,
+        kind: ChartKind,
+        width: Length,
+        height: Length,
+        data: &ChartData,
+    ) -> Result<(Box<Self>, u32, String)> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(Error::Other("charts cannot be inserted in comments".into()));
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
+        if position.run_index > Self::story_paragraph_run_boundary_count(snapshot.xml())? {
+            return Err(Error::Other("chart run boundary is out of range".into()));
+        }
+        let story = &position.location.story;
+        let (run, drawing_id, relationship_id) = candidate.stage_chart_package(
+            &story.part_name,
+            ChartPackageSource::Authored { kind, data },
+            width,
+            height,
+        )?;
+        candidate.insert_story_checked_drawing_run(position, run, drawing_id)?;
+        Ok((Box::new(candidate), drawing_id, relationship_id))
+    }
+
+    fn insert_story_checked_drawing_run(
+        &mut self,
+        position: &StoryRunPosition,
+        run: CT_R,
+        drawing_id: u32,
+    ) -> Result<()> {
+        let candidate = self;
+        let story = &position.location.story;
+        let paired = if matches!(story.kind, StoryKind::TextBox | StoryKind::TableCell) {
+            let (source, owner, item, _) = candidate
+                .story_range_paragraph_source_with_calculations(
+                    &position.location,
+                    false,
+                    None,
+                    None,
+                    None,
+                )?;
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+                .map(|ranges| (source.xml.into_owned(), item.full, ranges))
+        } else {
+            None
+        };
+        if let Some((mut source, selected, ranges)) = paired {
+            let mut updates = Vec::with_capacity(ranges.len());
+            for range in ranges {
+                let (inherited, changed) = story_namespace_frames_at(&source, range.start)?;
+                let closed = close_content_fragment_namespaces(
+                    &source[range.clone()],
+                    changed.as_ref().unwrap_or(&inherited),
+                )?;
+                let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+                let mut branch_run = run.clone();
+                if range != selected {
+                    let RunContent::Drawing(drawing) = &mut branch_run.content[0] else {
+                        unreachable!("checked assembly creates one drawing");
+                    };
+                    let inline = drawing
+                        .inline
+                        .as_mut()
+                        .expect("checked assembly creates an inline drawing");
+                    inline.doc_pr_id =
+                        Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+                    if inline.diagram_data_rel_id.is_some()
+                        && let Some(raw) = &mut inline.raw_xml
+                    {
+                        let source = DiagramXml::parse(raw)?;
+                        let doc_pr = &source.nodes[source.unique(0, drawing_ns::WP, b"docPr")?];
+                        let id = doc_pr.attribute("", b"id").ok_or_else(|| {
+                            word_diagram_error("missing diagram drawing ID source")
+                        })?;
+                        raw.splice(id.span.clone(), inline.doc_pr_id.to_string().bytes());
+                    }
+                }
+                paragraph
+                    .insert_accepted_run(position.run_index, branch_run)
+                    .map_err(|error| Error::Other(format!("chart run boundary: {error}")))?;
+                close_typed_story_drawing_namespaces(&mut paragraph, None)?;
+                let fragment =
+                    serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
+                let replacement = place_content_fragment_in_frames(
+                    &source,
+                    &fragment,
+                    inherited,
+                    changed.as_ref(),
+                )?;
+                updates.push((range, replacement));
+            }
+            updates.sort_by_key(|(range, _)| range.start);
+            for (range, replacement) in updates.into_iter().rev() {
+                source.splice(range, replacement);
+            }
+            set_story_source_xml(candidate, &story.part_name, source)?;
+        } else {
+            let mut paragraph = CT_P::new();
+            paragraph.runs.push(run);
+            close_typed_story_drawing_namespaces(&mut paragraph, None)?;
+            candidate.insert_story_run_staged(position, paragraph.runs.remove(0))?;
+        }
+        if story.part_name == candidate.doc_part_name && story.kind != StoryKind::Body {
+            Arc::make_mut(&mut candidate.identifiers)
+                .register_nested_story_drawing(story, drawing_id);
+        }
+        candidate.invalidate_layout();
+        Ok(())
+    }
+
+    /// Insert an editable diagram at a checked accepted-run boundary.
+    pub fn insert_diagram_at(
+        &mut self,
+        position: &StoryRunPosition,
+        spec: &DiagramSpec,
+    ) -> Result<DiagramOccurrence> {
+        let (candidate, drawing_id, data_id) = self.stage_story_diagram(position, spec)?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let occurrence =
+            reopened.reopened_story_diagram(&position.location, drawing_id, &data_id)?;
+        if occurrence.source_stamp.is_none() || occurrence.nodes != spec.nodes {
+            return Err(word_diagram_error(
+                "authored diagram did not reopen with the requested nodes",
+            ));
+        }
+        self.commit_staged_mutation(reopened);
+        Ok(occurrence)
+    }
+
+    fn stage_story_diagram(
+        &self,
+        position: &StoryRunPosition,
+        spec: &DiagramSpec,
+    ) -> Result<(Box<Self>, u32, String)> {
+        if self.drawing_position_is_in_comments(position) {
+            return Err(word_diagram_error(
+                "diagrams cannot be inserted in comments",
+            ));
+        }
+        checked_drawing_extent(spec.width, 1)?;
+        checked_drawing_extent(spec.height, 1)?;
+        if spec.nodes.len() != spec.template.node_count() {
+            return Err(word_diagram_error(
+                "diagram nodes must match the template slot count",
+            ));
+        }
+        let mut keys = HashSet::new();
+        for (key, text) in &spec.nodes {
+            if key.is_empty() || !keys.insert(key) {
+                return Err(word_diagram_error(
+                    "diagram node keys must be unique and nonempty",
+                ));
+            }
+            oxml_core::xml::reject_non_xml_characters("diagram node key", key)?;
+            oxml_core::xml::reject_non_xml_characters("diagram node text", text)?;
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
+        if position.run_index > Self::story_paragraph_run_boundary_count(snapshot.xml())? {
+            return Err(word_diagram_error("diagram run boundary is out of range"));
+        }
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+        // Cached shapes use theme references. A new document needs the standard
+        // theme, while a destination with its own theme keeps that theme.
+        candidate.ensure_authored_chart_theme()?;
+        let owner = &position.location.story.part_name;
+        let mut part_names = Vec::with_capacity(WORD_DIAGRAM_ROLES.len());
+        let mut ids = Vec::with_capacity(WORD_DIAGRAM_ROLES.len());
+        for (stem, role, _) in WORD_DIAGRAM_ROLES {
+            let part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/diagrams",
+                stem,
+                "xml",
+            )?;
+            ids.push(candidate.add_relative_internal_relationship_checked(owner, role, &part)?);
+            part_names.push(part);
+        }
+        let edits: Vec<_> = spec
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(index, (key, text))| (index, text.as_str(), Some(key.as_str())))
+            .collect();
+        let (data, drawing) = spec.template.edited_parts(&edits, Some(&ids[4]))?;
+        if rdocx_oxml::drawing::extract_diagram_drawing_rel_id(&data).as_deref()
+            != Some(ids[4].as_str())
+        {
+            return Err(word_diagram_error(
+                "diagram cache relationship remap did not reopen",
+            ));
+        }
+        let parts = [
+            data,
+            spec.template.parts[1].clone(),
+            spec.template.parts[2].clone(),
+            spec.template.parts[3].clone(),
+            drawing,
+        ];
+        for ((part, bytes), (_, _, content_type)) in
+            part_names.into_iter().zip(parts).zip(WORD_DIAGRAM_ROLES)
+        {
+            candidate.package.set_part(&part, bytes);
+            candidate
+                .package
+                .content_types
+                .add_override(&part, content_type);
+            Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&part);
+        }
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
+        let xml = format!(
+            concat!(
+                "<w:p xmlns:w=\"{w}\"><w:r><w:drawing>",
+                "<wp:inline xmlns:wp=\"{wp}\" xmlns:a=\"{a}\" xmlns:dgm=\"{dgm}\" xmlns:r=\"{r}\">",
+                "<wp:extent cx=\"{width}\" cy=\"{height}\"/><wp:docPr id=\"{id}\" name=\"Diagram {id}\"/>",
+                "<a:graphic><a:graphicData uri=\"{dgm}\"><dgm:relIds r:dm=\"{dm}\" r:lo=\"{lo}\" r:qs=\"{qs}\" r:cs=\"{cs}\"/>",
+                "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+            ),
+            w = W_NS,
+            wp = drawing_ns::WP,
+            a = drawing_ns::A,
+            dgm = oxml_drawing::diagram::DGM_NS,
+            r = drawing_ns::R,
+            width = spec.width.to_emu(),
+            height = spec.height.to_emu(),
+            id = drawing_id,
+            dm = ids[0],
+            lo = ids[1],
+            qs = ids[2],
+            cs = ids[3]
+        );
+        let mut paragraph = CT_P::from_xml_fragment(xml.as_bytes())?;
+        candidate.insert_story_checked_drawing_run(
+            position,
+            paragraph.runs.remove(0),
+            drawing_id,
+        )?;
+        Ok((Box::new(candidate), drawing_id, ids.swap_remove(0)))
+    }
+
+    /// Inventory accepted diagrams, including unsupported imported graphs.
+    pub fn diagrams(&self) -> Result<Vec<DiagramOccurrence>> {
+        let mut diagrams = Vec::new();
+        let mut seen_pairs = HashSet::new();
+        let mut source_owners = HashMap::new();
+        let inventory = self.story_range_paragraph_sources(None)?;
+        for (source_index, _, span, location, xml) in inventory.paragraphs {
+            let occurrences = self.diagram_occurrences_in_paragraph(&location, &xml)?;
+            if occurrences.is_empty() {
+                continue;
+            }
+            let pair = if matches!(
+                location.story.kind,
+                StoryKind::TextBox | StoryKind::TableCell
+            ) {
+                let source = &inventory.sources[source_index];
+                let owners = match source_owners.entry(source_index) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                        scan_story_owners(&source.xml, source.root_kind, false, None)?,
+                    ),
+                };
+                owners
+                    .iter()
+                    .find(|owner| {
+                        owner.kind == location.story.kind
+                            && owner.owner_index == location.story.owner_index
+                    })
+                    .and_then(|owner| {
+                        paired_scoped_ranges(&source.xml, owner, &span, None, None)
+                            .ok()
+                            .flatten()
+                    })
+                    .and_then(|ranges| ranges.iter().map(|range| range.start).min())
+            } else {
+                None
+            };
+            for (ordinal, occurrence) in occurrences.into_iter().enumerate() {
+                if pair.is_none_or(|start| {
+                    seen_pairs.insert((
+                        source_index,
+                        start,
+                        ordinal,
+                        occurrence.relationship_id.clone(),
+                    ))
+                }) {
+                    diagrams.push(occurrence);
+                }
+            }
+        }
+        Ok(diagrams)
+    }
+
+    fn diagram_occurrences_in_paragraph(
+        &self,
+        location: &ContentLocation,
+        xml: &[u8],
+    ) -> Result<Vec<DiagramOccurrence>> {
+        let mut occurrences = Vec::new();
+        let paragraph = CT_P::from_xml_fragment(xml)?;
+        for path in paragraph.accepted_run_paths() {
+            let Some(run) = paragraph.accepted_run(&path) else {
+                continue;
+            };
+            for drawing in run
+                .content
+                .iter()
+                .filter_map(|child| match child {
+                    RunContent::Drawing(drawing) => Some(drawing),
+                    _ => None,
+                })
+                .chain(run.alt_drawings.iter())
+            {
+                let facts = drawing
+                    .inline
+                    .as_ref()
+                    .map(|d| {
+                        (
+                            d.doc_pr_id,
+                            &d.diagram_data_rel_id,
+                            &d.raw_xml,
+                            (d.extent_cx.0, d.extent_cy.0),
+                        )
+                    })
+                    .or_else(|| {
+                        drawing.anchor.as_ref().map(|d| {
+                            (
+                                d.doc_pr_id,
+                                &d.diagram_data_rel_id,
+                                &d.raw_xml,
+                                (d.extent_cx.0, d.extent_cy.0),
+                            )
+                        })
+                    });
+                let Some((drawing_id, Some(data), Some(raw), extent)) = facts else {
+                    continue;
+                };
+                let mut occurrence = DiagramOccurrence {
+                    location: location.clone(),
+                    drawing_id,
+                    relationship_id: data.clone(),
+                    nodes: Vec::new(),
+                    relationship_ids: diagram_word_role_ids(raw).unwrap_or_default(),
+                    document_id: self.story_document_id,
+                    extent,
+                    source_stamp: None,
+                };
+                if let Ok((_, template, stamp)) = self.resolve_word_diagram(&occurrence) {
+                    occurrence.nodes = template.nodes();
+                    occurrence.source_stamp = Some(stamp);
+                }
+                let offset = unique_chart_drawing_offset(xml, raw).unwrap_or(usize::MAX);
+                occurrences.push((offset, occurrence));
+            }
+        }
+        occurrences.sort_by_key(|(offset, _)| *offset);
+        Ok(occurrences
+            .into_iter()
+            .map(|(_, occurrence)| occurrence)
+            .collect())
+    }
+
+    fn resolve_word_diagram(
+        &self,
+        occurrence: &DiagramOccurrence,
+    ) -> Result<([String; 5], DiagramTemplate, u64)> {
+        use std::hash::{Hash, Hasher};
+        let owner = &occurrence.location.story.part_name;
+        let [data_id, lo, qs, cs] = &occurrence.relationship_ids;
+        if data_id.as_deref() != Some(occurrence.relationship_id.as_str()) {
+            return Err(word_diagram_error(
+                "diagram has no uniquely qualified data role",
+            ));
+        }
+        let resolved: Vec<_> = [data_id, lo, qs, cs]
+            .into_iter()
+            .zip(WORD_DIAGRAM_ROLES)
+            .map(|(id, (_, role, mime))| {
+                self.word_chart_related_part(
+                    owner,
+                    id.as_deref()
+                        .ok_or_else(|| word_diagram_error("diagram role is absent"))?,
+                    role,
+                    mime,
+                )
+            })
+            .collect::<Result<_>>()?;
+        let [data, layout, style, colors]: [String; 4] =
+            resolved.try_into().expect("four diagram roles");
+        let data_part = self.package.get_part(&data).expect("resolved diagram data");
+        let drawing_id = rdocx_oxml::drawing::extract_diagram_drawing_rel_id(data_part)
+            .ok_or_else(|| word_diagram_error("diagram cache extension is absent or ambiguous"))?;
+        let drawing = self.word_chart_related_part(
+            owner,
+            &drawing_id,
+            WORD_DIAGRAM_ROLES[4].1,
+            WORD_DIAGRAM_ROLES[4].2,
+        )?;
+        let part_names = [data, layout, style, colors, drawing];
+        let parts = part_names
+            .each_ref()
+            .map(|name| self.package.get_part(name).expect("resolved diagram role"));
+        let template = DiagramTemplate::from_story_parts(parts, occurrence.extent)?;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        (owner, &part_names, parts).hash(&mut hasher);
+        Ok((part_names, template, hasher.finish()))
+    }
+
+    fn reopened_story_diagram(
+        &self,
+        old: &ContentLocation,
+        drawing_id: u32,
+        data_id: &str,
+    ) -> Result<DiagramOccurrence> {
+        for (location, xml) in self.story_range_paragraphs()? {
+            if location.story.kind == old.story.kind
+                && location.story.owner_index == old.story.owner_index
+                && location.story.part_name == old.story.part_name
+                && location.index_path == old.index_path
+            {
+                return self
+                    .diagram_occurrences_in_paragraph(&location, &xml)?
+                    .into_iter()
+                    .find(|diagram| {
+                        diagram.drawing_id == drawing_id && diagram.relationship_id == data_id
+                    })
+                    .ok_or_else(|| word_diagram_error("diagram occurrence is stale or foreign"));
+            }
+        }
+        Err(word_diagram_error("diagram paragraph is stale or foreign"))
+    }
+
+    fn checked_word_diagram(
+        &self,
+        occurrence: &DiagramOccurrence,
+    ) -> Result<([String; 5], DiagramTemplate)> {
+        if occurrence.document_id != self.story_document_id {
+            return Err(word_diagram_error(
+                "diagram occurrence belongs to another document",
+            ));
+        }
+        if self.reopened_story_diagram(
+            &occurrence.location,
+            occurrence.drawing_id,
+            &occurrence.relationship_id,
+        )? != *occurrence
+        {
+            return Err(word_diagram_error("diagram occurrence source changed"));
+        }
+        let (names, template, stamp) = self.resolve_word_diagram(occurrence)?;
+        if occurrence.source_stamp != Some(stamp) {
+            return Err(word_diagram_error("diagram occurrence is not editable"));
+        }
+        Ok((names, template))
+    }
+
+    /// Obtain an owned editable template from a checked diagram occurrence.
+    pub fn diagram_template(&self, occurrence: &DiagramOccurrence) -> Result<DiagramTemplate> {
+        self.checked_word_diagram(occurrence)
+            .map(|(_, template)| template)
+    }
+
+    /// Edit one data node and all of its corresponding cached text in one candidate.
+    pub fn set_diagram_node_text(
+        &mut self,
+        occurrence: &DiagramOccurrence,
+        node_id: &str,
+        text: &str,
+    ) -> Result<DiagramOccurrence> {
+        let (part_names, template) = self.checked_word_diagram(occurrence)?;
+        let index = template
+            .slots
+            .iter()
+            .position(|slot| slot.key == node_id)
+            .ok_or_else(|| word_diagram_error("unknown editable diagram node"))?;
+        if occurrence.nodes[index].1 == text {
+            return Ok(occurrence.clone());
+        }
+        // A shared physical data or drawing part must not change a different occurrence.
+        let selected_parts = [part_identity(&part_names[0]), part_identity(&part_names[4])];
+        let mut incoming = [0; 2];
+        let relationship_groups = std::iter::once(("/", &self.package.package_rels)).chain(
+            self.package
+                .part_rels
+                .iter()
+                .map(|(owner, rels)| (owner.as_str(), rels)),
+        );
+        for (owner, rels) in relationship_groups {
+            for edge in rels
+                .items
+                .iter()
+                .filter(|edge| relationship_is_internal(edge))
+            {
+                let physical = part_identity(&OpcPackage::resolve_rel_target(owner, &edge.target));
+                if let Some(index) = selected_parts.iter().position(|part| part == &physical) {
+                    incoming[index] += 1;
+                }
+            }
+        }
+        let owner = part_identity(&occurrence.location.story.part_name);
+        if incoming != [1, 1]
+            || self.diagrams()?.iter().any(|other| {
+                other != occurrence
+                    && other.relationship_id == occurrence.relationship_id
+                    && part_identity(&other.location.story.part_name) == owner
+            })
+        {
+            return Err(word_diagram_error(
+                "diagram data or cache is shared by another occurrence",
+            ));
+        }
+        let (data, drawing) = template.edited_parts(&[(index, text, None)], None)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        candidate.package.set_part(&part_names[0], data);
+        candidate.package.set_part(&part_names[4], drawing);
+        candidate.invalidate_layout();
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        let updated = reopened.reopened_story_diagram(
+            &occurrence.location,
+            occurrence.drawing_id,
+            &occurrence.relationship_id,
+        )?;
+        if updated.source_stamp.is_none()
+            || updated.nodes.get(index).is_none_or(|pair| pair.1 != text)
+        {
+            return Err(word_diagram_error(
+                "edited diagram did not reopen with the requested text",
+            ));
+        }
+        self.commit_staged_mutation(reopened);
+        Ok(updated)
+    }
+
+    /// List accepted chart occurrences in physical story and source order.
+    pub fn story_charts(&self) -> Result<Vec<ChartOccurrence>> {
+        let mut charts = Vec::new();
+        let mut seen_pairs = HashSet::new();
+        let mut source_owners = HashMap::new();
+        let inventory = self.story_range_paragraph_sources(None)?;
+        for (source_index, _, span, location, xml) in inventory.paragraphs {
+            let occurrences = self.chart_occurrences_in_paragraph(&location, &xml)?;
+            if occurrences.is_empty() {
+                continue;
+            }
+            let pair = if matches!(
+                location.story.kind,
+                StoryKind::TextBox | StoryKind::TableCell
+            ) {
+                let source = &inventory.sources[source_index];
+                let owners = match source_owners.entry(source_index) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                        scan_story_owners(&source.xml, source.root_kind, false, None)?,
+                    ),
+                };
+                owners
+                    .iter()
+                    .find(|owner| {
+                        owner.kind == location.story.kind
+                            && owner.owner_index == location.story.owner_index
+                    })
+                    .and_then(|owner| {
+                        paired_scoped_ranges(&source.xml, owner, &span, None, None)
+                            .ok()
+                            .flatten()
+                    })
+                    .and_then(|ranges| ranges.iter().map(|range| range.start).min())
+            } else {
+                None
+            };
+            for (index, occurrence) in occurrences.into_iter().enumerate() {
+                if pair.is_none_or(|start| {
+                    seen_pairs.insert((
+                        source_index,
+                        start,
+                        index,
+                        occurrence.relationship_id.clone(),
+                    ))
+                }) {
+                    charts.push(occurrence);
+                }
+            }
+        }
+        Ok(charts)
+    }
+
+    fn chart_occurrences_in_paragraph(
+        &self,
+        location: &ContentLocation,
+        xml: &[u8],
+    ) -> Result<Vec<ChartOccurrence>> {
+        let mut charts = Vec::new();
+        for (drawing_id, relationship_id, _) in accepted_story_chart_drawings(xml)? {
+            let chart_part_name = self.word_chart_related_part(
+                &location.story.part_name,
+                &relationship_id,
+                rel_types::CHART,
+                content_types::CHART,
+            )?;
+            let chart = self
+                .package
+                .get_part(&chart_part_name)
+                .expect("resolved chart");
+            let chart_type = oxml_chart::read_chart_type(chart)
+                .map_err(|error| Error::Other(format!("invalid Word chart: {error}")))?;
+            let kind = oxml_chart::read_chart_data(chart)
+                .ok()
+                .map(|(kind, _)| kind);
+            let workbook = oxml_chart::chart_workbook_relationship_id(chart)
+                .ok()
+                .flatten()
+                .and_then(|id| {
+                    self.word_chart_related_part(
+                        &chart_part_name,
+                        &id,
+                        rel_types::PACKAGE,
+                        content_types::EMBEDDED_WORKBOOK,
+                    )
+                    .ok()
+                })
+                .and_then(|part| self.package.get_part(&part));
+            use std::hash::{Hash, Hasher};
+            let mut stamp = std::collections::hash_map::DefaultHasher::new();
+            (chart, workbook).hash(&mut stamp);
+            charts.push(ChartOccurrence {
+                location: location.clone(),
+                drawing_id,
+                relationship_id,
+                chart_part_name,
+                chart_type,
+                kind,
+                source_stamp: stamp.finish(),
+            });
+        }
+        Ok(charts)
+    }
+
+    fn word_chart_related_part(
+        &self,
+        owner: &str,
+        id: &str,
+        relationship_type: &str,
+        content_type: &str,
+    ) -> Result<String> {
+        let mut matches = self
+            .package
+            .get_part_rels(owner)
+            .into_iter()
+            .flat_map(|rels| &rels.items)
+            .filter(|rel| rel.id == id);
+        let relationship = matches
+            .next()
+            .filter(|rel| {
+                rel_types::is_same_relationship_type(&rel.rel_type, relationship_type)
+                    && relationship_is_internal(rel)
+            })
+            .ok_or_else(|| {
+                Error::Other("chart relationship is missing, external or invalid".into())
+            })?;
+        if matches.next().is_some() {
+            return Err(Error::Other("chart relationship is ambiguous".into()));
+        }
+        let target = OpcPackage::resolve_rel_target(owner, &relationship.target);
+        if self.package.content_types.content_type_for(&target) != Some(content_type)
+            || self.package.get_part(&target).is_none()
+        {
+            return Err(Error::Other(
+                "chart relationship target is missing or has the wrong type".into(),
+            ));
+        }
+        Ok(target)
+    }
+
+    fn reopened_story_chart(
+        &self,
+        old: &ContentLocation,
+        drawing_id: u32,
+        relationship_id: &str,
+    ) -> Result<ChartOccurrence> {
+        for (location, xml) in self.story_range_paragraphs()? {
+            if location.story.kind == old.story.kind
+                && location.story.owner_index == old.story.owner_index
+                && location.story.part_name == old.story.part_name
+                && location.index_path == old.index_path
+            {
+                return self
+                    .chart_occurrences_in_paragraph(&location, &xml)?
+                    .into_iter()
+                    .find(|chart| {
+                        chart.drawing_id == drawing_id && chart.relationship_id == relationship_id
+                    })
+                    .ok_or_else(|| Error::Other("reopened chart occurrence was not found".into()));
+            }
+        }
+        Err(Error::Other(
+            "reopened chart paragraph was not found".into(),
+        ))
+    }
+
+    /// Edit only the selected chart and its embedded worksheet, publishing atomically.
+    pub fn set_chart_data(
+        &mut self,
+        occurrence: &ChartOccurrence,
+        data: &ChartData,
+    ) -> Result<ChartOccurrence> {
+        let Some((candidate, relationship_id)) = self.stage_story_chart_data(occurrence, data)?
+        else {
+            return Ok(occurrence.clone());
+        };
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        let current = reopened.reopened_story_chart(
+            &occurrence.location,
+            occurrence.drawing_id,
+            &relationship_id,
+        )?;
+        self.commit_staged_mutation(reopened);
+        Ok(current)
+    }
+
+    fn stage_story_chart_data(
+        &self,
+        occurrence: &ChartOccurrence,
+        data: &ChartData,
+    ) -> Result<Option<(Box<Self>, String)>> {
+        let location = &occurrence.location;
+        let owner_part = &location.story.part_name;
+        if location.story.kind == StoryKind::Comment
+            || self.comments_part_name.as_deref() == Some(owner_part)
+        {
+            return Err(Error::Other("charts cannot be edited in comments".into()));
+        }
+        let snapshot = self.story_range_paragraph_snapshot(location)?;
+        let found = self.chart_occurrences_in_paragraph(location, snapshot.xml())?;
+        if found
+            .iter()
+            .filter(|chart| chart.drawing_id == occurrence.drawing_id)
+            .count()
+            != 1
+            || !found.contains(occurrence)
+        {
+            return Err(Error::Other(
+                "chart occurrence is stale or ambiguous".into(),
+            ));
+        }
+        let chart_part = &occurrence.chart_part_name;
+        let chart = self.package.get_part(chart_part).expect("resolved chart");
+        let workbook_id = oxml_chart::chart_workbook_relationship_id(chart)
+            .map_err(|error| Error::Other(format!("invalid chart workbook reference: {error}")))?
+            .ok_or_else(|| Error::Other("chart has no editable workbook".into()))?;
+        let workbook_part = self.word_chart_related_part(
+            chart_part,
+            &workbook_id,
+            rel_types::PACKAGE,
+            content_types::EMBEDDED_WORKBOOK,
+        )?;
+        let workbook = self
+            .package
+            .get_part(&workbook_part)
+            .expect("resolved workbook");
+        let (new_chart, new_workbook) = oxml_chart::replace_word_chart_data(chart, workbook, data)
+            .map_err(|error| Error::Other(format!("invalid chart data edit: {error}")))?;
+        if new_chart == chart && new_workbook == workbook {
+            return Ok(None);
+        }
+
+        let (source, owner, item, _) =
+            self.story_range_paragraph_source_with_calculations(location, false, None, None, None)?;
+        let ranges = if matches!(
+            location.story.kind,
+            StoryKind::TextBox | StoryKind::TableCell
+        ) {
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+        } else {
+            None
+        }
+        .unwrap_or_else(|| vec![item.full]);
+        let selected_drawings = accepted_story_chart_drawings(snapshot.xml())?;
+        let selected_index = selected_drawings
+            .iter()
+            .position(|(id, _, _)| *id == occurrence.drawing_id)
+            .ok_or_else(|| Error::Other("selected chart drawing disappeared".into()))?;
+        let mut spans = Vec::new();
+        for range in ranges {
+            let scope = story_namespace_scope_at(&source.xml, range.start)?;
+            let closed = close_content_fragment_namespaces(&source.xml[range.clone()], &scope)?;
+            let counterparts = accepted_story_chart_drawings(&closed)?;
+            if counterparts.len() != selected_drawings.len()
+                || counterparts
+                    .iter()
+                    .zip(&selected_drawings)
+                    .any(|((_, relationship, _), (_, expected, _))| relationship != expected)
+            {
+                return Err(Error::Other(
+                    "paired chart relationship order is asymmetric".into(),
+                ));
+            }
+            let (_, _, drawing) = &counterparts[selected_index];
+            let closed_offset = unique_chart_drawing_offset(&closed, drawing)?;
+            let source_offset =
+                range.start + unique_chart_drawing_offset(&source.xml[range], drawing)?;
+            let mut relationship =
+                word_chart_references(&closed)?
+                    .into_iter()
+                    .filter(|reference| {
+                        reference.in_chart_drawing
+                            && reference.relationship_id == occurrence.relationship_id
+                            && reference.value_span.start >= closed_offset
+                            && reference.value_span.end <= closed_offset + drawing.len()
+                    });
+            let span = relationship
+                .next()
+                .filter(|_| relationship.next().is_none())
+                .ok_or_else(|| Error::Other("chart relationship source span is ambiguous".into()))?
+                .value_span;
+            spans.push(
+                source_offset + span.start - closed_offset
+                    ..source_offset + span.end - closed_offset,
+            );
+        }
+        let uses = word_chart_references(&source.xml)?
+            .into_iter()
+            .filter(|reference| reference.relationship_id == occurrence.relationship_id)
+            .count();
+        let shared_id = uses > spans.len();
+        let graph_users = |part: &str| {
+            self.package
+                .part_rels
+                .iter()
+                .flat_map(|(owner, relationships)| {
+                    relationships.items.iter().map(move |rel| (owner, rel))
+                })
+                .filter(|(owner, rel)| {
+                    relationship_is_internal(rel)
+                        && OpcPackage::resolve_rel_target(owner, &rel.target)
+                            .eq_ignore_ascii_case(part)
+                })
+                .count()
+        };
+        let isolate_chart = shared_id || graph_users(chart_part) > 1;
+        let isolate_workbook = isolate_chart || graph_users(&workbook_part) > 1;
+
+        let mut candidate = self.clone_for_staging();
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+        let new_chart_part = if isolate_chart {
+            Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/charts",
+                "chart",
+                "xml",
+            )?
+        } else {
+            chart_part.clone()
+        };
+        let new_workbook_part = if isolate_workbook {
+            Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/embeddings",
+                "Workbook",
+                "xlsx",
+            )?
+        } else {
+            workbook_part
+        };
+        let mut relationships = candidate
+            .package
+            .get_part_rels(chart_part)
+            .cloned()
+            .ok_or_else(|| Error::Other("chart has no workbook relationship graph".into()))?;
+        for relationship in &mut relationships.items {
+            if relationship_is_internal(relationship) {
+                let target = if relationship.id == workbook_id {
+                    new_workbook_part.clone()
+                } else {
+                    let target = OpcPackage::resolve_rel_target(chart_part, &relationship.target);
+                    if !candidate.package.contains_part(&target) {
+                        return Err(Error::Other("chart related part is missing".into()));
+                    }
+                    target
+                };
+                if isolate_chart || relationship.id == workbook_id && isolate_workbook {
+                    relationship.target = relative_target(&new_chart_part, &target);
+                }
+            }
+        }
+        candidate
+            .package
+            .set_part_rels(&new_chart_part, relationships);
+        candidate.package.set_part(&new_chart_part, new_chart);
+        candidate.package.set_part(&new_workbook_part, new_workbook);
+        for (part, kind) in [
+            (&new_chart_part, content_types::CHART),
+            (&new_workbook_part, content_types::EMBEDDED_WORKBOOK),
+        ] {
+            if candidate.package.content_types.content_type_for(part) != Some(kind) {
+                candidate.package.content_types.add_override(part, kind);
+                Arc::make_mut(&mut candidate.identifiers).register_content_type_override(part);
+            }
+        }
+        let relationship_id = if shared_id {
+            let id = candidate.add_relative_internal_relationship_checked(
+                owner_part,
+                rel_types::CHART,
+                &new_chart_part,
+            )?;
+            let mut bytes = source.xml.into_owned();
+            spans.sort_by_key(|span| span.start);
+            for span in spans.into_iter().rev() {
+                bytes.splice(span, id.bytes());
+            }
+            set_story_source_xml(&mut candidate, owner_part, bytes)?;
+            id
+        } else {
+            if isolate_chart {
+                let relationship = candidate
+                    .package
+                    .get_or_create_part_rels(owner_part)
+                    .items
+                    .iter_mut()
+                    .find(|item| item.id == occurrence.relationship_id)
+                    .ok_or_else(|| {
+                        Error::Other("selected chart relationship disappeared".into())
+                    })?;
+                relationship.target = relative_target(owner_part, &new_chart_part);
+            }
+            occurrence.relationship_id.clone()
+        };
+        candidate.invalidate_layout();
+        Ok(Some((Box::new(candidate), relationship_id)))
+    }
+
     /// Owned chart snapshots in direct main-body paragraph and occurrence order.
     /// Related stories, tables and opaque wrappers are outside this finite scope.
     pub fn charts(&self) -> Result<Vec<(Option<i64>, oxml_chart::ChartData)>> {
@@ -70289,6 +74399,41 @@ impl Document {
         Ok(())
     }
 
+    fn stage_compatible_watermark_header(
+        &self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+    ) -> Result<(Box<Document>, StoryId)> {
+        let existing = self.section_story(section_index, HeaderFooterKind::Header, hdr_type)?;
+        let mut candidate = Box::new(if existing.is_none() && hdr_type == HdrFtrType::Even {
+            self.settings_mutation_candidate()?
+        } else {
+            self.clone_for_staging()
+        });
+        let story = if let Some(existing) = existing {
+            existing.story
+        } else {
+            if hdr_type == HdrFtrType::Even {
+                Arc::make_mut(
+                    candidate
+                        .settings
+                        .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+                )
+                .set_even_and_odd_headers(true)?;
+            }
+            candidate.flush_to_package(None)?;
+            let story = candidate.install_empty_section_story(
+                section_index,
+                HeaderFooterKind::Header,
+                hdr_type,
+            )?;
+            candidate.reconcile_comment_removal(self)?;
+            story
+        };
+        candidate.flush_to_package(None)?;
+        Ok((candidate, story))
+    }
+
     /// Set real DrawingML watermark text in one explicit header variant.
     /// Only unchanged API-owned DrawingML is replaced. Opaque edits refuse atomically.
     pub fn set_drawingml_text_watermark_for(
@@ -70299,6 +74444,51 @@ impl Document {
         options: TextWatermarkOptions,
         font_size: Length,
     ) -> Result<()> {
+        let candidate = self.stage_compatible_text_watermark(
+            section_index,
+            hdr_type,
+            text,
+            options,
+            font_size,
+            None,
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    /// Author a scoped text watermark with the selected Word compatibility representation.
+    pub fn set_compatible_text_watermark_for(
+        &mut self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        text: &str,
+        options: TextWatermarkOptions,
+        font_size: Length,
+        compatibility: DrawingCompatibility,
+    ) -> Result<()> {
+        let candidate = self.stage_compatible_text_watermark(
+            section_index,
+            hdr_type,
+            text,
+            options,
+            font_size,
+            Some(compatibility),
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    fn stage_compatible_text_watermark(
+        &self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        text: &str,
+        options: TextWatermarkOptions,
+        font_size: Length,
+        compatibility: Option<DrawingCompatibility>,
+    ) -> Result<Box<Document>> {
         validate_text_watermark_options(&options)?;
         if options.opacity != 0.5 {
             return Err(Error::Other(
@@ -70311,25 +74501,27 @@ impl Document {
                 "watermark font size requires positive half-points up to 1638 points".into(),
             ));
         }
-        let mut candidate = self.clone_for_staging();
-        let story =
-            match candidate.section_story(section_index, HeaderFooterKind::Header, hdr_type)? {
-                Some(story) => story.story,
-                None => candidate.create_section_story(
-                    section_index,
-                    HeaderFooterKind::Header,
-                    hdr_type,
-                )?,
-            };
-        candidate.flush_to_package(None)?;
+        let (mut candidate, story) =
+            self.stage_compatible_watermark_header(section_index, hdr_type)?;
         let original = candidate
             .package
             .get_part(&story.part_name)
             .ok_or_else(|| Error::Other("watermark header source is missing".into()))?
             .to_vec();
         let owned = drawingml_watermark_span(&original)?;
+        let word_type = compatibility == Some(DrawingCompatibility::ModernWithFallback);
+        if word_type
+            && header_has_vml_text_watermark_type(
+                &original,
+                owned.as_ref().map(|owner| &owner.span),
+            )?
+        {
+            return Err(Error::Other(
+                "compatible text watermark type already belongs to other header content".into(),
+            ));
+        }
         let drawing_id = match &owned {
-            Some((_, id)) => *id,
+            Some(owner) => owner.id,
             None => Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
         };
         let box_options = TextBoxOptions {
@@ -70439,11 +74631,21 @@ impl Document {
             .replace(
                 "id=\"rdocx-watermark\"",
                 &format!("id=\"rdocx-watermark-{drawing_id}\""),
-            )
-            .replace(
+            );
+        fallback = if word_type {
+            fallback
+                .replacen("id=\"rdocx-watermark-type-text\"", "id=\"_x0000_t136\"", 1)
+                .replacen(
+                    "type=\"#rdocx-watermark-type-text\"",
+                    "type=\"#_x0000_t136\"",
+                    1,
+                )
+        } else {
+            fallback.replace(
                 "rdocx-watermark-type-text",
                 &format!("rdocx-watermark-type-text-{drawing_id}"),
-            );
+            )
+        };
         let fallback_start = alternate
             .find("<mc:Fallback>")
             .ok_or_else(|| Error::Other("watermark fallback source is missing".into()))?;
@@ -70451,10 +74653,12 @@ impl Document {
             .find("</mc:Fallback>")
             .map(|offset| fallback_start + offset + "</mc:Fallback>".len())
             .ok_or_else(|| Error::Other("watermark fallback source is incomplete".into()))?;
-        alternate.replace_range(
-            fallback_start..fallback_end,
-            &format!("<mc:Fallback>{fallback}</mc:Fallback>"),
-        );
+        let fallback = if compatibility != Some(DrawingCompatibility::ModernOnly) {
+            format!("<mc:Fallback>{fallback}</mc:Fallback>")
+        } else {
+            String::new()
+        };
+        alternate.replace_range(fallback_start..fallback_end, &fallback);
         let checksum = structural_fingerprint(alternate.as_bytes())?;
         alternate = alternate.replace(
             "name=\"RDOCX DrawingML Watermark\"",
@@ -70468,7 +74672,7 @@ impl Document {
             rdocx_oxml::drawing::parse_alternate_content(&alternate, &[]).ok_or_else(|| {
                 Error::Other("watermark DrawingML representation did not reopen".into())
             })?;
-        if let Some((span, _)) = owned {
+        if let Some(AuthoredDrawingmlWatermark { span, .. }) = owned {
             let mut updated = original.clone();
             updated.splice(span.clone(), alternate);
             candidate
@@ -70491,9 +74695,7 @@ impl Document {
             candidate.append_authored_paragraph_to_story(&story, paragraph)?;
         }
         candidate.invalidate_layout();
-        let reopened = candidate.prepare_and_reopen_staged()?;
-        self.commit_staged_mutation(reopened);
-        Ok(())
+        Ok(candidate)
     }
 
     /// Set a page-centered DrawingML image in the selected actual header owner.
@@ -70505,6 +74707,48 @@ impl Document {
         image_filename: &str,
         options: ImageWatermarkOptions,
     ) -> Result<()> {
+        self.set_compatible_image_watermark_for(
+            section_index,
+            hdr_type,
+            image_data,
+            image_filename,
+            options,
+            DrawingCompatibility::ModernOnly,
+        )
+    }
+
+    /// Author a scoped picture watermark with a modeled page-centered VML fallback when selected.
+    pub fn set_compatible_image_watermark_for(
+        &mut self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        image_data: &[u8],
+        image_filename: &str,
+        options: ImageWatermarkOptions,
+        compatibility: DrawingCompatibility,
+    ) -> Result<()> {
+        let candidate = self.stage_compatible_image_watermark(
+            section_index,
+            hdr_type,
+            image_data,
+            image_filename,
+            options,
+            compatibility,
+        )?;
+        let reopened = (*candidate).prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
+    fn stage_compatible_image_watermark(
+        &self,
+        section_index: usize,
+        hdr_type: HdrFtrType,
+        image_data: &[u8],
+        image_filename: &str,
+        options: ImageWatermarkOptions,
+        compatibility: DrawingCompatibility,
+    ) -> Result<Box<Document>> {
         if options.width.to_emu() <= 0
             || options.height.to_emu() <= 0
             || !options.rotation_degrees.is_finite()
@@ -70518,17 +74762,11 @@ impl Document {
         if oxml_media::probe(image_data).is_none() {
             return Err(Error::Other("watermark image bytes are unsupported".into()));
         }
-        let mut candidate = self.clone_for_staging();
-        let story =
-            match candidate.section_story(section_index, HeaderFooterKind::Header, hdr_type)? {
-                Some(story) => story.story,
-                None => candidate.create_section_story(
-                    section_index,
-                    HeaderFooterKind::Header,
-                    hdr_type,
-                )?,
-            };
-        candidate.flush_to_package(None)?;
+        let fallback_png = (compatibility == DrawingCompatibility::ModernWithFallback)
+            .then(|| alpha_png_watermark(image_data, options.opacity))
+            .transpose()?;
+        let (mut candidate, story) =
+            self.stage_compatible_watermark_header(section_index, hdr_type)?;
         let original = candidate
             .package
             .get_part(&story.part_name)
@@ -70536,13 +74774,13 @@ impl Document {
             .to_vec();
         let owned = drawingml_watermark_span(&original)?;
         let id = match &owned {
-            Some((_, id)) => *id,
+            Some(owner) => owner.id,
             None => Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
         };
         // Retire only the already qualified API owner before allocating its
         // replacement. Otherwise final relationship canonicalization can reuse
         // the retired ID after the new owner's fingerprint has been written.
-        if let Some((span, _)) = &owned {
+        if let Some(AuthoredDrawingmlWatermark { span, .. }) = &owned {
             let mut without_owner = original.clone();
             without_owner.drain(span.clone());
             candidate
@@ -70590,6 +74828,52 @@ impl Document {
         );
         let rotation = (options.rotation_degrees.rem_euclid(360.0) * 60_000.0).round() as i32;
         drawing = drawing.replacen("<a:xfrm>", &format!("<a:xfrm rot=\"{rotation}\">"), 1);
+        if let Some(fallback_png) = fallback_png {
+            drawing = drawing.replacen(
+                "<wp:anchor ",
+                &format!(
+                    "<wp:anchor xmlns:wp=\"{}\" xmlns:a=\"{}\" xmlns:pic=\"{}\" xmlns:r=\"{}\" ",
+                    drawing_ns::WP,
+                    drawing_ns::A,
+                    drawing_ns::PIC,
+                    drawing_ns::R
+                ),
+                1,
+            );
+            let fallback_relationship = if fallback_png == image_data {
+                relationship
+            } else {
+                candidate.add_image_relationship_checked(
+                    &story.part_name,
+                    &fallback_png,
+                    "watermark-fallback.png",
+                )?
+            };
+            let fallback = VmlWatermark::Image {
+                relationship_id: fallback_relationship,
+                width_pt: options.width.to_pt(),
+                height_pt: options.height.to_pt(),
+                rotation_degrees: options.rotation_degrees,
+                opacity: 1.0,
+            }
+            .to_pict_xml();
+            let fallback = std::str::from_utf8(&fallback)
+                .map_err(|error| Error::Other(error.to_string()))?
+                .replace("relative:margin", "relative:page")
+                .replacen("<v:fill opacity=\"1\"/>", "", 1)
+                .replace(
+                    "rdocx-watermark-type-image",
+                    &format!("rdocx-watermark-type-image-{id}"),
+                )
+                .replace(
+                    "id=\"rdocx-watermark\"",
+                    &format!("id=\"rdocx-watermark-{id}\""),
+                );
+            drawing = format!(
+                "<mc:AlternateContent xmlns:mc=\"{MC_NS}\" xmlns:a=\"{}\"><mc:Choice Requires=\"a\">{drawing}</mc:Choice><mc:Fallback>{fallback}</mc:Fallback></mc:AlternateContent>",
+                drawing_ns::A,
+            );
+        }
         let checksum = structural_fingerprint(drawing.as_bytes())?;
         drawing = drawing.replacen(
             "name=\"RDOCX DrawingML Watermark\"",
@@ -70598,7 +74882,7 @@ impl Document {
             ),
             1,
         );
-        if let Some((span, _)) = owned {
+        if let Some(AuthoredDrawingmlWatermark { span, .. }) = owned {
             let mut updated = original.clone();
             updated.splice(span.clone(), drawing.into_bytes());
             candidate
@@ -70616,9 +74900,7 @@ impl Document {
             candidate.append_authored_paragraph_to_story(&story, paragraph)?;
         }
         candidate.invalidate_layout();
-        let reopened = candidate.prepare_and_reopen_staged()?;
-        self.commit_staged_mutation(reopened);
-        Ok(())
+        Ok(candidate)
     }
 
     /// Remove only a source-qualified API watermark, keeping its surrounding content.
@@ -70638,7 +74920,8 @@ impl Document {
             .get_part(&story.story.part_name)
             .ok_or_else(|| Error::Other("watermark header source is missing".into()))?
             .to_vec();
-        let Some((span, _)) = drawingml_watermark_span(&original)? else {
+        let Some(AuthoredDrawingmlWatermark { span, .. }) = drawingml_watermark_span(&original)?
+        else {
             return Ok(());
         };
         let mut updated = original.clone();
@@ -81683,7 +85966,11 @@ impl Document {
                             == location.story.part_name
                 })
             })
-            .map(|relationship| relationship.id.as_str());
+            .map(|relationship| relationship.id.as_str())
+            .or_else(|| {
+                matches!(source.root_kind, StoryKind::Footnote | StoryKind::Endnote)
+                    .then_some(source.part_name.as_str())
+            });
         let input = self.build_layout_input_with_fonts(&[], options)?;
         // Only this concrete reader/writer constructor domain can name the
         // input owner. The independent wrapped reader above always ran first.
@@ -83068,8 +87355,7 @@ impl Document {
         let mut charts = HashMap::new();
         let mut diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape> =
             HashMap::new();
-        let mut diagram_data_parts: Vec<(String, String)> = Vec::new();
-        let mut diagram_drawing_targets: HashMap<String, String> = HashMap::new();
+        let mut basic_block_diagram_layouts = HashSet::new();
         let mut hyperlink_urls: HashMap<String, String> = HashMap::new();
         let mut footnotes = None;
         let mut endnotes = None;
@@ -83104,6 +87390,36 @@ impl Document {
                 }
             };
 
+        let read_chart = |owner: &str, relationship: &oxml_opc::Relationship| {
+            if !relationship_is_internal(relationship) {
+                return Err(format!("non-internal target {}", relationship.target));
+            }
+            let target = OpcPackage::resolve_rel_target(owner, &relationship.target);
+            let xml = self
+                .package
+                .get_part(&target)
+                .ok_or_else(|| format!("missing target {target}"))?;
+            CT_ChartSpace::from_xml(xml)
+                .map(Box::new)
+                .map_err(|error| format!("malformed target {target}: {error}"))
+        };
+        let part_charts = |owner: &str, scope: &str| {
+            self.package
+                .get_part_rels(owner)
+                .into_iter()
+                .flat_map(|relationships| &relationships.items)
+                .filter(|relationship| {
+                    rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::CHART)
+                })
+                .map(|relationship| {
+                    (
+                        format!("{scope}\0{}", relationship.id),
+                        read_chart(owner, relationship),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+
         if let Some(rels) = self.package.get_part_rels(&self.doc_part_name) {
             for rel in &rels.items {
                 match rel.rel_type.as_str() {
@@ -83127,6 +87443,7 @@ impl Document {
                             headers.insert(rel.id.clone(), hf);
                         }
                         insert_part_images(&mut images, &rel.id, &part_name);
+                        charts.extend(part_charts(&part_name, &rel.id));
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::FOOTER) => {
                         if !active_header_footer_ids.contains(&rel.id)
@@ -83148,6 +87465,7 @@ impl Document {
                             footers.insert(rel.id.clone(), hf);
                         }
                         insert_part_images(&mut images, &rel.id, &part_name);
+                        charts.extend(part_charts(&part_name, &rel.id));
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::IMAGE) => {
                         if !relationship_is_internal(rel) {
@@ -83169,21 +87487,7 @@ impl Document {
                         }
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::CHART) => {
-                        let chart = if !relationship_is_internal(rel) {
-                            Err(format!("non-internal target {}", rel.target))
-                        } else {
-                            let part_name =
-                                OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
-                            match self.package.get_part(&part_name) {
-                                Some(xml) => {
-                                    CT_ChartSpace::from_xml(xml).map(Box::new).map_err(|error| {
-                                        format!("malformed target {part_name}: {error}")
-                                    })
-                                }
-                                None => Err(format!("missing target {part_name}")),
-                            }
-                        };
-                        charts.insert(rel.id.clone(), chart);
+                        charts.insert(rel.id.clone(), read_chart(&self.doc_part_name, rel));
                     }
                     t if rel_types::is_same_relationship_type(t, rel_types::HYPERLINK) => {
                         if rel.target_mode.as_ref().is_some_and(|m| m == "External") {
@@ -83196,6 +87500,8 @@ impl Document {
                         }
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        insert_part_images(&mut images, &part_name, &part_name);
+                        charts.extend(part_charts(&part_name, &part_name));
                         if let Some(xml) = self.package.get_part(&part_name) {
                             footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();
                             if let Some(stream) = &footnotes {
@@ -83214,6 +87520,8 @@ impl Document {
                         }
                         let part_name =
                             OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
+                        insert_part_images(&mut images, &part_name, &part_name);
+                        charts.extend(part_charts(&part_name, &part_name));
                         if let Some(xml) = self.package.get_part(&part_name) {
                             endnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();
                             if let Some(stream) = &endnotes {
@@ -83226,55 +87534,111 @@ impl Document {
                             }
                         }
                     }
-                    t if rel_types::is_same_relationship_type(t, rel_types::DIAGRAM_DATA)
-                        && relationship_is_internal(rel) =>
-                    {
-                        let part_name =
-                            OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
-                        diagram_data_parts.push((rel.id.clone(), part_name));
-                    }
-                    t if (rel_types::is_same_relationship_type(t, rel_types::DIAGRAM_DRAWING)
-                        || t == "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramDrawing")
-                        && relationship_is_internal(rel) =>
-                    {
-                        let part_name =
-                            OpcPackage::resolve_rel_target(&self.doc_part_name, &rel.target);
-                        diagram_drawing_targets.insert(rel.id.clone(), part_name);
-                    }
                     _ => {}
                 }
             }
         }
 
-        for (data_rel_id, data_part_name) in diagram_data_parts {
-            let Some(data_xml) = self.package.get_part(&data_part_name) else {
+        let mut diagram_owners = HashSet::new();
+        for (story, owner) in &story_part_names {
+            let scope = match story {
+                rdocx_layout::WordStory::Header { relationship_id }
+                | rdocx_layout::WordStory::Footer { relationship_id } => {
+                    Some(relationship_id.as_str())
+                }
+                rdocx_layout::WordStory::Footnote { .. }
+                | rdocx_layout::WordStory::Endnote { .. } => Some(owner.as_str()),
+                rdocx_layout::WordStory::Document => None,
+                _ => continue,
+            };
+            if !diagram_owners.insert((owner, scope)) {
+                continue;
+            }
+            let Some(relationships) = self.package.get_part_rels(owner) else {
                 continue;
             };
-            let Some(drawing_rel_id) =
-                rdocx_oxml::drawing::extract_diagram_drawing_rel_id(data_xml)
-            else {
-                continue;
-            };
-            let Some(drawing_part_name) = diagram_drawing_targets.get(&drawing_rel_id) else {
-                continue;
-            };
-            if let Some(drawing_xml) = self.package.get_part(drawing_part_name)
-                && let Ok(mut group) = rdocx_oxml::drawing::parse_diagram_drawing(drawing_xml)
-                && !group.children.is_empty()
-            {
-                if let Some(drawing_rels) = self.package.get_part_rels(drawing_part_name) {
-                    for img_rel in drawing_rels.items.iter().filter(|item| {
+            if matches!(
+                story,
+                rdocx_layout::WordStory::Document
+                    | rdocx_layout::WordStory::Header { .. }
+                    | rdocx_layout::WordStory::Footer { .. }
+            ) {
+                let (_, role, mime) = WORD_DIAGRAM_ROLES[1];
+                for layout in relationships
+                    .items
+                    .iter()
+                    .filter(|item| rel_types::is_same_relationship_type(&item.rel_type, role))
+                {
+                    let Ok(target) = self.word_chart_related_part(owner, &layout.id, role, mime)
+                    else {
+                        continue;
+                    };
+                    let Some(xml) = self.package.get_part(&target) else {
+                        continue;
+                    };
+                    if oxml_drawing::diagram::CT_DiagramLayoutDefinition::from_xml(xml)
+                        .is_ok_and(|layout| qualify_word_diagram_layout(&layout).is_ok())
+                    {
+                        let key = scope.map_or_else(
+                            || layout.id.clone(),
+                            |scope| format!("{scope}\0{}", layout.id),
+                        );
+                        basic_block_diagram_layouts.insert(key);
+                    }
+                }
+            }
+            for data in &relationships.items {
+                if !rel_types::is_same_relationship_type(&data.rel_type, rel_types::DIAGRAM_DATA)
+                    || !relationship_is_internal(data)
+                {
+                    continue;
+                }
+                let data_part = OpcPackage::resolve_rel_target(owner, &data.target);
+                let Some(drawing_id) = self
+                    .package
+                    .get_part(&data_part)
+                    .and_then(rdocx_oxml::drawing::extract_diagram_drawing_rel_id)
+                else {
+                    continue;
+                };
+                let mut matching = relationships
+                    .items
+                    .iter()
+                    .filter(|item| item.id == drawing_id);
+                let Some(drawing) = matching.next().filter(|item| {
+                    relationship_is_internal(item) && (
+                        rel_types::is_same_relationship_type(&item.rel_type, rel_types::DIAGRAM_DRAWING)
+                        || item.rel_type == "http://purl.oclc.org/ooxml/officeDocument/relationships/diagramDrawing")
+                }) else {
+                    continue;
+                };
+                if matching.next().is_some() {
+                    continue;
+                }
+                let drawing_part = OpcPackage::resolve_rel_target(owner, &drawing.target);
+                let Some(mut group) = self
+                    .package
+                    .get_part(&drawing_part)
+                    .and_then(|xml| rdocx_oxml::drawing::parse_diagram_drawing(xml).ok())
+                    .filter(|group| !group.children.is_empty())
+                else {
+                    continue;
+                };
+                let key =
+                    scope.map_or_else(|| data.id.clone(), |scope| format!("{scope}\0{}", data.id));
+                if let Some(drawing_rels) = self.package.get_part_rels(&drawing_part) {
+                    for image in drawing_rels.items.iter().filter(|item| {
                         rel_types::is_same_relationship_type(&item.rel_type, rel_types::IMAGE)
                             && relationship_is_internal(item)
                     }) {
                         let image_part =
-                            OpcPackage::resolve_rel_target(drawing_part_name, &img_rel.target);
-                        if let Some(data) = self.package.get_part(&image_part) {
+                            OpcPackage::resolve_rel_target(&drawing_part, &image.target);
+                        if let Some(bytes) = self.package.get_part(&image_part) {
                             images.insert(
-                                format!("{data_rel_id}\0{}", img_rel.id),
+                                format!("{key}\0{}", image.id),
                                 ImageData {
-                                    data: Arc::from(data),
-                                    content_type: oxml_media::resolve(data, &image_part)
+                                    data: Arc::from(bytes),
+                                    content_type: oxml_media::resolve(bytes, &image_part)
                                         .content_type()
                                         .to_owned(),
                                 },
@@ -83282,8 +87646,9 @@ impl Document {
                         }
                     }
                 }
-                group.prefix_image_embed_ids(&data_rel_id);
-                diagram_drawings.insert(data_rel_id, group);
+                // Related-story media removes the owner prefix before lookup.
+                group.prefix_image_embed_ids(&data.id);
+                diagram_drawings.insert(key, group);
             }
         }
 
@@ -83711,6 +88076,7 @@ impl Document {
             images,
             charts,
             diagram_drawings,
+            basic_block_diagram_layouts,
             chart_theme,
             chart_color_map: oxml_drawing::color::ColorMap::default(),
             core_properties: self.core_properties.as_deref().cloned(),
@@ -84159,6 +88525,7 @@ struct WordChartReference {
     relationship_id: String,
     value_span: Range<usize>,
     owned: bool,
+    in_chart_drawing: bool,
 }
 
 fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
@@ -84186,22 +88553,24 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
                 let local = element.local_name().as_ref().to_vec();
                 // Only the supported direct paragraph/run/drawing owner grants
                 // authority. A qualified lookalike under any opaque ancestor does not.
-                let owned = namespace == oxml_chart::C_NS.as_bytes()
+                let in_chart_drawing = namespace == oxml_chart::C_NS.as_bytes()
                     && local == b"chart"
+                    && matches!(parents.as_slice(), [.., (frame_ns, frame, _), (graphic_ns, graphic, _), (data_ns, data, chart_uri)]
+                        if frame_ns == drawing_ns::WP.as_bytes()
+                            && matches!(frame.as_slice(), b"inline" | b"anchor")
+                            && graphic_ns == oxml_chart::A_NS.as_bytes()
+                            && graphic == b"graphic"
+                            && data_ns == oxml_chart::A_NS.as_bytes()
+                            && data == b"graphicData"
+                            && *chart_uri);
+                let owned = in_chart_drawing
                     && parents.len() == 6
                     && parents[0].0 == W_NS.as_bytes()
                     && parents[0].1 == b"p"
                     && parents[1].0 == W_NS.as_bytes()
                     && parents[1].1 == b"r"
                     && parents[2].0 == W_NS.as_bytes()
-                    && parents[2].1 == b"drawing"
-                    && parents[3].0 == drawing_ns::WP.as_bytes()
-                    && matches!(parents[3].1.as_slice(), b"inline" | b"anchor")
-                    && parents[4].0 == oxml_chart::A_NS.as_bytes()
-                    && parents[4].1 == b"graphic"
-                    && parents[5].0 == oxml_chart::A_NS.as_bytes()
-                    && parents[5].1 == b"graphicData"
-                    && parents[5].2;
+                    && parents[2].1 == b"drawing";
                 let previous_references = references.len();
                 let mut chart_data = false;
                 for attribute in element.attributes() {
@@ -84227,6 +88596,7 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
                             relationship_id: value.into_owned(),
                             value_span: before + start..before + end,
                             owned: owned && name.as_ref() == b"id",
+                            in_chart_drawing: in_chart_drawing && name.as_ref() == b"id",
                         });
                     }
                 }
@@ -84255,6 +88625,89 @@ fn word_chart_references(xml: &[u8]) -> Result<Vec<WordChartReference>> {
             _ => {}
         }
     }
+}
+
+fn diagram_word_role_ids(xml: &[u8]) -> Result<[Option<String>; 4]> {
+    let parsed = DiagramXml::parse(xml)?;
+    let graphic = parsed.unique(0, drawing_ns::A, b"graphic")?;
+    let container = parsed.unique(graphic, drawing_ns::A, b"graphicData")?;
+    let data = &parsed.nodes[container];
+    let actual = data
+        .attr("", b"uri")
+        .ok_or_else(|| word_diagram_error("diagram URI is absent"))?;
+    if !oxml_core::xml::is_same_ooxml_namespace_str(actual, oxml_drawing::diagram::DGM_NS) {
+        return Err(word_diagram_error("diagram URI does not own a role graph"));
+    }
+    let node = &parsed.nodes[parsed.unique(container, actual, b"relIds")?];
+    let mut result = [None, None, None, None];
+    for (slot, role) in result.iter_mut().zip([b"dm", b"lo", b"qs", b"cs"]) {
+        let mut matches = node.attributes.iter().filter_map(|attr| {
+            (attr.name == role
+                && oxml_core::xml::is_rel_namespace(attr.uri.as_bytes())
+                && !attr.value.is_empty())
+            .then_some(&attr.value)
+        });
+        let first = matches.next();
+        if matches.next().is_some() {
+            return Err(word_diagram_error("diagram role relationship is ambiguous"));
+        }
+        *slot = first.cloned();
+    }
+    Ok(result)
+}
+
+fn accepted_story_chart_drawings(xml: &[u8]) -> Result<Vec<(u32, String, Vec<u8>)>> {
+    let paragraph = CT_P::from_xml_fragment(xml)?;
+    let mut charts = Vec::new();
+    for path in paragraph.accepted_run_paths() {
+        let Some(run) = paragraph.accepted_run(&path) else {
+            continue;
+        };
+        for drawing in run
+            .content
+            .iter()
+            .filter_map(|child| match child {
+                RunContent::Drawing(drawing) => Some(drawing),
+                _ => None,
+            })
+            .chain(run.alt_drawings.iter())
+        {
+            let facts = drawing
+                .inline
+                .as_ref()
+                .map(|drawing| (drawing.doc_pr_id, &drawing.chart_rel_id, &drawing.raw_xml))
+                .or_else(|| {
+                    drawing
+                        .anchor
+                        .as_ref()
+                        .map(|drawing| (drawing.doc_pr_id, &drawing.chart_rel_id, &drawing.raw_xml))
+                });
+            if let Some((drawing_id, Some(relationship), raw)) = facts {
+                let raw = raw
+                    .as_ref()
+                    .filter(|raw| !raw.is_empty() && drawing_id != 0)
+                    .ok_or_else(|| Error::Other("chart has no physical drawing identity".into()))?;
+                charts.push((drawing_id, relationship.clone(), raw.clone()));
+            }
+        }
+    }
+    let mut ordered = charts
+        .into_iter()
+        .map(|chart| Ok((unique_chart_drawing_offset(xml, &chart.2)?, chart)))
+        .collect::<Result<Vec<_>>>()?;
+    ordered.sort_by_key(|(offset, _)| *offset);
+    Ok(ordered.into_iter().map(|(_, chart)| chart).collect())
+}
+
+fn unique_chart_drawing_offset(xml: &[u8], drawing: &[u8]) -> Result<usize> {
+    let mut matches = xml
+        .windows(drawing.len())
+        .enumerate()
+        .filter_map(|(offset, candidate)| (candidate == drawing).then_some(offset));
+    matches
+        .next()
+        .filter(|_| matches.next().is_none())
+        .ok_or_else(|| Error::Other("chart drawing has no unique physical source".into()))
 }
 
 fn chart_with_workbook_relationship(
@@ -154870,6 +159323,1189 @@ fn document_word_value(
         }
     }
     Ok(None)
+}
+
+const ATTACHMENT_HTML: &str = "text/html";
+const ATTACHMENT_TEXT: &str = "text/plain";
+const ATTACHMENT_CHUNK_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk";
+const ATTACHMENT_MAX_CHUNK: usize = 4 * 1024 * 1024;
+const ATTACHMENT_OFFICE_NS: &[u8] = b"urn:schemas-microsoft-com:office:office";
+const ATTACHMENT_VML_NS: &[u8] = b"urn:schemas-microsoft-com:vml";
+
+#[derive(Clone)]
+struct AttachmentSite {
+    object: Range<usize>,
+    relationship: Range<usize>,
+    id: String,
+    icon: Option<String>,
+    label: Option<String>,
+    kind: AttachmentKind,
+}
+
+struct StoryAttachment {
+    info: AttachmentRef,
+    sites: Vec<AttachmentSite>,
+}
+
+fn check_alternative_format(bytes: &[u8]) -> Result<()> {
+    if bytes.is_empty() || bytes.len() > ATTACHMENT_MAX_CHUNK {
+        return Err(Error::Other(
+            "alternative-format payload must be between 1 byte and 4 MiB".into(),
+        ));
+    }
+    std::str::from_utf8(bytes)
+        .map_err(|_| Error::Other("alternative-format payload must be UTF-8".into()))?;
+    Ok(())
+}
+
+fn attachment_label(value: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(Error::Other(
+            "attachment names and targets must not be empty".into(),
+        ));
+    }
+    oxml_core::xml::reject_non_xml_characters("attachment metadata", value)
+        .map_err(|error| Error::Other(error.to_string()))
+}
+
+fn attachment_attribute(element: &BytesStart<'_>, name: &[u8]) -> Result<Option<String>> {
+    element
+        .try_get_attribute(name)
+        .map_err(|error| Error::Other(error.to_string()))?
+        .map(|attribute| {
+            attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .map(|value| value.into_owned())
+                .map_err(|error| Error::Other(error.to_string()))
+        })
+        .transpose()
+}
+
+fn attachment_relationship_attribute(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    xml: &[u8],
+    extent: Range<usize>,
+) -> Result<Option<(String, Range<usize>)>> {
+    let mut selected = None;
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if local.as_ref() != b"id"
+            || !matches!(namespace, ResolveResult::Bound(Namespace(uri)) if oxml_core::xml::is_rel_namespace(uri))
+        {
+            continue;
+        }
+        let value = attribute
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+            .map_err(|error| Error::Other(error.to_string()))?
+            .into_owned();
+        let (start, end) = story_attribute_value_span(&xml[extent.clone()], attribute.key.as_ref())
+            .ok_or_else(|| Error::Other("attachment relationship source is missing".into()))?;
+        if selected
+            .replace((value, extent.start + start..extent.start + end))
+            .is_some()
+        {
+            return Err(Error::Other("ambiguous attachment relationship".into()));
+        }
+    }
+    Ok(selected)
+}
+
+fn read_attachment_site(
+    xml: &[u8],
+    span: Range<usize>,
+    inherited: &BTreeMap<String, String>,
+    block: bool,
+) -> Result<Option<AttachmentSite>> {
+    let closed = close_content_fragment_namespaces(&xml[span.clone()], inherited)?;
+    let extra = closed.len() - span.len();
+    let mut reader = NsReader::from_reader(closed.as_slice());
+    let mut depth = 0;
+    let mut image = None;
+    let mut shape_id = None;
+    let mut label = None;
+    let mut is_shape = false;
+    let mut is_shape_type = false;
+    let mut selected = None;
+    loop {
+        let start = reader.buffer_position() as usize;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let end = reader.buffer_position() as usize;
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let (namespace, local) = reader.resolver().resolve_element(element.name());
+                let local = local.as_ref();
+                if depth == 0 {
+                    if !word_element(&namespace)
+                        || local
+                            != if block {
+                                b"altChunk"
+                            } else {
+                                b"object".as_slice()
+                            }
+                    {
+                        return Ok(None);
+                    }
+                    if block {
+                        let Some((id, relationship)) = attachment_relationship_attribute(
+                            &reader,
+                            &element,
+                            &xml[span.clone()],
+                            0..span.len(),
+                        )?
+                        else {
+                            return Ok(None);
+                        };
+                        selected = Some((
+                            id,
+                            relationship,
+                            AttachmentKind::AlternativeFormat(AlternativeFormat::Text),
+                        ));
+                    }
+                } else if !block && depth == 1 {
+                    let vml = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_VML_NS);
+                    is_shape = vml && local == b"shape";
+                    is_shape_type = vml && local == b"shapetype";
+                    if is_shape {
+                        if shape_id.is_some() {
+                            return Ok(None);
+                        }
+                        shape_id = attachment_attribute(&element, b"id")?;
+                        label = attachment_attribute(&element, b"alt")?;
+                    } else if local == b"OLEObject"
+                        && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_OFFICE_NS)
+                    {
+                        let program = attachment_attribute(&element, b"ProgID")?;
+                        let form = attachment_attribute(&element, b"Type")?;
+                        let update = attachment_attribute(&element, b"UpdateMode")?;
+                        let shape = attachment_attribute(&element, b"ShapeID")?;
+                        if program.as_deref() != Some("Excel.Sheet.12")
+                            || shape.as_deref() != shape_id.as_deref()
+                            || shape.is_none()
+                            || selected.is_some()
+                        {
+                            return Ok(None);
+                        }
+                        let kind = match (form.as_deref(), update.as_deref()) {
+                            (Some("Embed"), None) => AttachmentKind::Embedded,
+                            (Some("Link"), Some("OnCall")) => AttachmentKind::Linked,
+                            _ => return Ok(None),
+                        };
+                        let Some((id, relationship)) = attachment_relationship_attribute(
+                            &reader,
+                            &element,
+                            &closed,
+                            start..end,
+                        )?
+                        else {
+                            return Ok(None);
+                        };
+                        selected = Some((id, relationship, kind));
+                    } else if !is_shape_type {
+                        return Ok(None);
+                    }
+                } else if !block
+                    && depth == 2
+                    && is_shape
+                    && local == b"imagedata"
+                    && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_VML_NS)
+                {
+                    if image.is_some() {
+                        return Ok(None);
+                    }
+                    image =
+                        attachment_relationship_attribute(&reader, &element, &closed, start..end)?
+                            .map(|(id, _)| id);
+                } else if !block && depth >= 2 && !is_shape_type {
+                    return Ok(None);
+                }
+                if !empty {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth -= 1;
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let declaration_bytes = if block { 0 } else { extra };
+    Ok(selected.map(|(id, relationship, kind)| AttachmentSite {
+        relationship: span.start + relationship.start - declaration_bytes
+            ..span.start + relationship.end - declaration_bytes,
+        object: span,
+        id,
+        icon: image,
+        label,
+        kind,
+    }))
+}
+
+impl Document {
+    /// Insert a passive linked object or an inert workbook package in a checked run.
+    pub fn insert_attachment_at(
+        &mut self,
+        position: &StoryRunPosition,
+        options: AttachmentOptions,
+    ) -> Result<AttachmentRef> {
+        let (candidate, owner, id) = self.stage_attachment(position, options)?;
+        self.publish_new_attachment(candidate, &owner, &id, None)
+    }
+
+    fn stage_attachment(
+        &self,
+        position: &StoryRunPosition,
+        options: AttachmentOptions,
+    ) -> Result<(Box<Self>, String, String)> {
+        let snapshot = self.story_range_paragraph_snapshot(&position.location)?;
+        if position.run_index > Self::story_paragraph_run_boundary_count(snapshot.xml())? {
+            return Err(Error::Other(
+                "attachment run boundary is out of range".into(),
+            ));
+        }
+        let owner = position.location.story.part_name.clone();
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let (id, label, icon, linked) = match options {
+            AttachmentOptions::Embedded {
+                data,
+                filename,
+                content_type,
+                icon,
+            } => {
+                attachment_label(&filename)?;
+                if data.is_empty() || content_type != content_types::EMBEDDED_WORKBOOK {
+                    return Err(Error::Other(
+                        "embedded attachment requires nonempty XLSX bytes".into(),
+                    ));
+                }
+                let part = candidate.install_attachment_part(
+                    "/word/embeddings",
+                    "attachment",
+                    "xlsx",
+                    &content_type,
+                    data,
+                )?;
+                let id = candidate.add_authored_story_relationship(
+                    &owner,
+                    rel_types::PACKAGE,
+                    &relative_descendant_target(&owner, &part),
+                )?;
+                (id, filename, icon, false)
+            }
+            AttachmentOptions::Linked {
+                target,
+                display_name,
+                icon,
+            } => {
+                attachment_label(&target)?;
+                attachment_label(&display_name)?;
+                let id = candidate.add_external_relationship_checked(
+                    &owner,
+                    rel_types::OLE_OBJECT,
+                    &target,
+                )?;
+                (id, display_name, icon, true)
+            }
+        };
+        let icon_id = icon
+            .as_ref()
+            .map(|icon| candidate.stage_attachment_icon(&owner, icon))
+            .transpose()?;
+        let mut occupied = candidate.attachment_object_identities()?;
+        let pairs = if matches!(
+            position.location.story.kind,
+            StoryKind::TextBox | StoryKind::TableCell
+        ) {
+            let (source, owner, item, _) = candidate
+                .story_range_paragraph_source_with_calculations(
+                    &position.location,
+                    false,
+                    None,
+                    None,
+                    None,
+                )?;
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+                .map(|ranges| (source.xml.into_owned(), ranges))
+        } else {
+            None
+        };
+        if let Some((mut source, ranges)) = pairs {
+            let mut replacements = Vec::with_capacity(ranges.len());
+            for range in ranges {
+                let run =
+                    Self::attachment_run(&mut occupied, &id, &label, icon_id.as_deref(), linked)?;
+                let (inherited, changed) = story_namespace_frames_at(&source, range.start)?;
+                let closed = close_content_fragment_namespaces(
+                    &source[range.clone()],
+                    changed.as_ref().unwrap_or(&inherited),
+                )?;
+                let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+                paragraph
+                    .insert_accepted_run(position.run_index, run)
+                    .map_err(|error| Error::Other(format!("attachment run boundary: {error}")))?;
+                let replacement =
+                    serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
+                let replacement = place_content_fragment_in_frames(
+                    &source,
+                    &replacement,
+                    inherited,
+                    changed.as_ref(),
+                )?;
+                replacements.push((range, replacement));
+            }
+            for (range, replacement) in replacements.into_iter().rev() {
+                source.splice(range, replacement);
+            }
+            set_story_source_xml(&mut candidate, &owner, source)?;
+        } else {
+            let run = Self::attachment_run(&mut occupied, &id, &label, icon_id.as_deref(), linked)?;
+            candidate.insert_story_run_staged(position, run)?;
+        }
+        candidate.invalidate_layout();
+        Ok((Box::new(candidate), owner, id))
+    }
+
+    fn install_attachment_part(
+        &mut self,
+        directory: &str,
+        stem: &str,
+        extension: &str,
+        content_type: &str,
+        data: Vec<u8>,
+    ) -> Result<String> {
+        let part =
+            Arc::make_mut(&mut self.identifiers).reserve_part_name(directory, stem, extension)?;
+        self.package.set_part(&part, data);
+        self.package.content_types.add_override(&part, content_type);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part);
+        Ok(part)
+    }
+
+    fn stage_attachment_icon(&mut self, owner: &str, icon: &AttachmentIcon) -> Result<String> {
+        attachment_label(&icon.filename)?;
+        let format = oxml_media::ImageFormat::sniff(&icon.data).ok_or_else(|| {
+            Error::Other("attachment icon requires recognizable image bytes".into())
+        })?;
+        let content_type = format.content_type();
+        let target = self
+            .package
+            .parts
+            .iter()
+            .filter(|(name, data)| {
+                data.as_slice() == icon.data
+                    && self.package.content_types.content_type_for(name) == Some(content_type)
+            })
+            .filter_map(|(name, _)| {
+                let identity = part_identity(name);
+                identity
+                    .starts_with("/word/media/")
+                    .then_some((identity, name))
+            })
+            .min()
+            .map(|(_, name)| name.clone());
+        if let Some(target) = target {
+            self.add_relative_internal_relationship_checked(owner, rel_types::IMAGE, &target)
+        } else {
+            self.add_image_relationship_checked(owner, &icon.data, &icon.filename)
+        }
+    }
+
+    fn attachment_object_identities(&self) -> Result<HashSet<String>> {
+        let (sources, _, _) = self.spanned_story_sources()?;
+        let mut occupied = HashSet::new();
+        for source in sources {
+            let mut reader = NsReader::from_reader(source.xml.as_ref());
+            loop {
+                let (namespace, event) = reader
+                    .read_resolved_event()
+                    .map_err(|error| Error::Other(error.to_string()))?;
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let local = element.local_name();
+                        let key = match namespace {
+                            ResolveResult::Bound(Namespace(uri)) if uri == ATTACHMENT_VML_NS => {
+                                b"id".as_slice()
+                            }
+                            ResolveResult::Bound(Namespace(uri))
+                                if uri == ATTACHMENT_OFFICE_NS
+                                    && local.as_ref() == b"OLEObject" =>
+                            {
+                                b"ObjectID"
+                            }
+                            _ => continue,
+                        };
+                        if let Some(value) = attachment_attribute(&element, key)? {
+                            occupied.insert(value);
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+        }
+        Ok(occupied)
+    }
+
+    fn attachment_run(
+        occupied: &mut HashSet<String>,
+        id: &str,
+        label: &str,
+        icon: Option<&str>,
+        linked: bool,
+    ) -> Result<CT_R> {
+        let (shape, object) = (1..=u64::from(u32::MAX))
+            .map(|serial| {
+                (
+                    format!("_x0000_i{}", 1024 + serial),
+                    format!("_{}", 1_218_026_000 + serial),
+                )
+            })
+            .find(|(shape, object)| !occupied.contains(shape) && !occupied.contains(object))
+            .ok_or_else(|| Error::Other("attachment object identifiers are exhausted".into()))?;
+        occupied.insert(shape.clone());
+        occupied.insert(object.clone());
+        let label = quick_xml::escape::escape(label);
+        let icon = icon.map_or_else(String::new, |id| {
+            format!(r#"<v:imagedata r:id="{id}" o:title=""/>"#)
+        });
+        let kind = if linked {
+            r#"Type="Link" UpdateMode="OnCall""#
+        } else {
+            r#"Type="Embed""#
+        };
+        let xml = format!(
+            r##"<w:object xmlns:w="{W_NS}" xmlns:r="{R_NS}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" w:dxaOrig="1200" w:dyaOrig="840"><v:shape id="{shape}" type="#_x0000_t75" style="width:60pt;height:42pt" alt="{label}" o:ole="">{icon}</v:shape><o:OLEObject {kind} ProgID="Excel.Sheet.12" ShapeID="{shape}" DrawAspect="Icon" ObjectID="{object}" r:id="{id}"/></w:object>"##
+        );
+        let mut run = CT_R::new("");
+        run.content.clear();
+        run.extra_xml.push(xml.into_bytes());
+        run.extra_xml_positions.push(0);
+        Ok(run)
+    }
+
+    /// Insert a UTF-8 alternative-format part after a checked direct story block.
+    pub fn insert_alternative_format_after(
+        &mut self,
+        location: &ContentLocation,
+        options: AlternativeFormatOptions,
+    ) -> Result<AttachmentRef> {
+        let (candidate, owner, id) = self.stage_alternative_format(location, options)?;
+        self.publish_new_attachment(candidate, &owner, &id, None)
+    }
+
+    fn stage_alternative_format(
+        &self,
+        location: &ContentLocation,
+        options: AlternativeFormatOptions,
+    ) -> Result<(Box<Self>, String, String)> {
+        check_alternative_format(&options.data)?;
+        let (source, owner, layout) =
+            self.story_source_owner_and_layout(&location.story, true, None)?;
+        let item = Self::story_item_span(&source.xml, &owner, layout.as_ref(), location)?;
+        if !item.direct_owner_child
+            || !matches!(item.kind, StoryItemKind::Paragraph | StoryItemKind::Table)
+            || location.is_end
+        {
+            return Err(Error::Other(
+                "alternative-format insertion requires a direct story paragraph or table".into(),
+            ));
+        }
+        let ranges = if matches!(owner.kind, StoryKind::TextBox | StoryKind::TableCell) {
+            paired_scoped_ranges(&source.xml, &owner, &item.full, None, None)
+                .map_err(NativeProducerFailure::into_ordinary)?
+        } else {
+            None
+        }
+        .unwrap_or_else(|| vec![item.full]);
+        let name = source.part_name;
+        let mut xml = source.xml.into_owned();
+        let (extension, content_type) = match options.format {
+            AlternativeFormat::Text => ("txt", ATTACHMENT_TEXT),
+            AlternativeFormat::Html => ("html", ATTACHMENT_HTML),
+        };
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let part = candidate.install_attachment_part(
+            "/word",
+            "altChunk",
+            extension,
+            content_type,
+            options.data,
+        )?;
+        let id = candidate.add_relative_internal_relationship_checked(
+            &name,
+            ATTACHMENT_CHUNK_REL,
+            &part,
+        )?;
+        for range in ranges.into_iter().rev() {
+            let scope = story_namespace_scope_at(&xml, range.start)?;
+            let word = scope
+                .values()
+                .find(|uri| oxml_core::xml::is_same_ooxml_namespace_str(uri, W_NS))
+                .map_or(W_NS, String::as_str);
+            let chunk = format!(r#"<w:altChunk xmlns:w="{word}" xmlns:r="{R_NS}" r:id="{id}"/>"#);
+            xml.splice(range.end..range.end, chunk.bytes());
+        }
+        set_story_source_xml(&mut candidate, &name, xml)?;
+        candidate.invalidate_layout();
+        Ok((Box::new(candidate), name, id))
+    }
+
+    fn publish_new_attachment(
+        &mut self,
+        candidate: Box<Self>,
+        owner: &str,
+        id: &str,
+        shifted: Option<&AttachmentRef>,
+    ) -> Result<AttachmentRef> {
+        let attachment = self.commit_attachment_change(candidate, Some((owner, id)), shifted)?;
+        Ok(attachment.expect("selected attachment was validated during reopen"))
+    }
+
+    fn commit_attachment_change(
+        &mut self,
+        candidate: Box<Self>,
+        selected: Option<(&str, &str)>,
+        shifted: Option<&AttachmentRef>,
+    ) -> Result<Option<AttachmentRef>> {
+        let absent = || Error::Other("attachment inventory changed during staged reopen".into());
+        let ordered = |document: &Self| -> Result<Vec<StoryAttachment>> {
+            let mut items = document.story_attachments()?;
+            items.sort_by_cached_key(|entry| {
+                let start = entry
+                    .sites
+                    .iter()
+                    .map(|site| site.object.start)
+                    .min()
+                    .expect("inventory entries include a physical attachment site");
+                (part_identity(&entry.info.source_part), start)
+            });
+            Ok(items)
+        };
+        let staged = ordered(&candidate)?;
+        let selected = if let Some((owner, id)) = selected {
+            let owner = part_identity(owner);
+            Some(
+                staged
+                    .iter()
+                    .position(|entry| {
+                        part_identity(&entry.info.source_part) == owner
+                            && entry.info.relationship_id == id
+                    })
+                    .ok_or_else(absent)?,
+            )
+        } else {
+            None
+        };
+        let mut reopened = (*candidate).prepare_and_reopen_staged()?;
+        let retained = ordered(&reopened)?;
+        if staged.len() != retained.len() {
+            return Err(absent());
+        }
+
+        // Canonicalization can reuse relationship IDs. Match the physical
+        // occurrences in order and rebuild the live tokens together.
+        let shifted = shifted.map(AttachmentRef::incarnation_key);
+        let mut incarnations = HashMap::new();
+        let mut attachment = None;
+        for (index, (before, after)) in staged.into_iter().zip(retained).enumerate() {
+            let old = before.info;
+            let mut new = after.info;
+            let old_key = old.incarnation_key();
+            let new_key = new.incarnation_key();
+            let same_target = if old.kind == AttachmentKind::Linked {
+                old.target == new.target
+            } else {
+                part_identity(&old.target) == part_identity(&new.target)
+            };
+            if old_key.0 != new_key.0
+                || old.kind != new.kind
+                || !same_target
+                || old.content_type != new.content_type
+                || old.display_name != new.display_name
+                || old.byte_len != new.byte_len
+                || old.icon_part.as_deref().map(part_identity)
+                    != new.icon_part.as_deref().map(part_identity)
+                || before.sites.len() != after.sites.len()
+            {
+                return Err(absent());
+            }
+
+            let selected = selected == Some(index);
+            let shifted = shifted.as_ref().is_some_and(|(owner, id, ordinal)| {
+                &old_key.0 == owner && &old_key.1 == id && old_key.2 >= *ordinal
+            });
+            new.incarnation = if selected || shifted || old_key != new_key {
+                next_story_identity()
+            } else {
+                old.incarnation
+            };
+            if new.incarnation != 0 {
+                incarnations.insert(new_key, new.incarnation);
+            }
+            if selected {
+                attachment = Some(new);
+            }
+        }
+        reopened.attachment_incarnations =
+            (!incarnations.is_empty()).then(|| Arc::new(incarnations));
+        self.commit_staged_mutation(reopened);
+        Ok(attachment)
+    }
+}
+
+fn attachment_objects(xml: &[u8], paragraph: Range<usize>) -> Result<Vec<AttachmentSite>> {
+    let scope = story_namespace_scope_at(xml, paragraph.start)?;
+    let raw = &xml[paragraph.clone()];
+    let closed = close_content_fragment_namespaces(raw, &scope)?;
+    let closure = closed.len() - raw.len();
+    let mut reader = NsReader::from_reader(closed.as_slice());
+    let mut path = Vec::<(Vec<u8>, bool)>::new();
+    let mut result = Vec::new();
+    loop {
+        let start = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let local = element.local_name();
+                let local = local.as_ref();
+                let word = word_element(&namespace);
+                if word
+                    && local == b"object"
+                    && path
+                        .last()
+                        .is_some_and(|(name, admitted)| *admitted && name == b"r")
+                {
+                    let end = if empty {
+                        reader.buffer_position() as usize
+                    } else {
+                        story_element_end(&closed, start)?
+                    };
+                    let physical =
+                        paragraph.start + start - closure..paragraph.start + end - closure;
+                    let scope = story_namespace_scope_at(xml, physical.start)?;
+                    if let Some(site) = read_attachment_site(xml, physical, &scope, false)? {
+                        result.push(site);
+                    }
+                }
+                let admitted = word
+                    && !matches!(local, b"del" | b"moveFrom")
+                    && path.last().map_or(local == b"p", |(parent, admitted)| {
+                        *admitted
+                            && (modeled_word_child(parent, local)
+                                || parent == b"sdtContent" && local == b"r")
+                    });
+                if !empty {
+                    path.push((local.to_vec(), admitted));
+                }
+            }
+            Event::End(_) => {
+                path.pop();
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(result)
+}
+
+fn attachment_xml_mentions(xml: &[u8], id: &str) -> Result<bool> {
+    let mut reader = NsReader::from_reader(xml);
+    loop {
+        match reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?
+        {
+            Event::Start(element) | Event::Empty(element) => {
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                    let relationship = matches!(
+                        namespace,
+                        ResolveResult::Bound(Namespace(uri))
+                            if oxml_core::xml::is_rel_namespace(uri)
+                                || uri == ATTACHMENT_OFFICE_NS && local.as_ref() == b"relid"
+                    );
+                    if relationship
+                        && attribute
+                            .decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                element.decoder(),
+                            )
+                            .map_err(|error| Error::Other(error.to_string()))?
+                            == id
+                    {
+                        return Ok(true);
+                    }
+                }
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
+impl Document {
+    /// Enumerate the supported passive attachments in their physical story parts.
+    pub fn attachments(&self) -> Result<Vec<AttachmentRef>> {
+        Ok(self
+            .story_attachments()?
+            .into_iter()
+            .map(|entry| entry.info)
+            .collect())
+    }
+
+    fn story_attachments(&self) -> Result<Vec<StoryAttachment>> {
+        let inventory = self.story_range_paragraph_sources(None)?;
+        let mut output = Vec::new();
+        let mut ordinals = HashMap::<(String, String), usize>::new();
+        for (index, source) in inventory.sources.iter().enumerate() {
+            let xml = source.xml.as_ref();
+            let owners = scan_story_owners(xml, source.root_kind, false, None)?;
+            let mut seen = HashSet::new();
+            for (_, _, span, location, _) in
+                inventory.paragraphs.iter().filter(|row| row.0 == index)
+            {
+                let sites = attachment_objects(xml, span.clone())?;
+                if sites.is_empty() {
+                    continue;
+                }
+                let owner = owners
+                    .iter()
+                    .find(|owner| {
+                        owner.kind == location.story.kind
+                            && owner.owner_index == location.story.owner_index
+                    })
+                    .ok_or_else(|| Error::Other("attachment paragraph owner is absent".into()))?;
+                let ranges = if matches!(owner.kind, StoryKind::TextBox | StoryKind::TableCell) {
+                    let Ok(ranges) = paired_scoped_ranges(xml, owner, span, None, None) else {
+                        continue;
+                    };
+                    ranges
+                } else {
+                    None
+                }
+                .unwrap_or_else(|| vec![span.clone()]);
+                let first = ranges[0].start;
+                if !seen.insert(first) {
+                    continue;
+                }
+                let mut logical: Vec<Vec<AttachmentSite>> =
+                    sites.into_iter().map(|site| vec![site]).collect();
+                for range in ranges.into_iter().filter(|range| range != span) {
+                    let other = attachment_objects(xml, range)?;
+                    if other.len() != logical.len()
+                        || other.iter().zip(&logical).any(|(actual, expected)| {
+                            actual.id != expected[0].id
+                                || actual.kind != expected[0].kind
+                                || actual.icon != expected[0].icon
+                        })
+                    {
+                        logical.clear();
+                        break;
+                    }
+                    for (sites, other) in logical.iter_mut().zip(other) {
+                        sites.push(other);
+                    }
+                }
+                for sites in logical {
+                    self.push_story_attachment(source, sites, &mut ordinals, &mut output)?;
+                }
+            }
+            for owner in &owners {
+                for item in scan_story_items(xml, owner, None, None)? {
+                    if !item.direct_owner_child || item.kind != StoryItemKind::PreservedNode {
+                        continue;
+                    }
+                    let scope = story_namespace_scope_at(xml, item.full.start)?;
+                    let Some(site) = read_attachment_site(xml, item.full.clone(), &scope, true)?
+                    else {
+                        continue;
+                    };
+                    let ranges = if matches!(owner.kind, StoryKind::TextBox | StoryKind::TableCell)
+                    {
+                        let Ok(ranges) = paired_scoped_ranges(xml, owner, &item.full, None, None)
+                        else {
+                            continue;
+                        };
+                        ranges
+                    } else {
+                        None
+                    }
+                    .unwrap_or_else(|| vec![item.full.clone()]);
+                    if !seen.insert(ranges[0].start) {
+                        continue;
+                    }
+                    let mut sites = vec![site];
+                    for range in ranges.into_iter().filter(|range| range != &item.full) {
+                        let scope = story_namespace_scope_at(xml, range.start)?;
+                        let Some(other) = read_attachment_site(xml, range, &scope, true)? else {
+                            sites.clear();
+                            break;
+                        };
+                        if other.id != sites[0].id {
+                            sites.clear();
+                            break;
+                        }
+                        sites.push(other);
+                    }
+                    if !sites.is_empty() {
+                        self.push_story_attachment(source, sites, &mut ordinals, &mut output)?;
+                    }
+                }
+            }
+        }
+        Ok(output)
+    }
+
+    fn attachment_edge(
+        &self,
+        owner: &str,
+        id: &str,
+    ) -> Option<&oxml_opc::relationship::Relationship> {
+        let mut matches = self
+            .package
+            .get_part_rels(owner)?
+            .items
+            .iter()
+            .filter(|edge| edge.id == id);
+        matches.next().filter(|_| matches.next().is_none())
+    }
+
+    fn push_story_attachment(
+        &self,
+        source: &StorySource<'_>,
+        sites: Vec<AttachmentSite>,
+        ordinals: &mut HashMap<(String, String), usize>,
+        output: &mut Vec<StoryAttachment>,
+    ) -> Result<()> {
+        let site = &sites[0];
+        let owner = &source.part_name;
+        let Some(edge) = self.attachment_edge(owner, &site.id) else {
+            return Ok(());
+        };
+        let (kind, target, content_type, data) = if site.kind == AttachmentKind::Linked {
+            if edge.target_mode.as_deref() != Some("External")
+                || !rel_types::is_same_relationship_type(&edge.rel_type, rel_types::OLE_OBJECT)
+            {
+                return Ok(());
+            }
+            (AttachmentKind::Linked, edge.target.clone(), None, None)
+        } else {
+            let expected = match site.kind {
+                AttachmentKind::Embedded => rel_types::PACKAGE,
+                AttachmentKind::AlternativeFormat(_) => ATTACHMENT_CHUNK_REL,
+                AttachmentKind::Linked => unreachable!(),
+            };
+            if !relationship_is_internal(edge)
+                || !rel_types::is_same_relationship_type(&edge.rel_type, expected)
+            {
+                return Ok(());
+            }
+            let target = crate::embedded::safe_internal_target(owner, edge)?;
+            let content_type = self.package.content_types.content_type_for(&target);
+            let kind = match (site.kind, content_type) {
+                (AttachmentKind::Embedded, Some(content_types::EMBEDDED_WORKBOOK)) => {
+                    AttachmentKind::Embedded
+                }
+                (AttachmentKind::AlternativeFormat(_), Some(ATTACHMENT_TEXT)) => {
+                    AttachmentKind::AlternativeFormat(AlternativeFormat::Text)
+                }
+                (AttachmentKind::AlternativeFormat(_), Some(ATTACHMENT_HTML)) => {
+                    AttachmentKind::AlternativeFormat(AlternativeFormat::Html)
+                }
+                _ => return Ok(()),
+            };
+            let Some(data) = self.package.get_part(&target) else {
+                return Ok(());
+            };
+            (kind, target, content_type.map(str::to_owned), Some(data))
+        };
+        let icon_part = if let Some(id) = &site.icon {
+            let Some(edge) = self.attachment_edge(owner, id).filter(|edge| {
+                relationship_is_internal(edge)
+                    && rel_types::is_same_relationship_type(&edge.rel_type, rel_types::IMAGE)
+            }) else {
+                return Ok(());
+            };
+            let target = crate::embedded::safe_internal_target(owner, edge)?;
+            if self.package.get_part(&target).is_none() {
+                return Ok(());
+            }
+            Some(target)
+        } else {
+            None
+        };
+        let ordinal = ordinals
+            .entry((part_identity(owner), site.id.clone()))
+            .or_default();
+        use std::hash::{Hash, Hasher};
+        let mut stamp = std::collections::hash_map::DefaultHasher::new();
+        data.hash(&mut stamp);
+        icon_part
+            .as_deref()
+            .and_then(|part| self.package.get_part(part))
+            .hash(&mut stamp);
+        for site in &sites {
+            source.xml[site.object.clone()].hash(&mut stamp);
+        }
+        let info = AttachmentRef {
+            source_part: owner.clone(),
+            relationship_id: site.id.clone(),
+            kind,
+            target,
+            display_name: site.label.clone(),
+            content_type,
+            byte_len: data.map(<[u8]>::len),
+            icon_part,
+            ordinal: *ordinal,
+            stamp: stamp.finish(),
+            document_id: self.story_document_id,
+            incarnation: self
+                .attachment_incarnations
+                .as_ref()
+                .and_then(|entries| entries.get(&(part_identity(owner), site.id.clone(), *ordinal)))
+                .copied()
+                .unwrap_or_default(),
+        };
+        *ordinal += 1;
+        output.push(StoryAttachment { info, sites });
+        Ok(())
+    }
+
+    fn checked_attachment(&self, selected: &AttachmentRef) -> Result<StoryAttachment> {
+        if selected.document_id != self.story_document_id {
+            return Err(Error::Other(
+                "attachment reference belongs to another document".into(),
+            ));
+        }
+        self.story_attachments()?
+            .into_iter()
+            .find(|entry| &entry.info == selected)
+            .ok_or_else(|| {
+                Error::Other("attachment reference is stale or belongs to a different owner".into())
+            })
+    }
+
+    /// Read the stored bytes without resolving a linked target.
+    pub fn extract_attachment(&self, selected: &AttachmentRef) -> Result<Vec<u8>> {
+        let current = self.checked_attachment(selected)?;
+        if current.info.kind == AttachmentKind::Linked {
+            return Err(Error::Other(
+                "linked attachments have no stored payload bytes".into(),
+            ));
+        }
+        Ok(self
+            .package
+            .get_part(&current.info.target)
+            .expect("resolved attachment part")
+            .to_vec())
+    }
+
+    /// Replace only the selected occurrence's payload, preserving kind and preview.
+    pub fn replace_attachment(
+        &mut self,
+        selected: &AttachmentRef,
+        bytes: &[u8],
+    ) -> Result<AttachmentRef> {
+        let Some((candidate, id)) = self.stage_attachment_replacement(selected, bytes)? else {
+            return Ok(selected.clone());
+        };
+        let shifted = (id != selected.relationship_id).then_some(selected);
+        self.publish_new_attachment(candidate, &selected.source_part, &id, shifted)
+    }
+
+    fn stage_attachment_replacement(
+        &self,
+        selected: &AttachmentRef,
+        bytes: &[u8],
+    ) -> Result<Option<(Box<Self>, String)>> {
+        let physical = self.checked_attachment(selected)?;
+        match selected.kind {
+            AttachmentKind::Linked => {
+                return Err(Error::Other(
+                    "linked attachments have no replaceable payload bytes".into(),
+                ));
+            }
+            AttachmentKind::AlternativeFormat(_) => check_alternative_format(bytes)?,
+            AttachmentKind::Embedded if bytes.is_empty() => {
+                return Err(Error::Other("attachment payload must not be empty".into()));
+            }
+            AttachmentKind::Embedded => {}
+        }
+        if self.package.get_part(&selected.target) == Some(bytes) {
+            return Ok(None);
+        }
+        let (sources, _, _) = self.spanned_story_sources()?;
+        let owner = &selected.source_part;
+        let physical_owner = part_identity(owner);
+        let original = sources
+            .into_iter()
+            .find(|source| part_identity(&source.part_name) == physical_owner)
+            .ok_or_else(|| Error::Other("attachment owner disappeared".into()))?
+            .xml
+            .into_owned();
+        let mut remainder = original.clone();
+        let mut sites = physical.sites;
+        sites.sort_by_key(|site| site.object.start);
+        for site in sites.iter().rev() {
+            remainder.drain(site.object.clone());
+        }
+        let other_use = attachment_xml_mentions(&remainder, &selected.relationship_id)?;
+        let shared_target = attachment_target_is_reachable(
+            &self.package,
+            &selected.target,
+            Some((owner, &selected.relationship_id)),
+        )?;
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let mut id = selected.relationship_id.clone();
+        if other_use || shared_target {
+            let content_type = selected
+                .content_type
+                .as_deref()
+                .expect("internal attachment type");
+            let (directory, extension) = match content_type {
+                ATTACHMENT_HTML => ("/word", "html"),
+                ATTACHMENT_TEXT => ("/word", "txt"),
+                _ => ("/word/embeddings", "xlsx"),
+            };
+            let part = candidate.install_attachment_part(
+                directory,
+                "attachment",
+                extension,
+                content_type,
+                bytes.to_vec(),
+            )?;
+            if other_use {
+                let rel_type = self
+                    .attachment_edge(owner, &id)
+                    .expect("resolved attachment edge")
+                    .rel_type
+                    .clone();
+                id = candidate.add_authored_story_relationship(
+                    owner,
+                    &rel_type,
+                    &relative_descendant_target(owner, &part),
+                )?;
+                let mut changed = original;
+                for site in sites.iter().rev() {
+                    changed.splice(site.relationship.clone(), id.bytes());
+                }
+                set_story_source_xml(&mut candidate, owner, changed)?;
+            } else {
+                let relationship = candidate
+                    .package
+                    .get_or_create_part_rels(owner)
+                    .items
+                    .iter_mut()
+                    .find(|edge| edge.id == id)
+                    .expect("resolved attachment edge");
+                relationship.target = relative_descendant_target(owner, &part);
+            }
+        } else {
+            candidate.package.set_part(&selected.target, bytes.to_vec());
+        }
+        candidate.invalidate_layout();
+        Ok(Some((Box::new(candidate), id)))
+    }
+
+    /// Remove one attachment and any parts that become unreachable.
+    pub fn remove_attachment(&mut self, selected: &AttachmentRef) -> Result<()> {
+        let candidate = self.stage_attachment_removal(selected)?;
+        self.commit_attachment_change(candidate, None, Some(selected))?;
+        Ok(())
+    }
+
+    fn stage_attachment_removal(&self, selected: &AttachmentRef) -> Result<Box<Self>> {
+        let physical = self.checked_attachment(selected)?;
+        let (sources, _, _) = self.spanned_story_sources()?;
+        let owner = &selected.source_part;
+        let physical_owner = part_identity(owner);
+        let mut xml = sources
+            .into_iter()
+            .find(|source| part_identity(&source.part_name) == physical_owner)
+            .ok_or_else(|| Error::Other("attachment owner disappeared".into()))?
+            .xml
+            .into_owned();
+        let mut sites = physical.sites;
+        sites.sort_by_key(|site| site.object.start);
+        for site in sites.iter().rev() {
+            xml.drain(site.object.clone());
+        }
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        let mut remove = HashSet::new();
+        for id in std::iter::once(selected.relationship_id.as_str())
+            .chain(sites.iter().filter_map(|site| site.icon.as_deref()))
+        {
+            if !attachment_xml_mentions(&xml, id)? {
+                remove.insert(id);
+            }
+        }
+        candidate
+            .package
+            .get_or_create_part_rels(owner)
+            .items
+            .retain(|edge| !remove.contains(edge.id.as_str()));
+        set_story_source_xml(&mut candidate, owner, xml)?;
+        let internal =
+            (selected.kind != AttachmentKind::Linked).then_some(selected.target.as_str());
+        for part in internal.into_iter().chain(selected.icon_part.as_deref()) {
+            if !attachment_target_is_reachable(&candidate.package, part, None)? {
+                candidate.package.remove_part(part);
+                candidate.package.remove_part_rels(part);
+                candidate.package.content_types.remove_override(part);
+            }
+        }
+        candidate.invalidate_layout();
+        Ok(Box::new(candidate))
+    }
+}
+
+fn attachment_target_is_reachable(
+    package: &OpcPackage,
+    target: &str,
+    excluded: Option<(&str, &str)>,
+) -> Result<bool> {
+    let target = part_identity(target);
+    let excluded = excluded.map(|(owner, id)| (part_identity(owner), id));
+    let owners = std::iter::once(("/", &package.package_rels)).chain(
+        package
+            .part_rels
+            .iter()
+            .map(|(owner, rels)| (owner.as_str(), rels)),
+    );
+    for (owner, rels) in owners {
+        let owner_identity = part_identity(owner);
+        for edge in rels
+            .items
+            .iter()
+            .filter(|edge| relationship_is_internal(edge))
+        {
+            if excluded.as_ref().is_some_and(|(excluded_owner, id)| {
+                excluded_owner == &owner_identity && *id == edge.id
+            }) {
+                continue;
+            }
+            let resolved = crate::embedded::safe_internal_target(owner, edge)?;
+            if part_identity(&resolved) == target {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 // Finite validator-only tables, matching the transitional body/p/r child

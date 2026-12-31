@@ -1,6 +1,6 @@
 //! Input types for the layout engine.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use oxml_chart::CT_ChartSpace;
@@ -428,11 +428,14 @@ pub struct LayoutInput {
     pub footers: HashMap<String, CT_HdrFtr>,
     /// Images keyed by embed ID.
     pub images: HashMap<String, ImageData>,
-    /// Parsed chart parts, or contextual relationship failures, keyed by ID.
+    /// Parsed chart parts, or relationship failures, keyed by owner-local ID.
+    /// Related stories prefix the ID with their part scope and a NUL separator.
     pub charts: HashMap<String, std::result::Result<Box<CT_ChartSpace>, String>>,
     /// Pre-rendered SmartArt diagram drawings (`word/diagrams/drawing*.xml`)
-    /// keyed by the `<dgm:relIds r:dm="..."/>` data relationship ID.
+    /// keyed by the data relationship ID in the producing chart/story scope.
     pub diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape>,
+    /// Owner-scoped diagram layout relationship IDs qualified as Basic Block List.
+    pub basic_block_diagram_layouts: HashSet<String>,
     /// DrawingML theme used by the shared chart renderer.
     pub chart_theme: CT_OfficeStyleSheet,
     /// Standard Word chart colour mapping.

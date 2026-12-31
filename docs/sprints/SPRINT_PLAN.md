@@ -4069,7 +4069,8 @@ S100 keeps its separate drawing and native preview scope.
 
 **Goal**: complete the visible and packaged Word object surface across every
 valid insertion point without raw compatibility wrappers or executable payload
-execution.
+execution. Ship the new Word authoring in Rust, Python and WASM. Align the
+public CI badge with main-branch pushes.
 
 | F-ID | Title | Size |
 |------|-------|------|
@@ -4081,11 +4082,14 @@ execution.
 | F-302 | Embedded objects, icons, and alternative-format parts | M |
 | F-303 | Drawing and embedded-content layout completion | L |
 | F-X438 | Qualify direct RGB page rendering for native previews | M |
+| F-X593 | Scope the README CI badge to main pushes | S |
 
 F-297 through F-302 build independent object families on the shared
 relationship model. F-303 is their integrated deterministic layout and render
 gate. F-X438 separately qualifies the additive raster output in
 [PR 462](https://github.com/tensorbee/rdocx/pull/462) on existing laid-out pages.
+F-X593 covers the public CI badge. The maintainer approved carrying
+SemVer cancellation recovery to S101 as F-X594.
 
 #### Sprint S101, Package extensibility and modern DOCX end gate
 
@@ -4104,11 +4108,14 @@ authoring.
 | F-310 | Determinism, resource limits, bindings, and stability gate | L |
 | F-311 | Positioned paragraph frame placement | M |
 | F-312 | Run visual effect render projection | L |
+| F-X594 | Diagnose and recover cancelled native SemVer checks | M |
+| F-X595 | Match Word picture placement in table cells and overlap cases | L |
 
 Package ownership precedes extension and executable-compatibility surfaces.
 F-308 consumes every modeled family, F-309 validates its output, and F-310 is
 the milestone-wide public API and operational gate. F-311 and F-312 close the
-remaining positioned-paragraph and run-effect render checks. A 1.0 decision remains
+remaining positioned-paragraph and run-effect render checks. F-X595
+owns the Word table and overlap placement follow-up from F-297. A 1.0 decision remains
 separate from completing this sprint.
 
 ### M20, Fidelity at scale, external Word benchmark

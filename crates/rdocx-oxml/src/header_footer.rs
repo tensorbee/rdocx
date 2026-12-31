@@ -1744,7 +1744,7 @@ mod tests {
         )
         .unwrap();
         let choice = String::from(
-            "<q:Choice Requires=\"wps\"><w:drawing><wp:anchor><wp:extent cx=\"4572000\" cy=\"1143000\"/><wp:docPr id=\"1\"/></wp:anchor></w:drawing></q:Choice>",
+            "<q:Choice Requires=\"wps\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><w:drawing><wp:anchor><wp:extent cx=\"4572000\" cy=\"1143000\"/><wp:docPr id=\"1\"/></wp:anchor></w:drawing></q:Choice>",
         );
         let source = format!(
             "<w:hdr xmlns:w=\"{W_NS}\" xmlns:q=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"><w:p><w:r><q:AlternateContent>{choice}<q:Fallback>{fallback}</q:Fallback></q:AlternateContent></w:r></w:p></w:hdr>"

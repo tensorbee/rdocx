@@ -34310,7 +34310,7 @@ fn fx211b_native_text_body_real_consumer_namespace_tuples() {
     const DGM: &str = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
     const C: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
     const P188: &str = "http://schemas.microsoft.com/office/powerpoint/2018/8/main";
-    for (uri, local) in [(DGM, "t"), (C, "txPr"), (P188, "txBody")] {
+    for (uri, local) in [(DGM, "t"), (C, "txPr"), (C, "rich"), (P188, "txBody")] {
         for (open, close) in [
             (
                 format!(r#"<q:{local} xmlns:q="{uri}" xmlns:a="{A}">"#),
@@ -34408,7 +34408,7 @@ fn fx211b_native_text_body_consumer_tuples_do_not_allow_foreign_roots() {
         (C, "t"),
         (DGM, "txBody"),
         (C, "txBody"),
-        (C, "rich"),
+        ("urn:foreign", "rich"),
         (P188, "t"),
         (P188, "txPr"),
         (P188, "rich"),
@@ -34420,7 +34420,7 @@ fn fx211b_native_text_body_consumer_tuples_do_not_allow_foreign_roots() {
             "{uri} {local}"
         );
     }
-    for (uri, local) in [(DGM, "t"), (C, "txPr"), (P188, "txBody")] {
+    for (uri, local) in [(DGM, "t"), (C, "txPr"), (C, "rich"), (P188, "txBody")] {
         let xml = format!(
             r#"<q:{local} xmlns:q="{uri}" xmlns:a="urn:foreign"><a:bodyPr/><a:p/></q:{local}>"#
         );

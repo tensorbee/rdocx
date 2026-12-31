@@ -6866,7 +6866,7 @@ def test_fx202_configured_physical_picture_owner_and_frozen_mutation(host):
     assert reopened.pictures()[0].bytes == image
     assert b"body retained" in _document_xml(reopened)
 
-@pytest.mark.parametrize("kwargs", [dict(crop=(float("nan"),0.,0.,0.)), dict(crop=(True,0.,0.,0.)), dict(placement="through"), dict(horizontal_offset=True), dict(placement="inline", horizontal_offset=1), dict(placement="square", horizontal_offset=1, horizontal_alignment="left")])
+@pytest.mark.parametrize("kwargs", [dict(crop=(float("nan"),0.,0.,0.)), dict(crop=(True,0.,0.,0.)), dict(placement="unknown"), dict(horizontal_offset=True), dict(placement="inline", horizontal_offset=1), dict(placement="square", horizontal_offset=1, horizontal_alignment="left")])
 def test_fx202_picture_options_reject_unsupported_operands(kwargs):
     import rdocx
     with pytest.raises((TypeError, ValueError, rdocx.RdocxError)):
@@ -30229,3 +30229,559 @@ def test_s99_comparison_ignores_equal_topology_grid_width_only():
     assert ignored.to_bytes() == before
     ignored.compare(build([1800, 2000]), "F295", date, ignore_formatting=True)
     assert any(item.kind == "insertion" for item in ignored.revisions)
+
+
+def test_word_picture_binding_checks_position_generation():
+    import rdocx
+
+    document = rdocx.Document()
+    cell = document.add_table(1, 1).cell(0, 0)
+    cell.paragraphs[0].text = "Cell owner"
+    item = next(
+        item for item in document.story_items
+        if item.story.kind == "table_cell" and item.kind == "paragraph"
+    )
+    position = rdocx.StoryRunPosition(item=item, run_index=0)
+    with pytest.raises(ValueError):
+        rdocx.StoryRunPosition(paragraph=cell.paragraphs[0], run_index=0)
+
+    options = rdocx.PictureOptions(
+        placement="through", horizontal_relative_from="page",
+        vertical_relative_from="paragraph", horizontal_offset=-800,
+        vertical_offset=4000, crop=(0.04, 0.0, 0.05, 0.0),
+        distances=(200, 0, 0, 0),
+    )
+    no_fill = rdocx.PictureFill.no_fill()
+    appearance = rdocx.PictureAppearance(
+        rotation=5_400_000, fill=no_fill, line=rdocx.PictureLine(fill=no_fill),
+        outer_shadow=rdocx.PictureOuterShadow("283C50", blur_radius=15_000, distance=25_400),
+        allow_overlap=False, layout_in_cell=True,
+    )
+    png = _fx314_png()
+    source = document.to_bytes()
+    other = rdocx.Document.from_bytes(source)
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        other.insert_picture_at(position, png, "foreign.png", 812_800, 406_400)
+    assert other.to_bytes() == source
+    with pytest.raises(ValueError):
+        document.insert_picture_at(position, png, "invalid.png", 0, 406_400)
+    assert document.to_bytes() == source
+
+    for coordinate in ("blur_radius", "distance"):
+        out_of_range = rdocx.PictureAppearance(
+            outer_shadow=rdocx.PictureOuterShadow("283C50", **{coordinate: 2_147_483_648}),
+        )
+        with pytest.raises(ValueError, match="2147483647"):
+            document.insert_picture_at(
+                position, png, "invalid-shadow.png", 812_800, 406_400,
+                options=options, appearance=out_of_range,
+            )
+        assert document.to_bytes() == source
+
+    picture = document.insert_picture_at(
+        position, png, "styled.png", 812_800, 406_400,
+        options=options, appearance=appearance,
+    )
+    assert (picture.width, picture.height) == (812_800, 406_400)
+    result = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(result)) as archive:
+        xml = archive.read("word/document.xml")
+    cell_xml = xml.split(b"<w:tc>", 1)[1].split(b"</w:tc>", 1)[0]
+    for marker in (
+        b'rot="5400000"', b'allowOverlap="0"', b'layoutInCell="1"',
+        b'relativeFrom="page"', b'relativeFrom="paragraph"',
+        b"<wp:posOffset>-800</wp:posOffset>", b"<wp:posOffset>4000</wp:posOffset>",
+        b"<wp:wrapThrough", b'distT="200"',
+        b'l="4000"', b'r="5000"', b"<a:noFill", b"<a:outerShdw",
+    ):
+        assert marker in cell_xml
+    assert len(rdocx.Document.from_bytes(result).pictures()) == 1
+
+
+def test_word_drawing_binding_preserves_cell_group_and_endpoints():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("body visible")
+    document.add_table(1, 1).cell(0, 0).paragraphs[0].text = "cell visible"
+    item = next(
+        item for item in document.story_items
+        if item.story.kind == "table_cell" and item.kind == "paragraph"
+    )
+    position = rdocx.StoryRunPosition(item=item, run_index=1)
+    extent = 406_400
+    transform = rdocx.DrawingTransform(0, 0, extent, extent)
+    shape = rdocx.DrawingShape("rect", transform, key="right-29")
+    text_box = rdocx.DrawingTextBox(
+        transform,
+        [rdocx.DrawingTextParagraph([
+            rdocx.DrawingTextRun("box story", bold=True),
+            rdocx.DrawingTextRun(kind="tab", italic=True),
+            rdocx.DrawingTextRun(None, kind="line_break", underline=True),
+        ])],
+    )
+    connector = rdocx.DrawingConnector(
+        "line", transform, end=rdocx.DrawingEndpoint("right-29", 1),
+    )
+    horizontal = rdocx.DrawingTransform(0, 50_000, 100_000, 0)
+    vertical = rdocx.DrawingTransform(150_000, 0, 0, 90_000)
+    lines = [rdocx.DrawingConnector("straightConnector1", horizontal), rdocx.DrawingConnector("line", vertical)]
+    group = rdocx.DrawingGroup(transform, -1_000, 0, extent, extent, [text_box, connector, *lines, shape])
+    options = rdocx.DrawingOptions(extent, extent, group)
+    before = document.to_bytes()
+    foreign = rdocx.Document.from_bytes(before)
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        foreign.insert_drawing_at(position, options)
+    assert foreign.to_bytes() == before
+    with pytest.raises(TypeError):
+        rdocx.DrawingGroup(transform, 0, 0, extent, extent, [object()])
+    with pytest.raises(ValueError):
+        rdocx.DrawingTransform("0", 0, extent, extent)
+    with pytest.raises(ValueError):
+        rdocx.DrawingTextRun()
+    with pytest.raises(ValueError):
+        rdocx.DrawingTextRun("unexpected", kind="tab")
+    with pytest.raises(ValueError):
+        rdocx.DrawingTransform(1 << 31, 0, extent, extent)
+    with pytest.raises(ValueError):
+        rdocx.DrawingOptions(extent, 1 << 31, shape)
+    with pytest.raises(ValueError):
+        rdocx.DrawingGroup(transform, 0, -(1 << 31) - 1, extent, extent, [shape])
+    rdocx.DrawingTransform(-(1 << 31), (1 << 31) - 1, 1, (1 << 31) - 1)
+    with pytest.raises(ValueError, match="sibling"):
+        document.insert_drawing_at(position, rdocx.DrawingOptions(extent, extent, connector))
+    assert document.to_bytes() == before
+    for invalid in (
+        rdocx.DrawingConnector("straightConnector1", rdocx.DrawingTransform(0, 0, 0, 0)),
+        rdocx.DrawingConnector("bentConnector3", horizontal),
+        rdocx.DrawingShape("rect", vertical),
+    ):
+        group_with_invalid = rdocx.DrawingGroup(transform, 0, 0, extent, extent, [invalid])
+        with pytest.raises(ValueError):
+            document.insert_drawing_at(position, rdocx.DrawingOptions(extent, extent, group_with_invalid))
+        assert document.to_bytes() == before
+    document.insert_drawing_at(position, options)
+    saved = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(saved)
+    assert any(item.story.kind == "text_box" and (item.text or "").startswith("box story") for item in reopened.story_items)
+    with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+        xml = archive.read("word/document.xml")
+    cell = xml.split(b"<w:tc>", 1)[1].split(b"</w:tc>", 1)[0]
+    assert b"cell visible" in cell and b"box story" in cell
+    assert b"body visible" not in cell
+    assert b"<w:tab" in cell and b"<w:br" in cell
+    assert b'<a:ext cx="100000" cy="0"' in cell
+    assert b'<a:ext cx="0" cy="90000"' in cell
+    assert cell.index(b"<wps:txbx>") < cell.index(b"<wps:cNvCnPr") < cell.index(b'prst="rect"', cell.index(b"<wps:cNvCnPr"))
+    end_id = re.search(rb'<a:endCxn id="(\d+)" idx="1"', cell).group(1)
+    shape_id = re.findall(rb'<wps:cNvPr id="(\d+)"', cell)[-1]
+    assert shape_id == end_id and b"right-29" not in cell
+
+
+def test_word_drawing_compatibility_uses_checked_public_publishers():
+    import posixpath
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="#00FF00"/></svg>'
+    preview = PNG
+    extent = 406_400
+    document = rdocx.Document()
+    document.add_paragraph("body")
+    document.set_header("SVG header")
+    header = next(item for item in document.story_items if item.story.kind == "header" and item.kind == "paragraph")
+    position = rdocx.StoryRunPosition(item=header, run_index=1)
+    before = document.to_bytes()
+    with pytest.raises(ValueError):
+        rdocx.PictureAppearance(compatibility="unrecognized")
+    with pytest.raises(ValueError):
+        document.insert_svg_picture_at(position, svg, b"", extent, extent)
+    assert document.to_bytes() == before
+    foreign = rdocx.Document.from_bytes(before)
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        foreign.insert_svg_picture_at(position, svg, preview, extent, extent)
+    assert foreign.to_bytes() == before
+    document.insert_svg_picture_at(
+        position, svg, preview, extent, extent,
+        appearance=rdocx.PictureAppearance(compatibility="modern_with_fallback"),
+    )
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        owner = next(name for name in archive.namelist() if re.fullmatch(r"word/header[0-9]+[.]xml", name) and b"svgBlip" in archive.read(name))
+        root = ET.fromstring(archive.read(owner))
+        rels = ET.fromstring(archive.read(posixpath.join("word/_rels", posixpath.basename(owner) + ".rels")))
+        targets = {rel.get("Id"): posixpath.normpath(posixpath.join("word", rel.get("Target"))) for rel in rels}
+        embed = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+        png = root.find(".//{http://schemas.openxmlformats.org/drawingml/2006/main}blip")
+        modern = root.find(".//{http://schemas.microsoft.com/office/drawing/2016/SVG/main}svgBlip")
+        assert png is not None and modern is not None
+        assert archive.read(targets[png.get(embed)]) == preview
+        assert archive.read(targets[modern.get(embed)]) == svg
+    transform = rdocx.DrawingTransform(0, 0, extent, extent)
+
+    def box(text):
+        return rdocx.DrawingTextBox(transform, [rdocx.DrawingTextParagraph([rdocx.DrawingTextRun(text, bold=True)])])
+
+    item = next(item for item in document.story_items if item.story.kind == "body" and item.kind == "paragraph")
+    document.insert_drawing_at(
+        rdocx.StoryRunPosition(item=item, run_index=1),
+        rdocx.DrawingOptions(extent, extent, box("modern"), compatibility="modern_with_fallback"),
+    )
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        body = archive.read("word/document.xml")
+    opaque = b"""<mc:Choice xmlns:q="urn:author" Requires="q"><q:test xml:lang='en'/></mc:Choice>"""
+    body = body.replace(b'<mc:Choice Requires="wps">', opaque + b'<mc:Choice Requires="wps">', 1)
+    document = _fx261_replace_part(document, "word/document.xml", lambda _: body)
+    item = next(item for item in document.story_items if item.story.kind == "body" and item.kind == "paragraph")
+    before = document.to_bytes()
+    with pytest.raises(ValueError):
+        document.set_drawing_fallback_at(item, 1, box("bad ordinal"))
+    assert document.to_bytes() == before
+    document.set_drawing_fallback_at(item, 0, box("legacy"))
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        modern, legacy = archive.read("word/document.xml").split(b"<mc:Fallback", 1)
+    assert opaque in modern and b">modern<" in modern and b">legacy<" in legacy
+    document = rdocx.Document.from_bytes(document.to_bytes())
+    item = next(item for item in document.story_items if item.story.kind == "body" and item.kind == "paragraph")
+    document.set_drawing_fallback_at(item, 0, box("legacy again"))
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        modern_again, legacy_again = archive.read("word/document.xml").split(b"<mc:Fallback", 1)
+    assert modern_again == modern
+    assert b">legacy again<" in legacy_again and b"<w:bCs/>" in legacy_again
+    document.set_compatible_text_watermark_for(
+        0, "first mark", "modern_with_fallback", width=extent, height=extent, font_size=127_000, variant="first",
+    )
+    document.set_compatible_image_watermark_for(
+        0, preview, "preview.png", "modern_with_fallback", width=extent, height=extent,
+    )
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+        headers = [archive.read(name) for name in archive.namelist() if re.fullmatch(r"word/header[0-9]+[.]xml", name)]
+    assert any(b"first mark" in xml and b"<v:textpath" in xml for xml in headers)
+    assert any(b"<v:imagedata" in xml and b"rdocx-watermark-image" in xml and b"first mark" not in xml for xml in headers)
+
+def test_word_story_chart_checks_owner_and_updates_workbook():
+    import posixpath
+    from xml.etree import ElementTree
+    import rdocx
+
+    with pytest.raises(TypeError):
+        rdocx.ChartOccurrence()
+    with pytest.raises(TypeError):
+        type("ChartSubclass", (rdocx.Chart,), {})
+    with pytest.raises(TypeError):
+        type("ChartOccurrenceSubclass", (rdocx.ChartOccurrence,), {})
+
+    def data(seed):
+        values = rdocx.CategoryChartData()
+        values.categories = ["A", "B"]
+        values.add_series("Market", (seed, seed + 3))
+        return values
+
+    document = rdocx.Document()
+    document.set_header("Chart header")
+    document.add_table(1, 1)
+
+    def position(owner):
+        paragraph = next(item for item in document.story_items
+                         if item.story.kind == owner and item.kind == "paragraph")
+        return rdocx.StoryRunPosition(item=paragraph, run_index=0)
+
+    cell = position("table_cell")
+    before = document.to_bytes()
+    other = rdocx.Document.from_bytes(before)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        other.insert_chart_at(cell, 51, data(13), 1841500, 927100)
+    assert other.to_bytes() == before
+    invalid = data(float("nan"))
+    with pytest.raises(ValueError):
+        document.insert_chart_at(cell, 51, invalid, 1841500, 927100)
+    assert document.to_bytes() == before
+
+    cell_chart = document.insert_chart_at(cell, 51, data(13), 1841500, 927100)
+    assert cell_chart.story.kind == "table_cell"
+    header = document.insert_chart_at(position("header"), 51, data(29), 1841500, 927100)
+    assert header.story.kind == "header"
+    cell_chart = next(chart for chart in document.story_charts() if chart.story.kind == "table_cell")
+    before = document.to_bytes()
+    with pytest.raises(ValueError):
+        document.set_story_chart_data(cell_chart, invalid)
+    assert document.to_bytes() == before
+    updated = document.set_story_chart_data(cell_chart, data(37))
+    assert updated.drawing_id == cell_chart.drawing_id
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        document.set_story_chart_data(cell_chart, data(41))
+
+    result = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(result)
+    with zipfile.ZipFile(io.BytesIO(result)) as package:
+        for chart in reopened.story_charts():
+            seed = 37 if chart.story.kind == "table_cell" else 29
+            owner = chart.story.part_name.lstrip("/")
+            owner_rels = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+            relationship = next(rel for rel in ElementTree.fromstring(package.read(owner_rels))
+                                if rel.get("Id") == chart.relationship_id)
+            part = posixpath.normpath(posixpath.join(posixpath.dirname(owner), relationship.get("Target"))).lstrip("/")
+            assert part == chart.chart_part_name.lstrip("/")
+            xml = ElementTree.fromstring(package.read(part))
+            cache_values = [value.text for value in xml.findall(".//{*}numCache/{*}pt/{*}v")]
+            assert cache_values == [str(seed), str(seed + 3)]
+            chart_rels = posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+            relationship = next(iter(ElementTree.fromstring(package.read(chart_rels))))
+            workbook_part = posixpath.normpath(posixpath.join(posixpath.dirname(part), relationship.get("Target"))).lstrip("/")
+            with zipfile.ZipFile(io.BytesIO(package.read(workbook_part))) as workbook:
+                sheet = ElementTree.fromstring(workbook.read("xl/worksheets/sheet1.xml"))
+                cells = {cell.get("r"): cell.find("{*}v").text for cell in sheet.findall(".//{*}c")
+                         if cell.find("{*}v") is not None}
+                assert (cells["B2"], cells["B3"]) == (str(seed), str(seed + 3))
+
+
+    cell = next(chart for chart in reopened.story_charts() if chart.story.kind == "table_cell")
+    header = next(chart for chart in reopened.story_charts() if chart.story.kind == "header")
+    cell_rels = "word/_rels/document.xml.rels"
+    shared_docx = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(result)) as package, zipfile.ZipFile(shared_docx, "w") as shared:
+        relationships = ElementTree.fromstring(package.read(cell_rels))
+        relationship = next(rel for rel in relationships if rel.get("Id") == cell.relationship_id)
+        relationship.set("Target", posixpath.relpath(header.chart_part_name.lstrip("/"), "word"))
+        for name in package.namelist():
+            shared.writestr(name, ElementTree.tostring(relationships) if name == cell_rels else package.read(name))
+
+    shared = rdocx.Document.from_bytes(shared_docx.getvalue())
+    cell = next(chart for chart in shared.story_charts() if chart.story.kind == "table_cell")
+    assert cell.chart_part_name == header.chart_part_name
+    updated = shared.set_story_chart_data(cell, data(43))
+    assert updated.chart_part_name != header.chart_part_name
+    part = header.chart_part_name.lstrip("/")
+    chart_rels = posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+    with zipfile.ZipFile(shared_docx) as before, zipfile.ZipFile(io.BytesIO(shared.to_bytes())) as after:
+        relationship = next(iter(ElementTree.fromstring(before.read(chart_rels))))
+        workbook = posixpath.normpath(posixpath.join(posixpath.dirname(part), relationship.get("Target"))).lstrip("/")
+        for name in (part, chart_rels, workbook):
+            assert before.read(name) == after.read(name)
+        xml = ElementTree.fromstring(after.read(updated.chart_part_name.lstrip("/")))
+        assert [node.text for node in xml.findall(".//{*}numCache/{*}pt/{*}v")] == ["43", "46"]
+
+
+def test_word_attachment_binding_preserves_owner_and_preview():
+    import posixpath
+    from xml.etree import ElementTree
+
+    import rdocx
+
+    with pytest.raises(TypeError):
+        rdocx.AttachmentRef()
+    with pytest.raises(TypeError):
+        rdocx.AttachmentOptions()
+
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    seed = rdocx.Document()
+    seed.add_paragraph("Workbook seed")
+    chart_data = rdocx.CategoryChartData()
+    chart_data.categories = ["A"]
+    chart_data.add_series("Value", (29,))
+    seed.insert_chart_at(rdocx.StoryRunPosition(item=seed.story_items[0], run_index=0),
+                         51, chart_data, 1841500, 927100)
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as package:
+        workbook = package.read(next(name for name in package.namelist() if name.endswith(".xlsx")))
+
+    document = rdocx.Document()
+    document.add_paragraph("Body after chunk")
+    document.set_header("Header object")
+    document.add_table(1, 1)
+
+    def paragraph(owner):
+        return next(item for item in document.story_items
+                    if item.story.kind == owner and item.kind == "paragraph")
+
+    def position(owner):
+        return rdocx.StoryRunPosition(item=paragraph(owner), run_index=0)
+
+    icon = rdocx.AttachmentIcon(_one_pixel_png(b"\xff\x22\x22"), "preview.png")
+    options = rdocx.AttachmentOptions.embedded(workbook, "data.xlsx", mime, icon)
+    block = rdocx.AlternativeFormatOptions("html", b"<p>benign marker</p>")
+    cell_position = position("table_cell")
+    body_item = paragraph("body")
+    before = document.to_bytes()
+    foreign = rdocx.Document.from_bytes(before)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        foreign.insert_attachment_at(cell_position, options)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        foreign.insert_alternative_format_after(body_item, block)
+    assert foreign.to_bytes() == before
+
+    cell = document.insert_attachment_at(cell_position, options)
+    header = document.insert_attachment_at(position("header"), options)
+    assert cell.source_part != header.source_part
+    assert cell.icon_part and cell.icon_part == header.icon_part
+    after = document.to_bytes()
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        document.insert_alternative_format_after(body_item, block)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        document.insert_attachment_at(cell_position, options)
+    assert document.to_bytes() == after
+
+    chunk = document.insert_alternative_format_after(paragraph("body"), block)
+    assert chunk.kind == "alternative_format"
+    assert document.extract_attachment(chunk) == b"<p>benign marker</p>"
+    authored = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(authored)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        reopened.extract_attachment(chunk)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        reopened.replace_attachment(chunk, b"<p>Replacement</p>")
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        reopened.remove_attachment(chunk)
+    assert reopened.to_bytes() == authored
+    attachments = {item.source_part: item for item in reopened.attachments() if item.kind == "embedded"}
+    assert set(attachments) == {cell.source_part, header.source_part}
+    assert all(reopened.extract_attachment(item) == workbook for item in attachments.values())
+    reopened.remove_attachment(attachments[cell.source_part])
+    remaining = next(item for item in reopened.attachments() if item.kind == "embedded")
+    assert remaining.source_part == header.source_part
+    assert remaining.icon_part == header.icon_part
+    assert reopened.extract_attachment(remaining) == workbook
+
+
+    with zipfile.ZipFile(io.BytesIO(authored)) as package:
+        parts = {name: package.read(name) for name in package.namelist()}
+    folder, source_name = posixpath.split(header.source_part.lstrip("/"))
+    header_relations = posixpath.join(folder, "_rels", source_name + ".rels")
+    relations = ElementTree.fromstring(parts[header_relations])
+    for relation in relations:
+        kind = relation.get("Type").rsplit("/", 1)[-1]
+        target = cell.target if kind == "package" else cell.icon_part if kind == "image" else None
+        if target:
+            relation.set("Target", posixpath.relpath(target, "/" + folder).upper())
+    parts[header_relations] = ElementTree.tostring(relations)
+    for name in ("word/media/z-proof.png", "word/media/A-proof.png"):
+        parts[name] = parts[cell.icon_part.lstrip("/")]
+    content_types = ElementTree.fromstring(parts["[Content_Types].xml"])
+    for name in ("word/media/z-proof.png", "word/media/A-proof.png"):
+        ElementTree.SubElement(content_types, "{http://schemas.openxmlformats.org/package/2006/content-types}Override",
+                               PartName="/" + name, ContentType="image/png")
+    parts["[Content_Types].xml"] = ElementTree.tostring(content_types)
+    aliased_seed = io.BytesIO()
+    with zipfile.ZipFile(aliased_seed, "w") as package:
+        for name, data in parts.items():
+            package.writestr(name, data)
+
+    aliased = rdocx.Document.from_bytes(aliased_seed.getvalue())
+    embedded = {item.source_part: item for item in aliased.attachments() if item.kind == "embedded"}
+    aliased.remove_attachment(embedded[cell.source_part])
+    retained = next(item for item in aliased.attachments() if item.kind == "embedded")
+    assert retained.source_part == header.source_part
+    assert retained.icon_part.lower() == cell.icon_part.lower()
+    assert aliased.extract_attachment(retained) == workbook
+    outputs = []
+    for _ in range(6):
+        equivalent = rdocx.Document.from_bytes(aliased_seed.getvalue())
+        host = next(item for item in equivalent.story_items if item.story.kind == "body" and item.kind == "paragraph")
+        authored = equivalent.insert_attachment_at(rdocx.StoryRunPosition(item=host, run_index=0), options)
+        assert authored.icon_part == "/word/media/A-proof.png"
+        outputs.append(equivalent.to_bytes())
+    assert all(output == outputs[0] for output in outputs[1:])
+
+
+def test_word_diagram_binding_owns_template_and_stales_occurrence():
+    import os
+    from pathlib import Path
+
+    import rdocx
+
+    fixture = os.environ.get("RDOCX_F301_PARTS")
+    if not fixture:
+        pytest.skip("set RDOCX_F301_PARTS to the qualified two-node Word template")
+    directory = Path(fixture)
+    roles = ("data", "layout", "quickStyle", "colors", "drawing")
+    parts = tuple((directory / f"{role}.xml").read_bytes() for role in roles)
+    template = rdocx.DiagramTemplate.from_parts(*parts)
+    assert template.node_count == 2
+    with pytest.raises(rdocx.XmlError):
+        rdocx.DiagramTemplate.from_parts(parts[0] + b"<extra/>", *parts[1:])
+    document = rdocx.Document()
+    document.add_table(rows=1, cols=1)
+    item = next(item for item in document.story_items if item.story.kind == "table_cell" and item.kind == "paragraph")
+    position = rdocx.StoryRunPosition(item=item, run_index=0)
+    options = rdocx.DiagramOptions(template, 4_114_800, 2_400_300, [("first", "East"), ("second", "West")])
+    occurrence = document.insert_diagram_at(position, options)
+    assert occurrence.story.kind == "table_cell"
+    assert occurrence.nodes == (("first", "East"), ("second", "West"))
+    original = document.to_bytes()
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        document.insert_diagram_at(position, options)
+    assert document.to_bytes() == original
+
+    reopened = rdocx.Document.from_bytes(original)
+    fresh, = reopened.diagrams()
+    assert reopened.diagram_template(fresh).node_count == 2
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        reopened.set_diagram_node_text(occurrence, "first", "Foreign")
+    assert reopened.to_bytes() == original
+    changed = reopened.set_diagram_node_text(fresh, "first", "North")
+    assert changed.nodes == (("first", "North"), ("second", "West"))
+    with pytest.raises((rdocx.StaleElementError, ValueError)):
+        reopened.set_diagram_node_text(fresh, "first", "Stale")
+    round_trip = rdocx.Document.from_bytes(reopened.to_bytes())
+    assert round_trip.diagrams()[0].nodes == changed.nodes
+
+
+def test_word_composed_render_keeps_note_preview_and_decorative_paint():
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("Workbook")
+    chart = rdocx.CategoryChartData()
+    chart.categories = ["PreviewSeed"]
+    chart.add_series("Value", (3,))
+    seed.insert_chart_at(
+        rdocx.StoryRunPosition(item=seed.story_items[0], run_index=0),
+        51, chart, 1841500, 927100,
+    )
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as package:
+        workbook = package.read(next(name for name in package.namelist() if name.endswith(".xlsx")))
+
+    document = rdocx.Document()
+    anchor = document.add_paragraph("NoteAnchor")
+    document.add_footnote(anchor, "NotePreview")
+    document.set_header("InformativePicture")
+    icon_bytes = _one_pixel_png(b"\xff\x22\x22")
+    decor_bytes = _one_pixel_png(b"\x23\x89\xc4")
+    figure_bytes = _one_pixel_png(b"\x62\x3e\x19")
+
+    def position(owner):
+        paragraph = next(
+            item for item in document.story_items
+            if item.story.kind == owner and item.kind == "paragraph"
+            and (owner != "footnote" or "NotePreview" in (item.text or ""))
+        )
+        return rdocx.StoryRunPosition(item=paragraph, run_index=int(owner == "footnote"))
+
+    note_position = position("footnote")
+    attachment = rdocx.AttachmentOptions.embedded(
+        workbook, "data.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        rdocx.AttachmentIcon(icon_bytes, "preview.png"),
+    )
+    original = document.to_bytes()
+    foreign = rdocx.Document.from_bytes(original)
+    with pytest.raises((ValueError, rdocx.StaleElementError)):
+        foreign.insert_attachment_at(note_position, attachment)
+    assert foreign.to_bytes() == original
+    document.insert_attachment_at(note_position, attachment)
+    for png, marker, decorative in [
+        (figure_bytes, "Informative figure", False),
+        (decor_bytes, "Retained decorative description", True),
+    ]:
+        document.insert_picture_at(
+            position("body"), png, "mark.png", 203200, 203200,
+            options=rdocx.PictureOptions(description=marker, decorative=decorative),
+        )
+    raw = document.to_bytes()
+    reopened = rdocx.Document.from_bytes(raw)
+    reference, = reopened.attachments()
+    assert reference.source_part.endswith("/footnotes.xml")
+    assert reopened.extract_attachment(reference) == workbook
+    assert len(reopened.pictures()) == 2
+    pdf = reopened.to_pdf()
+    assert pdf.count(b"/Subtype /Image") == 3
+    assert pdf.count(b"/S /Figure") == 1
+    assert pdf == rdocx.Document.from_bytes(raw).to_pdf()

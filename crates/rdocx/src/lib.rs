@@ -72,22 +72,26 @@ pub use document::CollaborationContext;
 pub use document::take_reopen_work;
 pub use document::{
     AccessibilityIssue, BodyContentRef, BodyItemContext, BodyItemOwners, BodyItemRef,
-    ContentFragment, ContentLocation, ContentMeasurement, Document, DocumentAdmissionLimits,
-    DocumentFragment, DrawingHorizontalAlignment, DrawingHorizontalRelativeFrom,
-    DrawingVerticalAlignment, DrawingVerticalRelativeFrom, DrawingWrap, EmbeddedFont,
-    EmbeddedFontKind, FontDefinition, FontEmbeddingLicense, FragmentConflictPolicy,
-    HeaderFooterBuilder, HeaderFooterKind, ImageInfo, ImageWatermarkOptions, IssueSeverity,
-    LinkInfo, ListLevel, ListLevelRestart, ListLevelSuffix, ListNumberFormat, NoteFamily,
-    NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart, NoteSpecialRecord,
-    NumberedOutlineNode, NumberingDefinition, NumberingDefinitionLevel, NumberingFormat,
-    NumberingInstance, NumberingLevel, NumberingLevelOverride, OutlineNode, PictureAnchor,
-    PictureCrop, PictureOccurrence, PictureOptions, PlainCellCandidate, PlainTableFacts,
-    RenderOptions, ReplacementCountMismatch, Section, SectionRef, SectionStory, StoryError,
-    StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind, StoryPropertyChange,
-    StoryPropertyLocation, StoryText, StoryTextItem, TextBoxDirection, TextBoxOptions,
-    TextDiagnostic, TextReport, TextWatermarkOptions, UnsupportedXmlRef, ValidationFinding,
-    ValidationReport, ValidationSeverity, WordCreationProfile, WordPackageClass, derive_font_key,
-    take_direct_fragment_bytes, validate_document_bytes, validate_document_file,
+    ChartOccurrence, ContentFragment, ContentLocation, ContentMeasurement, DiagramOccurrence,
+    DiagramSpec, DiagramTemplate, Document, DocumentAdmissionLimits, DocumentFragment,
+    DrawingCompatibility, DrawingConnector, DrawingConnectorPreset, DrawingEndpoint,
+    DrawingFallback, DrawingGroup, DrawingHorizontalAlignment, DrawingHorizontalRelativeFrom,
+    DrawingOptions, DrawingPayload, DrawingPreset, DrawingShape, DrawingText, DrawingTextBox,
+    DrawingTextParagraph, DrawingTextRun, DrawingTransform, DrawingVerticalAlignment,
+    DrawingVerticalRelativeFrom, DrawingWrap, EmbeddedFont, EmbeddedFontKind, FontDefinition,
+    FontEmbeddingLicense, FragmentConflictPolicy, HeaderFooterBuilder, HeaderFooterKind, ImageInfo,
+    ImageWatermarkOptions, IssueSeverity, LinkInfo, ListLevel, ListLevelRestart, ListLevelSuffix,
+    ListNumberFormat, NoteFamily, NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart,
+    NoteSpecialRecord, NumberedOutlineNode, NumberingDefinition, NumberingDefinitionLevel,
+    NumberingFormat, NumberingInstance, NumberingLevel, NumberingLevelOverride, OutlineNode,
+    PictureAnchor, PictureAppearance, PictureCrop, PictureOccurrence, PictureOptions,
+    PlainCellCandidate, PlainTableFacts, RenderOptions, ReplacementCountMismatch, Section,
+    SectionRef, SectionStory, StoryError, StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot,
+    StoryKind, StoryPropertyChange, StoryPropertyLocation, StoryText, StoryTextItem,
+    TextBoxDirection, TextBoxOptions, TextDiagnostic, TextReport, TextWatermarkOptions,
+    UnsupportedXmlRef, ValidationFinding, ValidationReport, ValidationSeverity,
+    WordCreationProfile, WordPackageClass, derive_font_key, take_direct_fragment_bytes,
+    validate_document_bytes, validate_document_file,
 };
 #[cfg(debug_assertions)]
 pub use document::{BodyReferenceOperation, BodyReferenceOutcome};
@@ -96,7 +100,9 @@ pub use document::{NoteMainStoryRead, SaveComparisonDocument, WarmFootnoteCreate
 #[cfg(debug_assertions)]
 pub use document::{take_staging_work, without_staging_work};
 pub use embedded::{
-    EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy, EmbeddedSignatureState,
+    AlternativeFormat, AlternativeFormatOptions, AttachmentIcon, AttachmentKind, AttachmentOptions,
+    AttachmentRef, EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy,
+    EmbeddedSignatureState,
 };
 pub use epub::{EpubDiagnostic, EpubWriteResult};
 pub use error::{Error, Result};

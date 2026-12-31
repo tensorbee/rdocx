@@ -16,7 +16,7 @@ use rdocx_oxml::document::{
     BodyContent, CT_Body, CT_DocGrid, CT_Document, CT_SectPr, ST_DocGrid, ST_LineNumberRestart,
     ST_PageBorderDisplay, ST_PageBorderOffset, ST_PageBorderZOrder,
 };
-use rdocx_oxml::drawing::WrapType;
+use rdocx_oxml::drawing::{PictureShadowTransform, PictureSourceStyle, WrapType};
 use rdocx_oxml::header_footer::{HdrFtrType, VmlWatermark};
 use rdocx_oxml::numbering::{ST_LvlSuffix, ST_NumberFormat};
 use rdocx_oxml::properties::{CT_EastAsianLayout, CT_PPr, CT_RPr, CT_Shd, ST_Em};
@@ -256,6 +256,7 @@ pub(crate) struct SourceRegistry {
     sequence_snapshot: Option<Arc<crate::WordSequenceSnapshot>>,
     char_style_spans: HashMap<SourceNodeId, Vec<(String, String)>>,
     text_box_sources: HashMap<SourceNodeId, Vec<TextBoxSourceBinding>>,
+    has_inline_text_box_sources: bool,
     block_forms: HashMap<SourceNodeId, Arc<crate::block::WordFormPaintOwner>>,
     pdf_signature_errors: HashMap<SourceNodeId, (String, &'static str)>,
     preparation_error: Option<String>,
@@ -282,6 +283,7 @@ impl SourceRegistry {
             sequence_snapshot: None,
             char_style_spans: HashMap::new(),
             text_box_sources: HashMap::new(),
+            has_inline_text_box_sources: false,
             block_forms: HashMap::new(),
             pdf_signature_errors: HashMap::new(),
             preparation_error: None,
@@ -513,6 +515,7 @@ impl SourceRegistry {
                 .flatten(),
             char_style_spans: HashMap::new(),
             text_box_sources: HashMap::new(),
+            has_inline_text_box_sources: false,
             block_forms: HashMap::new(),
             pdf_signature_errors: HashMap::new(),
             preparation_error: None,
@@ -1132,25 +1135,50 @@ impl SourceRegistry {
                         .anchor
                         .as_ref()
                         .and_then(|a| a.diagram_data_rel_id.as_deref())
-                        .is_some_and(|id| self.diagram_drawing_ids.contains(id))
+                        .is_some_and(|id| {
+                            self.diagram_drawing_ids.contains(
+                                diagram_lookup_key(
+                                    diagram_story_scope(&path.story, &self.story_part_names),
+                                    id,
+                                )
+                                .as_ref(),
+                            )
+                        })
                 {
                     continue;
                 }
-                let Some(anchor) = drawing.anchor.as_ref() else {
-                    continue;
-                };
-                if anchor.chart_rel_id.is_some()
-                    || !anchor.embed_id.is_empty()
-                    || anchor.group.is_some()
-                    || anchor
-                        .diagram_data_rel_id
-                        .as_deref()
-                        .is_some_and(|id| self.diagram_drawing_ids.contains(id))
+                let (shape, anchored) = if let Some(anchor) = drawing.anchor.as_ref() {
+                    if anchor.chart_rel_id.is_some()
+                        || !anchor.embed_id.is_empty()
+                        || anchor.group.is_some()
+                        || anchor.diagram_data_rel_id.as_deref().is_some_and(|id| {
+                            self.diagram_drawing_ids.contains(
+                                diagram_lookup_key(
+                                    diagram_story_scope(&path.story, &self.story_part_names),
+                                    id,
+                                )
+                                .as_ref(),
+                            )
+                        })
+                    {
+                        children.push(TextBoxSourceBinding::Paragraphs(Vec::new()));
+                        continue;
+                    }
+                    let Some(shape) = anchor.shape.as_ref() else {
+                        continue;
+                    };
+                    (shape, true)
+                } else if let Some(shape) = drawing
+                    .inline
+                    .as_ref()
+                    .and_then(|inline| inline.shape.as_ref())
+                    .filter(|shape| {
+                        shape.source_text_box_owner.is_some() && shape.text_body.is_some()
+                    })
                 {
-                    children.push(TextBoxSourceBinding::Paragraphs(Vec::new()));
-                    continue;
-                }
-                let Some(shape) = anchor.shape.as_ref() else {
+                    self.has_inline_text_box_sources = true;
+                    (shape, false)
+                } else {
                     continue;
                 };
                 let mut owner_children = match &path.story {
@@ -1180,12 +1208,15 @@ impl SourceRegistry {
                 if let Some(body) = &shape.text_body {
                     let start = self.nodes.len();
                     self.collect_story_body(body, &story);
-                    let nodes = (start..self.nodes.len())
-                        .map(|index| {
-                            SourceNodeId::new((index + 1) as u32).expect("registered source node")
-                        })
-                        .collect();
-                    children.push(TextBoxSourceBinding::Body(nodes));
+                    if anchored {
+                        let nodes = (start..self.nodes.len())
+                            .map(|index| {
+                                SourceNodeId::new((index + 1) as u32)
+                                    .expect("registered source node")
+                            })
+                            .collect();
+                        children.push(TextBoxSourceBinding::Body(nodes));
+                    }
                     continue;
                 }
                 let mut nodes = Vec::new();
@@ -2454,7 +2485,15 @@ impl SequenceCollector<'_> {
                         .anchor
                         .as_ref()
                         .and_then(|a| a.diagram_data_rel_id.as_deref())
-                        .is_some_and(|id| self.input.diagram_drawings.contains_key(id))
+                        .is_some_and(|id| {
+                            self.input.diagram_drawings.contains_key(
+                                diagram_lookup_key(
+                                    diagram_story_scope(&path.story, &self.input.story_part_names),
+                                    id,
+                                )
+                                .as_ref(),
+                            )
+                        })
                 {
                     continue;
                 }
@@ -2464,10 +2503,15 @@ impl SequenceCollector<'_> {
                 if anchor.chart_rel_id.is_some()
                     || !anchor.embed_id.is_empty()
                     || anchor.group.is_some()
-                    || anchor
-                        .diagram_data_rel_id
-                        .as_deref()
-                        .is_some_and(|id| self.input.diagram_drawings.contains_key(id))
+                    || anchor.diagram_data_rel_id.as_deref().is_some_and(|id| {
+                        self.input.diagram_drawings.contains_key(
+                            diagram_lookup_key(
+                                diagram_story_scope(&path.story, &self.input.story_part_names),
+                                id,
+                            )
+                            .as_ref(),
+                        )
+                    })
                 {
                     continue;
                 }
@@ -5249,6 +5293,7 @@ struct ReusableEngineContext {
     images: HashMap<String, crate::input::ImageData>,
     charts: HashMap<String, std::result::Result<Box<oxml_chart::CT_ChartSpace>, String>>,
     diagram_drawings: HashMap<String, rdocx_oxml::drawing::CT_GroupShape>,
+    basic_block_diagram_layouts: HashSet<String>,
     chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet,
     chart_color_map: oxml_drawing::color::ColorMap,
     /// Boxed, because every `Document` holds two engines inline and debug
@@ -5397,6 +5442,7 @@ impl ReusableEngineContext {
             images: input.images.clone(),
             charts: input.charts.clone(),
             diagram_drawings: input.diagram_drawings.clone(),
+            basic_block_diagram_layouts: input.basic_block_diagram_layouts.clone(),
             chart_theme: input.chart_theme.clone(),
             chart_color_map: input.chart_color_map.clone(),
             core_properties: input.core_properties.clone().map(Box::new),
@@ -5534,6 +5580,7 @@ impl ReusableEngineContext {
             && self.images == input.images
             && self.charts == input.charts
             && self.diagram_drawings == input.diagram_drawings
+            && self.basic_block_diagram_layouts == input.basic_block_diagram_layouts
             && self.chart_theme == input.chart_theme
             && self.chart_color_map == input.chart_color_map
             && self.core_properties.as_deref() == input.core_properties.as_ref()
@@ -6913,15 +6960,21 @@ impl Engine {
         related_story_scope: Option<&str>,
         media: &MediaRegistry,
     ) -> Result<(f64, Vec<Diagnostic>)> {
+        let note_scope = related_story_scope.filter(|scope| {
+            input.story_part_names.iter().any(|(story, part)| {
+                matches!(
+                    story,
+                    WordStory::Footnote { .. } | WordStory::Endnote { .. }
+                ) && part == scope
+            })
+        });
         let scoped_media = related_story_scope.map(|scope| media.scoped_to_part(scope));
         let media = scoped_media.as_ref().unwrap_or(media);
         let mut numbering = NumberingState::new();
         let mut diagnostics = Vec::new();
-        // Caller-width measurement loads what whole-document layout loads, so
-        // it reads the body section's grid rather than measuring ungridded. A
-        // related story measures ungridded, because that is what header,
-        // footer and note layout does with the same content.
-        let doc_grid = if related_story_scope.is_none() {
+        // Caller-width measurement uses the body grid for body and notes.
+        // Header and footer content measures without a document grid.
+        let doc_grid = if related_story_scope.is_none() || note_scope.is_some() {
             input
                 .document
                 .body
@@ -6931,7 +6984,7 @@ impl Engine {
         } else {
             None
         };
-        let allow_singleton_script = related_story_scope.is_none()
+        let allow_singleton_script = (related_story_scope.is_none() || note_scope.is_some())
             // The physical role is the actual slot reference, never the
             // payload allocation, which another slot or input may share.
             && matches!(input.document.body.content.as_slice(), [owner] if std::ptr::eq(owner, content))
@@ -7131,11 +7184,17 @@ impl Engine {
         .then(|| SourceRegistry::for_input(input))
         .transpose()?;
         let sources = sources.or(generated_sources.as_ref());
+        let needs_inline_sources = sources.is_some_and(|source| source.has_inline_text_box_sources);
         // Caller hints never establish provenance or freshness. Derive once,
         // before any retained shaping, furniture or restart cache can be read.
-        if needs_sequences || needs_ref_projection || input.sequence_snapshot.is_some() {
+        if needs_sequences
+            || needs_ref_projection
+            || needs_inline_sources
+            || input.sequence_snapshot.is_some()
+        {
             let snapshot = if (needs_sequences
                 || needs_ref_projection
+                || needs_inline_sources
                 || input
                     .sequence_snapshot
                     .as_ref()
@@ -18298,6 +18357,7 @@ fn layout_paragraph_with_source_and_table(
                     Ok((item, group_policies))
                 }
             };
+        let mut drawing_index = 0;
         for (content_index, content) in run
             .content
             .iter()
@@ -18857,9 +18917,15 @@ fn layout_paragraph_with_source_and_table(
                     BreakType::Column => inline_items.push(InlineItem::ColumnBreak),
                 },
                 RunContent::Drawing(drawing) => {
+                    let shape_source = source_node.map(|node| (node, local_index, drawing_index));
+                    drawing_index += 1;
                     if let Some(ref inline) = drawing.inline
                         && let Some((item, group_policies)) = layout_inline_drawing(
                             inline,
+                            run,
+                            None,
+                            owner,
+                            shape_source,
                             styles,
                             input,
                             media,
@@ -19523,7 +19589,7 @@ fn layout_paragraph_with_source_and_table(
                 RunContent::CommentReference { .. } => {}
             }
         }
-        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input);
+        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input, media);
         if !outer_vanished {
             for (_, mut drawing) in
                 run.legacy_drawings_with_positions_excluding_alt(&alt_resolved_diagrams)
@@ -19533,6 +19599,10 @@ fn layout_paragraph_with_source_and_table(
                     && let Some(ref inline) = drawing.inline
                     && let Some((item, group_policies)) = layout_inline_drawing(
                         inline,
+                        run,
+                        None,
+                        owner,
+                        None,
                         styles,
                         input,
                         media,
@@ -19557,8 +19627,19 @@ fn layout_paragraph_with_source_and_table(
                 continue;
             }
             if let Some(ref inline) = drawing.inline
-                && let Some((item, group_policies)) =
-                    layout_inline_drawing(inline, styles, input, media, fm, num_state, diagnostics)?
+                && let Some((item, group_policies)) = layout_inline_drawing(
+                    inline,
+                    run,
+                    Some(alt_idx),
+                    owner,
+                    source_node.map(|node| (node, local_index, drawing_index + alt_idx)),
+                    styles,
+                    input,
+                    media,
+                    fm,
+                    num_state,
+                    diagnostics,
+                )?
             {
                 let (item, group_policies) = maybe_decorate_inline_drawing(item, group_policies)?;
                 if let Some(policies) = group_policies {
@@ -22988,6 +23069,7 @@ fn render_word_chart(
     width: f64,
     height: f64,
     input: &LayoutInput,
+    media: &MediaRegistry,
     fm: &mut FontManager,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<GroupElement> {
@@ -22997,9 +23079,15 @@ fn render_word_chart(
         width,
         height,
     };
-    let rendered = match input.charts.get(relationship_id) {
-        Some(Ok(chart)) => oxml_chart::render_chart(
-            &chart.chart,
+    let scoped_key = media
+        .scope()
+        .map(|scope| format!("{scope}\0{relationship_id}"));
+    let chart = input
+        .charts
+        .get(scoped_key.as_deref().unwrap_or(relationship_id));
+    let rendered = match chart {
+        Some(Ok(chart)) => oxml_chart::render_word_chart(
+            chart,
             bounds,
             &input.chart_theme,
             &input.chart_color_map,
@@ -23007,11 +23095,14 @@ fn render_word_chart(
         )
         .map_err(|error| error.to_string()),
         Some(Err(message)) => Err(message.clone()),
-        None => Err("relationship was not resolved from the document part".to_owned()),
+        None => Err(match media.scope() {
+            Some(scope) => format!("relationship was not resolved from related story {scope}"),
+            None => "relationship was not resolved from the document part".to_owned(),
+        }),
     };
     match rendered {
         Ok(group) => {
-            if let Some(Ok(chart)) = input.charts.get(relationship_id) {
+            if let Some(Ok(chart)) = chart {
                 for code in oxml_chart::unsupported_number_formats(&chart.chart)
                     .map_err(|error| LayoutError::Layout(error.to_string()))?
                 {
@@ -23158,6 +23249,8 @@ fn build_styled_picture_group(
     theme: Option<&rdocx_oxml::theme::Theme>,
     transform: Transform,
     opacity: f64,
+    picture_style: Option<&rdocx_oxml::drawing::CT_Shape>,
+    source_style: Option<&PictureSourceStyle>,
 ) -> (GroupElement, bool) {
     let local_rect = Rect {
         x: 0.0,
@@ -23172,18 +23265,41 @@ fn build_styled_picture_group(
     let custom_paths =
         block::evaluate_shape_paths(preset, adjust_values, custom_geom_xml, width, height);
     let preset_clip = block::shape_clip_path(shape_preset, &custom_paths, local_rect);
+    let picture_line = source_style.and_then(|style| style.line.as_deref());
     let stroke_els = if explicit_no_stroke {
         Vec::new()
     } else {
         resolve_shape_color(stroke_color, stroke_color_spec, theme)
-            .map(|color| {
+            .map(oxml_layout::Paint::Solid)
+            .or_else(|| {
+                let line = picture_line?;
+                line.gradient
+                    .as_ref()
+                    .and_then(|gradient| resolve_shape_gradient_paint(gradient, local_rect, theme))
+                    .or_else(|| {
+                        resolve_shape_pattern_fill(line.pattern.as_ref(), theme)
+                            .map(oxml_layout::Paint::Solid)
+                    })
+            })
+            .map(|paint| {
                 let stroke_width = stroke_width_emu
                     .map(|emu| emu as f64 / 12_700.0)
                     .unwrap_or(0.75)
                     .max(0.25);
-                let mut stroke =
-                    oxml_layout::Stroke::new(oxml_layout::Paint::Solid(color), stroke_width);
+                let mut stroke = oxml_layout::Stroke::new(paint, stroke_width);
                 stroke.dash = block::shape_stroke_dash(stroke_dash, stroke_width);
+                if let Some(line) = picture_line {
+                    stroke.cap = match line.cap.as_deref() {
+                        Some("rnd") => oxml_layout::LineCap::Round,
+                        Some("sq") => oxml_layout::LineCap::Square,
+                        _ => oxml_layout::LineCap::Butt,
+                    };
+                    stroke.join = match line.join.as_deref() {
+                        Some("round") => oxml_layout::LineJoin::Round,
+                        Some("bevel") => oxml_layout::LineJoin::Bevel,
+                        _ => oxml_layout::LineJoin::Miter,
+                    };
+                }
                 if !custom_paths.is_empty() {
                     custom_paths
                         .iter()
@@ -23211,41 +23327,100 @@ fn build_styled_picture_group(
             })
             .unwrap_or_default()
     };
-    let has_clip_or_stroke = preset_clip.is_some() || !stroke_els.is_empty();
-    let clip = preset_clip.or_else(|| crop_rect.map(|_| oxml_layout::Path::rect(local_rect)));
-    let img_el = picture_image_element(media, media_id, crop_rect.unwrap_or(local_rect));
-    let group = if !stroke_els.is_empty() {
-        let img_node = if clip.is_some() {
-            PositionedElement::Group(GroupElement {
-                transform: Transform::IDENTITY,
-                clip,
-                opacity: 1.0,
-                effects: Vec::new(),
-                children: vec![img_el],
+    let fill = picture_style
+        .filter(|shape| !shape.explicit_no_fill)
+        .and_then(|shape| {
+            resolve_shape_color(
+                shape.solid_fill.as_deref(),
+                shape.fill_color.as_ref(),
+                theme,
+            )
+            .map(oxml_layout::Paint::Solid)
+            .or_else(|| {
+                shape
+                    .gradient_fill
+                    .as_ref()
+                    .and_then(|gradient| resolve_shape_gradient_paint(gradient, local_rect, theme))
             })
-        } else {
-            img_el
-        };
-        let mut children = Vec::with_capacity(1 + stroke_els.len());
-        children.push(img_node);
-        children.extend(stroke_els);
-        GroupElement {
-            transform,
-            clip: None,
-            opacity,
-            effects: Vec::new(),
-            children,
-        }
+            .or_else(|| {
+                resolve_shape_pattern_fill(shape.pattern_fill.as_ref(), theme)
+                    .map(oxml_layout::Paint::Solid)
+            })
+        });
+    let shadow = if let Some(source) = source_style {
+        source.shadow.as_ref()
     } else {
-        GroupElement {
-            transform,
-            clip,
-            opacity,
-            effects: Vec::new(),
-            children: vec![img_el],
-        }
+        picture_style.and_then(|shape| shape.outer_shadow.as_ref())
     };
-    (group, has_clip_or_stroke)
+    let shadow_transform = source_style.map_or_else(PictureShadowTransform::default, |source| {
+        source.shadow_transform
+    });
+    let fixed_shadow = shadow.is_some() && !shadow_transform.rotate_with_shape;
+    let shadow_bounds = if fixed_shadow {
+        transform.transform_rect_bbox(local_rect)
+    } else {
+        local_rect
+    };
+    let effects: Vec<_> =
+        resolve_picture_outer_shadow(shadow, shadow_transform, shadow_bounds, theme)
+            .into_iter()
+            .collect();
+    let needs_group =
+        preset_clip.is_some() || !stroke_els.is_empty() || fill.is_some() || !effects.is_empty();
+    let clip = preset_clip.or_else(|| crop_rect.map(|_| oxml_layout::Path::rect(local_rect)));
+    let mut image_children = Vec::new();
+    if let Some(fill) = fill {
+        image_children.push(PositionedElement::Path(oxml_layout::PathElement {
+            path: oxml_layout::Path::rect(local_rect),
+            fill: Some(fill),
+            stroke: None,
+        }));
+    }
+    image_children.push(picture_image_element(
+        media,
+        media_id,
+        crop_rect.unwrap_or(local_rect),
+    ));
+    let (children, clip) = if !stroke_els.is_empty() && clip.is_some() {
+        let mut children = vec![PositionedElement::Group(GroupElement {
+            transform: Transform::IDENTITY,
+            clip,
+            opacity: 1.0,
+            effects: Vec::new(),
+            children: image_children,
+        })];
+        children.extend(stroke_els);
+        (children, None)
+    } else {
+        image_children.extend(stroke_els);
+        (image_children, clip)
+    };
+    if fixed_shadow && !effects.is_empty() && !transform.is_identity() {
+        return (
+            GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity,
+                effects,
+                children: vec![PositionedElement::Group(GroupElement {
+                    transform,
+                    clip,
+                    opacity: 1.0,
+                    effects: Vec::new(),
+                    children,
+                })],
+            },
+            needs_group,
+        );
+    }
+    let group = GroupElement {
+        transform,
+        clip,
+        opacity,
+        effects,
+        children,
+    };
+    (group, needs_group)
 }
 
 fn rotated_inline_box_and_transform(
@@ -23295,6 +23470,10 @@ fn rotated_inline_box_and_transform(
 #[allow(clippy::too_many_arguments)]
 fn layout_inline_drawing(
     inline: &rdocx_oxml::drawing::CT_Inline,
+    run: &rdocx_oxml::text::CT_R,
+    alternate_index: Option<usize>,
+    owner: ParagraphOwner,
+    shape_source: Option<(SourceNodeId, usize, usize)>,
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -23311,7 +23490,15 @@ fn layout_inline_drawing(
                 width,
                 height,
                 baseline: None,
-                group: render_word_chart(relationship_id, width, height, input, fm, diagnostics)?,
+                group: render_word_chart(
+                    relationship_id,
+                    width,
+                    height,
+                    input,
+                    media,
+                    fm,
+                    diagnostics,
+                )?,
             },
             None,
         )
@@ -23351,6 +23538,8 @@ fn layout_inline_drawing(
             input.theme.as_ref(),
             transform,
             1.0,
+            pic_shape,
+            inline.picture_source_style(run, alternate_index).as_ref(),
         );
         let item = if has_clip_or_stroke || rotation != 0.0 || flip_h || flip_v {
             InlineItem::Group {
@@ -23378,15 +23567,17 @@ fn layout_inline_drawing(
         inline
             .diagram_data_rel_id
             .as_deref()
-            .and_then(|id| input.diagram_drawings.get(id))
+            .and_then(|id| layout_diagram_group(input, media, id))
     }) {
         let Some(_depth_guard) = InlineShapeDepthGuard::enter() else {
             return Ok(None);
         };
-        let (rendered, policies) = render_word_group_shape(
+        let (mut rendered, policies) = render_word_group_shape(
             group,
             width,
             height,
+            (1.0, 1.0),
+            inline.group.is_none(),
             styles,
             input,
             media,
@@ -23395,10 +23586,31 @@ fn layout_inline_drawing(
             diagnostics,
             0,
         )?;
+        // Word adds leading and trailing inline space to the qualified Basic
+        // Block List canvas without changing the scale of its cached shapes.
+        let padding = if inline.group.is_none()
+            && matches!(
+                owner,
+                ParagraphOwner::Body { direct: true } | ParagraphOwner::HeaderFooter
+            )
+            && inline
+                .diagram_layout_relationship(run, alternate_index)
+                .is_some_and(|id| {
+                    input
+                        .basic_block_diagram_layouts
+                        .contains(diagram_lookup_key(media.scope(), &id).as_ref())
+                }) {
+            3.0
+        } else {
+            0.0
+        };
+        if padding != 0.0 {
+            rendered.transform.e += padding;
+        }
         let retained_policies = (policies != PaintPolicies::default()).then_some(policies);
         (
             InlineItem::Group {
-                width,
+                width: width + 2.0 * padding,
                 height,
                 baseline: None,
                 group: rendered,
@@ -23413,6 +23625,8 @@ fn layout_inline_drawing(
             shape,
             width,
             height,
+            None,
+            shape_source,
             styles,
             input,
             media,
@@ -23483,11 +23697,12 @@ fn layout_inline_drawing(
         return Ok(None);
     };
 
-    if let Some(alternate_text) = inline
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
+    if !inline.decorative
+        && let Some(alternate_text) = inline
+            .description
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
     {
         Ok(Some((
             InlineItem::Figure {
@@ -24014,6 +24229,8 @@ fn render_word_shape_children(
     shape: &rdocx_oxml::drawing::CT_Shape,
     width: f64,
     height: f64,
+    cached_text_scale: Option<f64>,
+    shape_source: Option<(SourceNodeId, usize, usize)>,
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -24021,7 +24238,15 @@ fn render_word_shape_children(
     num_state: &mut NumberingState,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<(PaintedElements, f64)> {
-    let body_layout = shape_text_body_layout(shape);
+    let mut body_layout = shape_text_body_layout(shape);
+    if let Some(scale) = cached_text_scale
+        && (shape.text_body.is_some() || !shape.text.is_empty())
+    {
+        body_layout.insets = body_layout.insets.map(|inset| inset * scale);
+        let source_scale = body_layout.norm_autofit_font_scale.unwrap_or(100_000);
+        let fitted_scale = (f64::from(source_scale) * scale).floor();
+        body_layout.norm_autofit_font_scale = Some(fitted_scale.clamp(1_000.0, 100_000.0) as u32);
+    }
     let text_insets = body_layout.insets;
     let text_anchor = body_layout.anchor;
     let text_rotation = body_layout.rotation;
@@ -24036,9 +24261,27 @@ fn render_word_shape_children(
         (width - inset_left - inset_right).max(1.0)
     };
     if let Some(body) = shape.text_body.as_ref() {
+        let local_sources = if let (Some((parent, run, drawing)), Some(owner)) =
+            (shape_source, shape.source_text_box_owner)
+            && input.sequence_snapshot.is_some()
+        {
+            let mut local = SourceRegistry::for_body(input, body)?;
+            match local.bind_sequence_shape_sources(input, parent, run, drawing, Some(owner)) {
+                Ok(_) => Some(local),
+                Err(message) => {
+                    diagnostics.push(Diagnostic { message });
+                    None
+                }
+            }
+        } else {
+            None
+        };
         for item in body_layout_items(body) {
             match item {
-                MainStoryLayoutItem::Paragraph(paragraph, _) => {
+                MainStoryLayoutItem::Paragraph(paragraph, path) => {
+                    let node = local_sources
+                        .as_ref()
+                        .and_then(|sources| sources.id(&WordStory::Document, &path));
                     let (block, _, paint) = layout_paragraph_in_text_box(
                         paragraph,
                         content_width,
@@ -24048,8 +24291,8 @@ fn render_word_shape_children(
                         fm,
                         num_state,
                         diagnostics,
-                        None,
-                        None,
+                        node,
+                        node,
                         body_layout.wrap_none && text_rotation.is_none(),
                         body_layout.norm_autofit_font_scale,
                         body_layout.norm_autofit_ln_spc_reduction,
@@ -24068,7 +24311,7 @@ fn render_word_shape_children(
                         fm,
                         num_state,
                         diagnostics,
-                        None,
+                        local_sources.as_ref(),
                         &WordStory::Document,
                         &path,
                         None,
@@ -24461,11 +24704,141 @@ fn group_box_transform(
     transform
 }
 
+fn scaled_word_group_box_transform(
+    rect: Rect,
+    xfrm: &rdocx_oxml::drawing::GroupTransform,
+    (sx, sy): (f64, f64),
+) -> Transform {
+    if xfrm.rot_60k == 0 || sx == sy {
+        return group_box_transform(
+            rect.x,
+            rect.y,
+            rect.width,
+            rect.height,
+            xfrm.rot_60k,
+            xfrm.flip_h,
+            xfrm.flip_v,
+        );
+    }
+    // Child geometry is already sized for layout in the target frame. Undo
+    // that scale for its local rotation, then map the result to the parent.
+    let local = group_box_transform(
+        0.0,
+        0.0,
+        rect.width / sx,
+        rect.height / sy,
+        xfrm.rot_60k,
+        xfrm.flip_h,
+        xfrm.flip_v,
+    );
+    Transform {
+        b: local.b * sy / sx,
+        c: local.c * sx / sy,
+        e: rect.x + local.e * sx,
+        f: rect.y + local.f * sy,
+        ..local
+    }
+}
+
+/// Fit the simple labels of a downscaled Word diagram cache as one set.
+/// Measure with the same font and text shaping used for actual paint.
+#[allow(clippy::too_many_arguments)]
+fn fit_downscaled_diagram_labels(
+    group: &rdocx_oxml::drawing::CT_GroupShape,
+    scale: (f64, f64),
+    styles: &CT_Styles,
+    input: &LayoutInput,
+    media: &MediaRegistry,
+    fm: &mut FontManager,
+) -> Result<Option<f64>> {
+    let mut fit = scale.0.min(scale.1);
+    if fit >= 1.0 {
+        return Ok(None);
+    }
+    let mut found = false;
+    for child in &group.children {
+        let (xfrm, shape) = match child {
+            rdocx_oxml::drawing::GroupChild::Shape { xfrm, shape } => (xfrm, shape),
+            rdocx_oxml::drawing::GroupChild::Picture { .. } => continue,
+            rdocx_oxml::drawing::GroupChild::Group(_) => return Ok(None),
+        };
+        let paragraph = match shape.text_body.as_ref() {
+            Some(body) => match body.content.as_slice() {
+                [paragraph] => match paragraph.as_ref() {
+                    BodyContent::Paragraph(paragraph) => paragraph.as_ref(),
+                    _ => return Ok(None),
+                },
+                _ => return Ok(None),
+            },
+            None => match shape.text.as_slice() {
+                [] => continue,
+                [paragraph] => paragraph,
+                _ => return Ok(None),
+            },
+        };
+        let body = shape_text_body_layout(shape);
+        // A separate DSP text transform projects as a transparent shape
+        // next to its painted geometry, with its own rectangular frame.
+        let rectangular_frame = shape.preset.as_deref() == Some("rect")
+            || shape.preset.is_none() && shape.explicit_no_fill && shape.explicit_no_stroke;
+        if !rectangular_frame
+            || body.rotation.is_some()
+            || body.sp_auto_fit
+            || paragraph.runs.is_empty()
+            || paragraph.runs.iter().any(|run| {
+                !run.extra_xml.is_empty()
+                    || run.content.is_empty()
+                    || run
+                        .content
+                        .iter()
+                        .any(|item| !matches!(item, RunContent::Text(_)))
+            })
+        {
+            return Ok(None);
+        }
+        let width = xfrm.ext_cx.to_pt() * scale.0;
+        let height = xfrm.ext_cy.to_pt() * scale.1;
+        if width <= 0.0 || height <= 0.0 {
+            return Ok(None);
+        }
+        let (line, _, _) = layout_paragraph_in_text_box(
+            paragraph,
+            width,
+            styles,
+            input,
+            media,
+            fm,
+            &mut NumberingState::new(),
+            &mut Vec::new(),
+            None,
+            None,
+            true,
+            body.norm_autofit_font_scale,
+            body.norm_autofit_ln_spc_reduction,
+        )?;
+        let [line] = line.lines.as_slice() else {
+            return Ok(None);
+        };
+        let [left, top, right, bottom] = body.insets;
+        let required_width = line.width + left + right;
+        let required_height = line.height + top + bottom;
+        if required_width > 0.0 && required_height > 0.0 {
+            fit = fit
+                .min(width / required_width)
+                .min(height / required_height);
+            found = true;
+        }
+    }
+    Ok((found && fit.is_finite() && fit >= 0.01).then_some(fit))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_word_group_shape(
     group: &rdocx_oxml::drawing::CT_GroupShape,
     target_width: f64,
     target_height: f64,
+    parent_scale: (f64, f64),
+    cached_diagram: bool,
     styles: &CT_Styles,
     input: &LayoutInput,
     media: &MediaRegistry,
@@ -24507,6 +24880,11 @@ fn render_word_group_shape(
         return Ok((empty, PaintPolicies::default()));
     }
 
+    let cached_text_scale = if cached_diagram {
+        fit_downscaled_diagram_labels(group, (sx, sy), styles, input, media, fm)?
+    } else {
+        None
+    };
     let mut produced = PaintedElements::default();
     for child in &group.children {
         match child {
@@ -24542,8 +24920,16 @@ fn render_word_group_shape(
                 media.record_picture_draw_owner(embed_id);
                 let media_id = media.id_for_relationship_with_diagnostic(embed_id, diagnostics);
                 let crop_rect = source_rect.and_then(|crop| cropped_image_rect(w, h, crop));
-                let transform =
-                    group_box_transform(x, y, w, h, xfrm.rot_60k, xfrm.flip_h, xfrm.flip_v);
+                let transform = scaled_word_group_box_transform(
+                    Rect {
+                        x,
+                        y,
+                        width: w,
+                        height: h,
+                    },
+                    xfrm,
+                    (sx, sy),
+                );
                 let (group, _) = build_styled_picture_group(
                     media,
                     media_id,
@@ -24561,6 +24947,8 @@ fn render_word_group_shape(
                     input.theme.as_ref(),
                     transform,
                     1.0,
+                    None,
+                    None,
                 );
                 produced.push_non_field(PositionedElement::Group(group))?;
             }
@@ -24586,6 +24974,8 @@ fn render_word_group_shape(
                     shape,
                     w,
                     h,
+                    cached_text_scale,
+                    None,
                     styles,
                     input,
                     media,
@@ -24596,14 +24986,15 @@ fn render_word_group_shape(
                 if shape_painted.len() == 0 {
                     continue;
                 }
-                let transform = group_box_transform(
-                    x,
-                    y,
-                    w,
-                    effective_h,
-                    xfrm.rot_60k,
-                    xfrm.flip_h,
-                    xfrm.flip_v,
+                let transform = scaled_word_group_box_transform(
+                    Rect {
+                        x,
+                        y,
+                        width: w,
+                        height: effective_h,
+                    },
+                    xfrm,
+                    (sx, sy),
                 );
                 let mut wrapped = shape_painted.wrap(PositionedElement::Group(GroupElement {
                     transform,
@@ -24643,6 +25034,8 @@ fn render_word_group_shape(
                     nested,
                     w,
                     h,
+                    (sx, sy),
+                    false,
                     styles,
                     input,
                     media,
@@ -24670,14 +25063,15 @@ fn render_word_group_shape(
         }
     }
 
-    let outer_transform = group_box_transform(
-        0.0,
-        0.0,
-        target_width,
-        target_height,
-        group.xfrm.rot_60k,
-        group.xfrm.flip_h,
-        group.xfrm.flip_v,
+    let outer_transform = scaled_word_group_box_transform(
+        Rect {
+            x: 0.0,
+            y: 0.0,
+            width: target_width,
+            height: target_height,
+        },
+        &group.xfrm,
+        parent_scale,
     );
     let (children, policies) = produced.into_parts()?;
     Ok((
@@ -24895,7 +25289,44 @@ fn resolve_wp14_size_rel_v(
     (resolved.is_finite() && resolved > 0.0).then_some(resolved)
 }
 
-fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput) -> Vec<bool> {
+fn diagram_lookup_key<'a>(scope: Option<&str>, id: &'a str) -> std::borrow::Cow<'a, str> {
+    match scope {
+        Some(scope) => std::borrow::Cow::Owned(format!("{scope}\0{id}")),
+        None => std::borrow::Cow::Borrowed(id),
+    }
+}
+
+fn diagram_story_scope<'a>(
+    story: &'a WordStory,
+    parts: &'a HashMap<WordStory, String>,
+) -> Option<&'a str> {
+    match story {
+        WordStory::Header { relationship_id } | WordStory::Footer { relationship_id } => {
+            Some(relationship_id)
+        }
+        WordStory::Footnote { .. } | WordStory::Endnote { .. } => {
+            parts.get(story).map(String::as_str)
+        }
+        WordStory::TextBox { part_name, .. } => parts.iter().find_map(|(story, physical)| {
+            (physical == part_name && !matches!(story, WordStory::TextBox { .. }))
+                .then(|| diagram_story_scope(story, parts))
+                .flatten()
+        }),
+        _ => None,
+    }
+}
+
+fn layout_diagram_group<'a>(
+    input: &'a LayoutInput,
+    media: &MediaRegistry,
+    id: &str,
+) -> Option<&'a rdocx_oxml::drawing::CT_GroupShape> {
+    input
+        .diagram_drawings
+        .get(diagram_lookup_key(media.scope(), id).as_ref())
+}
+
+fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput, media: &MediaRegistry) -> Vec<bool> {
     if run.alt_drawings.is_empty() {
         return Vec::new();
     }
@@ -24910,7 +25341,7 @@ fn alt_resolved_diagram_flags(run: &CT_R, input: &LayoutInput) -> Vec<bool> {
                         .as_ref()
                         .and_then(|a| a.diagram_data_rel_id.as_deref())
                 })
-                .is_some_and(|id| input.diagram_drawings.contains_key(id))
+                .is_some_and(|id| layout_diagram_group(input, media, id).is_some())
         })
         .collect()
 }
@@ -25060,7 +25491,7 @@ fn collect_anchored_drawings_with_break_group(
             .copied()
             .filter(|&encoded| CT_R::raw_child_has_alternate_content_drawing(encoded))
             .map(CT_R::raw_child_position);
-        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input);
+        let alt_resolved_diagrams = alt_resolved_diagram_flags(run, input, media);
         for (alt_idx, drawing) in run.alt_drawings.iter().enumerate() {
             let (alt_group, alt_chars) = alt_raw_positions
                 .next()
@@ -25135,7 +25566,7 @@ fn collect_anchored_drawings_with_break_group(
                 anchor
                     .diagram_data_rel_id
                     .as_deref()
-                    .and_then(|id| input.diagram_drawings.get(id))
+                    .and_then(|id| layout_diagram_group(input, media, id))
             })
         } else {
             None
@@ -25161,6 +25592,7 @@ fn collect_anchored_drawings_with_break_group(
                 anchor_width,
                 anchor_height,
                 input,
+                media,
                 fm,
                 diagnostics,
             )?)
@@ -25172,6 +25604,8 @@ fn collect_anchored_drawings_with_break_group(
                 group,
                 anchor_width,
                 anchor_height,
+                (1.0, 1.0),
+                anchor.group.is_none(),
                 styles,
                 input,
                 media,
@@ -25492,6 +25926,8 @@ fn collect_anchored_drawings_with_break_group(
                         input.theme.as_ref(),
                         transform,
                         opacity,
+                        pic_shape,
+                        anchor.picture_source_style().as_ref(),
                     );
                     if effects.is_some()
                         || crop_rect.is_some()
@@ -25544,7 +25980,11 @@ fn collect_anchored_drawings_with_break_group(
             off_v: anchor.pos_v_offset.to_pt(),
             width: anchor_width,
             height: anchor_height,
-            alternate_text: anchor.description.clone(),
+            alternate_text: if anchor.decorative {
+                None
+            } else {
+                anchor.description.clone()
+            },
             structure_id: None,
             page_break_group: anchor_group,
             anchor_line_y,
@@ -29360,6 +29800,59 @@ fn resolve_shape_outer_shadow(
         return None;
     }
     Some(oxml_layout::Effect::OuterShadow {
+        dx,
+        dy,
+        blur,
+        color,
+    })
+}
+
+fn resolve_picture_outer_shadow(
+    shadow: Option<&rdocx_oxml::drawing::CT_OuterShadow>,
+    transform: PictureShadowTransform,
+    bounds: Rect,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+) -> Option<oxml_layout::Effect> {
+    use oxml_drawing::effect::RectAlignment;
+    use oxml_layout::Effect;
+
+    let shadow = shadow?;
+    let basic = resolve_shape_outer_shadow(Some(shadow), theme)?;
+    let Effect::OuterShadow {
+        dx,
+        dy,
+        blur,
+        color,
+    } = basic
+    else {
+        return None;
+    };
+    let (px, py) = match transform.alignment {
+        RectAlignment::TopLeft => (0.0, 0.0),
+        RectAlignment::Top => (0.5, 0.0),
+        RectAlignment::TopRight => (1.0, 0.0),
+        RectAlignment::Left => (0.0, 0.5),
+        RectAlignment::Center => (0.5, 0.5),
+        RectAlignment::Right => (1.0, 0.5),
+        RectAlignment::BottomLeft => (0.0, 1.0),
+        RectAlignment::Bottom => (0.5, 1.0),
+        RectAlignment::BottomRight => (1.0, 1.0),
+    };
+    let x = bounds.x + px * bounds.width;
+    let y = bounds.y + py * bounds.height;
+    let a = transform.scale_x as f64 / 100_000.0;
+    let d = transform.scale_y as f64 / 100_000.0;
+    let c = (transform.skew_x_60k as f64 / 60_000.0).to_radians().tan();
+    let b = (transform.skew_y_60k as f64 / 60_000.0).to_radians().tan();
+    Some(Effect::TransformedOuterShadow {
+        transform: Transform {
+            a,
+            b,
+            c,
+            d,
+            e: x - a * x - c * y,
+            f: y - b * x - d * y,
+        },
         dx,
         dy,
         blur,
@@ -39749,6 +40242,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -51970,6 +52464,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -52912,6 +53407,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -52996,6 +53492,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53112,6 +53609,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53313,6 +53811,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 default_tab_stop: None,
                 clamp_tabs_past_margin: false,
                 wp_justification: false,
@@ -53466,6 +53965,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -53881,6 +54381,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -54154,6 +54655,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 default_tab_stop: None,
                 clamp_tabs_past_margin: false,
                 wp_justification: false,
@@ -54313,6 +54815,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -54696,6 +55199,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -54801,6 +55305,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -54938,6 +55443,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -55168,6 +55674,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             default_tab_stop: None,
             clamp_tabs_past_margin: false,
             wp_justification: false,
@@ -63395,6 +63902,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Accepted,
@@ -63545,6 +64053,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
                 revision_view: RevisionView::Accepted,
@@ -63726,6 +64235,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Accepted,
@@ -63996,6 +64506,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view,
@@ -64533,6 +65044,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view,
@@ -64977,6 +65489,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
                 revision_view: view,
@@ -65162,6 +65675,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -65538,6 +66052,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: view,
@@ -66013,6 +66528,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -66329,6 +66845,7 @@ mod tests {
                 allow_space_of_same_style_in_table: false,
                 split_pg_break_and_para_mark: false,
                 diagram_drawings: std::collections::HashMap::new(),
+                basic_block_diagram_layouts: Default::default(),
                 math_properties: None,
                 note_defaults: [None, None],
                 revision_view: view,
@@ -66481,6 +66998,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -66574,6 +67092,7 @@ mod tests {
             allow_space_of_same_style_in_table: false,
             split_pg_break_and_para_mark: false,
             diagram_drawings: std::collections::HashMap::new(),
+            basic_block_diagram_layouts: Default::default(),
             math_properties: None,
             note_defaults: [None, None],
             revision_view: RevisionView::Tracked,
@@ -78920,7 +79439,7 @@ mod tests {
                         </wp:anchor>
                     </w:drawing></w:r><w:r><w:t>BELOW_SMARTART</w:t></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -78937,7 +79456,7 @@ mod tests {
                         </w:pict></mc:Fallback>
                     </mc:AlternateContent></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -78954,7 +79473,7 @@ mod tests {
                         </w:pict></mc:Fallback>
                     </mc:AlternateContent></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -78999,7 +79518,7 @@ mod tests {
                         </wp:anchor>
                     </w:drawing></w:r></w:p>
                     <w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
-                        <mc:Choice Requires="dgm14"><w:drawing>
+                        <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm"><w:drawing>
                             <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                 xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
@@ -82548,7 +83067,7 @@ mod tests {
         let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
         let alt_doc_xml = format!(
             r#"<w:document xmlns:w="{word}" xmlns:mc="{mc}"><w:body>
-                <w:p><w:ins w:id="20" w:author="Alice"><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{rel}"><wp:extent cx="381000" cy="190500"/><wp:docPr id="20" name="AltPic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="20" name="p.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="381000" cy="190500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:ins></w:p>
+                <w:p><w:ins w:id="20" w:author="Alice"><w:r><mc:AlternateContent><mc:Choice xmlns:pic="{pic}" Requires="pic"><w:drawing><wp:inline xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{rel}"><wp:extent cx="381000" cy="190500"/><wp:docPr id="20" name="AltPic"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:nvPicPr><pic:cNvPr id="20" name="p.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="381000" cy="190500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:ins></w:p>
                 <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
             </w:body></w:document>"#
         );

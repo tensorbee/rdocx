@@ -171,6 +171,19 @@ fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
     module.add_class::<document::PyPicture>()?;
     module.add_class::<document::PyPictureOptions>()?;
+    module.add_class::<document::PyDrawingTransform>()?;
+    module.add_class::<document::PyDrawingShape>()?;
+    module.add_class::<document::PyDrawingTextRun>()?;
+    module.add_class::<document::PyDrawingTextParagraph>()?;
+    module.add_class::<document::PyDrawingTextBox>()?;
+    module.add_class::<document::PyDrawingEndpoint>()?;
+    module.add_class::<document::PyDrawingConnector>()?;
+    module.add_class::<document::PyDrawingGroup>()?;
+    module.add_class::<document::PyDrawingOptions>()?;
+    module.add_class::<document::PyPictureAppearance>()?;
+    module.add_class::<document::PyPictureFill>()?;
+    module.add_class::<document::PyPictureLine>()?;
+    module.add_class::<document::PyPictureOuterShadow>()?;
     module.add_class::<document::PyHtmlDiagnostic>()?;
     module.add_class::<document::PyOdtDiagnostic>()?;
     module.add_class::<document::PyRtfDiagnostic>()?;
@@ -247,6 +260,14 @@ fn _rdocx(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyDefaultParagraphFormat>()?;
     module.add_class::<PyListLevel>()?;
     module.add_class::<PyChart>()?;
+    module.add_class::<document::PyChartOccurrence>()?;
+    module.add_class::<document::PyAttachmentIcon>()?;
+    module.add_class::<document::PyAttachmentOptions>()?;
+    module.add_class::<document::PyAttachmentRef>()?;
+    module.add_class::<document::PyAlternativeFormatOptions>()?;
+    module.add_class::<document::PyDiagramTemplate>()?;
+    module.add_class::<document::PyDiagramOptions>()?;
+    module.add_class::<document::PyDiagramOccurrence>()?;
     module.add_class::<PyParagraph>()?;
     module.add_class::<PyParagraphCollection>()?;
     module.add_class::<PyRun>()?;

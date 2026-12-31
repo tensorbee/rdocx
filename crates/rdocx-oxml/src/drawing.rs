@@ -1,5 +1,7 @@
 //! Drawing elements for inline and anchor images: `CT_Drawing`, `CT_Inline`, `CT_Anchor`.
 
+use std::ops::Range;
+
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::name::{Namespace, PrefixDeclaration, ResolveResult};
 use quick_xml::reader::NsReader;
@@ -23,6 +25,8 @@ pub mod drawing_ns {
     pub const PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
     pub const C: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
     pub const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    pub const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    pub const WPG: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
 }
 
 /// Horizontal relative-from for anchor positioning.
@@ -741,6 +745,40 @@ pub struct CT_OuterShadow {
     pub color: CT_ShapeColor,
 }
 
+#[doc(hidden)]
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PictureShadowTransform {
+    pub scale_x: i64,
+    pub scale_y: i64,
+    pub skew_x_60k: i64,
+    pub skew_y_60k: i64,
+    pub alignment: oxml_drawing::effect::RectAlignment,
+    pub rotate_with_shape: bool,
+}
+
+impl Default for PictureShadowTransform {
+    fn default() -> Self {
+        Self {
+            scale_x: 100_000,
+            scale_y: 100_000,
+            skew_x_60k: 0,
+            skew_y_60k: 0,
+            alignment: oxml_drawing::effect::RectAlignment::Bottom,
+            rotate_with_shape: true,
+        }
+    }
+}
+
+#[doc(hidden)]
+#[non_exhaustive]
+#[derive(Debug)]
+pub struct PictureSourceStyle {
+    pub line: Option<Box<PictureLineStyle>>,
+    pub shadow: Option<CT_OuterShadow>,
+    pub shadow_transform: PictureShadowTransform,
+}
+
 impl CT_ShapeColor {
     pub fn has_transforms(&self) -> bool {
         !self.transforms.is_empty()
@@ -775,6 +813,15 @@ pub struct CT_ShapePatternFill {
     pub preset: String,
     pub fg_color: Option<CT_ShapeColor>,
     pub bg_color: Option<CT_ShapeColor>,
+}
+
+/// Additional picture outline properties projected from `pic:spPr/a:ln`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PictureLineStyle {
+    pub gradient: Option<CT_ShapeGradient>,
+    pub pattern: Option<CT_ShapePatternFill>,
+    pub cap: Option<String>,
+    pub join: Option<String>,
 }
 
 /// A `wps:wsp` shape: preset geometry, an optional fill, and optional text.
@@ -1322,11 +1369,10 @@ fn parse_wps_body_pr_from_start(
     Ok(props)
 }
 
-/// Parse the DrawingML held inside a captured `mc:AlternateContent` block.
+/// Parse a supported DrawingML branch inside a captured `mc:AlternateContent`.
 ///
-/// Word writes a shape as a compatibility block: the modern DrawingML sits in
-/// `mc:Choice` and a VML fallback in `mc:Fallback`. We read the Choice and
-/// ignore the Fallback.
+/// The branch must declare an understood namespace for every Requires token.
+/// The run's legacy drawing projection handles a VML fallback separately.
 ///
 /// The caller keeps the raw bytes for write back, so whatever comes out of
 /// here must not be serialised again or the element ends up duplicated.
@@ -1341,16 +1387,22 @@ pub(crate) fn parse_alternate_content_admitted(
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Option<CT_Drawing> {
     parse_alternate_content_admitted_depth(raw, inherited_prefixes, capture, 0)
+        .map(|branch| branch.drawing)
 }
 
 const MAX_ALT_CONTENT_DEPTH: usize = 4;
+
+struct AlternateDrawingBranch {
+    drawing: CT_Drawing,
+    bindings: Vec<(String, String)>,
+}
 
 fn parse_alternate_content_admitted_depth(
     raw: &[u8],
     inherited_prefixes: &[String],
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
     alt_depth: usize,
-) -> Option<CT_Drawing> {
+) -> Option<AlternateDrawingBranch> {
     if alt_depth > MAX_ALT_CONTENT_DEPTH {
         return None;
     }
@@ -1370,7 +1422,7 @@ fn parse_alternate_content_admitted_depth(
     let mut in_choice = false;
     let mut in_fallback = false;
     let mut branch_prefixes = Vec::new();
-    let mut fallback_drawing: Option<CT_Drawing> = None;
+    let mut fallback_drawing = None;
     loop {
         let offset = reader.buffer_position() as usize;
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer).ok()?;
@@ -1389,10 +1441,14 @@ fn parse_alternate_content_admitted_depth(
                 let qualified_alt = namespace_matches(&namespace, crate::namespace::MC_NS, b"mc")
                     && local.as_ref() == b"AlternateContent";
                 if depth == 1 {
-                    in_choice = namespace_matches(&namespace, crate::namespace::MC_NS, b"mc")
-                        && local.as_ref() == b"Choice";
-                    in_fallback = namespace_matches(&namespace, crate::namespace::MC_NS, b"mc")
-                        && local.as_ref() == b"Fallback";
+                    let compatibility =
+                        namespace_matches(&namespace, crate::namespace::MC_NS, b"mc");
+                    in_choice = compatibility
+                        && local.as_ref() == b"Choice"
+                        && (drawing_choice_supported(&reader, element)
+                            || word2018_watermark_choice(&reader, element, &raw[offset..])
+                                .is_some());
+                    in_fallback = compatibility && local.as_ref() == b"Fallback";
                     if in_choice || in_fallback {
                         // Snapshot the actual qualified branch parent once.
                         // A later sibling End can leave a pending resolver pop,
@@ -1531,11 +1587,12 @@ fn parse_alternate_content_admitted_depth(
                         capture,
                     ) && (drawing.anchor.is_some() || drawing.inline.is_some())
                     {
+                        let branch = AlternateDrawingBranch { drawing, bindings };
                         if in_choice {
-                            return Some(drawing);
+                            return Some(branch);
                         }
                         if fallback_drawing.is_none() {
-                            fallback_drawing = Some(drawing);
+                            fallback_drawing = Some(branch);
                         }
                     }
                     buffer.clear();
@@ -1559,14 +1616,16 @@ fn parse_alternate_content_admitted_depth(
 }
 
 const WP14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing";
+const W16_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml";
 
-const WPS_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
-const WPG_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
+const WPS_NS: &str = drawing_ns::WPS;
+const WPG_NS: &str = drawing_ns::WPG;
 const WPC_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas";
 const DGM_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
 const DGM_STRICT_NS: &str = "http://purl.oclc.org/ooxml/drawingml/diagram";
 const DSP_NS: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
-const MAX_GROUP_SHAPE_DEPTH: usize = 8;
+/// Maximum number of WordprocessingGroup owners on one drawing path.
+pub const MAX_GROUP_SHAPE_DEPTH: usize = 8;
 const MAX_DIAGRAM_SHAPES: usize = 256;
 
 fn is_diagram_ns(ns: &ResolveResult<'_>) -> bool {
@@ -1591,6 +1650,274 @@ fn attr_value_local(e: &BytesStart, local: &[u8]) -> Option<String> {
     })
 }
 
+fn decoded_namespace_uri(uri: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
+    quick_xml::escape::unescape(std::str::from_utf8(uri).ok()?).ok()
+}
+
+fn decoded_namespace_matches(namespace: &ResolveResult<'_>, expected: &str) -> bool {
+    let ResolveResult::Bound(namespace) = namespace else {
+        return false;
+    };
+    decoded_namespace_uri(namespace.as_ref())
+        .is_some_and(|uri| oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), expected))
+}
+
+fn drawing_choice_supported(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> bool {
+    let Some(requires) = attr_value_local(element, b"Requires") else {
+        return false;
+    };
+    let mut prefixes = requires.split_ascii_whitespace().peekable();
+    let supported = [
+        crate::namespace::W_NS,
+        drawing_ns::A,
+        drawing_ns::WP,
+        drawing_ns::PIC,
+        drawing_ns::C,
+        DGM_NS,
+        WPS_NS,
+        WPG_NS,
+        WPC_NS,
+        WP14_NS,
+        "http://schemas.microsoft.com/office/drawing/2010/main",
+        "http://schemas.microsoft.com/office/word/2010/wordml",
+        "http://schemas.microsoft.com/office/drawing/2016/SVG/main",
+        "http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas",
+    ];
+    prefixes.peek().is_some()
+        && prefixes.all(|prefix| {
+            reader.resolver().bindings().any(|(declaration, namespace)| {
+                if !matches!(declaration, PrefixDeclaration::Named(name) if name == prefix.as_bytes()) {
+                    return false;
+                }
+                decoded_namespace_uri(namespace.as_ref()).is_some_and(|uri| {
+                        supported.iter().any(|known| {
+                            oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), known)
+                        })
+                    })
+            })
+        })
+}
+
+// Word's paired watermark writer uses W16 as a capability discriminator.
+// The supported anchored WPS text still uses only the existing layout grammar.
+fn word2018_watermark_choice(
+    reader: &NsReader<&[u8]>,
+    choice: &BytesStart<'_>,
+    source: &[u8],
+) -> Option<()> {
+    let requires = attr_value_local(choice, b"Requires")?;
+    let mut tokens = requires.split_ascii_whitespace();
+    let (Some(first), Some(second), None) = (tokens.next(), tokens.next(), tokens.next()) else {
+        return None;
+    };
+    let resolve = |token: &str| {
+        reader
+            .resolver()
+            .bindings()
+            .find_map(|(prefix, namespace)| {
+                matches!(prefix, PrefixDeclaration::Named(name) if name == token.as_bytes())
+                    .then(|| decoded_namespace_uri(namespace.0))
+                    .flatten()
+            })
+    };
+    if !matches!(
+        (resolve(first)?.as_ref(), resolve(second)?.as_ref()),
+        (WPS_NS, W16_NS) | (W16_NS, WPS_NS)
+    ) {
+        return None;
+    }
+
+    // Inspect the complete physical Choice before the normal projection can
+    // return its first drawing. Retain the source and use this copy only for
+    // namespace-aware validation, including declarations local to descendants.
+    let mut physical = Reader::from_reader(source);
+    let Event::Start(start) = physical.read_event().ok()? else {
+        return None;
+    };
+    physical.read_to_end(start.name()).ok()?;
+    let bindings = reader
+        .resolver()
+        .bindings()
+        .map(|(prefix, namespace)| {
+            let prefix = match prefix {
+                PrefixDeclaration::Default => "",
+                PrefixDeclaration::Named(name) => std::str::from_utf8(name).ok()?,
+            };
+            Some((
+                prefix.to_owned(),
+                decoded_namespace_uri(namespace.0)?.into_owned(),
+            ))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let closed = crate::text::raw_with_external_bindings_and_map(
+        &source[..physical.buffer_position() as usize],
+        &bindings,
+        None,
+        None,
+        None,
+    )
+    .ok()?
+    .0;
+    qualify_word2018_watermark_payload(&closed)
+}
+
+fn word2018_watermark_payload_namespace(namespace: &ResolveResult<'_>) -> bool {
+    let ResolveResult::Bound(namespace) = namespace else {
+        return false;
+    };
+    let Some(uri) = decoded_namespace_uri(namespace.0) else {
+        return false;
+    };
+    [
+        crate::namespace::W_NS,
+        crate::text::W14_NS,
+        drawing_ns::WP,
+        drawing_ns::A,
+        WPS_NS,
+        "http://www.w3.org/XML/1998/namespace",
+    ]
+    .iter()
+    .any(|expected| oxml_core::xml::is_same_ooxml_namespace(uri.as_bytes(), expected))
+}
+
+fn qualify_word2018_watermark_payload(choice: &[u8]) -> Option<()> {
+    const PATH: &[(&str, &[u8])] = &[
+        (crate::namespace::MC_NS, b"Choice"),
+        (crate::namespace::W_NS, b"drawing"),
+        (drawing_ns::WP, b"anchor"),
+        (drawing_ns::A, b"graphic"),
+        (drawing_ns::A, b"graphicData"),
+        (WPS_NS, b"wsp"),
+        (WPS_NS, b"bodyPr"),
+        (drawing_ns::A, b"prstTxWarp"),
+    ];
+    let mut reader = NsReader::from_reader(choice);
+    let mut depth = 0_usize;
+    let mut matching_depth = 0;
+    let mut selected_path = [false; PATH.len()];
+    let mut marker = false;
+    let mut saw_text_box = false;
+    let mut text_box_open = false;
+    let mut saw_text_story = false;
+    loop {
+        let (namespace, event) = reader.read_resolved_event().ok()?;
+        match &event {
+            Event::Start(element) | Event::Empty(element) => {
+                let local = element.local_name();
+                let on_path = depth == matching_depth
+                    && PATH.get(depth).is_some_and(|(uri, name)| {
+                        local.as_ref() == *name && decoded_namespace_matches(&namespace, uri)
+                    });
+                let doc_properties = depth == 3
+                    && matching_depth == 3
+                    && local.as_ref() == b"docPr"
+                    && decoded_namespace_matches(&namespace, drawing_ns::WP);
+                let is_text_box =
+                    local.as_ref() == b"txbx" && decoded_namespace_matches(&namespace, WPS_NS);
+                let is_text_story = local.as_ref() == b"txbxContent"
+                    && decoded_namespace_matches(&namespace, crate::namespace::W_NS);
+                if is_text_box {
+                    if depth != 6
+                        || matching_depth != 6
+                        || std::mem::replace(&mut saw_text_box, true)
+                        || !matches!(event, Event::Start(_))
+                    {
+                        return None;
+                    }
+                    text_box_open = true;
+                }
+                if is_text_story
+                    && (depth != 7
+                        || !text_box_open
+                        || std::mem::replace(&mut saw_text_story, true))
+                {
+                    return None;
+                }
+                if (depth == 0 && !on_path)
+                    || (depth > 0 && !word2018_watermark_payload_namespace(&namespace))
+                {
+                    return None;
+                }
+                if !on_path
+                    && ((matches!(depth, 1 | 2 | 4 | 5) && depth == matching_depth)
+                        || PATH.iter().any(|(uri, name)| {
+                            local.as_ref() == *name && decoded_namespace_matches(&namespace, uri)
+                        }))
+                {
+                    return None;
+                }
+                for attribute in element.attributes() {
+                    let attribute = attribute.ok()?;
+                    if attribute.key.as_ref() == b"xmlns"
+                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                    {
+                        continue;
+                    }
+                    let (namespace, _) = reader.resolver().resolve_attribute(attribute.key);
+                    if !matches!(namespace, ResolveResult::Unbound)
+                        && !word2018_watermark_payload_namespace(&namespace)
+                    {
+                        return None;
+                    }
+                }
+                if on_path {
+                    if std::mem::replace(&mut selected_path[depth], true) {
+                        return None;
+                    }
+                    match depth {
+                        2 if !matches!(
+                            attr_value_local(element, b"behindDoc").as_deref(),
+                            Some("1" | "true")
+                        ) =>
+                        {
+                            return None;
+                        }
+                        4 if attr_value_local(element, b"uri").as_deref() != Some(WPS_NS) => {
+                            return None;
+                        }
+                        7 if attr_value_local(element, b"prst").as_deref() != Some("textPlain") => {
+                            return None;
+                        }
+                        _ => {}
+                    }
+                }
+                if doc_properties
+                    && (std::mem::replace(&mut marker, true)
+                        || attr_value_local(element, b"name").as_deref()
+                            != Some("RDOCX DrawingML Watermark")
+                        || !attr_value_local(element, b"descr").is_some_and(|description| {
+                            description
+                                .strip_prefix("rdocx-watermark-text-v1:")
+                                .is_some_and(|value| value.parse::<u64>().is_ok())
+                        }))
+                {
+                    return None;
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                    matching_depth += usize::from(on_path);
+                }
+            }
+            Event::End(_) => {
+                depth = depth.checked_sub(1)?;
+                matching_depth = matching_depth.min(depth);
+                if depth == 6 {
+                    text_box_open = false;
+                }
+            }
+            Event::Text(text) if depth < 3 && !text.iter().all(u8::is_ascii_whitespace) => {
+                return None;
+            }
+            Event::CData(_) | Event::GeneralRef(_) if depth < 3 => return None,
+            Event::Eof => {
+                return (marker && saw_text_story && selected_path.into_iter().all(|seen| seen))
+                    .then_some(());
+            }
+            _ => {}
+        }
+    }
+}
+
 fn graphic_data_uri_is_diagram(element: &BytesStart) -> Result<bool> {
     for attr in element.attributes() {
         let attr = attr?;
@@ -1602,63 +1929,119 @@ fn graphic_data_uri_is_diagram(element: &BytesStart) -> Result<bool> {
     Ok(false)
 }
 
-fn diagram_rel_ids_dm(reader: &NsReader<&[u8]>, element: &BytesStart) -> Result<Option<String>> {
+fn diagram_role_attribute(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart,
+    role: &[u8],
+) -> Result<Option<String>> {
+    let mut found = None;
     for attr in element.attributes() {
         let attr = attr?;
         let (ns, local) = reader.resolver().resolve_attribute(attr.key);
-        if is_rel_attr_ns(&ns) && local.as_ref() == b"dm" {
+        let relationship_namespace = if role == b"lo" {
+            decoded_namespace_matches(&ns, drawing_ns::R)
+        } else {
+            is_rel_attr_ns(&ns)
+        };
+        if relationship_namespace && local.as_ref() == role {
             let value = crate::properties::attribute_text(&attr, element.decoder())?;
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return Ok(Some(trimmed.to_owned()));
+            let value = (!value.trim().is_empty()).then(|| value.trim().to_owned());
+            if role == b"dm" {
+                if value.is_some() {
+                    return Ok(value);
+                }
+                continue;
+            }
+            if found.replace(value).is_some() {
+                return Ok(None);
             }
         }
     }
-    Ok(None)
+    Ok(found.flatten())
 }
 
-fn diagram_data_relationship_id(xml: &[u8]) -> Result<Option<String>> {
+fn diagram_relationship_id(xml: &[u8], role: &[u8]) -> Result<Option<String>> {
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
+    let mut graphic = false;
+    let mut saw_graphic = false;
+    let mut saw_graphic_data = false;
     let mut diagram_graphic_data_depth = None;
+    let mut layout_relationship = None;
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
+        let (drawing_namespace, diagram_namespace) = if role == b"lo" {
+            (
+                decoded_namespace_matches(&namespace, drawing_ns::A),
+                decoded_namespace_matches(&namespace, DGM_NS),
+            )
+        } else {
+            (
+                namespace_matches(&namespace, drawing_ns::A, b"a"),
+                is_diagram_ns(&namespace),
+            )
+        };
+        if role == b"lo"
+            && let Event::Start(element) | Event::Empty(element) = &event
+            && drawing_namespace
+        {
+            let local = element.local_name();
+            if depth == 1 && local.as_ref() == b"graphic" {
+                if std::mem::replace(&mut saw_graphic, true) {
+                    return Ok(None);
+                }
+            } else if depth == 2
+                && graphic
+                && local.as_ref() == b"graphicData"
+                && std::mem::replace(&mut saw_graphic_data, true)
+            {
+                return Ok(None);
+            }
+        }
+        if let Event::Start(element) | Event::Empty(element) = &event
+            && diagram_graphic_data_depth.is_some_and(|parent| depth == parent + 1)
+            && diagram_namespace
+            && matches_local_name(element.name().as_ref(), b"relIds")
+        {
+            let relationship = diagram_role_attribute(&reader, element, role)?;
+            if role == b"dm" {
+                return Ok(relationship);
+            }
+            if layout_relationship.replace(relationship).is_some() {
+                return Ok(None);
+            }
+        }
         match event {
             Event::Start(ref element) => {
-                if diagram_graphic_data_depth.is_none()
-                    && namespace_matches(&namespace, drawing_ns::A, b"a")
+                // A diagram inside a text box belongs to that inner story,
+                // not to the outer drawing frame that carries the box.
+                if depth == 1 {
+                    graphic = drawing_namespace
+                        && matches_local_name(element.name().as_ref(), b"graphic");
+                }
+                if depth == 2
+                    && graphic
+                    && drawing_namespace
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                     && graphic_data_uri_is_diagram(element)?
                 {
                     diagram_graphic_data_depth = Some(depth);
-                } else if diagram_graphic_data_depth.is_some_and(|parent| depth == parent + 1)
-                    && is_diagram_ns(&namespace)
-                    && matches_local_name(element.name().as_ref(), b"relIds")
-                {
-                    return diagram_rel_ids_dm(&reader, element);
                 }
                 depth = depth.checked_add(1).ok_or_else(|| {
                     crate::OxmlError::InvalidValue("drawing XML depth overflow".to_owned())
                 })?;
             }
-            Event::Empty(ref element)
-                if diagram_graphic_data_depth.is_some_and(|parent| depth == parent + 1)
-                    && is_diagram_ns(&namespace)
-                    && matches_local_name(element.name().as_ref(), b"relIds") =>
-            {
-                return diagram_rel_ids_dm(&reader, element);
-            }
             Event::End(ref element) => {
                 depth = depth.saturating_sub(1);
                 if diagram_graphic_data_depth == Some(depth)
-                    && namespace_matches(&namespace, drawing_ns::A, b"a")
+                    && drawing_namespace
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                 {
                     diagram_graphic_data_depth = None;
                 }
             }
-            Event::Eof => return Ok(None),
+            Event::Eof => return Ok(layout_relationship.flatten()),
             _ => {}
         }
         buffer.clear();
@@ -1668,26 +2051,72 @@ fn diagram_data_relationship_id(xml: &[u8]) -> Result<Option<String>> {
 /// Extract the `<dsp:dataModelExt relId="..."/>` relationship ID pointing to a
 /// SmartArt pre-rendered `word/diagrams/drawing*.xml` part from `data*.xml`.
 pub fn extract_diagram_drawing_rel_id(data_xml: &[u8]) -> Option<String> {
+    diagram_drawing_relationship_marker(data_xml).map(|(id, _)| id)
+}
+
+/// Find the unique Word diagram cache relationship and its original opening tag.
+pub fn diagram_drawing_relationship_marker(data_xml: &[u8]) -> Option<(String, Range<usize>)> {
     let mut reader = NsReader::from_reader(data_xml);
-    let mut buf = Vec::new();
-    while let Ok((ns, event)) = reader.read_resolved_event_into(&mut buf) {
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let mut path = [false; 3];
+    let mut root_seen = false;
+    let mut extension_list_seen = false;
+    let mut drawing = None;
+    loop {
+        let event_start = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event_into(&mut buffer).ok()?;
+        let opens = matches!(event, Event::Start(_));
         match event {
-            Event::Start(ref e) | Event::Empty(ref e)
-                if is_dsp_ns(&ns) && e.local_name().as_ref() == b"dataModelExt" =>
-            {
-                if let Some(rel_id) = attr_value_local(e, b"relId") {
-                    let trimmed = rel_id.trim();
-                    if !trimmed.is_empty() {
-                        return Some(trimmed.to_owned());
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let local = element.local_name();
+                match depth {
+                    0 => {
+                        if root_seen || local.as_ref() != b"dataModel" || !is_diagram_ns(&namespace)
+                        {
+                            return None;
+                        }
+                        root_seen = true;
+                        path[0] = true;
                     }
+                    1 => {
+                        path[1] =
+                            path[0] && local.as_ref() == b"extLst" && is_diagram_ns(&namespace);
+                        if path[1] && std::mem::replace(&mut extension_list_seen, true) {
+                            return None;
+                        }
+                    }
+                    2 => {
+                        // Existing Word caches also use the diagram namespace on this wrapper.
+                        path[2] = path[1]
+                            && local.as_ref() == b"ext"
+                            && (is_diagram_ns(&namespace)
+                                || namespace_matches(&namespace, drawing_ns::A, b"a"))
+                            && attr_value_local(element, b"uri").as_deref() == Some(DSP_NS);
+                    }
+                    3 if path[2] && local.as_ref() == b"dataModelExt" && is_dsp_ns(&namespace) => {
+                        let id = attr_value_local(element, b"relId")?;
+                        let id = id.trim();
+                        if id.is_empty() || drawing.is_some() {
+                            return None;
+                        }
+                        drawing = Some((
+                            id.to_owned(),
+                            event_start..reader.buffer_position() as usize,
+                        ));
+                    }
+                    _ => {}
+                }
+                if opens {
+                    depth = depth.checked_add(1)?;
                 }
             }
-            Event::Eof => break,
+            Event::End(_) => depth = depth.checked_sub(1)?,
+            Event::Eof => return if depth == 0 { drawing } else { None },
             _ => {}
         }
-        buf.clear();
+        buffer.clear();
     }
-    None
 }
 
 fn parse_drawingml_pct_ratio(raw: &str) -> Option<f64> {
@@ -2519,12 +2948,14 @@ struct ParsedShapeProps {
     image_fill_source_rect: Option<SourceRect>,
     stroke_color: Option<String>,
     stroke_color_spec: Option<CT_ShapeColor>,
+    picture_line: Option<Box<PictureLineStyle>>,
     explicit_no_stroke: bool,
     stroke_width_emu: Option<i64>,
     stroke_dash: Option<String>,
     head_end: Option<CT_LineEnd>,
     tail_end: Option<CT_LineEnd>,
     outer_shadow: Option<CT_OuterShadow>,
+    shadow_transform: PictureShadowTransform,
     xfrm: Option<GroupTransform>,
 }
 
@@ -2604,11 +3035,13 @@ fn parse_pattern_fill(
     }))
 }
 
-fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<CT_OuterShadow>> {
-    let mut shadow: Option<CT_OuterShadow> = None;
+fn parse_effect_lst_outer_shadow(
+    reader: &mut NsReader<&[u8]>,
+) -> Result<Option<(CT_OuterShadow, PictureShadowTransform)>> {
+    let mut shadow = None;
     let mut buf = Vec::new();
     let mut depth = 0usize;
-    let mut pending_attrs: Option<(i64, i64, i64)> = None;
+    let mut pending_shadow = None;
     loop {
         let (ns, event) = reader.read_resolved_event_into(&mut buf)?;
         match event {
@@ -2620,24 +3053,64 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                     && namespace_matches(&ns, drawing_ns::A, b"a")
                     && local.as_ref() == b"outerShdw"
                 {
-                    let blur_rad_emu = parse_i64_attr(e, b"blurRad").unwrap_or(0).max(0);
-                    let dist_emu = parse_i64_attr(e, b"dist").unwrap_or(0).max(0);
-                    let dir_60k = parse_i64_attr(e, b"dir").unwrap_or(0);
+                    let parsed = CT_OuterShadow {
+                        blur_rad_emu: parse_i64_attr(e, b"blurRad").unwrap_or(0).max(0),
+                        dist_emu: parse_i64_attr(e, b"dist").unwrap_or(0).max(0),
+                        dir_60k: parse_i64_attr(e, b"dir").unwrap_or(0),
+                        color: CT_ShapeColor {
+                            srgb: Some("000000".to_owned()),
+                            ..CT_ShapeColor::default()
+                        },
+                    };
+                    let mut transform = PictureShadowTransform {
+                        skew_x_60k: parse_i64_attr(e, b"kx").unwrap_or(0),
+                        skew_y_60k: parse_i64_attr(e, b"ky").unwrap_or(0),
+                        ..PictureShadowTransform::default()
+                    };
+                    for attr in e.attributes().flatten() {
+                        let Ok(value) = std::str::from_utf8(&attr.value) else {
+                            continue;
+                        };
+                        let value = value.trim();
+                        match attr.key.as_ref() {
+                            b"sx" | b"sy" => {
+                                let scale = if let Some(percent) = value.strip_suffix('%') {
+                                    percent.parse::<f64>().ok().and_then(|v| {
+                                        let v = (v * 1000.0).round();
+                                        (v >= f64::from(i32::MIN) && v <= f64::from(i32::MAX))
+                                            .then_some(v as i64)
+                                    })
+                                } else {
+                                    value.parse::<i32>().ok().map(i64::from)
+                                };
+                                if let Some(scale) = scale {
+                                    if attr.key.as_ref() == b"sx" {
+                                        transform.scale_x = scale;
+                                    } else {
+                                        transform.scale_y = scale;
+                                    }
+                                }
+                            }
+                            b"algn" => {
+                                if let Some(alignment) =
+                                    oxml_drawing::effect::RectAlignment::parse(value)
+                                {
+                                    transform.alignment = alignment;
+                                }
+                            }
+                            b"rotWithShape" => {
+                                transform.rotate_with_shape = !matches!(value, "0" | "false")
+                            }
+                            _ => {}
+                        }
+                    }
                     if is_start {
-                        pending_attrs = Some((blur_rad_emu, dist_emu, dir_60k));
+                        pending_shadow = Some((parsed, transform));
                     } else {
-                        shadow = Some(CT_OuterShadow {
-                            blur_rad_emu,
-                            dist_emu,
-                            dir_60k,
-                            color: CT_ShapeColor {
-                                srgb: Some("000000".to_owned()),
-                                ..CT_ShapeColor::default()
-                            },
-                        });
+                        shadow = Some((parsed, transform));
                     }
                 } else if depth == 1
-                    && pending_attrs.is_some()
+                    && pending_shadow.is_some()
                     && shadow.is_none()
                     && namespace_matches(&ns, drawing_ns::A, b"a")
                     && matches!(
@@ -2646,14 +3119,10 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                     )
                 {
                     if let Some(color) = parse_drawingml_color(reader, e, is_start)?
-                        && let Some((blur_rad_emu, dist_emu, dir_60k)) = pending_attrs
+                        && let Some((mut parsed, transform)) = pending_shadow.take()
                     {
-                        shadow = Some(CT_OuterShadow {
-                            blur_rad_emu,
-                            dist_emu,
-                            dir_60k,
-                            color,
-                        });
+                        parsed.color = color;
+                        shadow = Some((parsed, transform));
                     }
                     buf.clear();
                     continue;
@@ -2668,20 +3137,7 @@ fn parse_effect_lst_outer_shadow(reader: &mut NsReader<&[u8]>) -> Result<Option<
                 }
                 depth -= 1;
                 if depth == 0 {
-                    if shadow.is_none()
-                        && let Some((blur_rad_emu, dist_emu, dir_60k)) = pending_attrs
-                    {
-                        shadow = Some(CT_OuterShadow {
-                            blur_rad_emu,
-                            dist_emu,
-                            dir_60k,
-                            color: CT_ShapeColor {
-                                srgb: Some("000000".to_owned()),
-                                ..CT_ShapeColor::default()
-                            },
-                        });
-                    }
-                    pending_attrs = None;
+                    shadow = shadow.or_else(|| pending_shadow.take());
                 }
             }
             Event::Eof => break,
@@ -3215,7 +3671,8 @@ fn parse_group_alternate_content(
                 if depth == 0 && is_start && namespace_matches(&ns, crate::namespace::MC_NS, b"mc")
                 {
                     if local.as_ref() == b"Choice" {
-                        branch = (!choice_locked).then_some(true);
+                        branch =
+                            (!choice_locked && drawing_choice_supported(reader, e)).then_some(true);
                         depth += 1;
                         buf.clear();
                         continue;
@@ -3367,10 +3824,19 @@ fn parse_shape_props_ns(
                         ln_depth = 1;
                     }
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"w" {
-                            props.stroke_width_emu = std::str::from_utf8(&attr.value)
-                                .ok()
-                                .and_then(|s| s.parse::<i64>().ok());
+                        match attr.key.as_ref() {
+                            b"w" => {
+                                props.stroke_width_emu = std::str::from_utf8(&attr.value)
+                                    .ok()
+                                    .and_then(|s| s.parse::<i64>().ok());
+                            }
+                            b"cap" => {
+                                if let Ok(cap) = std::str::from_utf8(&attr.value) {
+                                    props.picture_line.get_or_insert_with(Box::default).cap =
+                                        Some(cap.to_owned());
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 } else if is_start
@@ -3410,15 +3876,17 @@ fn parse_shape_props_ns(
                 {
                     props.image_fill_source_rect = parse_shape_source_rect(e);
                 } else if is_start
-                    && depth == 0
-                    && ln_depth == 0
+                    && ((depth == 0 && ln_depth == 0) || (depth == 1 && ln_depth == 1))
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(local, b"gradFill")
                 {
-                    if let Some(grad) = parse_grad_fill_ns(reader)?
-                        && props.gradient_fill.is_none()
-                    {
-                        props.gradient_fill = Some(grad);
+                    if let Some(gradient) = parse_grad_fill_ns(reader)? {
+                        let target = if ln_depth == 1 {
+                            &mut props.picture_line.get_or_insert_with(Box::default).gradient
+                        } else {
+                            &mut props.gradient_fill
+                        };
+                        target.get_or_insert(gradient);
                     }
                     buf.clear();
                     continue;
@@ -3487,14 +3955,18 @@ fn parse_shape_props_ns(
                     buf.clear();
                     continue;
                 } else if is_start
-                    && depth == 0
-                    && ln_depth == 0
+                    && ((depth == 0 && ln_depth == 0) || (depth == 1 && ln_depth == 1))
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(local, b"pattFill")
                 {
-                    if let Some(patt) = parse_pattern_fill(reader, e)? {
-                        props.pattern_fill = Some(patt);
-                        props.explicit_no_fill = false;
+                    if let Some(pattern) = parse_pattern_fill(reader, e)? {
+                        if ln_depth == 1 {
+                            props.picture_line.get_or_insert_with(Box::default).pattern =
+                                Some(pattern);
+                        } else {
+                            props.pattern_fill = Some(pattern);
+                            props.explicit_no_fill = false;
+                        }
                     }
                     buf.clear();
                     continue;
@@ -3504,13 +3976,23 @@ fn parse_shape_props_ns(
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(local, b"effectLst")
                 {
-                    if let Some(shdw) = parse_effect_lst_outer_shadow(reader)?
+                    if let Some((shadow, transform)) = parse_effect_lst_outer_shadow(reader)?
                         && props.outer_shadow.is_none()
                     {
-                        props.outer_shadow = Some(shdw);
+                        props.outer_shadow = Some(shadow);
+                        props.shadow_transform = transform;
                     }
                     buf.clear();
                     continue;
+                } else if depth == 1
+                    && ln_depth == 1
+                    && namespace_matches(&namespace, drawing_ns::A, b"a")
+                    && matches!(e.local_name().as_ref(), b"round" | b"bevel" | b"miter")
+                {
+                    if let Ok(join) = std::str::from_utf8(e.local_name().as_ref()) {
+                        props.picture_line.get_or_insert_with(Box::default).join =
+                            Some(join.to_owned());
+                    }
                 } else if depth == 1
                     && ln_depth == 1
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
@@ -3609,6 +4091,7 @@ fn parse_shape_props_ns(
     if stroke_no_fill {
         props.stroke_color = None;
         props.stroke_color_spec = None;
+        props.picture_line = None;
         props.stroke_width_emu = None;
         props.stroke_dash = None;
         props.head_end = None;
@@ -3789,7 +4272,64 @@ fn parse_wrap_polygon_from_wrap(reader: &mut NsReader<&[u8]>) -> Result<Option<V
     Ok((points.len() >= 3).then_some(points))
 }
 
+// Shape effects are a rendering projection of the physical picture. Keeping
+// them here leaves the public, exhaustively constructible shape model stable.
+fn picture_source_style(xml: &[u8], owner: &[u8]) -> Result<Option<PictureSourceStyle>> {
+    let path = [
+        (drawing_ns::WP, b"wp".as_slice(), owner),
+        (drawing_ns::A, b"a".as_slice(), b"graphic".as_slice()),
+        (drawing_ns::A, b"a".as_slice(), b"graphicData".as_slice()),
+        (drawing_ns::PIC, b"pic".as_slice(), b"pic".as_slice()),
+        (drawing_ns::PIC, b"pic".as_slice(), b"spPr".as_slice()),
+    ];
+    let mut reader = NsReader::from_reader(xml);
+    let mut depth = 0;
+    let mut matched = 0;
+    let mut style = None;
+    loop {
+        let (namespace, event) = reader.read_resolved_event()?;
+        match event {
+            Event::Start(element) => {
+                if depth == matched
+                    && let Some(&(expected_namespace, prefix, local)) = path.get(depth)
+                    && element.local_name().as_ref() == local
+                    && namespace_matches(&namespace, expected_namespace, prefix)
+                    && (local != b"graphicData" || graphic_data_uri_is_picture(&element)?)
+                {
+                    if depth + 1 == path.len() {
+                        let props = parse_shape_props_ns(&mut reader, false)?;
+                        style = Some(PictureSourceStyle {
+                            line: props.picture_line,
+                            shadow: props.outer_shadow,
+                            shadow_transform: props.shadow_transform,
+                        });
+                        continue;
+                    }
+                    matched += 1;
+                }
+                depth += 1;
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                matched = matched.min(depth);
+            }
+            Event::Eof => return Ok(style),
+            _ => {}
+        }
+    }
+}
+
 impl CT_Anchor {
+    #[doc(hidden)]
+    pub fn picture_source_style(&self) -> Option<PictureSourceStyle> {
+        let xml = crate::text::raw_with_external_bindings(
+            self.raw_xml.as_deref()?,
+            &self.source_namespace_bindings,
+        )
+        .ok()?;
+        picture_source_style(&xml, b"anchor").ok()?
+    }
+
     /// Read only the selected qualified WPS shape transform, without guessing
     /// rotations from extension or picture payloads.
     pub fn shape_rotation_degrees(&self) -> Option<f64> {
@@ -4540,7 +5080,7 @@ impl CT_Anchor {
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.to_xml_in(writer, None, None)
+        self.to_xml_in(writer, None, None, None)
     }
 
     #[doc(hidden)]
@@ -4549,7 +5089,7 @@ impl CT_Anchor {
         writer: &mut Writer<W>,
         capture: &crate::document::ParseCaptureWork<'_>,
     ) -> Result<()> {
-        self.to_xml_in(writer, None, Some(capture))
+        self.to_xml_in(writer, None, Some(capture), None)
     }
 
     fn to_xml_in<W: std::io::Write>(
@@ -4557,6 +5097,7 @@ impl CT_Anchor {
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
         capture: Option<&crate::document::ParseCaptureWork<'_>>,
+        style: Option<PictureWriteStyle<'_>>,
     ) -> Result<()> {
         crate::document::admit_word_model(crate::document::WordOwner::Anchor(self))?;
         // If we have raw XML from parsing, use it for perfect round-trip
@@ -4569,7 +5110,10 @@ impl CT_Anchor {
             return Ok(());
         }
 
-        let payload = drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?;
+        let payload = match style.and_then(|style| style.word_payload) {
+            Some(payload) => payload,
+            None => drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?,
+        };
         if let Some(capture) = capture {
             capture.admit_namespace(0)?;
         }
@@ -4596,8 +5140,17 @@ impl CT_Anchor {
         }
         anchor.push("locked", "0")?;
         anchor.push("layoutInCell", if self.layout_in_cell { "1" } else { "0" })?;
-        anchor.push("allowOverlap", "1")?;
-        if emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings) {
+        anchor.push(
+            "allowOverlap",
+            if style.and_then(|style| style.allow_overlap).unwrap_or(true) {
+                "1"
+            } else {
+                "0"
+            },
+        )?;
+        if style.is_some()
+            || emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings)
+        {
             anchor.push("xmlns:r", drawing_ns::R)?;
             anchor.push("xmlns:wp", drawing_ns::WP)?;
         }
@@ -4684,6 +5237,8 @@ impl CT_Anchor {
             self.name.as_deref(),
             self.source_rect,
             emission,
+            style.and_then(|style| style.properties),
+            style.and_then(|style| style.svg_relationship),
         )?;
 
         writer.write_event(Event::End(BytesEnd::new("wp:anchor")))?;
@@ -4728,6 +5283,55 @@ pub struct CT_Inline {
 }
 
 impl CT_Inline {
+    fn scoped_source(
+        &self,
+        run: &crate::text::CT_R,
+        alternate_index: Option<usize>,
+    ) -> Option<Vec<u8>> {
+        let raw = self.raw_xml.as_deref()?;
+        let mut bindings = run.drawing_source_namespace_bindings().ok()?;
+        if let Some(index) = alternate_index
+            && let Some(alternate) = run.alternate_drawing_source(index)
+        {
+            // The selected Choice may shadow a binding from the run. Recover
+            // that branch's scope from its published XML before using raw bytes.
+            // Run records omit canonical w because the writer supplies it.
+            if !bindings.iter().any(|(prefix, _)| prefix == "w") {
+                bindings.push(("w".to_owned(), crate::namespace::W_NS.to_owned()));
+            }
+            let prefixes: Vec<_> = bindings
+                .iter()
+                .map(|(prefix, namespace)| crate::numbering::namespace_binding(prefix, namespace))
+                .collect();
+            let branch = parse_alternate_content_admitted_depth(alternate, &prefixes, None, 0)?;
+            let selected_raw = branch.drawing.inline.as_ref()?.raw_xml.as_deref()?;
+            if selected_raw != raw {
+                return None;
+            }
+            bindings = branch.bindings;
+        }
+        crate::text::raw_with_external_bindings(raw, &bindings).ok()
+    }
+
+    #[doc(hidden)]
+    pub fn picture_source_style(
+        &self,
+        run: &crate::text::CT_R,
+        alternate_index: Option<usize>,
+    ) -> Option<PictureSourceStyle> {
+        picture_source_style(&self.scoped_source(run, alternate_index)?, b"inline").ok()?
+    }
+
+    #[doc(hidden)]
+    pub fn diagram_layout_relationship(
+        &self,
+        run: &crate::text::CT_R,
+        alternate_index: Option<usize>,
+    ) -> Option<String> {
+        self.diagram_data_rel_id.as_ref()?;
+        diagram_relationship_id(&self.scoped_source(run, alternate_index)?, b"lo").ok()?
+    }
+
     pub fn new(embed_id: &str, width_emu: i64, height_emu: i64) -> Self {
         CT_Inline {
             doc_pr_id: 1,
@@ -5047,7 +5651,7 @@ impl CT_Inline {
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.to_xml_in(writer, None, None)
+        self.to_xml_in(writer, None, None, None)
     }
 
     #[doc(hidden)]
@@ -5056,7 +5660,7 @@ impl CT_Inline {
         writer: &mut Writer<W>,
         capture: &crate::document::ParseCaptureWork<'_>,
     ) -> Result<()> {
-        self.to_xml_in(writer, None, Some(capture))
+        self.to_xml_in(writer, None, Some(capture), None)
     }
 
     fn to_xml_in<W: std::io::Write>(
@@ -5064,6 +5668,7 @@ impl CT_Inline {
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
         capture: Option<&crate::document::ParseCaptureWork<'_>>,
+        style: Option<PictureWriteStyle<'_>>,
     ) -> Result<()> {
         // If we have raw XML from parsing, use it for perfect round-trip
         if let Some(ref raw) = self.raw_xml {
@@ -5075,7 +5680,10 @@ impl CT_Inline {
             return Ok(());
         }
 
-        let payload = drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?;
+        let payload = match style.and_then(|style| style.word_payload) {
+            Some(payload) => payload,
+            None => drawing_payload(&self.embed_id, self.chart_rel_id.as_deref())?,
+        };
         if let Some(capture) = capture {
             capture.admit_namespace(0)?;
         }
@@ -5087,7 +5695,9 @@ impl CT_Inline {
         inline.push("distB", "0")?;
         inline.push("distL", "0")?;
         inline.push("distR", "0")?;
-        if emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings) {
+        if style.is_some()
+            || emission.is_some_and(crate::text::FieldXmlEmission::note_drawing_bindings)
+        {
             inline.push("xmlns:r", drawing_ns::R)?;
             inline.push("xmlns:wp", drawing_ns::WP)?;
         }
@@ -5119,6 +5729,8 @@ impl CT_Inline {
             self.name.as_deref(),
             self.source_rect,
             emission,
+            style.and_then(|style| style.properties),
+            style.and_then(|style| style.svg_relationship),
         )?;
 
         writer.write_event(Event::End(BytesEnd::new("wp:inline")))?;
@@ -5131,6 +5743,7 @@ impl CT_Inline {
 enum DrawingPayload<'a> {
     Picture(&'a str),
     Chart(&'a str),
+    Word { uri: &'a str, xml: &'a [u8] },
 }
 
 fn drawing_payload<'a>(
@@ -5156,12 +5769,20 @@ fn chart_relationship_id(xml: &[u8]) -> Result<Option<String>> {
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
+    let mut graphic = false;
     let mut chart_graphic_data_depth = None;
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
         match event {
             Event::Start(ref element) => {
-                if chart_graphic_data_depth.is_none()
+                // The chart belongs to this frame only when it is its direct graphic payload.
+                // A text box frame can contain a distinct chart drawing in its own story.
+                if depth == 1 {
+                    graphic = namespace_matches(&namespace, drawing_ns::A, b"a")
+                        && matches_local_name(element.name().as_ref(), b"graphic");
+                }
+                if depth == 2
+                    && graphic
                     && namespace_matches(&namespace, drawing_ns::A, b"a")
                     && matches_local_name(element.name().as_ref(), b"graphicData")
                     && graphic_data_uri_is_chart(element)?
@@ -5595,7 +6216,16 @@ fn capture_ns_element(reader: &mut NsReader<&[u8]>, start: &BytesStart<'_>) -> R
     Ok(writer.into_inner())
 }
 
+#[derive(Clone, Copy)]
+struct PictureWriteStyle<'a> {
+    properties: Option<&'a oxml_drawing::shape_props::CT_ShapeProperties>,
+    allow_overlap: Option<bool>,
+    word_payload: Option<DrawingPayload<'a>>,
+    svg_relationship: Option<&'a str>,
+}
+
 /// Write the `a:graphic` payload shared by inline and anchored drawings.
+#[allow(clippy::too_many_arguments)]
 fn write_graphic_element<W: std::io::Write>(
     writer: &mut Writer<W>,
     payload: DrawingPayload<'_>,
@@ -5604,6 +6234,8 @@ fn write_graphic_element<W: std::io::Write>(
     name: Option<&str>,
     source_rect: Option<SourceRect>,
     emission: Option<&crate::text::FieldXmlEmission>,
+    properties: Option<&oxml_drawing::shape_props::CT_ShapeProperties>,
+    svg_relationship: Option<&str>,
 ) -> Result<()> {
     let mut buf = itoa::Buffer::new();
     let mut graphic = crate::text::FieldXmlStart::new("a:graphic", emission)?;
@@ -5616,6 +6248,7 @@ fn write_graphic_element<W: std::io::Write>(
         match payload {
             DrawingPayload::Picture(_) => drawing_ns::PIC,
             DrawingPayload::Chart(_) => drawing_ns::C,
+            DrawingPayload::Word { uri, .. } => uri,
         },
     )?;
     gd.write(writer, false)?;
@@ -5626,6 +6259,13 @@ fn write_graphic_element<W: std::io::Write>(
         chart.push("xmlns:r", drawing_ns::R)?;
         chart.push("r:id", chart_rel_id)?;
         chart.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:graphicData")))?;
+        writer.write_event(Event::End(BytesEnd::new("a:graphic")))?;
+        return Ok(());
+    }
+
+    if let DrawingPayload::Word { xml, .. } = payload {
+        writer.get_mut().write_all(xml)?;
         writer.write_event(Event::End(BytesEnd::new("a:graphicData")))?;
         writer.write_event(Event::End(BytesEnd::new("a:graphic")))?;
         return Ok(());
@@ -5652,7 +6292,23 @@ fn write_graphic_element<W: std::io::Write>(
     crate::text::FieldXmlStart::new("pic:blipFill", emission)?.write(writer, false)?;
     let mut blip = crate::text::FieldXmlStart::new("a:blip", emission)?;
     blip.push("r:embed", embed_id)?;
-    blip.write(writer, true)?;
+    blip.write(writer, svg_relationship.is_none())?;
+    if let Some(svg_relationship) = svg_relationship {
+        crate::text::FieldXmlStart::new("a:extLst", emission)?.write(writer, false)?;
+        let mut extension = crate::text::FieldXmlStart::new("a:ext", emission)?;
+        extension.push("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")?;
+        extension.write(writer, false)?;
+        let mut svg = crate::text::FieldXmlStart::new("asvg:svgBlip", emission)?;
+        svg.push(
+            "xmlns:asvg",
+            "http://schemas.microsoft.com/office/drawing/2016/SVG/main",
+        )?;
+        svg.push("r:embed", svg_relationship)?;
+        svg.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:ext")))?;
+        writer.write_event(Event::End(BytesEnd::new("a:extLst")))?;
+        writer.write_event(Event::End(BytesEnd::new("a:blip")))?;
+    }
     if let Some(source_rect) = source_rect {
         let mut rect = crate::text::FieldXmlStart::new("a:srcRect", emission)?;
         rect.push("l", buf.format(source_rect.left))?;
@@ -5666,24 +6322,30 @@ fn write_graphic_element<W: std::io::Write>(
     writer.write_event(Event::End(BytesEnd::new("a:stretch")))?;
     writer.write_event(Event::End(BytesEnd::new("pic:blipFill")))?;
 
-    // pic:spPr
-    crate::text::FieldXmlStart::new("pic:spPr", emission)?.write(writer, false)?;
-    crate::text::FieldXmlStart::new("a:xfrm", emission)?.write(writer, false)?;
-    let mut off = crate::text::FieldXmlStart::new("a:off", emission)?;
-    off.push("x", "0")?;
-    off.push("y", "0")?;
-    off.write(writer, true)?;
-    let mut ext = crate::text::FieldXmlStart::new("a:ext", emission)?;
-    ext.push("cx", buf.format(cx.0))?;
-    ext.push("cy", buf.format(cy.0))?;
-    ext.write(writer, true)?;
-    writer.write_event(Event::End(BytesEnd::new("a:xfrm")))?;
-    let mut prst = crate::text::FieldXmlStart::new("a:prstGeom", emission)?;
-    prst.push("prst", "rect")?;
-    prst.write(writer, false)?;
-    crate::text::FieldXmlStart::new("a:avLst", emission)?.write(writer, true)?;
-    writer.write_event(Event::End(BytesEnd::new("a:prstGeom")))?;
-    writer.write_event(Event::End(BytesEnd::new("pic:spPr")))?;
+    if let Some(properties) = properties {
+        properties
+            .write_xml_as(writer, "pic:spPr")
+            .map_err(|error| crate::OxmlError::InvalidValue(error.to_string()))?;
+    } else {
+        // pic:spPr
+        crate::text::FieldXmlStart::new("pic:spPr", emission)?.write(writer, false)?;
+        crate::text::FieldXmlStart::new("a:xfrm", emission)?.write(writer, false)?;
+        let mut off = crate::text::FieldXmlStart::new("a:off", emission)?;
+        off.push("x", "0")?;
+        off.push("y", "0")?;
+        off.write(writer, true)?;
+        let mut ext = crate::text::FieldXmlStart::new("a:ext", emission)?;
+        ext.push("cx", buf.format(cx.0))?;
+        ext.push("cy", buf.format(cy.0))?;
+        ext.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:xfrm")))?;
+        let mut prst = crate::text::FieldXmlStart::new("a:prstGeom", emission)?;
+        prst.push("prst", "rect")?;
+        prst.write(writer, false)?;
+        crate::text::FieldXmlStart::new("a:avLst", emission)?.write(writer, true)?;
+        writer.write_event(Event::End(BytesEnd::new("a:prstGeom")))?;
+        writer.write_event(Event::End(BytesEnd::new("pic:spPr")))?;
+    }
 
     writer.write_event(Event::End(BytesEnd::new("pic:pic")))?;
     writer.write_event(Event::End(BytesEnd::new("a:graphicData")))?;
@@ -5977,6 +6639,58 @@ pub(crate) struct DrawingSourceMaps {
 }
 
 impl CT_Drawing {
+    /// Stages an authored picture fragment through the qualified drawing writer.
+    #[doc(hidden)]
+    pub fn apply_authored_picture_style(
+        &mut self,
+        properties: Option<&oxml_drawing::shape_props::CT_ShapeProperties>,
+        allow_overlap: Option<bool>,
+        svg_relationship: Option<&str>,
+    ) -> Result<()> {
+        let style = Some(PictureWriteStyle {
+            properties,
+            allow_overlap,
+            word_payload: None,
+            svg_relationship,
+        });
+        let mut writer = Writer::new(Vec::new());
+        if let Some(anchor) = &mut self.anchor {
+            anchor.to_xml_in(&mut writer, None, None, style)?;
+            anchor.raw_xml = Some(writer.into_inner());
+        } else if let Some(inline) = &mut self.inline {
+            inline.to_xml_in(&mut writer, None, None, style)?;
+            inline.raw_xml = Some(writer.into_inner());
+        }
+        Ok(())
+    }
+
+    /// Wrap a serialized, typed WordprocessingShape or WordprocessingGroup in
+    /// this drawing's existing inline or anchor frame.
+    #[doc(hidden)]
+    pub fn write_authored_word_payload(
+        &self,
+        writer: &mut Writer<Vec<u8>>,
+        group: bool,
+        xml: &[u8],
+    ) -> Result<()> {
+        let style = Some(PictureWriteStyle {
+            properties: None,
+            allow_overlap: None,
+            svg_relationship: None,
+            word_payload: Some(DrawingPayload::Word {
+                uri: if group { WPG_NS } else { WPS_NS },
+                xml,
+            }),
+        });
+        match (&self.anchor, &self.inline) {
+            (Some(anchor), None) => anchor.to_xml_in(writer, None, None, style),
+            (None, Some(inline)) => inline.to_xml_in(writer, None, None, style),
+            _ => Err(crate::OxmlError::InvalidValue(
+                "expected one Word drawing frame".into(),
+            )),
+        }
+    }
+
     pub fn inline(inline: CT_Inline) -> Self {
         CT_Drawing {
             inline: Some(inline),
@@ -6122,7 +6836,7 @@ impl CT_Drawing {
                                         image_relationship_ids(&scoped_raw)?;
                                     inl.chart_rel_id = chart_relationship_id(&scoped_raw)?;
                                     inl.diagram_data_rel_id =
-                                        diagram_data_relationship_id(&scoped_raw)?;
+                                        diagram_relationship_id(&scoped_raw, b"dm")?;
                                     let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
@@ -6189,7 +6903,7 @@ impl CT_Drawing {
                                         image_relationship_ids(&scoped_raw)?;
                                     anc.chart_rel_id = chart_relationship_id(&scoped_raw)?;
                                     anc.diagram_data_rel_id =
-                                        diagram_data_relationship_id(&scoped_raw)?;
+                                        diagram_relationship_id(&scoped_raw, b"dm")?;
                                     let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
@@ -6310,10 +7024,10 @@ impl CT_Drawing {
         // Raw payloads keep their original consumer. Fresh payloads retain
         // their existing concrete local binding declarations.
         if let Some(inline) = &self.inline {
-            inline.to_xml_in(writer, emission, capture)?;
+            inline.to_xml_in(writer, emission, capture, None)?;
         }
         if let Some(anchor) = &self.anchor {
-            anchor.to_xml_in(writer, emission, capture)?;
+            anchor.to_xml_in(writer, emission, capture, None)?;
         }
         if let Some(emission) = emission {
             emission.write_word_end(writer, &prefix, "drawing")?;
@@ -6562,7 +7276,7 @@ mod tests {
             r#"<wp:inline><wp:docPr id="1"/>{payload}<a:graphic><a:graphicData uri="urn:producer"/></a:graphic></wp:inline>"#
         );
         let alternate = format!(
-            r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w="{}" xmlns:wp="{}" xmlns:a="{}" xmlns:x="urn:parent" xmlns="urn:parent-default"><mc:Choice Requires="foreign" xmlns:wp="urn:foreign" xmlns:x="urn:sibling" xmlns="urn:sibling-default"><x:ignored/></mc:Choice><mc:Choice Requires="wps"><w:drawing xmlns:x="urn:local" xmlns="urn:local-default">{raw}</w:drawing></mc:Choice></mc:AlternateContent>"#,
+            r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w="{}" xmlns:wp="{}" xmlns:a="{}" xmlns:x="urn:parent" xmlns="urn:parent-default"><mc:Choice Requires="foreign" xmlns:wp="urn:foreign" xmlns:x="urn:sibling" xmlns="urn:sibling-default"><x:ignored/></mc:Choice><mc:Choice xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps"><w:drawing xmlns:x="urn:local" xmlns="urn:local-default">{raw}</w:drawing></mc:Choice></mc:AlternateContent>"#,
             crate::namespace::W_NS,
             drawing_ns::WP,
             drawing_ns::A
@@ -6648,6 +7362,101 @@ mod tests {
     }
 
     #[test]
+    fn picture_and_diagram_projections_use_retained_owner_namespaces() {
+        use crate::text::{CT_R, RunContent};
+
+        let picture = format!(
+            r#"<wp:{{frame}}><wp:extent cx="12700" cy="12700"/><wp:docPr id="1" name="Picture"/><a:graphic>
+                <a:graphicData uri="{pic}"><p:pic><p:blipFill><a:blip r:embed="rId1"/></p:blipFill>
+                    <p:spPr><a:ln cap="rnd"><a:bevel/></a:ln>
+                        <x:effectLst><a:outerShdw rotWithShape="1"/></x:effectLst>
+                        <a:effectLst><a:outerShdw sx="120%" sy="80000" kx="60000"
+                            ky="-60000" algn="ctr" rotWithShape="0"/></a:effectLst>
+                    </p:spPr>
+                </p:pic></a:graphicData></a:graphic></wp:{{frame}}>"#,
+            pic = drawing_ns::PIC,
+        );
+        for frame in ["inline", "anchor"] {
+            let raw_owner = picture.replace("{frame}", frame);
+            let source = format!(
+                r#"<w:r xmlns:w="{w}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:r="{r}" xmlns:p="{p}" xmlns:x="urn:producer">
+                    <w:drawing>{raw_owner}</w:drawing></w:r>"#,
+                w = crate::namespace::W_NS,
+                wp = drawing_ns::WP,
+                a = drawing_ns::A,
+                r = drawing_ns::R,
+                p = drawing_ns::PIC,
+            );
+            let run = CT_R::from_xml_fragment_checked(source.as_bytes()).unwrap();
+            let RunContent::Drawing(drawing) = &run.content[0] else {
+                panic!("expected a direct drawing");
+            };
+            let (style, raw) = if let Some(inline) = &drawing.inline {
+                (
+                    inline.picture_source_style(&run, None),
+                    inline.raw_xml.as_deref(),
+                )
+            } else {
+                let anchor = drawing.anchor.as_ref().unwrap();
+                (anchor.picture_source_style(), anchor.raw_xml.as_deref())
+            };
+            assert_eq!(raw.unwrap(), raw_owner.as_bytes());
+            let style = style.unwrap();
+            let line = style.line.unwrap();
+            assert_eq!(line.cap.as_deref(), Some("rnd"));
+            assert_eq!(line.join.as_deref(), Some("bevel"));
+            assert_eq!(
+                style.shadow_transform,
+                PictureShadowTransform {
+                    scale_x: 120_000,
+                    scale_y: 80_000,
+                    skew_x_60k: 60_000,
+                    skew_y_60k: -60_000,
+                    alignment: oxml_drawing::effect::RectAlignment::Center,
+                    rotate_with_shape: false,
+                }
+            );
+        }
+
+        let diagram = format!(
+            r#"<wp:inline><wp:docPr id="1" name="Diagram"/><a:graphic><a:graphicData uri="{DGM_NS}">
+                <d:relIds rel:dm="rId2" rel:lo="rId3"/>
+            </a:graphicData></a:graphic></wp:inline>"#,
+        );
+        let choice = format!(
+            r#"<mc:AlternateContent xmlns:mc="{mc}">
+                <mc:Choice Requires="d" xmlns:d="{DGM_NS}" xmlns:rel="{r}">
+                    <w:drawing>{diagram}</w:drawing>
+                </mc:Choice>
+                <mc:Fallback/>
+            </mc:AlternateContent>"#,
+            mc = crate::namespace::MC_NS,
+            r = drawing_ns::R,
+        );
+        let source = format!(
+            r#"<w:r xmlns:w="{w}" xmlns:wp="{wp}" xmlns:a="{a}">{choice}</w:r>"#,
+            w = crate::namespace::W_NS,
+            wp = drawing_ns::WP,
+            a = drawing_ns::A,
+        );
+        let run = CT_R::from_xml_fragment_checked(source.as_bytes()).unwrap();
+        let inline = run.alt_drawings[0].inline.as_ref().unwrap();
+        assert_eq!(inline.raw_xml.as_deref(), Some(diagram.as_bytes()));
+        assert_eq!(
+            inline.diagram_layout_relationship(&run, Some(0)).as_deref(),
+            Some("rId3")
+        );
+        let mut writer = Writer::new(Vec::new());
+        run.to_xml(&mut writer).unwrap();
+        let emitted = writer.into_inner();
+        assert!(
+            emitted
+                .windows(choice.len())
+                .any(|window| window == choice.as_bytes())
+        );
+    }
+
+    #[test]
     fn round_trip_inline_drawing() {
         let inline = CT_Inline {
             doc_pr_id: 1,
@@ -6718,8 +7527,9 @@ mod tests {
             concat!(
                 r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" "#,
                 r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
-                r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">"#,
-                r#"<mc:Choice Requires="wps"><w:drawing><wp:anchor><wp:extent cx="10" cy="20"/>"#,
+                r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" "#,
+                r#"xmlns:shape="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">"#,
+                r#"<mc:Choice Requires="shape"><w:drawing><wp:anchor><wp:extent cx="10" cy="20"/>"#,
                 r#"<wp:docPr id="7"/></wp:anchor></w:drawing></mc:Choice><mc:Fallback/></mc:AlternateContent>"#,
             )
             .as_bytes(),
@@ -6991,7 +7801,7 @@ mod tests {
             let prefixes = crate::numbering::word_prefixes_at(&root, &[], None).unwrap();
             let direct = CT_Drawing::from_xml_with_prefixes(&mut reader, &prefixes, &[]).unwrap();
             let alternate = format!(
-                r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="wps">{raw}</mc:Choice><mc:Fallback><w:r xmlns:w="{}"><w:t>UNSELECTED</w:t></w:r></mc:Fallback></mc:AlternateContent>"#,
+                r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:shape="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="shape">{raw}</mc:Choice><mc:Fallback><w:r xmlns:w="{}"><w:t>UNSELECTED</w:t></w:r></mc:Fallback></mc:AlternateContent>"#,
                 crate::namespace::W_NS
             );
             let selected = parse_alternate_content(alternate.as_bytes(), &[]).unwrap();
@@ -7916,7 +8726,7 @@ mod tests {
         let smartart_p_xml = format!(
             r##"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:r="{r}" xmlns:v="{v}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="dgm">
+                    <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Diagram 1"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                     <mc:Fallback>
@@ -7951,7 +8761,7 @@ mod tests {
         let locked_canvas_p_xml = format!(
             r##"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:r="{r}" xmlns:v="{v}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="lc">
+                    <mc:Choice xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas" Requires="lc">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="LC"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"><lc:lockedCanvas xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"><lc:spPr/></lc:lockedCanvas></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                     <mc:Fallback>
@@ -8143,10 +8953,10 @@ mod tests {
         let multi_choice_xml = format!(
             r#"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{r}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="bad">
+                    <mc:Choice xmlns:bad="{wp}" Requires="bad">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/></wp:inline></w:drawing>
                     </mc:Choice>
-                    <mc:Choice Requires="ok">
+                    <mc:Choice xmlns:ok="{pic}" Requires="ok">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="9" name="SecondChoice"/><a:graphic><a:graphicData uri="{pic}"><pic:pic><pic:blipFill><a:blip r:embed="rIdSecond"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                 </mc:AlternateContent>
@@ -8168,7 +8978,7 @@ mod tests {
         let mixed_run_xml = format!(
             r##"<w:p xmlns:w="{w}" xmlns:mc="{mc}" xmlns:wp="{wp}" xmlns:a="{a}" xmlns:pic="{pic}" xmlns:r="{r}" xmlns:v="{v}"><w:r>
                 <mc:AlternateContent>
-                    <mc:Choice Requires="dgm">
+                    <mc:Choice xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" Requires="dgm">
                         <w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="EmptyChoice"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:graphicData></a:graphic></wp:inline></w:drawing>
                     </mc:Choice>
                     <mc:Fallback>
@@ -9165,6 +9975,44 @@ mod tests {
             Some("rId27")
         );
 
+        assert_eq!(
+            d1.inline
+                .as_ref()
+                .and_then(|i| i.diagram_layout_relationship(&crate::text::CT_R::new(""), None)),
+            Some("rId28".to_owned())
+        );
+
+        let rel_ids = r#"<dgm:relIds r:dm="rId27" r:lo="rId28" r:qs="rId29" r:cs="rId30"/>"#;
+        let encoded_prefix = r#"xmlns:layout="http://schemas.openxmlformats.org/officeDocument/2006/relationshi&#x70;s""#;
+        let equivalent = rel_ids.replace("r:lo=", &format!("{encoded_prefix} layout:lo="));
+        let encoded = inline_xml.replace(rel_ids, &equivalent);
+        let mut reader = Reader::from_str(&encoded);
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let parsed = CT_Drawing::from_xml(&mut reader).unwrap().inline.unwrap();
+        assert_eq!(parsed.diagram_data_rel_id.as_deref(), Some("rId27"));
+        assert_eq!(
+            parsed.diagram_layout_relationship(&crate::text::CT_R::new(""), None),
+            Some("rId28".to_owned())
+        );
+        for changed in [
+            format!(r#"{rel_ids}<dgm:relIds r:lo="rId31"/>"#),
+            rel_ids.replace("r:lo=", r#"xmlns:x="urn:producer" x:lo="#),
+            rel_ids.replace(
+                "r:lo=",
+                &format!(r#"{encoded_prefix} layout:lo="rId31" r:lo="#),
+            ),
+        ] {
+            let input = inline_xml.replace(rel_ids, &changed);
+            let mut reader = Reader::from_str(&input);
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let parsed = CT_Drawing::from_xml(&mut reader).unwrap().inline.unwrap();
+            assert_eq!(parsed.diagram_data_rel_id.as_deref(), Some("rId27"));
+            assert_eq!(
+                parsed.diagram_layout_relationship(&crate::text::CT_R::new(""), None),
+                None
+            );
+        }
+
         let strict_anchor_xml = r#"<w:drawing xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
             <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -9514,7 +10362,7 @@ mod tests {
                 <wpg:wgp>
                     <wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/><a:chOff x="0" y="0"/><a:chExt cx="914400" cy="914400"/></a:xfrm></wpg:grpSpPr>
                     <mc:AlternateContent>
-                        <mc:Choice Requires="wps">
+                        <mc:Choice xmlns:shape="http://schemas.microsoft.com/office/word/2010/wordprocessing&#x53;hape" Requires="shape wps">
                             <wps:wsp><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm><a:prstGeom prst="rect"/></wps:spPr></wps:wsp>
                         </mc:Choice>
                         <mc:Choice Requires="wps2">
@@ -9554,9 +10402,9 @@ mod tests {
             xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
             xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <mc:Choice Requires="a14">
+            <mc:Choice xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" Requires="a14">
                 <mc:AlternateContent>
-                    <mc:Choice Requires="w14"><w:r/></mc:Choice>
+                    <mc:Choice xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" Requires="w14"><w:r/></mc:Choice>
                     <mc:Fallback>
                         <w:drawing>
                             <wp:inline distT="0" distB="0" distL="0" distR="0">

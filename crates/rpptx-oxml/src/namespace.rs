@@ -1,7 +1,6 @@
-use std::collections::HashMap;
-
 use oxml_core::OxmlError;
-use oxml_drawing::namespace::A_NS;
+pub(crate) use oxml_drawing::namespace::all_attributes;
+use oxml_drawing::namespace::{A_NS, NamespaceBindings as DrawingNamespaceBindings};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, Writer, XmlVersion};
 
@@ -24,64 +23,30 @@ pub(crate) const FIXED_MODEL_PREFIXES: &[&str] = &["p", "a", "r"];
 pub(crate) const FIXED_SHAPE_TREE_PREFIXES: &[&str] = &["p", "a", "r", "mc"];
 
 #[derive(Clone, Debug, Default)]
-pub(crate) struct NamespaceBindings {
-    default: Option<String>,
-    prefixes: HashMap<String, String>,
+pub(crate) struct NamespaceBindings(DrawingNamespaceBindings);
+
+impl std::ops::Deref for NamespaceBindings {
+    type Target = DrawingNamespaceBindings;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 impl NamespaceBindings {
     pub(crate) fn from_entries(entries: &[(String, String)]) -> Self {
-        let mut bindings = Self::default();
-        for (prefix, uri) in entries {
-            if prefix.is_empty() {
-                bindings.default = Some(uri.clone());
-            } else {
-                bindings.prefixes.insert(prefix.clone(), uri.clone());
-            }
-        }
-        bindings
+        Self(DrawingNamespaceBindings::from_entries(entries))
     }
 
     pub(crate) fn with_start(&self, start: &BytesStart<'_>) -> Result<Self, OxmlError> {
-        let mut bindings = self.clone();
-        for (name, value) in all_attributes(start)? {
-            if name == "xmlns" {
-                bindings.default = Some(value);
-            } else if let Some(prefix) = name.strip_prefix("xmlns:") {
-                bindings.prefixes.insert(prefix.to_owned(), value);
-            }
-        }
-        Ok(bindings)
-    }
-
-    pub(crate) fn element_uri<'a>(&'a self, name: &[u8]) -> Option<&'a str> {
-        match qname_prefix(name) {
-            Some(prefix) => self.prefixes.get(prefix).map(String::as_str),
-            None => self.default.as_deref(),
-        }
-    }
-
-    pub(crate) fn attribute_uri<'a>(&'a self, name: &[u8]) -> Option<&'a str> {
-        qname_prefix(name).and_then(|prefix| self.prefixes.get(prefix).map(String::as_str))
-    }
-
-    pub(crate) fn entries(&self) -> Vec<(String, String)> {
-        let mut entries: Vec<_> = self
-            .prefixes
-            .iter()
-            .map(|(prefix, uri)| (prefix.clone(), uri.clone()))
-            .collect();
-        sort_namespace_entries(&mut entries);
-        if let Some(uri) = &self.default {
-            entries.push((String::new(), uri.clone()));
-        }
-        entries
+        self.0.with_start(start).map(Self)
     }
 
     pub(crate) fn reject_writer_conflicts(&self, fixed_prefixes: &[&str]) -> Result<(), OxmlError> {
         for prefix in fixed_prefixes {
             let expected = canonical_uri(prefix).expect("fixed prefixes have canonical URIs");
-            if let Some(actual) = self.prefixes.get(*prefix)
+            let qualified = format!("{prefix}:element");
+            if let Some(actual) = self.element_uri(qualified.as_bytes())
                 && actual != expected
             {
                 return Err(OxmlError::InvalidValue(format!(
@@ -91,19 +56,6 @@ impl NamespaceBindings {
         }
         Ok(())
     }
-}
-
-pub(crate) fn all_attributes(start: &BytesStart<'_>) -> Result<Vec<(String, String)>, OxmlError> {
-    let mut attributes = Vec::new();
-    for attribute in start.attributes() {
-        let attribute = attribute?;
-        let name = std::str::from_utf8(attribute.key.as_ref())?.to_owned();
-        let value = attribute
-            .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?
-            .replace(['\r', '\n', '\t'], " ");
-        attributes.push((name, value));
-    }
-    Ok(attributes)
 }
 
 pub(crate) fn non_visual_drawing_id(xml: &[u8]) -> Option<u32> {
@@ -219,18 +171,18 @@ pub(crate) fn accessibility_parent_bindings(
     root: &[(String, String)],
     non_visual: &[(String, String)],
 ) -> NamespaceBindings {
-    let mut bindings = NamespaceBindings::from_entries(&[
+    let mut entries = vec![
         ("a".to_owned(), A_NS.to_owned()),
         ("p".to_owned(), P_NS.to_owned()),
-    ]);
+    ];
     for (name, value) in root.iter().chain(non_visual) {
         if name == "xmlns" {
-            bindings.default = Some(value.clone());
+            entries.push((String::new(), value.clone()));
         } else if let Some(prefix) = name.strip_prefix("xmlns:") {
-            bindings.prefixes.insert(prefix.to_owned(), value.clone());
+            entries.push((prefix.to_owned(), value.clone()));
         }
     }
-    bindings
+    NamespaceBindings::from_entries(&entries)
 }
 
 /// Edits only the owned attribute bytes, retaining other lexical XML verbatim.
@@ -604,15 +556,6 @@ fn canonical_uri(prefix: &str) -> Option<&'static str> {
     }
 }
 
-fn qname_prefix(name: &[u8]) -> Option<&str> {
-    let position = name.iter().position(|byte| *byte == b':')?;
-    std::str::from_utf8(&name[..position]).ok()
-}
-
-fn sort_namespace_entries(entries: &mut [(String, String)]) {
-    entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -767,15 +710,13 @@ mod tests {
 
     #[test]
     fn namespace_entries_have_deterministic_prefix_order() {
-        let mut entries = vec![
+        let entries = vec![
             ("z".to_owned(), "urn:z".to_owned()),
             ("a".to_owned(), "urn:a".to_owned()),
             ("m".to_owned(), "urn:m".to_owned()),
         ];
-        sort_namespace_entries(&mut entries);
-
         assert_eq!(
-            entries,
+            NamespaceBindings::from_entries(&entries).entries(),
             vec![
                 ("a".to_owned(), "urn:a".to_owned()),
                 ("m".to_owned(), "urn:m".to_owned()),

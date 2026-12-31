@@ -720,6 +720,40 @@ into a space. Reading keeps that normalization, so a reference reads as its
 character and a literal one reads as a space. An external target holding them
 therefore round-trips exactly in OPC and Flat OPC packages.
 
+### Word chart ownership
+
+The inline or anchored chart relationship starts in the physical story part
+that contains the drawing. Table cells and text boxes use their containing
+part. The chart part owns the separate internal embedded-workbook relationship
+identified by its `c:externalData` value. A checked data edit isolates a
+shared chart and a separately shared workbook as required. Internal sidecar
+targets remain resolved when a new chart part is allocated. Two qualified
+branches of one compatibility text box can refer to one logical chart
+through the same containing part.
+
+### Word inert attachments and alternative-format parts
+
+A run-owned `w:object` can refer to an opaque XLSX part through an internal
+`package` relationship, or carry a passive Excel link through an external
+`oleObject` relationship with `UpdateMode="OnCall"`. An optional VML preview
+owns a separate internal image relationship. Each relationship is resolved
+against the containing story part, including for a table cell or text box.
+Equal image bytes and content type can share a media part across owners.
+If several existing parts match, the first in normalized OPC identity order
+supplies the preview. Reachability compares resolved OPC part identities,
+including case-equivalent relationship targets.
+
+A checked `w:altChunk` is a sibling of the selected direct paragraph or table,
+with an internal `aFChunk` relationship. The stored part is nonempty UTF-8
+text or HTML up to 4 MiB. Qualified paired text-box branches use one payload
+relationship inside their physical containing part.
+
+Inventory identifies supported XML and relationship forms together. A byte
+replacement retains the kind and isolates a shared target or relationship
+before changing it. Removing an occurrence leaves unrelated story XML and
+deletes its relationship or part only after checking the remaining references.
+The staged package reopens before publication.
+
 ## Relationship types
 
 `rel_types` stays one flat module, grouped by comment. The existing thirteen
@@ -754,7 +788,7 @@ present, resolves in that same scope through the Microsoft 2007
 transfer require every present role to be internal and to have its exact
 relationship type before staging package changes.
 
-Relationship lookups (`Relationships::get_by_type`, `get_all_by_type`, and Word main-part validation) match Transitional `http://schemas.openxmlformats.org/officeDocument/2006/relationships/*` URIs against their ISO/IEC 29500-1 Strict `http://purl.oclc.org/ooxml/officeDocument/relationships/*` counterparts (including `extended-properties` with `extendedProperties` and `custom-properties` with `customProperties`) through `rel_types::is_same_relationship_type`, while retaining the imported `Relationship::rel_type` value verbatim. Ambiguous duplicate main relationships across Transitional and Strict URIs are refused. Read-side XML namespace checks across `oxml-core`, `oxml-drawing`, `oxml-chart`, `rdocx-oxml` and `rdocx` accept both Transitional and Strict OOXML namespace URIs (and Strict `ST_UniversalMeasure` length units such as `pt`, `in`, `cm`, `mm`, `pc` and `pi`), while serializers continue to emit canonical Transitional namespaces on write.
+Relationship lookups (`Relationships::get_by_type`, `get_all_by_type`, and Word main-part validation) match Transitional `http://schemas.openxmlformats.org/officeDocument/2006/relationships/*` URIs against their ISO/IEC 29500-1 Strict `http://purl.oclc.org/ooxml/officeDocument/relationships/*` counterparts (including `extended-properties` with `extendedProperties` and `custom-properties` with `customProperties`) through `rel_types::is_same_relationship_type`, while retaining the imported `Relationship::rel_type` value verbatim. Ambiguous duplicate main relationships across Transitional and Strict URIs are refused. Read-side XML namespace checks across `oxml-core`, `oxml-drawing`, `oxml-chart`, `rdocx-oxml` and `rdocx` accept both Transitional and Strict OOXML namespace URIs (and Strict `ST_UniversalMeasure` length units such as `pt`, `in`, `cm`, `mm`, `pc` and `pi`), and whole-part serializers continue to emit canonical Transitional namespaces. The Word checked chart editor writes replacement caches, series and formatting in the retained ChartML part's dialect.
 
 A `content_types` constants module is added alongside, so neither format crate
 hand-types the long MIME strings. It includes the modern PowerPoint comments
@@ -3956,6 +3990,25 @@ The standalone checked section-fragment reader carries its actual complete decod
 
 ## Picture extraction and one-shot publication
 
+A typed Word drawing is staged at a checked paragraph run in the owning
+story and reopened before publication. Shapes, rich text boxes, groups,
+and connectors in this authoring route add no media relationship. A
+connector's key resolves within its submitted sibling group. It cannot
+qualify a reference from another group or package part.
+
+A paired Word SVG picture stores its PNG preview and authored SVG as separate
+image relationships in the physical story part. The ordinary blip keeps the
+PNG relationship. The Office SVG extension keeps its own relationship
+during save and reopen. Invalid asset or placement combinations refuse
+before the staged package is published. A typed fallback replacement
+resolves the checked paragraph and accepted drawing ordinal, then edits
+only the rectangle paint attributes or typed Word story. Producer choices,
+outer fallback metadata, shape types and namespaces retain their literal
+source and sibling order. If authoring a
+different header renumbers an already qualified watermark drawing ID, the
+normalizer updates the producer fingerprint from that exact ID edit.
+Externally changed markup remains unqualified for replacement.
+
 Word picture occurrences retain physical story ownership separately from
 shared media identity. Case aliases resolve to the actual owning package key.
 External IMAGE relationships retain URL metadata and have no embedded bytes,
@@ -4510,3 +4563,22 @@ Transitional and ISO/IEC 29500-1 Strict relationship URIs and attribute
 namespaces so Strict OOXML packages retain their authored themes, headers,
 footers, images, charts, diagrams, footnotes, endnotes, hyperlinks and embedded
 fonts.
+
+
+## Word diagram parts
+
+A Word SmartArt drawing carries data, layout, quick-style and color
+relationships through `dgm:relIds`. Resolve those relationships and the
+cached drawing in the relationship set of the physical paragraph owner.
+Resolve `dsp:dataModelExt/@relId` in that same owner, including header,
+footer and note parts. Destination packages allocate all five part names,
+relationship identifiers and content types in one staged mutation. A
+typed template transports the content, topology and logical cache canvas.
+The destination supplies its own package paths and identifiers.
+
+A checked diagram edit matches the point and presentation identities,
+edits the selected data text and corresponding cache text, then reopens
+both before publication. Equivalent text is a no-op. Unknown material
+outside the edited spans keeps its original bytes. Refuse missing or
+ambiguous roles, wrong content types and shared data or cache targets
+when a selected edit cannot be isolated.

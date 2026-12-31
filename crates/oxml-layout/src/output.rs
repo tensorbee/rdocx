@@ -466,6 +466,15 @@ pub enum Effect {
         color: Color,
         rotate_with_shape: bool,
     },
+    /// Shadow from the group's alpha after a group-local affine projection.
+    /// The offset and blur are applied after that projection.
+    TransformedOuterShadow {
+        transform: Transform,
+        dx: f64,
+        dy: f64,
+        blur: f64,
+        color: Color,
+    },
 }
 
 impl Effect {

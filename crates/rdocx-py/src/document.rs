@@ -462,6 +462,10 @@ fn checked_chart_inputs(
         .iter()
         .find_map(|(v, k)| (*v == value).then_some(*k))
         .ok_or_else(|| PyValueError::new_err(format!("unsupported XL_CHART_TYPE value {value}")))?;
+    Ok((kind, checked_chart_data(data)?))
+}
+
+fn checked_chart_data(data: &Bound<'_, PyAny>) -> PyResult<rdocx::ChartData> {
     let (categories, raw_series, number_format) =
         data.call_method0("_data")?
             .extract::<(Vec<String>, Vec<(String, Vec<f64>)>, Option<String>)>()?;
@@ -524,29 +528,560 @@ fn checked_chart_inputs(
         }
         _ => None,
     };
-    Ok((
-        kind,
-        rdocx::ChartData {
-            categories,
-            series,
-            number_format,
-            x_log_base,
-            y_log_base,
-            crosses_x_axis,
-            rounded_corners,
-            axis_title_font,
-            tick_label_font,
-            legend_font,
-            legend_position,
-            ..Default::default()
-        },
+    Ok(rdocx::ChartData {
+        categories,
+        series,
+        number_format,
+        x_log_base,
+        y_log_base,
+        crosses_x_axis,
+        rounded_corners,
+        axis_title_font,
+        tick_label_font,
+        legend_font,
+        legend_position,
+        ..Default::default()
+    })
+}
+
+fn checked_picture_integer(value: &Bound<'_, PyAny>, name: &str) -> PyResult<i64> {
+    if !value.is_instance_of::<PyInt>() || value.is_instance_of::<PyBool>() {
+        return Err(PyValueError::new_err(format!("{name} must be an integer")));
+    }
+    value
+        .extract::<i64>()
+        .map_err(|_| PyValueError::new_err(format!("{name} exceeds the integer range")))
+}
+
+fn picture_rgb(rgb: &str) -> PyResult<oxml_drawing::color::ColorChoice> {
+    oxml_drawing::color::RgbColor::parse(rgb)
+        .map(oxml_drawing::color::ColorChoice::srgb)
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+}
+
+#[pyclass(name = "PictureFill", frozen, skip_from_py_object)]
+pub struct PyPictureFill(oxml_drawing::fill::Fill);
+
+#[pymethods]
+impl PyPictureFill {
+    #[staticmethod]
+    fn no_fill() -> Self {
+        Self(oxml_drawing::fill::Fill::NoFill(Default::default()))
+    }
+
+    #[staticmethod]
+    fn solid(rgb: &str) -> PyResult<Self> {
+        let mut fill = oxml_drawing::fill::SolidFill::default();
+        fill.color = Some(picture_rgb(rgb)?);
+        Ok(Self(oxml_drawing::fill::Fill::Solid(fill)))
+    }
+
+    #[staticmethod]
+    fn gradient(angle: i32, stops: Vec<(i32, String)>) -> PyResult<Self> {
+        use oxml_drawing::fill::{
+            Fill, GradientFill, GradientGeometry, GradientStop, LinearGradient,
+        };
+        if !(0..21_600_000).contains(&angle) || stops.len() < 2 {
+            return Err(PyValueError::new_err(
+                "a gradient needs a valid angle and at least two stops",
+            ));
+        }
+        let mut fill = GradientFill::default();
+        let mut geometry = LinearGradient::default();
+        geometry.angle = oxml_core::units::Angle(angle);
+        fill.geometry = Some(GradientGeometry::Linear(geometry));
+        for (position, color) in stops {
+            fill.stops.push(
+                GradientStop::new(
+                    oxml_core::units::Percent1000(position),
+                    picture_rgb(&color)?,
+                )
+                .map_err(|error| PyValueError::new_err(error.to_string()))?,
+            );
+        }
+        Ok(Self(Fill::Gradient(fill)))
+    }
+
+    #[staticmethod]
+    fn pattern(preset: &str, foreground: &str, background: &str) -> PyResult<Self> {
+        use oxml_drawing::fill::{Fill, PatternFill};
+        if !PatternFill::supports_preset(preset) {
+            return Err(PyValueError::new_err("unknown picture fill pattern"));
+        }
+        let mut fill = PatternFill::default();
+        fill.preset = Some(preset.to_owned());
+        fill.foreground = Some(picture_rgb(foreground)?);
+        fill.background = Some(picture_rgb(background)?);
+        Ok(Self(Fill::Pattern(fill)))
+    }
+}
+
+#[pyclass(name = "PictureLine", frozen, skip_from_py_object)]
+pub struct PyPictureLine(oxml_drawing::line::CT_LineProperties);
+
+#[pymethods]
+impl PyPictureLine {
+    #[new]
+    #[pyo3(signature = (*, width=None, fill=None, cap=None, dash=None, join=None))]
+    fn new(
+        width: Option<u32>,
+        fill: Option<PyRef<'_, PyPictureFill>>,
+        cap: Option<&str>,
+        dash: Option<&str>,
+        join: Option<&str>,
+    ) -> PyResult<Self> {
+        use oxml_drawing::line::{
+            CT_LineProperties, LineCap, LineDash, LineJoin, PresetDash, ST_PresetLineDashVal,
+        };
+        let mut line = CT_LineProperties::default();
+        line.width = width;
+        line.fill = fill.map(|fill| fill.0.clone());
+        line.cap = match cap {
+            None => None,
+            Some("rnd") => Some(LineCap::Round),
+            Some("sq") => Some(LineCap::Square),
+            Some("flat") => Some(LineCap::Flat),
+            _ => return Err(PyValueError::new_err("unknown picture line cap")),
+        };
+        line.dash = dash
+            .map(|dash| {
+                ST_PresetLineDashVal::ALL
+                    .into_iter()
+                    .find(|value| value.as_str() == dash)
+                    .map(|value| LineDash::Preset(PresetDash::new(value)))
+                    .ok_or_else(|| PyValueError::new_err("unknown picture line dash"))
+            })
+            .transpose()?;
+        line.join = match join {
+            None => None,
+            Some("round") => Some(LineJoin::round()),
+            Some("bevel") => Some(LineJoin::bevel()),
+            Some("miter") => Some(
+                LineJoin::miter(None).map_err(|error| PyValueError::new_err(error.to_string()))?,
+            ),
+            _ => return Err(PyValueError::new_err("unknown picture line join")),
+        };
+        Ok(Self(line))
+    }
+}
+
+#[pyclass(name = "PictureOuterShadow", frozen, skip_from_py_object)]
+pub struct PyPictureOuterShadow(oxml_drawing::effect::CT_OuterShadowEffect);
+
+#[pymethods]
+impl PyPictureOuterShadow {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (color, *, blur_radius=None, distance=None, direction=None, scale_x=None, scale_y=None, skew_x=None, skew_y=None, alignment=None, rotate_with_shape=None))]
+    fn new(
+        color: &str,
+        blur_radius: Option<i64>,
+        distance: Option<i64>,
+        direction: Option<i32>,
+        scale_x: Option<i32>,
+        scale_y: Option<i32>,
+        skew_x: Option<i32>,
+        skew_y: Option<i32>,
+        alignment: Option<&str>,
+        rotate_with_shape: Option<bool>,
+    ) -> PyResult<Self> {
+        use oxml_core::units::{Angle, Percent1000};
+        use oxml_drawing::effect::{CT_OuterShadowEffect, RectAlignment};
+        let mut shadow = CT_OuterShadowEffect::default();
+        shadow.color = Some(picture_rgb(color)?);
+        shadow.blur_radius = blur_radius;
+        shadow.distance = distance;
+        shadow.direction = direction.map(Angle);
+        shadow.scale_x = scale_x.map(Percent1000);
+        shadow.scale_y = scale_y.map(Percent1000);
+        shadow.skew_x = skew_x.map(Angle);
+        shadow.skew_y = skew_y.map(Angle);
+        shadow.alignment = alignment
+            .map(|value| {
+                RectAlignment::parse(value)
+                    .ok_or_else(|| PyValueError::new_err("unknown picture shadow alignment"))
+            })
+            .transpose()?;
+        shadow.rotate_with_shape = rotate_with_shape;
+        Ok(Self(shadow))
+    }
+}
+
+fn checked_drawing_picture_options(
+    width: &Bound<'_, PyAny>,
+    height: &Bound<'_, PyAny>,
+    options: Option<&PyPictureOptions>,
+) -> PyResult<rdocx::PictureOptions> {
+    let width = rdocx::Length::emu(checked_picture_integer(width, "picture width")?);
+    let height = rdocx::Length::emu(checked_picture_integer(height, "picture height")?);
+    if options.is_some_and(|options| options.authored_axis_conflict) {
+        return Err(PyValueError::new_err(
+            "picture alignment and offset conflict",
+        ));
+    }
+    let mut options =
+        options
+            .map(|options| options.inner.clone())
+            .unwrap_or(rdocx::PictureOptions {
+                width,
+                height,
+                crop: None,
+                anchor: None,
+                name: None,
+                description: None,
+                title: None,
+                decorative: false,
+            });
+    options.width = width;
+    options.height = height;
+    Ok(options)
+}
+
+fn drawing_compatibility(mode: &str) -> PyResult<rdocx::DrawingCompatibility> {
+    match mode {
+        "modern_only" => Ok(rdocx::DrawingCompatibility::ModernOnly),
+        "modern_with_fallback" => Ok(rdocx::DrawingCompatibility::ModernWithFallback),
+        _ => Err(PyValueError::new_err("unknown drawing compatibility mode")),
+    }
+}
+
+fn compatibility_header_variant(value: &str) -> PyResult<rdocx::HdrFtrType> {
+    match value {
+        "default" => Ok(rdocx::HdrFtrType::Default),
+        "first" => Ok(rdocx::HdrFtrType::First),
+        "even" => Ok(rdocx::HdrFtrType::Even),
+        _ => Err(PyValueError::new_err(
+            "watermark variant must be default, first or even",
+        )),
+    }
+}
+
+#[pyclass(name = "PictureAppearance", frozen, skip_from_py_object)]
+pub struct PyPictureAppearance {
+    inner: rdocx::PictureAppearance,
+}
+
+#[pymethods]
+impl PyPictureAppearance {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (*, rotation=None, flip_horizontal=false, flip_vertical=false, fill=None, line=None, outer_shadow=None, allow_overlap=None, layout_in_cell=None, compatibility=None))]
+    fn new(
+        rotation: Option<&Bound<'_, PyAny>>,
+        flip_horizontal: bool,
+        flip_vertical: bool,
+        fill: Option<PyRef<'_, PyPictureFill>>,
+        line: Option<PyRef<'_, PyPictureLine>>,
+        outer_shadow: Option<PyRef<'_, PyPictureOuterShadow>>,
+        allow_overlap: Option<bool>,
+        layout_in_cell: Option<bool>,
+        compatibility: Option<&str>,
+    ) -> PyResult<Self> {
+        let rotation = rotation
+            .map(|value| {
+                let value = checked_picture_integer(value, "picture rotation")?;
+                i32::try_from(value)
+                    .map_err(|_| PyValueError::new_err("picture rotation is out of range"))
+            })
+            .transpose()?;
+        Ok(Self {
+            inner: rdocx::PictureAppearance {
+                rotation,
+                flip_horizontal,
+                flip_vertical,
+                fill: fill.map(|fill| fill.0.clone()),
+                line: line.map(|line| line.0.clone()),
+                outer_shadow: outer_shadow.map(|shadow| shadow.0.clone()),
+                allow_overlap,
+                layout_in_cell,
+                compatibility: compatibility.map(drawing_compatibility).transpose()?,
+            },
+        })
+    }
+}
+
+fn drawing_length(value: &Bound<'_, PyAny>, minimum: i64, name: &str) -> PyResult<rdocx::Length> {
+    let value = checked_picture_integer(value, name)?;
+    if !(minimum..=i64::from(i32::MAX)).contains(&value) {
+        return Err(PyValueError::new_err(format!(
+            "{name} must fit in {minimum}..=2147483647 EMUs"
+        )));
+    }
+    Ok(rdocx::Length::emu(value))
+}
+
+#[pyclass(name = "DrawingTransform", frozen, skip_from_py_object)]
+pub struct PyDrawingTransform(rdocx::DrawingTransform);
+
+#[pymethods]
+impl PyDrawingTransform {
+    #[new]
+    #[pyo3(signature = (x, y, width, height, *, rotation=None, flip_horizontal=false, flip_vertical=false))]
+    fn new(
+        x: &Bound<'_, PyAny>,
+        y: &Bound<'_, PyAny>,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        rotation: Option<&Bound<'_, PyAny>>,
+        flip_horizontal: bool,
+        flip_vertical: bool,
+    ) -> PyResult<Self> {
+        let mut transform = rdocx::DrawingTransform::new(
+            drawing_length(x, i64::from(i32::MIN), "drawing x")?,
+            drawing_length(y, i64::from(i32::MIN), "drawing y")?,
+            drawing_length(width, 0, "drawing width")?,
+            drawing_length(height, 0, "drawing height")?,
+        );
+        if let Some(rotation) = rotation {
+            transform.rotation =
+                i32::try_from(checked_picture_integer(rotation, "drawing rotation")?)
+                    .map_err(|_| PyValueError::new_err("drawing rotation is out of range"))?;
+        }
+        transform.flip_horizontal = flip_horizontal;
+        transform.flip_vertical = flip_vertical;
+        Ok(Self(transform))
+    }
+}
+
+#[pyclass(name = "DrawingShape", frozen, skip_from_py_object)]
+pub struct PyDrawingShape(rdocx::DrawingShape);
+
+#[pymethods]
+impl PyDrawingShape {
+    #[new]
+    #[pyo3(signature = (preset, transform, *, key=None, fill=None, line=None, outer_shadow=None))]
+    fn new(
+        preset: &str,
+        transform: PyRef<'_, PyDrawingTransform>,
+        key: Option<String>,
+        fill: Option<PyRef<'_, PyPictureFill>>,
+        line: Option<PyRef<'_, PyPictureLine>>,
+        outer_shadow: Option<PyRef<'_, PyPictureOuterShadow>>,
+    ) -> PyResult<Self> {
+        let preset = rdocx::DrawingPreset::new(preset)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        let mut shape = rdocx::DrawingShape::new(preset, transform.0);
+        shape.key = key;
+        shape.fill = fill.map(|value| value.0.clone());
+        shape.line = line.map(|value| value.0.clone());
+        shape.outer_shadow = outer_shadow.map(|value| value.0.clone());
+        Ok(Self(shape))
+    }
+}
+
+#[pyclass(name = "DrawingTextRun", frozen, skip_from_py_object)]
+pub struct PyDrawingTextRun(rdocx::DrawingTextRun);
+
+#[pymethods]
+impl PyDrawingTextRun {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (text=None, *, kind="text", bold=None, italic=None, underline=None, font=None, size=None, color=None))]
+    fn new(
+        text: Option<String>,
+        kind: &str,
+        bold: Option<bool>,
+        italic: Option<bool>,
+        underline: Option<bool>,
+        font: Option<String>,
+        size: Option<&Bound<'_, PyAny>>,
+        color: Option<String>,
+    ) -> PyResult<Self> {
+        let content = match (kind, text) {
+            ("text", Some(text)) => rdocx::DrawingText::Text(text),
+            ("tab", None) => rdocx::DrawingText::Tab,
+            ("line_break", None) => rdocx::DrawingText::LineBreak,
+            _ => {
+                return Err(PyValueError::new_err(
+                    "drawing runs require text, a tab, or a line break",
+                ));
+            }
+        };
+        Ok(Self(rdocx::DrawingTextRun {
+            content,
+            bold,
+            italic,
+            underline,
+            font,
+            size: size
+                .map(|value| {
+                    checked_picture_integer(value, "drawing font size").map(rdocx::Length::emu)
+                })
+                .transpose()?,
+            color,
+        }))
+    }
+}
+
+#[pyclass(name = "DrawingTextParagraph", frozen, skip_from_py_object)]
+pub struct PyDrawingTextParagraph(rdocx::DrawingTextParagraph);
+
+#[pymethods]
+impl PyDrawingTextParagraph {
+    #[new]
+    #[pyo3(signature = (runs, *, alignment=None))]
+    fn new(runs: Vec<PyRef<'_, PyDrawingTextRun>>, alignment: Option<&str>) -> PyResult<Self> {
+        let alignment = match alignment {
+            None => None,
+            Some("left") => Some(rdocx::Alignment::Left),
+            Some("center") => Some(rdocx::Alignment::Center),
+            Some("right") => Some(rdocx::Alignment::Right),
+            Some("justify") => Some(rdocx::Alignment::Justify),
+            _ => return Err(PyValueError::new_err("unknown drawing paragraph alignment")),
+        };
+        Ok(Self(rdocx::DrawingTextParagraph {
+            alignment,
+            runs: runs.into_iter().map(|value| value.0.clone()).collect(),
+        }))
+    }
+}
+
+#[pyclass(name = "DrawingTextBox", frozen, skip_from_py_object)]
+pub struct PyDrawingTextBox(rdocx::DrawingTextBox);
+
+#[pymethods]
+impl PyDrawingTextBox {
+    #[new]
+    fn new(
+        transform: PyRef<'_, PyDrawingTransform>,
+        paragraphs: Vec<PyRef<'_, PyDrawingTextParagraph>>,
+    ) -> Self {
+        Self(rdocx::DrawingTextBox {
+            transform: transform.0,
+            paragraphs: paragraphs
+                .into_iter()
+                .map(|value| value.0.clone())
+                .collect(),
+        })
+    }
+}
+
+#[pyclass(name = "DrawingEndpoint", frozen, skip_from_py_object)]
+pub struct PyDrawingEndpoint(rdocx::DrawingEndpoint);
+
+#[pymethods]
+impl PyDrawingEndpoint {
+    #[new]
+    fn new(key: String, site: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let site = u32::try_from(checked_picture_integer(site, "drawing connection site")?)
+            .map_err(|_| PyValueError::new_err("drawing connection site is out of range"))?;
+        Ok(Self(rdocx::DrawingEndpoint::new(key, site)))
+    }
+}
+
+#[pyclass(name = "DrawingConnector", frozen, skip_from_py_object)]
+pub struct PyDrawingConnector(rdocx::DrawingConnector);
+
+#[pymethods]
+impl PyDrawingConnector {
+    #[new]
+    #[pyo3(signature = (preset, transform, *, stroke=None, start=None, end=None))]
+    fn new(
+        preset: &str,
+        transform: PyRef<'_, PyDrawingTransform>,
+        stroke: Option<PyRef<'_, PyPictureLine>>,
+        start: Option<PyRef<'_, PyDrawingEndpoint>>,
+        end: Option<PyRef<'_, PyDrawingEndpoint>>,
+    ) -> PyResult<Self> {
+        let preset = rdocx::DrawingConnectorPreset::parse(preset)
+            .ok_or_else(|| PyValueError::new_err("unknown drawing connector preset"))?;
+        let mut connector = rdocx::DrawingConnector::new(preset, transform.0);
+        connector.stroke = stroke.map(|value| value.0.clone());
+        connector.start = start.map(|value| value.0.clone());
+        connector.end = end.map(|value| value.0.clone());
+        Ok(Self(connector))
+    }
+}
+
+fn drawing_payload(value: &Bound<'_, PyAny>) -> PyResult<rdocx::DrawingPayload> {
+    if let Ok(shape) = value.cast::<PyDrawingShape>() {
+        return Ok(rdocx::DrawingPayload::shape(shape.borrow().0.clone()));
+    }
+    if let Ok(text_box) = value.cast::<PyDrawingTextBox>() {
+        return Ok(rdocx::DrawingPayload::TextBox(text_box.borrow().0.clone()));
+    }
+    if let Ok(group) = value.cast::<PyDrawingGroup>() {
+        return Ok(rdocx::DrawingPayload::Group(group.borrow().0.clone()));
+    }
+    if let Ok(connector) = value.cast::<PyDrawingConnector>() {
+        return Ok(rdocx::DrawingPayload::connector(
+            connector.borrow().0.clone(),
+        ));
+    }
+    Err(PyTypeError::new_err(
+        "expected a drawing shape, text box, group, or connector",
     ))
+}
+
+#[pyclass(name = "DrawingGroup", frozen, skip_from_py_object)]
+pub struct PyDrawingGroup(rdocx::DrawingGroup);
+
+#[pymethods]
+impl PyDrawingGroup {
+    #[new]
+    fn new(
+        transform: PyRef<'_, PyDrawingTransform>,
+        child_x: &Bound<'_, PyAny>,
+        child_y: &Bound<'_, PyAny>,
+        child_width: &Bound<'_, PyAny>,
+        child_height: &Bound<'_, PyAny>,
+        children: Vec<Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        Ok(Self(rdocx::DrawingGroup {
+            transform: transform.0,
+            child_x: drawing_length(child_x, i64::from(i32::MIN), "drawing child x")?,
+            child_y: drawing_length(child_y, i64::from(i32::MIN), "drawing child y")?,
+            child_width: drawing_length(child_width, 1, "drawing child width")?,
+            child_height: drawing_length(child_height, 1, "drawing child height")?,
+            children: children
+                .iter()
+                .map(drawing_payload)
+                .collect::<PyResult<Vec<_>>>()?,
+        }))
+    }
+}
+
+#[pyclass(name = "DrawingOptions", frozen, skip_from_py_object)]
+pub struct PyDrawingOptions(rdocx::DrawingOptions);
+
+#[pymethods]
+impl PyDrawingOptions {
+    #[new]
+    #[pyo3(signature = (width, height, payload, *, placement=None, compatibility=None))]
+    fn new(
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        payload: &Bound<'_, PyAny>,
+        placement: Option<PyRef<'_, PyPictureOptions>>,
+        compatibility: Option<&str>,
+    ) -> PyResult<Self> {
+        let mut options = rdocx::DrawingOptions::new(
+            drawing_length(width, 1, "drawing width")?,
+            drawing_length(height, 1, "drawing height")?,
+            drawing_payload(payload)?,
+        );
+        if let Some(placement) = placement {
+            if placement.authored_axis_conflict || placement.inner.crop.is_some() {
+                return Err(PyValueError::new_err(
+                    "drawing placement has a conflicting axis or picture crop",
+                ));
+            }
+            options.anchor = placement.inner.anchor;
+            options.name = placement.inner.name.clone();
+            options.description = placement.inner.description.clone();
+            options.title = placement.inner.title.clone();
+            options.decorative = placement.inner.decorative;
+        }
+        options.compatibility = compatibility.map(drawing_compatibility).transpose()?;
+        Ok(Self(options))
+    }
 }
 
 #[pyclass(name = "PictureOptions", frozen, skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyPictureOptions {
     pub(crate) inner: rdocx::PictureOptions,
+    authored_axis_conflict: bool,
 }
 
 #[pymethods]
@@ -704,6 +1239,7 @@ impl PyPictureOptions {
             let wrap = match placement {
                 "square" => rdocx::DrawingWrap::Square,
                 "tight" => rdocx::DrawingWrap::Tight,
+                "through" => rdocx::DrawingWrap::Through,
                 "top_and_bottom" => rdocx::DrawingWrap::TopAndBottom,
                 "behind" | "in_front" => rdocx::DrawingWrap::None,
                 _ => return Err(PyValueError::new_err("unsupported picture placement")),
@@ -725,6 +1261,8 @@ impl PyPictureOptions {
             })
         };
         Ok(Self {
+            authored_axis_conflict: (horizontal_offset.is_some() && ha.is_some())
+                || (vertical_offset.is_some() && va.is_some()),
             inner: rdocx::PictureOptions {
                 width: rdocx::Length::emu(1),
                 height: rdocx::Length::emu(1),
@@ -3252,6 +3790,265 @@ impl PyStyle {
             locked,
             is_default,
         }
+    }
+}
+
+/// Checked snapshot of one physical story chart.
+#[pyclass(name = "ChartOccurrence", frozen, skip_from_py_object)]
+pub struct PyChartOccurrence {
+    inner: rdocx::ChartOccurrence,
+    binding: oxml_py_support::ContentPath,
+}
+
+#[pymethods]
+impl PyChartOccurrence {
+    #[getter]
+    fn story(&self) -> PyStory {
+        let mut story = story_snapshot(self.inner.location.story());
+        story.binding = Some(self.binding.clone());
+        story
+    }
+
+    #[getter]
+    fn drawing_id(&self) -> u32 {
+        self.inner.drawing_id
+    }
+
+    #[getter]
+    fn relationship_id(&self) -> &str {
+        &self.inner.relationship_id
+    }
+
+    #[getter]
+    fn chart_part_name(&self) -> &str {
+        &self.inner.chart_part_name
+    }
+
+    #[getter]
+    fn chart_type(&self) -> Option<i64> {
+        self.inner.chart_type
+    }
+}
+
+#[pyclass(name = "AttachmentIcon", frozen, skip_from_py_object)]
+pub struct PyAttachmentIcon(rdocx::AttachmentIcon);
+
+#[pymethods]
+impl PyAttachmentIcon {
+    #[new]
+    fn new(data: &[u8], filename: String) -> Self {
+        Self(rdocx::AttachmentIcon {
+            data: data.to_vec(),
+            filename,
+        })
+    }
+}
+
+#[pyclass(name = "AttachmentOptions", frozen, skip_from_py_object)]
+pub struct PyAttachmentOptions(rdocx::AttachmentOptions);
+
+#[pymethods]
+impl PyAttachmentOptions {
+    #[staticmethod]
+    #[pyo3(signature = (data, filename, content_type, icon = None))]
+    fn embedded(
+        data: &[u8],
+        filename: String,
+        content_type: String,
+        icon: Option<&PyAttachmentIcon>,
+    ) -> Self {
+        Self(rdocx::AttachmentOptions::Embedded {
+            data: data.to_vec(),
+            filename,
+            content_type,
+            icon: icon.map(|icon| icon.0.clone()),
+        })
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (target, display_name, icon = None))]
+    fn linked(target: String, display_name: String, icon: Option<&PyAttachmentIcon>) -> Self {
+        Self(rdocx::AttachmentOptions::Linked {
+            target,
+            display_name,
+            icon: icon.map(|icon| icon.0.clone()),
+        })
+    }
+}
+
+#[pyclass(name = "AlternativeFormatOptions", frozen, skip_from_py_object)]
+pub struct PyAlternativeFormatOptions(rdocx::AlternativeFormatOptions);
+
+#[pymethods]
+impl PyAlternativeFormatOptions {
+    #[new]
+    fn new(format: &str, data: &[u8]) -> PyResult<Self> {
+        let format = match format {
+            "text" => rdocx::AlternativeFormat::Text,
+            "html" => rdocx::AlternativeFormat::Html,
+            _ => {
+                return Err(PyValueError::new_err(
+                    "alternative format must be 'text' or 'html'",
+                ));
+            }
+        };
+        Ok(Self(rdocx::AlternativeFormatOptions {
+            format,
+            data: data.to_vec(),
+        }))
+    }
+}
+
+#[pyclass(name = "AttachmentRef", frozen, skip_from_py_object)]
+pub struct PyAttachmentRef {
+    inner: rdocx::AttachmentRef,
+    binding: oxml_py_support::ContentPath,
+}
+
+#[pymethods]
+impl PyAttachmentRef {
+    #[getter]
+    fn source_part(&self) -> &str {
+        &self.inner.source_part
+    }
+
+    #[getter]
+    fn relationship_id(&self) -> &str {
+        &self.inner.relationship_id
+    }
+
+    #[getter]
+    fn kind(&self) -> &'static str {
+        match self.inner.kind {
+            rdocx::AttachmentKind::Embedded => "embedded",
+            rdocx::AttachmentKind::Linked => "linked",
+            rdocx::AttachmentKind::AlternativeFormat(_) => "alternative_format",
+        }
+    }
+
+    #[getter]
+    fn target(&self) -> &str {
+        &self.inner.target
+    }
+
+    #[getter]
+    fn display_name(&self) -> Option<&str> {
+        self.inner.display_name.as_deref()
+    }
+
+    #[getter]
+    fn content_type(&self) -> Option<&str> {
+        self.inner.content_type.as_deref()
+    }
+
+    #[getter]
+    fn byte_len(&self) -> Option<usize> {
+        self.inner.byte_len
+    }
+
+    #[getter]
+    fn icon_part(&self) -> Option<&str> {
+        self.inner.icon_part.as_deref()
+    }
+}
+
+#[pyclass(name = "DiagramTemplate", frozen, skip_from_py_object)]
+pub struct PyDiagramTemplate(rdocx::DiagramTemplate);
+
+#[pymethods]
+impl PyDiagramTemplate {
+    #[staticmethod]
+    fn from_parts(
+        py: Python<'_>,
+        data: &[u8],
+        layout: &[u8],
+        quick_style: &[u8],
+        colors: &[u8],
+        drawing: &[u8],
+    ) -> PyResult<Self> {
+        rdocx::DiagramTemplate::from_xml_parts(data, layout, quick_style, colors, drawing)
+            .map(Self)
+            .map_err(|error| diagram_to_pyerr(py, error))
+    }
+
+    #[getter]
+    fn node_count(&self) -> usize {
+        self.0.node_count()
+    }
+}
+
+#[pyclass(name = "DiagramOptions", frozen, skip_from_py_object)]
+pub struct PyDiagramOptions(rdocx::DiagramSpec);
+
+#[pymethods]
+impl PyDiagramOptions {
+    #[new]
+    fn new(
+        template: PyRef<'_, PyDiagramTemplate>,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        nodes: Vec<(String, String)>,
+    ) -> PyResult<Self> {
+        let width = checked_section_length(Some(width), "diagram width")?.unwrap();
+        let height = checked_section_length(Some(height), "diagram height")?.unwrap();
+        if width <= 0 || height <= 0 || width > i64::from(i32::MAX) || height > i64::from(i32::MAX)
+        {
+            return Err(PyValueError::new_err(
+                "diagram dimensions must be positive drawing EMUs",
+            ));
+        }
+        if nodes.len() != template.0.node_count() {
+            return Err(PyValueError::new_err(
+                "diagram nodes must match the template slot count",
+            ));
+        }
+        Ok(Self(rdocx::DiagramSpec {
+            template: template.0.clone(),
+            width: rdocx::Length::emu(width),
+            height: rdocx::Length::emu(height),
+            nodes,
+        }))
+    }
+}
+
+#[pyclass(name = "DiagramOccurrence", frozen, skip_from_py_object)]
+pub struct PyDiagramOccurrence {
+    inner: rdocx::DiagramOccurrence,
+    binding: oxml_py_support::ContentPath,
+}
+
+#[pymethods]
+impl PyDiagramOccurrence {
+    #[getter]
+    fn story(&self) -> PyStory {
+        let mut story = story_snapshot(self.inner.location.story());
+        story.binding = Some(self.binding.clone());
+        story
+    }
+    #[getter]
+    fn drawing_id(&self) -> u32 {
+        self.inner.drawing_id
+    }
+    #[getter]
+    fn relationship_id(&self) -> &str {
+        &self.inner.relationship_id
+    }
+    #[getter]
+    fn nodes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        PyTuple::new(
+            py,
+            self.inner
+                .nodes
+                .iter()
+                .map(|(key, text)| (key.as_str(), text.as_str())),
+        )
+    }
+}
+
+fn diagram_to_pyerr(py: Python<'_>, error: rdocx::Error) -> PyErr {
+    match error {
+        rdocx::Error::Other(message) => PyValueError::new_err(message),
+        error => rdocx_to_pyerr(py, error),
     }
 }
 
@@ -15602,6 +16399,27 @@ impl PyDocument {
         self.publish_api_candidate(py, candidate, operation)
     }
 
+    fn publish_inserted_picture(
+        &mut self,
+        py: Python<'_>,
+        candidate: rdocx::Document,
+        picture: rdocx::PictureOccurrence,
+        operation: &'static str,
+    ) -> PyResult<Py<PyPicture>> {
+        let prepared =
+            self.prepare_word_revision(py, &candidate, operation, WordPublication::Conservative)?;
+        let result = Py::new(
+            py,
+            PyPicture {
+                inner: picture,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
     fn publish_api_candidate(
         &mut self,
         py: Python<'_>,
@@ -19735,6 +20553,347 @@ impl PyDocument {
         )
     }
 
+    fn insert_chart_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        chart_type: &Bound<'_, PyAny>,
+        chart_data: &Bound<'_, PyAny>,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyChartOccurrence>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let (kind, data) = checked_chart_inputs(chart_type, chart_data)?;
+        let width =
+            rdocx::Length::emu(checked_section_length(Some(width), "chart width")?.unwrap());
+        let height =
+            rdocx::Length::emu(checked_section_length(Some(height), "chart height")?.unwrap());
+        let mut candidate = self.inner.clone_for_staging();
+        let occurrence = candidate
+            .insert_chart_at(&position, kind, width, height, &data)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.insert_chart_at",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyChartOccurrence {
+                inner: occurrence,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
+    fn insert_attachment_at(
+        &mut self,
+        py: Python<'_>,
+        position: &PyStoryRunPosition,
+        attachment: &PyAttachmentOptions,
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        let position = self.native_tracked_run_position(py, position)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .insert_attachment_at(&position, attachment.0.clone())
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_attachment(py, candidate, inner, "Document.insert_attachment_at")
+    }
+
+    fn insert_alternative_format_after(
+        &mut self,
+        py: Python<'_>,
+        item: &PyStoryItem,
+        options: &PyAlternativeFormatOptions,
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        self.ensure_word_authority(py)?;
+        let binding = item.binding.as_ref().ok_or_else(|| {
+            PyValueError::new_err("alternative format requires a checked story item")
+        })?;
+        let location = self.native_location(py, item)?;
+        if binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "story item".into(),
+                    captured_revision: binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.story_items.".into(),
+                },
+            ));
+        }
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .insert_alternative_format_after(&location, options.0.clone())
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_attachment(
+            py,
+            candidate,
+            inner,
+            "Document.insert_alternative_format_after",
+        )
+    }
+
+    fn attachments<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.ensure_word_authority(py)?;
+        let items = self
+            .inner
+            .attachments()
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let binding = self.capture_snapshot(smallvec![])?;
+        let items = items
+            .into_iter()
+            .map(|inner| {
+                Py::new(
+                    py,
+                    PyAttachmentRef {
+                        inner,
+                        binding: binding.clone(),
+                    },
+                )
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, items)
+    }
+
+    fn extract_attachment<'py>(
+        &mut self,
+        py: Python<'py>,
+        attachment: &PyAttachmentRef,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        self.validate_attachment(py, attachment)?;
+        let data = self
+            .inner
+            .extract_attachment(&attachment.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        Ok(PyBytes::new(py, &data))
+    }
+
+    fn replace_attachment(
+        &mut self,
+        py: Python<'_>,
+        attachment: &PyAttachmentRef,
+        data: &[u8],
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        self.validate_attachment(py, attachment)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .replace_attachment(&attachment.inner, data)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if inner == attachment.inner {
+            return Py::new(
+                py,
+                PyAttachmentRef {
+                    inner,
+                    binding: attachment.binding.clone(),
+                },
+            );
+        }
+        self.publish_attachment(py, candidate, inner, "Document.replace_attachment")
+    }
+
+    fn remove_attachment(&mut self, py: Python<'_>, attachment: &PyAttachmentRef) -> PyResult<()> {
+        self.validate_attachment(py, attachment)?;
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .remove_attachment(&attachment.inner)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_api_candidate(py, candidate, "Document.remove_attachment")
+    }
+
+    fn insert_diagram_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        diagram: PyRef<'_, PyDiagramOptions>,
+    ) -> PyResult<Py<PyDiagramOccurrence>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .insert_diagram_at(&position, &diagram.0)
+            .map_err(|error| diagram_to_pyerr(py, error))?;
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.insert_diagram_at",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyDiagramOccurrence {
+                inner,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
+    fn diagrams<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.ensure_word_authority(py)?;
+        let binding = self.capture_snapshot(smallvec![])?;
+        let occurrences = self
+            .inner
+            .diagrams()
+            .map_err(|error| diagram_to_pyerr(py, error))?
+            .into_iter()
+            .map(|inner| {
+                Py::new(
+                    py,
+                    PyDiagramOccurrence {
+                        inner,
+                        binding: binding.clone(),
+                    },
+                )
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, occurrences)
+    }
+
+    fn diagram_template(
+        &mut self,
+        py: Python<'_>,
+        occurrence: PyRef<'_, PyDiagramOccurrence>,
+    ) -> PyResult<PyDiagramTemplate> {
+        self.ensure_word_authority(py)?;
+        self.validate_diagram_occurrence(py, &occurrence)?;
+        self.inner
+            .diagram_template(&occurrence.inner)
+            .map(PyDiagramTemplate)
+            .map_err(|error| diagram_to_pyerr(py, error))
+    }
+
+    fn set_diagram_node_text(
+        &mut self,
+        py: Python<'_>,
+        occurrence: PyRef<'_, PyDiagramOccurrence>,
+        node_id: &str,
+        text: &str,
+    ) -> PyResult<Py<PyDiagramOccurrence>> {
+        self.ensure_word_authority(py)?;
+        self.validate_diagram_occurrence(py, &occurrence)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let inner = candidate
+            .set_diagram_node_text(&occurrence.inner, node_id, text)
+            .map_err(|error| diagram_to_pyerr(py, error))?;
+        if inner == occurrence.inner {
+            return Py::new(
+                py,
+                PyDiagramOccurrence {
+                    inner,
+                    binding: occurrence.binding.clone(),
+                },
+            );
+        }
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.set_diagram_node_text",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyDiagramOccurrence {
+                inner,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
+    fn story_charts<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.ensure_word_authority(py)?;
+        let charts = self
+            .inner
+            .story_charts()
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let binding = self.capture_snapshot(smallvec![])?;
+        let occurrences = charts
+            .into_iter()
+            .map(|inner| {
+                Py::new(
+                    py,
+                    PyChartOccurrence {
+                        inner,
+                        binding: binding.clone(),
+                    },
+                )
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, occurrences)
+    }
+
+    fn set_story_chart_data(
+        &mut self,
+        py: Python<'_>,
+        occurrence: PyRef<'_, PyChartOccurrence>,
+        chart_data: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyChartOccurrence>> {
+        self.ensure_word_authority(py)?;
+        occurrence
+            .binding
+            .validate_scopes(
+                &self.revisions,
+                "chart",
+                "Re-fetch it with document.story_charts().",
+            )
+            .map_err(|error| crate::stale_to_pyerr(py, error))?;
+        if occurrence.binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "chart".into(),
+                    captured_revision: occurrence.binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.story_charts().".into(),
+                },
+            ));
+        }
+        let data = checked_chart_data(chart_data)?;
+        let mut candidate = self.inner.clone_for_staging();
+        let current = candidate
+            .set_chart_data(&occurrence.inner, &data)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        if current == occurrence.inner {
+            return Py::new(
+                py,
+                PyChartOccurrence {
+                    inner: current,
+                    binding: occurrence.binding.clone(),
+                },
+            );
+        }
+        let prepared = self.prepare_word_revision(
+            py,
+            &candidate,
+            "Document.set_story_chart_data",
+            WordPublication::Conservative,
+        )?;
+        let result = Py::new(
+            py,
+            PyChartOccurrence {
+                inner: current,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
+    }
+
     #[pyo3(signature = (chart_type, chart_data, width, height, *, after=None))]
     fn add_chart(
         slf: Py<Self>,
@@ -20317,6 +21476,185 @@ impl PyDocument {
         self.commit_word_revision(prepared)?;
         self.install_inner(candidate);
         Ok(result)
+    }
+
+    /// Insert a styled picture at a checked accepted-run boundary.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (position, data, filename, width, height, *, options=None, appearance=None))]
+    fn insert_picture_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        data: &[u8],
+        filename: &str,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        options: Option<PyRef<'_, PyPictureOptions>>,
+        appearance: Option<PyRef<'_, PyPictureAppearance>>,
+    ) -> PyResult<Py<PyPicture>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let options = checked_drawing_picture_options(width, height, options.as_deref())?;
+        let appearance = appearance
+            .map(|appearance| appearance.inner.clone())
+            .unwrap_or_default();
+        let mut candidate = self.inner.clone_for_staging();
+        let picture = candidate
+            .insert_styled_picture_at(&position, data, filename, options, appearance)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_inserted_picture(py, candidate, picture, "Document.insert_picture_at")
+    }
+
+    /// Insert SVG and its PNG preview at the checked story boundary.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (position, svg, preview_png, width, height, *, options=None, appearance=None))]
+    fn insert_svg_picture_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        svg: &[u8],
+        preview_png: &[u8],
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        options: Option<PyRef<'_, PyPictureOptions>>,
+        appearance: Option<PyRef<'_, PyPictureAppearance>>,
+    ) -> PyResult<Py<PyPicture>> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let options = checked_drawing_picture_options(width, height, options.as_deref())?;
+        let appearance = appearance
+            .map(|value| value.inner.clone())
+            .unwrap_or_default();
+        let mut candidate = self.inner.clone_for_staging();
+        let picture = candidate
+            .insert_svg_picture_at(&position, svg, preview_png, options, appearance)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_inserted_picture(py, candidate, picture, "Document.insert_svg_picture_at")
+    }
+
+    fn set_drawing_fallback_at(
+        &mut self,
+        py: Python<'_>,
+        item: PyRef<'_, PyStoryItem>,
+        ordinal: &Bound<'_, PyAny>,
+        fallback: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let ordinal = usize::try_from(checked_picture_integer(ordinal, "drawing ordinal")?)
+            .map_err(|_| PyValueError::new_err("drawing ordinal must be nonnegative"))?;
+        let location = self.native_location(py, &item)?;
+        let fallback = match drawing_payload(fallback)? {
+            rdocx::DrawingPayload::Shape(shape) => rdocx::DrawingFallback::Shape(shape),
+            rdocx::DrawingPayload::TextBox(text_box) => rdocx::DrawingFallback::TextBox(text_box),
+            _ => {
+                return Err(PyValueError::new_err(
+                    "fallback requires a typed shape or text box",
+                ));
+            }
+        };
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .set_drawing_fallback_at(&location, ordinal, fallback)
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_api_candidate(py, candidate, "Document.set_drawing_fallback_at")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (section, text, compatibility, *, width, height, font_size, variant="default", rotation=315.0, color="D9D9D9", font_family="Calibri", opacity=0.5))]
+    fn set_compatible_text_watermark_for(
+        &mut self,
+        py: Python<'_>,
+        section: usize,
+        text: &str,
+        compatibility: &str,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        font_size: &Bound<'_, PyAny>,
+        variant: &str,
+        rotation: f64,
+        color: &str,
+        font_family: &str,
+        opacity: f64,
+    ) -> PyResult<()> {
+        let options = rdocx::TextWatermarkOptions {
+            width: drawing_length(width, 1, "watermark width")?,
+            height: drawing_length(height, 1, "watermark height")?,
+            rotation_degrees: rotation,
+            color: color.to_owned(),
+            font_family: Some(font_family.to_owned()),
+            opacity,
+        };
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .set_compatible_text_watermark_for(
+                section,
+                compatibility_header_variant(variant)?,
+                text,
+                options,
+                drawing_length(font_size, 1, "watermark font size")?,
+                drawing_compatibility(compatibility)?,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_api_candidate(py, candidate, "Document.set_compatible_text_watermark_for")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (section, data, filename, compatibility, *, width, height, variant="default", rotation=0.0, opacity=0.5))]
+    fn set_compatible_image_watermark_for(
+        &mut self,
+        py: Python<'_>,
+        section: usize,
+        data: &[u8],
+        filename: &str,
+        compatibility: &str,
+        width: &Bound<'_, PyAny>,
+        height: &Bound<'_, PyAny>,
+        variant: &str,
+        rotation: f64,
+        opacity: f64,
+    ) -> PyResult<()> {
+        let options = rdocx::ImageWatermarkOptions {
+            width: drawing_length(width, 1, "watermark width")?,
+            height: drawing_length(height, 1, "watermark height")?,
+            rotation_degrees: rotation,
+            opacity,
+        };
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .set_compatible_image_watermark_for(
+                section,
+                compatibility_header_variant(variant)?,
+                data,
+                filename,
+                options,
+                drawing_compatibility(compatibility)?,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        self.publish_api_candidate(py, candidate, "Document.set_compatible_image_watermark_for")
+    }
+
+    /// Insert a typed drawing at the accepted-run boundary of its checked story.
+    fn insert_drawing_at(
+        &mut self,
+        py: Python<'_>,
+        position: PyRef<'_, PyStoryRunPosition>,
+        drawing: PyRef<'_, PyDrawingOptions>,
+    ) -> PyResult<()> {
+        let position = self.native_tracked_run_position(py, &position)?;
+        let mut candidate = self.inner.clone_for_staging();
+        candidate
+            .insert_drawing_at(&position, drawing.0.clone())
+            .map_err(|error| match error {
+                rdocx::Error::Other(message) => PyValueError::new_err(message),
+                error => rdocx_to_pyerr(py, error),
+            })?;
+        self.publish_api_candidate(py, candidate, "Document.insert_drawing_at")
     }
 
     #[pyo3(signature = (range, *, author, text, initials = None, date = None))]
@@ -22457,6 +23795,82 @@ impl PyDocument {
             "Re-fetch it with document.stories.",
         )
         .map_err(|error| crate::stale_to_pyerr(py, error))
+    }
+
+    fn validate_diagram_occurrence(
+        &self,
+        py: Python<'_>,
+        occurrence: &PyDiagramOccurrence,
+    ) -> PyResult<()> {
+        occurrence
+            .binding
+            .validate_scopes(
+                &self.revisions,
+                "diagram",
+                "Re-fetch it with document.diagrams().",
+            )
+            .map_err(|error| crate::stale_to_pyerr(py, error))?;
+        if occurrence.binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "diagram".into(),
+                    captured_revision: occurrence.binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.diagrams().".into(),
+                },
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_attachment(
+        &mut self,
+        py: Python<'_>,
+        attachment: &PyAttachmentRef,
+    ) -> PyResult<()> {
+        self.ensure_word_authority(py)?;
+        attachment
+            .binding
+            .validate_scopes(
+                &self.revisions,
+                "attachment",
+                "Re-fetch it with document.attachments().",
+            )
+            .map_err(|error| crate::stale_to_pyerr(py, error))?;
+        if attachment.binding.revision != self.revisions.current() {
+            return Err(crate::stale_to_pyerr(
+                py,
+                StaleElementError {
+                    element_kind: "attachment".into(),
+                    captured_revision: attachment.binding.revision,
+                    current_revision: self.revisions.current(),
+                    recovery_hint: "Re-fetch it with document.attachments().".into(),
+                },
+            ));
+        }
+        Ok(())
+    }
+
+    fn publish_attachment(
+        &mut self,
+        py: Python<'_>,
+        candidate: rdocx::Document,
+        inner: rdocx::AttachmentRef,
+        operation: &'static str,
+    ) -> PyResult<Py<PyAttachmentRef>> {
+        let prepared =
+            self.prepare_word_revision(py, &candidate, operation, WordPublication::Conservative)?;
+        let result = Py::new(
+            py,
+            PyAttachmentRef {
+                inner,
+                binding: self.capture_prepared_snapshot(&prepared, smallvec![])?,
+            },
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(result)
     }
 
     fn validate_owned_item(&self, py: Python<'_>, item: &PyStoryItem) -> PyResult<()> {

@@ -1,4 +1,5 @@
 pub mod color;
+pub mod diagram;
 pub mod effect;
 pub mod fill;
 pub mod geometry;
