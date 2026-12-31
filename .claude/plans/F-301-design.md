@@ -17,14 +17,16 @@ Word drawing parsing already reads diagram-drawing relationships and projects gr
 
 ## Approach
 
-Move `CT_DiagramData`, `CT_DiagramLayoutDefinition`,
-`CT_DiagramStyleDefinition`, `CT_DiagramColorsDefinition`, and
-`CT_DiagramDrawing` and their public value types into the approved
-`oxml-drawing::diagram` module. Re-export them from
-`rpptx_oxml::diagram`, including its existing `DGM_NS` path.
-Keep `DiagramRelationshipIds` and its exact XML remapping in the
-PowerPoint format facade. Its inherited-scope parser remains an internal
-consumer of `graphic_frame.rs`. The separate
+Share the schema implementation for `CT_DiagramData`,
+`CT_DiagramLayoutDefinition`, `CT_DiagramStyleDefinition`,
+`CT_DiagramColorsDefinition`, `CT_DiagramDrawing` and their public value types
+in the approved `oxml-drawing::diagram` module. Instantiate those definitions
+for Word in that module and keep the released nominal definitions and
+`DGM_NS` path in `rpptx_oxml::diagram` from the same source. The Word and
+PowerPoint types have separate identities and use the same XML schema,
+parsers and writers. Keep `DiagramRelationshipIds` and its exact XML
+remapping in the PowerPoint format facade. Its inherited-scope parser
+remains an internal consumer of `graphic_frame.rs`. The separate
 `CT_DiagramData::remap_drawing_relationship` implementation moves with
 the shared data model. It rewrites the relationship ID in the data
 model's drawing extension. The Word writer allocates that ID in the
@@ -35,9 +37,10 @@ the existing DrawingML namespace module. Preserve explicit default
 namespace resets, unqualified attribute handling, ordered namespace
 output, and existing Strict and Transitional matching behavior. Keep
 format-specific prefix policy with each writer. The shared module uses
-DrawingML and lower-layer primitives. Land the extraction and compatibility
-re-exports as a standalone change and run the old schema, alias and
-exact-remap controls and deterministic hash harness across that change.
+DrawingML and lower-layer primitives. Verify the extraction separately with
+the existing schema, alias and exact-remap controls and deterministic hash
+harness. The release check also verifies the PowerPoint definitions against
+the published default and all-features API baselines.
 
 `Document::insert_diagram_at(&mut self, &StoryRunPosition, &DiagramSpec)
 -> Result<DiagramOccurrence>` and

@@ -1,24 +1,8 @@
-//! PowerPoint diagram relationship payloads and compatibility exports.
+//! PowerPoint diagram schema types and relationship payloads.
 
-use std::collections::HashMap;
-
-use oxml_core::OxmlError;
-use oxml_drawing::diagram::read_part_root_and_children;
-use oxml_drawing::namespace::NamespaceBindings;
-use quick_xml::events::BytesStart;
-
-use crate::namespace::R_NS;
 use crate::relmap::rewrite_exact_rel_ids_with_namespaces;
 
-pub use oxml_drawing::diagram::{
-    CT_DiagramColorsDefinition, CT_DiagramData, CT_DiagramDrawing, CT_DiagramLayoutDefinition,
-    CT_DiagramStyleDefinition, DGM_NS, DiagramColorLabel, DiagramColorRenderLabel,
-    DiagramColorRenderProjection, DiagramConnection, DiagramConnectionKind, DiagramLayoutFamily,
-    DiagramPoint, DiagramPointKind, DiagramRenderInstruction, DiagramRenderInstructionKind,
-    DiagramRenderProjection, DiagramShapeStyle, DiagramStyleLabel,
-};
-
-type Result<T> = std::result::Result<T, OxmlError>;
+oxml_drawing::define_diagram_models!();
 
 /// Relationship identifiers carried by a `dgm:relIds` graphic payload.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -122,12 +106,4 @@ fn optional_relationship_attribute(
         }
     }
     Ok(None)
-}
-
-fn local_name(name: &[u8]) -> &[u8] {
-    name.rsplit(|byte| *byte == b':').next().unwrap_or(name)
-}
-
-fn missing(name: &str) -> OxmlError {
-    OxmlError::MissingElement(name.to_owned())
 }

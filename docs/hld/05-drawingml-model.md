@@ -585,9 +585,12 @@ fractional size or as a follows-text choice.
 
 ## Shared SmartArt part models
 
-`oxml-drawing::diagram` owns the DrawingML data, layout, quick-style, color
-and cached drawing part types. The PowerPoint schema facade still exports
-those types and owns its graphic-payload relationship parser and remapper.
+`oxml-drawing::diagram` defines the shared DrawingML data, layout, quick-style,
+color and cached drawing schema. Word uses the types defined there.
+`rpptx_oxml::diagram` defines its released types from the same implementation,
+preserving their nominal identity and import paths. The two sets of types use
+the same XML schema and preserve source markup in the same way. The PowerPoint
+schema facade owns its graphic-payload relationship parser and remapper.
 Word qualifies an editable Basic Block List from the layout program,
 resource roles, node connections and cache mapping. A presentation point's
 `presAssocID` and the corresponding connection identify the data point.
