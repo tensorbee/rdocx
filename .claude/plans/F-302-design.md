@@ -1,6 +1,6 @@
 # F-302, Embedded objects, icons, and alternative-format parts
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: M
 **Depends on**: F-236, F-255, F-297

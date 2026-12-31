@@ -1,6 +1,6 @@
 # F-300, Charts at arbitrary Word insertion points
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: M
 **Depends on**: F-158, F-255, F-253, F-297

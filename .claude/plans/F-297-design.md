@@ -1,6 +1,6 @@
 # F-297, Complete Word drawing anchor and effect authoring
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: L
 **Depends on**: F-255, F-262
@@ -302,9 +302,9 @@ Hold existing baselines unless an independently reviewed raster regression demon
 - [x] Confirm the entry point signatures, preserve existing caller behavior, and freeze accepted owner placements.
 - [x] Add named scoped regressions for successful cases and refusal without partial writes.
 - [x] Record native evidence obligations for the integrated gate.
-- [ ] Qualify the pinned Word anchor, overlap, crop, transform and raster matrix.
-- [ ] Run the integrated installed wheel and typing checks, Node and browser npm checks, package dry runs and archive size checks.
-- [ ] Verify the integrated deterministic hash harness and final sprint gate.
+- [x] Qualify the pinned Word anchor, overlap, crop, transform and raster matrix.
+- [x] Run the integrated installed wheel and typing checks, Node and browser npm checks, package dry runs and archive size checks.
+- [x] Verify the integrated deterministic hash harness and final sprint gate.
 
 ## Decisions
 

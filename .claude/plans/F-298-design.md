@@ -1,6 +1,6 @@
 # F-298, Shapes, text boxes, groups, and connectors in Word
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: L
 **Depends on**: F-253, F-297

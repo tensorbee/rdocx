@@ -1,6 +1,6 @@
 # F-X438, Qualify direct RGB page rendering for native previews
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: M
 **Depends on**: none
@@ -116,7 +116,7 @@ Unchanged. The established encoded raster path is the comparator.
 - [x] Run the base RGB and pinned Poppler cases.
 - [x] Produce the paired timing and allocation observations on the prelaid pages. Retain them privately.
 - [x] Check for uncovered regressions. The existing controls cover the qualification matrix.
-- [ ] Run both pinned Poppler cases, the WASM build and the deterministic hash harness at the final integrated gate.
+- [x] Run both pinned Poppler cases, the WASM build and the deterministic hash harness at the final integrated gate.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 # F-X593, Scope the README CI badge to main pushes
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: S
 **Depends on**: F-X592

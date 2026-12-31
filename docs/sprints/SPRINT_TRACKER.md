@@ -129,6 +129,8 @@ defended.
 | S99.2 | X | 12 | 3 | 9 | 33 to 44 planned, 8 to 11 retained | 2 | Delivered Word layout and release preparation for both package families. Deferred stories keep their recorded destinations. December 28 and 29 measure the public delivery window. Individual effort was unrecorded. |
 | S99.3 | X | 1 | 1 | 0 | 2 to 3 planned and retained | 1 | Corrected unified release packaging and qualified the new release candidates. Counts the December 29 public delivery date. Individual effort was unrecorded. |
 
+| S100 | M24, X | 10 | 9 | 1 | 29 to 38 planned, 27 to 35 retained | 2 | Delivered the Word drawing authoring and layout scope across Rust, Python, and WASM, RGB preview qualification, and the README CI badge. F-X594 carries to S101. The separately scheduled F-X595 covers renderer placement. Worked dates 2026-12-30, 2026-12-31. Individual effort was unrecorded. |
+
 ## Completed features
 
 | F-ID | Sprint | Size | Est. days | Actual days | Completed | Notes |
@@ -828,6 +830,16 @@ defended.
 | F-X591 | S99.2 | L | 4 to 5 | not recorded | 2026-12-29 | Verified exact-source build-only rehearsals and prepared both release families. See AS_BUILT. |
 | F-X592 | S99.3 | M | 2 to 3 | not recorded | 2026-12-29 | Verified corrected npm and POSIX pax package preparation for both families. See AS_BUILT. |
 
+| F-297 | S100 | L | 4 to 5 | not recorded | 2026-12-31 | Complete Word drawing anchor and effect authoring. Integration `80031b68b`. See AS_BUILT. |
+| F-298 | S100 | L | 4 to 5 | not recorded | 2026-12-31 | Shapes, text boxes, groups, and connectors in Word. Integration `95861993d`. See AS_BUILT. |
+| F-299 | S100 | L | 4 to 5 | not recorded | 2026-12-31 | AlternateContent, VML, and SVG compatibility authoring. Integration `13e78c817`. See AS_BUILT. |
+| F-300 | S100 | M | 2 to 3 | not recorded | 2026-12-31 | Charts at arbitrary Word insertion points. Integration `7ac04a7f1`. See AS_BUILT. |
+| F-301 | S100 | L | 4 to 5 | not recorded | 2026-12-31 | SmartArt and diagram authoring in Word. Integration `2a983c470`. See AS_BUILT. |
+| F-302 | S100 | M | 2 to 3 | not recorded | 2026-12-31 | Embedded objects, icons, and alternative-format parts. Integration `45b9564ce`. See AS_BUILT. |
+| F-303 | S100 | L | 4 to 5 | not recorded | 2026-12-31 | Drawing and embedded-content layout completion. Integration `0bd86b8b0`. See AS_BUILT. |
+| F-X438 | S100 | M | 2 to 3 | not recorded | 2026-12-31 | Qualify direct RGB page rendering for native previews. Integration `74c1b313e`. See AS_BUILT. |
+| F-X593 | S100 | S | 1 | not recorded | 2026-12-31 | Scope the README CI badge to main pushes. Integration `00c79559a`. See AS_BUILT. |
+
 ## Velocity
 
 Recalculated at each sprint close. The backlog assumes about 2 stories per week
@@ -951,6 +963,7 @@ five working days.
 | S99.1 | 2 | 2 | 5.00 |
 | S99.2 | 3 | 2 | 7.50 |
 | S99.3 | 1 | 1 | 5.00 |
+| S100 | 9 | 2 | 22.50 |
 
 S95.2 records two worked dates, 2026-10-17 and 2026-10-18. Its 5.00 stories per week counts two completed stories over those dates. It is calendar throughput, not person effort. F-X192 remains carried and is not counted as completed.
 

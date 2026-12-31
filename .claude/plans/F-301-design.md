@@ -1,6 +1,6 @@
 # F-301, SmartArt and diagram authoring in Word
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: L
 **Depends on**: F-219, F-220, F-255, F-297

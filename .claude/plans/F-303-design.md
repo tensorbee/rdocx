@@ -1,6 +1,6 @@
 # F-303, Drawing and embedded-content layout completion
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: L
 **Depends on**: F-297 through F-302

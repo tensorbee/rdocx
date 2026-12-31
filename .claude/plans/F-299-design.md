@@ -1,6 +1,6 @@
 # F-299, AlternateContent, VML, and SVG compatibility authoring
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S100
 **Size**: L
 **Depends on**: F-298
