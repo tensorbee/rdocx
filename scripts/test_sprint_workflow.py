@@ -13800,8 +13800,11 @@ Pedro Assumpcao and the rdocx maintainers.
                 301,
                 # F-302 delivers inert attachment and alternative-format authoring.
                 302,
+                # F-303 delivers composed drawing layout. F-X595 owns the
+                # remaining floating picture placement cases in DOCX-070.
+                303,
             }
-        } | {"F-X192"}
+        } | {"F-X192", "F-X595"}
         self.assertEqual(
             {row["Owner"] for row in rows if row["Owner"] != "-"},
             expected_owners,
